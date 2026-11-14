@@ -105,14 +105,22 @@ async def edit_song(
     "/songs/{song_id}",
     status_code=204,
     dependencies=[Depends(require("songs.delete"))],
-    responses={409: {"description": "The song is playing, or its files could not be removed."}},
+    responses={
+        409: {
+            "description": (
+                "The song is playing, its folder holds other songs, or its files could not be "
+                "removed."
+            )
+        }
+    },
 )
 async def delete_song(song_id: str, session: SessionDep, hidden: HiddenSongsDep) -> None:
     """Delete a song from the library, its folder on disk included. Admin-only by default.
 
-    409 while that very song is playing, and 409 when the folder cannot be removed — a file
-    still open in another program, which is what Windows says to a running USDX. Nothing is
-    deleted in either case.
+    409 while that very song is playing, 409 `song_folder_holds_other_songs` when the folder
+    also holds another song file or a song folder below it, and 409 when the folder cannot be
+    removed — a file still open in another program, which is what Windows says to a running
+    USDX. Nothing is deleted in any of these cases.
     """
     song = await song_or_404(song_id, session, hidden)
     try:
@@ -125,6 +133,8 @@ async def delete_song(song_id: str, session: SessionDep, hidden: HiddenSongsDep)
         raise HTTPException(status_code=409, detail="song_is_playing") from error
     except service.LibraryRootError as error:
         raise HTTPException(status_code=409, detail="song_directory_is_a_library_root") from error
+    except service.SharedSongFolderError as error:
+        raise HTTPException(status_code=409, detail="song_folder_holds_other_songs") from error
     except service.SongFilesError as error:
         logger.warning("deleting song '%s' failed: %s", song_id, error)
         raise HTTPException(status_code=409, detail="song_files_in_use") from error

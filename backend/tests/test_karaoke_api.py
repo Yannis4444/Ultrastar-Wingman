@@ -23,7 +23,7 @@ from typing import Any, cast
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ultrastar_wingman.auth.model import utcnow
 from ultrastar_wingman.downloads import loudness
@@ -34,6 +34,7 @@ from ultrastar_wingman.library.model import Wish
 from ultrastar_wingman.players.model import Player
 from ultrastar_wingman.settings import SettingsService
 from ultrastar_wingman.songs.model import Song
+from ultrastar_wingman.songs.scanner import scan_library
 
 # USDX stores its strings fixed-width, padded with NUL characters — they must not end up
 # in Wingman's data.
@@ -760,6 +761,44 @@ async def test_a_song_with_special_characters_in_its_name_is_copied(
 ) -> None:
     """Already in the songs dir, but USDX cannot handle the directory name."""
     inside = make_song_dir(configured.songs_dir, "Künstler & Lied!")
+    song = await add_song(session, inside)
+    player = await add_player(client, "Yannis")
+    copy_dir = configured.songs_dir / COPY_DIR_NAME
+
+    await sing(client, song, [{"color": "blue", "player_id": player["id"]}])
+    await service.wait_for_sing_end()
+
+    assert configured.argv == ["-Song", str(copy_dir / "song.txt")]
+    assert not copy_dir.exists()
+
+
+async def test_a_song_the_scan_found_deep_in_the_songs_dir_starts_where_it_lies(
+    client: AsyncClient,
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    configured: FakeUsdx,
+) -> None:
+    """The library is scanned at every depth: a song in a genre folder inside USDX's songs
+    directory is found by the scan, and that very file is what USDX is started on."""
+    await SettingsService(session).set("songs.directory", str(configured.songs_dir))
+    directory = make_song_dir(configured.songs_dir / "Rock" / "1970s", "Artist - Title")
+    await scan_library(session_factory)
+    (song,) = await session.scalars(select(Song.id))
+    player = await add_player(client, "Yannis")
+
+    await sing(client, song, [{"color": "blue", "player_id": player["id"]}])
+    await service.wait_for_sing_end()
+
+    assert configured.argv == ["-Song", str(directory / "song.txt")]
+    assert not (configured.songs_dir / COPY_DIR_NAME).exists()
+
+
+async def test_a_song_below_a_folder_name_usdx_cannot_read_is_copied(
+    client: AsyncClient, session: AsyncSession, configured: FakeUsdx
+) -> None:
+    """The song's own folder name is plain, the genre folder above it is not — and the whole
+    path is on the command line."""
+    inside = make_song_dir(configured.songs_dir / "Chansons françaises", "Artist - Title")
     song = await add_song(session, inside)
     player = await add_player(client, "Yannis")
     copy_dir = configured.songs_dir / COPY_DIR_NAME

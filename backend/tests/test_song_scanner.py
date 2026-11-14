@@ -1,5 +1,10 @@
 import asyncio
 import json
+import logging
+import os
+import shutil
+import subprocess
+import sys
 import wave
 from pathlib import Path
 
@@ -7,8 +12,9 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from conftest import make_link
 from ultrastar_wingman.settings import SettingsService
-from ultrastar_wingman.songs import scanner
+from ultrastar_wingman.songs import folders, scanner
 from ultrastar_wingman.songs.model import Song
 from ultrastar_wingman.songs.scanner import (
     NotASongDirectoryError,
@@ -16,6 +22,7 @@ from ultrastar_wingman.songs.scanner import (
     scan_library,
     scan_song_directory,
 )
+from ultrastar_wingman.songs.txt import decode, parse_song_txt
 
 
 def make_song_dir(
@@ -75,9 +82,8 @@ async def test_scan_adds_every_song_directory(
         files=("cover.jpg", "song.mp3", "clip.mp4"),
     )
     make_song_dir(library, "second", title="Mamma Mia", artist="ABBA")
-    # A directory without a txt is not a song, and files directly in the root are ignored.
+    # A directory without a txt is not a song.
     (library / "not a song").mkdir()
-    (library / "loose.txt").write_text("#TITLE:x\n#ARTIST:y\n", encoding="utf-8")
     await configure(session, library)
 
     result = await scan_library(session_factory)
@@ -580,3 +586,505 @@ async def test_single_directory_scan_waits_for_a_running_scan(
         assert not registration.done()
 
     assert (await asyncio.wait_for(registration, timeout=10)).startswith("local:")
+
+
+def hide(path: Path, *attributes: str) -> None:
+    """Windows attributes (`+h` hidden, `+s` system), the way `attrib` sets them."""
+    subprocess.run(["attrib", *attributes, str(path)], check=True, capture_output=True)
+
+
+def write_txt(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+async def test_songs_are_found_at_any_depth(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+) -> None:
+    """The improvement itself: a library sorted into genre and artist folders."""
+    library = tmp_path / "songs"
+    make_song_dir(library, "direct", title="Direct")
+    make_song_dir(library / "Rock", "Artist - Title", title="One deep")
+    make_song_dir(library / "Pop" / "ABBA" / "1976", "ABBA - Fernando", title="Three deep")
+    await configure(session, library)
+
+    result = await scan_library(session_factory)
+
+    assert (result.added, result.total) == (3, 3)
+    by_title = {song.title: song for song in await songs_in_db(session)}
+    deep = by_title["Three deep"]
+    assert deep.directory == str(library / "Pop" / "ABBA" / "1976" / "ABBA - Fernando")
+    assert deep.txt_file == str(Path(deep.directory) / "ABBA - Fernando.txt")
+    assert by_title["One deep"].directory == str(library / "Rock" / "Artist - Title")
+    # The genre and artist folders hold no txt, so they are no songs of their own.
+    assert len(by_title) == 3
+
+
+async def test_a_song_folder_may_hold_further_songs_below_it(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+) -> None:
+    """Ultrastar Deluxe takes every txt at every depth, so a folder being a song does not
+    stop the walk: the song below it is a song in USDX too."""
+    library = tmp_path / "songs"
+    outer = make_song_dir(library, "Outer", title="Outer")
+    make_song_dir(outer, "Inner", title="Inner")
+    await configure(session, library)
+
+    await scan_library(session_factory)
+
+    assert sorted(song.title for song in await songs_in_db(session)) == ["Inner", "Outer"]
+
+
+async def test_a_song_lying_loose_in_a_root_is_the_roots_song(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+) -> None:
+    """USDX reads the folder it is pointed at as well as every folder below it."""
+    library = tmp_path / "songs"
+    write_txt(library / "loose.txt", "#TITLE:Loose\n#ARTIST:Somebody\n")
+    make_song_dir(library, "song", title="In its folder")
+    await configure(session, library)
+
+    await scan_library(session_factory)
+
+    by_title = {song.title: song for song in await songs_in_db(session)}
+    assert by_title["Loose"].directory == str(library)
+    assert by_title["In its folder"].directory == str(library / "song")
+
+
+async def test_the_first_txt_that_is_a_song_is_the_song(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A `license.txt` sorting before the song file used to hide the song and cost a warning
+    on every scan; it is passed over in silence now. Of two song files the first one in
+    alphabetical order stays the song, as it always was."""
+    library = tmp_path / "songs"
+    write_txt(library / "song" / "a license.txt", "Licensed under whatever.\n")
+    write_txt(library / "song" / "b song.txt", "#TITLE:First\n#ARTIST:Artist\n")
+    write_txt(library / "song" / "c song.txt", "#TITLE:Second\n#ARTIST:Artist\n")
+    write_txt(library / "genre" / "readme.txt", "What this folder is for.\n")
+    await configure(session, library)
+
+    with caplog.at_level(logging.WARNING):
+        await scan_library(session_factory)
+
+    (song,) = await songs_in_db(session)
+    assert song.title == "First"
+    assert song.txt_file == str(library / "song" / "b song.txt")
+    assert caplog.records == []
+
+
+async def test_a_broken_song_txt_is_still_a_warning(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A file that names a title but no artist was meant to be a song: that is worth saying."""
+    library = tmp_path / "songs"
+    write_txt(library / "half" / "half.txt", "#TITLE:Only a title\n")
+    await configure(session, library)
+
+    with caplog.at_level(logging.WARNING):
+        result = await scan_library(session_factory)
+
+    assert result.total == 0
+    assert [record.getMessage() for record in caplog.records] == [
+        f"Skipped the song {library / 'half' / 'half.txt'}: song txt without a TITLE and ARTIST tag"
+    ]
+
+
+# A `.txt` no detector recognizes: every byte value, again and again.
+BINARY_BLOB = bytes(range(256)) * 64
+
+
+async def test_a_txt_that_is_no_song_is_silent_about_its_encoding(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Every txt at every depth is read now, and a binary blob named `.txt` would otherwise
+    say on every scan that its encoding was guessed."""
+    library = tmp_path / "songs"
+    make_song_dir(library, "song", title="Song")
+    (library / "song" / "a blob.txt").write_bytes(BINARY_BLOB)
+    (library / "blob.txt").write_bytes(BINARY_BLOB)
+    await configure(session, library)
+
+    with caplog.at_level(logging.WARNING):
+        await scan_library(session_factory)
+
+    assert [song.title for song in await songs_in_db(session)] == ["Song"]
+    assert caplog.records == []
+
+
+async def test_a_song_whose_encoding_is_guessed_still_says_so(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    library = tmp_path / "songs"
+    song_txt = library / "song" / "song.txt"
+    song_txt.parent.mkdir(parents=True)
+    song_txt.write_bytes(b"#TITLE:Junk\n#ARTIST:Bytes\n".ljust(100, b"\x81") + b"\x00\x9d\x8d" * 50)
+    await configure(session, library)
+
+    with caplog.at_level(logging.WARNING):
+        await scan_library(session_factory)
+
+    assert [song.title for song in await songs_in_db(session)] == ["Junk"]
+    assert [record.getMessage() for record in caplog.records] == [
+        f"{song_txt}: could not detect the encoding of a song txt, assuming cp1252"
+    ]
+
+
+async def test_a_large_txt_is_read_only_as_far_as_its_head(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A log of several megabytes left in the library sorts before the song: its head names
+    no song, so the rest is never read and the song behind it is still the song."""
+    library = tmp_path / "songs"
+    write_txt(library / "song" / "a server.txt", "12:00:00 a line of a log\n" * 100_000)
+    write_txt(library / "song" / "b song.txt", "#TITLE:Behind the log\n#ARTIST:Artist\n")
+    log = library / "song" / "a server.txt"
+    assert log.stat().st_size > folders.WHOLE_READ_BYTES
+    await configure(session, library)
+
+    with caplog.at_level(logging.DEBUG, logger=folders.__name__):
+        await scan_library(session_factory)
+
+    (song,) = await songs_in_db(session)
+    assert song.title == "Behind the log"
+    assert [
+        record.getMessage() for record in caplog.records if record.name == folders.__name__
+    ] == [f"{log} is too large for a song txt and names no song at its top"]
+
+
+# A body that takes every large song below past `folders.WHOLE_READ_BYTES`.
+LARGE_BODY = ": 0 4 0 lä\n" * 100_000 + "E\n"
+LARGE_DUET_BODY = ("P1\n" + ": 0 4 0 la\n" * 1_000 + "P2\n" + ": 0 4 0 lo\n" * 1_000) * 50
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        pytest.param(f"#TITLE:Bïg\n#ARTIST:Artist\n{LARGE_BODY}".encode(), id="utf-8"),
+        pytest.param(
+            f"#TITLE:Bïg\n#ARTIST:Artist\n{LARGE_BODY}".encode("utf-8-sig"), id="utf-8 bom"
+        ),
+        pytest.param(f"#TITLE:Bïg\n#ARTIST:Artist\n{LARGE_BODY}".encode("utf-16"), id="utf-16"),
+        pytest.param(f"#TITLE:Bïg\r\n#ARTIST:Artist\r\n{LARGE_BODY}".encode("cp1252"), id="cp1252"),
+        pytest.param(
+            f"\n\n\n#TITLE:Bïg\n#ARTIST:Artist\n#P1:A\n#P2:B\n{LARGE_DUET_BODY}".encode(),
+            id="duet after blank lines",
+        ),
+    ],
+)
+async def test_a_large_song_txt_is_still_a_song(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    raw: bytes,
+) -> None:
+    """Its headers stand at the top, inside the head, so the guard reads it whole — in UTF-16
+    too, whose `#TITLE` is no byte string a search for it would find — by the full scan, a
+    rescan and the scan of one folder after a download alike, and without a word. Whole means
+    exactly what reading the file whole without the guard says, decoding included."""
+    library = tmp_path / "songs"
+    song_txt = library / "big" / "song.txt"
+    song_txt.parent.mkdir(parents=True)
+    song_txt.write_bytes(raw)
+    assert len(raw) > folders.WHOLE_READ_BYTES
+    expected = parse_song_txt(decode(raw))
+    await configure(session, library)
+
+    with caplog.at_level(logging.WARNING):
+        await scan_library(session_factory)
+        again = await scan_library(session_factory)
+        song_id = await scan_song_directory(session, library / "big")
+
+    assert folders.first_song([song_txt]) == (song_txt, expected)
+    (song,) = await songs_in_db(session)
+    assert (song.title, song.artist, song.id) == (expected.title, "Artist", song_id)
+    assert (again.added, again.removed, again.updated, again.total) == (0, 0, 0, 1)
+    assert caplog.records == []
+
+
+def test_the_copy_is_known_by_its_name_as_the_file_system_compares_names() -> None:
+    assert folders.is_copy_dir(folders.COPY_DIR_NAME)
+    assert folders.is_copy_dir(folders.COPY_DIR_NAME.lower()) is (sys.platform == "win32")
+    assert not folders.is_copy_dir(f"{folders.COPY_DIR_NAME} (2)")
+
+
+async def test_the_launchers_copy_is_no_part_of_the_library(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+) -> None:
+    """While a sing runs, USDX's songs directory — a scanned root, as often as not — holds
+    the song's copy. A scan then would list it and the next one take it away again."""
+    library = tmp_path / "songs"
+    make_song_dir(library, "song", title="Song")
+    await configure(session, library)
+    await scan_library(session_factory)
+
+    make_song_dir(library, folders.COPY_DIR_NAME, title="The copy")
+    make_song_dir(library / "Rock", folders.COPY_DIR_NAME, title="A deeper copy")
+    # The launcher's path names this folder too where names are compared in any case.
+    lower = make_song_dir(library / "Pop" / "deep", folders.COPY_DIR_NAME.lower(), title="Lower")
+    during = await scan_library(session_factory)
+    shutil.rmtree(library / folders.COPY_DIR_NAME)
+    after = await scan_library(session_factory)
+
+    windows = sys.platform == "win32"
+    assert [(result.added, result.removed, result.updated) for result in (during, after)] == [
+        (0 if windows else 1, 0, 0),
+        (0, 0, 0),
+    ]
+    titles = [song.title for song in await songs_in_db(session)]
+    assert sorted(titles) == (["Song"] if windows else ["Lower", "Song"])
+    other = folders.find_other_song(library, besides=library / "song" / "song.txt")
+    assert other == (None if windows else lower / f"{lower.name}.txt")
+
+
+async def test_a_dot_name_and_a_hidden_folder_are_songs_like_any_other(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+) -> None:
+    """A USDB download is named after its artist, and `.38 Special` starts with a dot. The
+    download registers the folder; skipping dot names in the walk would have the next
+    startup scan delete the row again. A folder the host hid is read as it always was."""
+    library = tmp_path / "songs"
+    make_song_dir(library, ".38 Special - Hold On Loosely (123)", title="Hold On Loosely")
+    if sys.platform == "win32":
+        hide(make_song_dir(library, "hidden", title="Hidden"), "+h")
+    await configure(session, library)
+
+    await scan_library(session_factory)
+
+    titles = {song.title for song in await songs_in_db(session)}
+    assert "Hold On Loosely" in titles
+    assert ("Hidden" in titles) is (sys.platform == "win32")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a Windows attribute")
+async def test_a_protected_operating_system_folder_is_left_out(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+) -> None:
+    """Hidden *and* system — `$RECYCLE.BIN`, `System Volume Information` on a drive root:
+    what Explorer keeps out of sight even with hidden files shown."""
+    library = tmp_path / "songs"
+    hide(make_song_dir(library, "$RECYCLE.BIN", title="Deleted"), "+h", "+s")
+    make_song_dir(library, "song", title="Visible")
+    await configure(session, library)
+
+    await scan_library(session_factory)
+
+    assert [song.title for song in await songs_in_db(session)] == ["Visible"]
+
+
+async def test_a_link_back_up_the_tree_is_walked_once(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+) -> None:
+    """A junction pointing at the library from inside it would walk forever without the
+    guard; with it every folder is listed once."""
+    library = tmp_path / "songs"
+    make_song_dir(library / "Rock", "song")
+    make_link(library / "Rock" / "back to the top", library)
+    await configure(session, library)
+
+    result = await scan_library(session_factory)
+
+    assert result.total == 1
+    assert [song.directory for song in await songs_in_db(session)] == [
+        str(library / "Rock" / "song")
+    ]
+
+
+async def test_a_folder_reached_twice_is_one_song_under_its_real_path(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+) -> None:
+    """A link to a song folder elsewhere is followed — a library spread over two drives is
+    still one library — and the song is recorded where it really is, once."""
+    library, elsewhere = tmp_path / "songs", tmp_path / "elsewhere"
+    real = make_song_dir(elsewhere, "song")
+    library.mkdir()
+    make_link(library / "a link", real)
+    make_link(library / "another link", real)
+    await configure(session, library, additional=str(elsewhere))
+
+    result = await scan_library(session_factory)
+
+    assert result.total == 1
+    assert [song.directory for song in await songs_in_db(session)] == [str(real)]
+
+
+async def test_a_root_inside_another_root_is_not_scanned_twice(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+) -> None:
+    library = tmp_path / "songs"
+    make_song_dir(library / "Rock", "song")
+    make_song_dir(library, "other")
+    await configure(session, library, additional=str(library / "Rock"))
+
+    result = await scan_library(session_factory)
+
+    assert result.total == 2
+    assert len(await songs_in_db(session)) == 2
+
+
+async def test_an_unreadable_folder_costs_one_warning_and_keeps_its_songs(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A folder that cannot be listed this time says nothing about whether its songs are
+    still there, so their rows — ids, scores and all — stay as they were, and the rest of
+    the library is scanned as usual."""
+    library = tmp_path / "songs"
+    locked = make_song_dir(library / "Locked", "song", title="Behind the lock")
+    make_song_dir(library, "open", title="Open")
+    await configure(session, library)
+    await scan_library(session_factory)
+    before = {song.title: song.id for song in await songs_in_db(session)}
+    make_song_dir(library, "new", title="New")
+
+    listing = folders._entries
+    locked_folder = locked.parent.resolve()
+
+    def refuse(directory: Path) -> list[os.DirEntry[str]]:
+        if directory == locked_folder:
+            raise PermissionError(13, "Access is denied")
+        return listing(directory)
+
+    monkeypatch.setattr(folders, "_entries", refuse)
+
+    with caplog.at_level(logging.WARNING):
+        result = await scan_library(session_factory)
+
+    assert (result.added, result.removed) == (1, 0)
+    assert [record.getMessage() for record in caplog.records] == [
+        f"Could not read the folder {locked_folder}: [Errno 13] Access is denied"
+    ]
+    session.expire_all()
+    after = {song.title: song.id for song in await songs_in_db(session)}
+    assert after["Behind the lock"] == before["Behind the lock"]
+    assert set(after) == {"Behind the lock", "Open", "New"}
+
+
+async def test_a_song_moved_into_a_subfolder_keeps_its_id(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+) -> None:
+    """Sorting a library into folders must not cost a song its id, and with it every score,
+    wish and favorite hanging off it — a downloaded `usdb:` song, whose id lives only on its
+    row, included."""
+    library = tmp_path / "songs"
+    downloaded = make_song_dir(library, "Downloaded - Song", title="Downloaded")
+    async with session_factory() as other:
+        await scan_song_directory(other, downloaded, source="usdb", source_song_id="77")
+    local = make_song_dir(library, "Local - Song", title="Local")
+    await configure(session, library)
+    await scan_library(session_factory)
+    before = {song.title: song.id for song in await songs_in_db(session)}
+    assert before["Downloaded"] == "usdb:77"
+
+    move(local, library / "Rock" / local.name)
+    move(downloaded, library / "Pop" / "2020" / downloaded.name)
+    result = await scan_library(session_factory)
+
+    assert (result.added, result.removed, result.updated) == (0, 0, 2)
+    session.expire_all()
+    after = {song.title: song for song in await songs_in_db(session)}
+    assert {title: song.id for title, song in after.items()} == before
+    assert after["Downloaded"].directory == str(library / "Pop" / "2020" / downloaded.name)
+    assert after["Local"].txt_file == str(library / "Rock" / local.name / f"{local.name}.txt")
+
+
+async def test_a_copied_song_is_a_new_song_and_the_original_keeps_its_id(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+) -> None:
+    library = tmp_path / "songs"
+    original = make_song_dir(library, "Artist - Song")
+    await configure(session, library)
+    await scan_library(session_factory)
+    (before,) = await songs_in_db(session)
+    make_song_dir(library / "Copies", "Artist - Song")
+
+    result = await scan_library(session_factory)
+
+    assert (result.added, result.removed) == (1, 0)
+    session.expire_all()
+    rows = {song.directory: song.id for song in await songs_in_db(session)}
+    assert rows[str(original)] == before.id
+    assert rows[str(library / "Copies" / "Artist - Song")] != before.id
+
+
+async def test_a_move_that_could_be_either_of_two_songs_is_no_move(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+) -> None:
+    """Two copies of one song both moved: which new folder is which old row cannot be told,
+    so both are what they were before moves were recognised, a removal and an addition."""
+    library = tmp_path / "songs"
+    first = make_song_dir(library / "A", "Artist - Song")
+    second = make_song_dir(library / "B", "Artist - Song")
+    await configure(session, library)
+    await scan_library(session_factory)
+    before = {song.id for song in await songs_in_db(session)}
+
+    move(first, library / "C" / first.name)
+    move(second, library / "D" / second.name)
+    result = await scan_library(session_factory)
+
+    assert (result.added, result.removed) == (2, 2)
+    session.expire_all()
+    assert not before & {song.id for song in await songs_in_db(session)}
+
+
+async def test_single_directory_scan_passes_over_a_txt_that_is_no_song(
+    session: AsyncSession, tmp_path: Path
+) -> None:
+    directory = tmp_path / "songs" / "song"
+    write_txt(directory / "a readme.txt", "Not a song.\n")
+    write_txt(directory / "song.txt", "#TITLE:Song\n#ARTIST:Artist\n")
+
+    song_id = await scan_song_directory(session, directory)
+
+    row = await session.get(Song, song_id)
+    assert row is not None
+    assert row.txt_file == str((directory / "song.txt").resolve())
+
+
+def move(source: Path, destination: Path) -> None:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(source, destination)

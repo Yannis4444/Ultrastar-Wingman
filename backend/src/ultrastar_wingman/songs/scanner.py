@@ -4,12 +4,17 @@ One scan at a time (a second request gets a 409). All file system work happens i
 a worker thread; nothing is ever written into a song directory — the old app
 dropped a `wingman.json` cache into every folder, which is exactly the kind of
 side effect that makes a library un-reproducible.
+
+The directories are walked at every depth (`folders.walk`): any folder holding a
+song txt is one song, wherever it lies below a root — the root itself included, as
+Ultrastar Deluxe reads it.
 """
 
 import asyncio
 import contextlib
 import logging
 import re
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,9 +25,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ..events import SongsScanFinished, SongsScanStarted, event_bus
 from ..settings import SettingsService
+from . import folders
 from .fingerprint import fingerprint
 from .model import LOCAL_SOURCE, Song, song_id
-from .txt import SongTxt, SongTxtError, read_song_txt
+from .txt import SongTxt
 
 logger = logging.getLogger(__name__)
 
@@ -92,8 +98,8 @@ async def scan_library(session_factory: async_sessionmaker[AsyncSession]) -> Sca
         try:
             async with session_factory() as session:
                 roots = await configured_roots(session)
-                scanned = await asyncio.to_thread(_scan_roots, roots)
-                result = await _reconcile(session, scanned)
+                scanned, unreadable = await asyncio.to_thread(_scan_roots, roots)
+                result = await _reconcile(session, scanned, unreadable)
             logger.info(
                 "Song library scanned: %d added, %d removed, %d updated, %d songs in all",
                 result.added,
@@ -207,17 +213,33 @@ async def configured_roots(session: AsyncSession) -> list[Path]:
     return [Path(value.strip()) for value in values if value.strip()]
 
 
-async def _reconcile(session: AsyncSession, scanned: list[ScannedSong]) -> ScanResult:
+async def _reconcile(
+    session: AsyncSession, scanned: list[ScannedSong], unreadable: list[Path]
+) -> ScanResult:
+    """`unreadable` are the folders the walk could not list: the rows below them are left
+    exactly as they are, because "could not look" is not "gone" — a folder that is locked
+    for one scan must not cost its songs their ids and with them their history."""
     existing = {row.directory: row for row in await session.scalars(select(Song))}
     taken_ids = {row.id for row in existing.values()}
     added = updated = removed = 0
+    found_directories = {str(song.directory) for song in scanned}
+    vanished = [
+        row
+        for directory, row in existing.items()
+        if directory not in found_directories and not _below_any(directory, unreadable)
+    ]
+    moved = _moves(vanished, [song for song in scanned if str(song.directory) not in existing])
 
-    found_directories = set()
     for song in scanned:
         directory = str(song.directory)
-        found_directories.add(directory)
         row = existing.get(directory)
-        if row is None:
+        if row is None and directory in moved:
+            row = moved[directory]
+            logger.debug("song '%s' moved from %s to %s", row.id, row.directory, directory)
+            row.directory = directory
+            _apply_values(row, song)
+            updated += 1
+        elif row is None:
             identifier = _unique_id(song.usdb_id, taken_ids)
             taken_ids.add(identifier)
             session.add(_new_row(identifier, song))
@@ -225,13 +247,57 @@ async def _reconcile(session: AsyncSession, scanned: list[ScannedSong]) -> ScanR
         elif _apply_values(row, song):
             updated += 1
 
-    for directory, row in existing.items():
-        if directory not in found_directories:
+    moved_ids = {row.id for row in moved.values()}
+    for row in vanished:
+        if row.id not in moved_ids:
             await session.delete(row)
             removed += 1
 
     await session.commit()
     return ScanResult(added=added, removed=removed, updated=updated, total=len(scanned))
+
+
+def _moves(vanished: list[Song], new: list[ScannedSong]) -> dict[str, Song]:
+    """The new folders that are a vanished row's song moved elsewhere, by new directory.
+
+    A song moved into a subfolder (or the whole library onto another drive) keeps its folder
+    name, its txt name and what the txt says, and nothing else about it is the same — the
+    row is matched by its directory, which is exactly what moved. Those three together are
+    the key, and only a key that names exactly one vanished row and exactly one new folder
+    is a move: two copies of one song, or two rows that could be either, stay what they
+    would have been without this, a removal and an addition. Without it a moved song came
+    back under a fresh id — a `usdb:` one included, its old id still being taken while the
+    new row was added — and lost every score, wish and favorite hanging off the old one.
+    """
+    rows = Counter(_row_key(row) for row in vanished)
+    songs = Counter(_song_key(song) for song in new)
+    by_key = {_row_key(row): row for row in vanished if rows[_row_key(row)] == 1}
+    return {
+        str(song.directory): by_key[key]
+        for song in new
+        if (key := _song_key(song)) in by_key and songs[key] == 1
+    }
+
+
+def _row_key(row: Song) -> tuple[str, str, str]:
+    return (
+        Path(row.directory).name.casefold(),
+        Path(row.txt_file).name.casefold(),
+        row.fingerprint,
+    )
+
+
+def _song_key(song: ScannedSong) -> tuple[str, str, str]:
+    return (
+        song.directory.name.casefold(),
+        song.txt_file.name.casefold(),
+        fingerprint(song.txt.artist, song.txt.title),
+    )
+
+
+def _below_any(directory: str, parents: list[Path]) -> bool:
+    path = Path(directory)
+    return any(path.is_relative_to(parent) for parent in parents)
 
 
 def _unique_id(usdb_id: int | None, taken: set[str]) -> str:
@@ -303,41 +369,35 @@ def _file_name(path: str | Path | None) -> str | None:
     return None if path is None else Path(path).name
 
 
-def _scan_roots(roots: list[Path]) -> list[ScannedSong]:
-    """Blocking: every direct subdirectory of every root is one candidate song."""
-    songs: list[ScannedSong] = []
-    seen: set[Path] = set()
-    for root in roots:
-        if not root.is_dir():
-            logger.warning("configured song directory does not exist: %s", root)
-            continue
-        for directory in sorted(entry for entry in root.iterdir() if entry.is_dir()):
-            resolved = directory.resolve()
-            if resolved in seen:
-                continue
-            seen.add(resolved)
-            song = _scan_directory(resolved)
-            if song is not None:
-                songs.append(song)
-    return songs
+def _scan_roots(roots: list[Path]) -> tuple[list[ScannedSong], list[Path]]:
+    """Blocking: every folder at any depth below every root — the root itself included — is
+    one candidate song (`folders.walk`). Answers the songs and the folders that could not be
+    read."""
+    walked = folders.walk(roots)
+    songs = [
+        song
+        for folder in walked.folders
+        if (song := _scan_directory(folder.path, folder.txt_files)) is not None
+    ]
+    return songs, walked.unreadable
 
 
 def _scan_resolved_directory(directory: Path) -> ScannedSong | None:
     """Blocking. `resolve()` touches the file system, so it belongs in the worker thread."""
-    return _scan_directory(directory.resolve())
-
-
-def _scan_directory(directory: Path) -> ScannedSong | None:
-    txt_files = sorted(directory.glob("*.txt"))
-    if not txt_files:
-        logger.debug("no song txt in %s", directory)
-        return None
-    txt_file = txt_files[0]
+    resolved = directory.resolve()
     try:
-        txt = read_song_txt(txt_file)
-    except (SongTxtError, ValueError, OSError) as error:
-        logger.warning("Skipped the song %s: %s", txt_file, error)
+        folder = folders.folder(resolved)
+    except OSError as error:
+        logger.warning("Could not read the folder %s: %s", resolved, error)
         return None
+    return _scan_directory(resolved, folder.txt_files)
+
+
+def _scan_directory(directory: Path, txt_files: tuple[Path, ...]) -> ScannedSong | None:
+    found = folders.first_song(txt_files)
+    if found is None:
+        return None
+    txt_file, txt = found
     audio_file = _song_file(directory, txt.audio)
     return ScannedSong(
         directory=directory,

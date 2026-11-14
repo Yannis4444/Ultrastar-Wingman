@@ -1837,6 +1837,27 @@ test("a song that is playing cannot be deleted, and the editor says why", async 
   ).toBeInTheDocument();
 });
 
+test("a song whose folder holds other songs is not deleted, and the editor says why", async () => {
+  asAccount(["songs.edit", "songs.delete"]);
+  deleteSong.mockRejectedValue({ detail: "song_folder_holds_other_songs" });
+  const onClose = vi.fn();
+  renderDetails(onClose);
+
+  const editor = await openEditor();
+  fireEvent.click(within(editor).getByRole("button", { name: "Delete song" }));
+  fireEvent.click(
+    within(screen.getByRole("dialog", { name: "Delete song" })).getByRole(
+      "button",
+      { name: "Delete" },
+    ),
+  );
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "This song's folder holds other songs too, so deleting it would take them with it. Move them out of the folder first.",
+  );
+  expect(onClose).not.toHaveBeenCalled();
+});
+
 test("a reader who may only delete gets the editor locked around it", async () => {
   asAccount(["songs.delete"]);
   renderDetails();

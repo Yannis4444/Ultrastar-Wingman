@@ -22,7 +22,10 @@ Deleting a song takes the song *directory* with it, not only the row: a row alon
 put straight back by the next startup scan, so "delete" would mean "hide until the next
 restart". The files go first and the row second — the other way round, a failed `rmtree`
 would leave a folder nothing points at any more, which the next scan re-imports under a
-fresh `local:` id and a lost history.
+fresh `local:` id and a lost history. A folder that also holds another song — a second song
+file beside the song's own, or a song folder below it, the library being scanned at every
+depth — is refused rather than taken: removing the folder would delete a song nobody asked to
+delete (`folders.find_other_song`).
 
 What the referencing tables do is deliberately *nothing*, which is exactly what a song
 leaving the library in a scan already means to them, and every one of them documents it:
@@ -48,7 +51,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..events import SongDeleted, SongUpdated, event_bus
 from ..karaoke import service as karaoke
 from ..library import service as library
-from . import scanner
+from . import folders, scanner
 from .fingerprint import fingerprint
 from .model import Song
 from .schema import SongMetadata, read_song, song_label, song_metadata
@@ -97,6 +100,18 @@ class LibraryRootError(RuntimeError):
     def __init__(self, directory: Path) -> None:
         super().__init__(f"'{directory}' holds a configured library directory")
         self.directory = directory
+
+
+class SharedSongFolderError(RuntimeError):
+    """The song's folder also holds another song: a second song file beside its own (which
+    Ultrastar Deluxe lists as a song of its own), or a song folder somewhere below it — the
+    library is scanned at every depth. Deleting the folder would take that song too, so it
+    is refused and the host sorts the folder out by hand."""
+
+    def __init__(self, directory: Path, other: Path) -> None:
+        super().__init__(f"'{directory}' also holds the song '{other}'")
+        self.directory = directory
+        self.other = other
 
 
 class SongGoneError(RuntimeError):
@@ -253,8 +268,8 @@ def _replace(path: Path, data: bytes) -> None:
 
 async def delete_song(session: AsyncSession, song: Song) -> None:
     """Delete a song: its folder on disk, then its row. Raises `SongGoneError`,
-    `SongIsPlayingError`, `LibraryRootError` or `SongFilesError` — in each case nothing has
-    been deleted."""
+    `SongIsPlayingError`, `LibraryRootError`, `SharedSongFolderError` or `SongFilesError` —
+    in each case nothing has been deleted."""
     song_id = song.id
     # The scanner's lock: a scan that listed the directories before this ran would
     # otherwise re-add the row after the commit below, and the song would be back.
@@ -274,7 +289,7 @@ async def delete_song(session: AsyncSession, song: Song) -> None:
         directory = Path(current.directory)
         roots = await scanner.configured_roots(session)
         # `resolve()` and `rmtree` both touch the file system, so both belong in a thread.
-        await asyncio.to_thread(_remove_directory, directory, roots)
+        await asyncio.to_thread(_remove_directory, directory, roots, Path(current.txt_file))
         label = song_label(current)
         await session.delete(current)
         await session.commit()
@@ -287,7 +302,7 @@ async def delete_song(session: AsyncSession, song: Song) -> None:
     await event_bus.broadcast(SongDeleted(song_id=song_id))
 
 
-def _remove_directory(directory: Path, roots: list[Path]) -> None:
+def _remove_directory(directory: Path, roots: list[Path], own_txt: Path) -> None:
     """Blocking. Removes the song folder, or does nothing when it is already gone —
     a row whose files vanished is exactly what this endpoint has to be able to clean up."""
     resolved = directory.resolve()
@@ -301,6 +316,11 @@ def _remove_directory(directory: Path, roots: list[Path]) -> None:
     if not resolved.is_dir():
         logger.debug("song directory %s is already gone", resolved)
         return
+    # Asked of the disk and not of the rows: a song folder copied in below this one since
+    # the last scan has no row yet, and would go all the same.
+    other = folders.find_other_song(resolved, besides=own_txt.resolve())
+    if other is not None:
+        raise SharedSongFolderError(resolved, other)
     try:
         shutil.rmtree(resolved)
     except OSError as error:

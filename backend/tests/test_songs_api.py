@@ -10,6 +10,7 @@ from httpx import AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from conftest import make_link
 from ultrastar_wingman.comments.model import SongComment
 from ultrastar_wingman.db import Base
 from ultrastar_wingman.karaoke import service as karaoke
@@ -584,6 +585,11 @@ def on_disk(path: Path) -> bool:
     return path.is_dir()
 
 
+def file_on_disk(path: Path) -> bool:
+    """`on_disk` for a file."""
+    return path.is_file()
+
+
 async def _count(session: AsyncSession, table: type[Base]) -> int:
     """How many rows the table holds right now — never through the identity map, which
     still remembers what the app's own session deleted."""
@@ -789,6 +795,87 @@ async def test_a_song_directory_that_is_a_drive_root_is_refused(
 
     assert response.status_code == 409
     assert response.json() == {"detail": "song_directory_is_a_library_root"}
+
+
+def add_files(directory: Path, files: dict[str, str]) -> None:
+    for name, text in files.items():
+        path = directory / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+
+async def test_a_song_folder_holding_a_song_below_it_is_not_deleted(
+    client: AsyncClient, deletable: Path
+) -> None:
+    """The library is scanned at every depth, so a song folder may hold another song's
+    folder. Taking the folder would delete that song too, which nobody asked for."""
+    add_files(deletable, {"Live/Queen - Live.txt": "#TITLE:Live\n#ARTIST:Queen\n"})
+
+    response = await client.delete("/api/v1/songs/usdb:9")
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "song_folder_holds_other_songs"}
+    assert on_disk(deletable / "Live")
+    assert (await client.get("/api/v1/songs/usdb:9")).status_code == 200
+
+
+async def test_a_second_song_file_beside_the_songs_own_is_not_deleted_either(
+    client: AsyncClient, deletable: Path
+) -> None:
+    """Ultrastar Deluxe lists every song file of a folder as a song of its own."""
+    add_files(deletable, {"zz duet.txt": "#TITLE:Duet\n#ARTIST:Queen\n"})
+
+    response = await client.delete("/api/v1/songs/usdb:9")
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "song_folder_holds_other_songs"}
+    assert on_disk(deletable)
+
+
+async def test_files_that_are_no_songs_go_with_the_folder(
+    client: AsyncClient, deletable: Path
+) -> None:
+    """A readme beside the song, or a subfolder of pictures, is part of the song's folder."""
+    add_files(
+        deletable,
+        {"readme.txt": "Downloaded from somewhere.\n", "extras/notes.txt": "No song here.\n"},
+    )
+
+    assert (await client.delete("/api/v1/songs/usdb:9")).status_code == 204
+    assert not on_disk(deletable)
+
+
+async def test_a_link_in_the_folder_goes_and_the_song_it_points_at_stays(
+    client: AsyncClient, deletable: Path, tmp_path: Path
+) -> None:
+    """A link or junction inside the song's folder is not one of its songs: the scan records
+    the song behind it under its real path. Removing the folder removes the link alone."""
+    elsewhere = tmp_path / "elsewhere" / "Queen - Live"
+    add_files(elsewhere, {"live.txt": "#TITLE:Live\n#ARTIST:Queen\n"})
+    make_link(deletable / "live", elsewhere)
+
+    assert (await client.delete("/api/v1/songs/usdb:9")).status_code == 204
+
+    assert not on_disk(deletable)
+    assert file_on_disk(elsewhere / "live.txt")
+
+
+async def test_deleting_the_inner_song_leaves_the_outer_one(
+    client: AsyncClient, session: AsyncSession, deletable: Path
+) -> None:
+    inner = deletable / "Live"
+    add_files(inner, {"live.txt": "#TITLE:Live\n#ARTIST:Queen\n"})
+    song = make_song("local:inner", "Queen", "Live")
+    song.directory = str(inner)
+    song.txt_file = str(inner / "live.txt")
+    session.add(song)
+    await session.commit()
+
+    assert (await client.delete("/api/v1/songs/local:inner")).status_code == 204
+
+    assert not on_disk(inner)
+    assert on_disk(deletable)
+    assert (await client.get("/api/v1/songs/usdb:9")).status_code == 200
 
 
 class WatchedLock(asyncio.Lock):

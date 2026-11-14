@@ -102,3 +102,7 @@ nothing at all is deleted.
 - Ultrastar Deluxe still has the song's files open. Close it and try again.
 - The song's folder is, or holds, your songs folder itself. Deleting it would
   take the whole library with it, so Wingman refuses. Fix the folder first.
+  A song file lying loose in the songs folder is such a song.
+- The song's folder **holds other songs too**: a second song file next to its
+  own, or another song's folder inside it. Deleting the folder would take them
+  along. Move them out of the folder first, or delete the files by hand.

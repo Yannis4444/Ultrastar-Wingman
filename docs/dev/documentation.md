@@ -652,7 +652,8 @@ It covers exactly this:
   client only.
 - The data directory and its SQLite file: where it is, what lives in it, and that outside
   tools read it and never write it. Include how to take a backup.
-- The song folder and the txt headers Wingman reads, taken from `songs/txt.py`.
+- The song folder and the txt headers Wingman reads, taken from `songs/folders.py` and
+  `songs/txt.py`.
 - The `WINGMAN_*` environment variables, taken from `config.py`.
 
 Its own rules:

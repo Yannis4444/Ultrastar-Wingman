@@ -60,16 +60,18 @@ several folders. A normal installation needs none of them. See
 ## Your song folder
 
 **Directory** in the **Songs** group is your library. It is usually Ultrastar
-Deluxe's own songs folder, and it can be any folder on any drive. Wingman looks
-exactly one level deep: every direct subfolder holding a song text file counts
-as one song. To scan more than one folder, put the extra paths into
-**Additional directories** behind **Advanced**, one path per line.
+Deluxe's own songs folder, and it can be any folder on any drive. Like
+Ultrastar Deluxe, Wingman looks through it at every depth: every folder holding
+a song text file is one song, `Songs\Rock\Artist - Title` as well. To scan more
+than one folder, put the extra paths into **Additional directories** behind
+**Advanced**, one path per line.
 
 Ultrastar Deluxe has to load a song from inside its own songs folder, or it
 opens with your whole library next to it. So a song that lives somewhere else
 is copied there for as long as it plays, and the copy goes when Ultrastar
-Deluxe closes. A song whose folder name carries characters Ultrastar Deluxe
-cannot read is copied the same way, under a plain name.
+Deluxe closes. A song is copied the same way, under a plain name, when its
+folder or any folder on the way to it carries characters Ultrastar Deluxe
+cannot read, as in `Chansons françaises`.
 
 ## The setup banner
 

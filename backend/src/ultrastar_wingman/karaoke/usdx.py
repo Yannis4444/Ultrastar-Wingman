@@ -18,8 +18,11 @@ Load-bearing workarounds — do not "clean up":
   derived from `usdx.base_path` — *not* Wingman's `songs.directory`, which may be
   a library USDX knows nothing about). A song that does not, is copied into it
   first.
-- A song whose directory name — or, now that it is on the command line too, whose
-  `.txt` name — is not plain ASCII is copied too, under ASCII names. That USDX
+- A song whose directory name — or the name of any folder between USDX's songs
+  directory and it, the library being scanned at every depth, or, now that it is on
+  the command line too, whose `.txt` name — is not plain ASCII is copied too, under
+  ASCII names. A subfolder holding a song of its own is not copied along, and neither
+  is a link back to the song's folder or above it. That USDX
   cannot be pointed at such a path is observed (the old app worked around it the
   same way); the likely reason is that USDX reads its parameters through Pascal's
   `ParamStr`, so a non-ASCII path arrives mangled and it finds no song there at
@@ -67,12 +70,14 @@ Residual limitations, all of them the old app's as well:
 
 import asyncio
 import logging
+import os
 import re
 import shutil
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from ..songs import folders
 from . import usdx_window
 from .colors import COLOR_NAMES, color_index
 from .launcher import ExitCallback, Launch, LaunchSlot
@@ -85,7 +90,8 @@ logger = logging.getLogger(__name__)
 # Windows only. Not just cosmetic: USDX started without it never signals its exit.
 CREATE_NO_WINDOW = 0x08000000
 
-COPY_DIR_NAME = "ULTRASTAR_WINGMAN_SONG_COPY"
+# Declared in `songs.folders`, whose walk leaves the copy out of the library.
+COPY_DIR_NAME = folders.COPY_DIR_NAME
 # What the copied `.txt` is called when its own name is the problem. Nothing inside a
 # song refers to the `.txt` (the headers point the other way, at the media), so the file
 # may be renamed freely; the other files keep their names, USDX reads those off the disk.
@@ -267,34 +273,88 @@ def _playable(slots: Sequence[LaunchSlot]) -> list[LaunchSlot]:
 def _needs_copy(song_txt: Path, usdx_songs_dir: Path) -> bool:
     """Whether USDX can be pointed at `song_txt` as it is.
 
-    It can only when the directory name and the file name are ones USDX survives on a
-    command line *and* the song sits inside USDX's own songs directory — anywhere else,
-    USDX loaded the whole library alongside it under `-SongPath` (see the module
-    docstring).
+    It can only when every name on the way from USDX's songs directory to the file is one
+    USDX survives on a command line *and* the song sits inside that songs directory —
+    anywhere else, USDX loaded the whole library alongside it under `-SongPath` (see the
+    module docstring).
 
-    Only the directory's own name and the file's are looked at: those are what a copy
-    replaces, the rest of the path is USDX's songs directory and stays whatever the host
-    configured.
+    Every folder between the songs directory and the song is looked at, not only the song's
+    own: the library is scanned at every depth, so `songs/Röck/Artist - Title/song.txt` puts
+    the accent on the command line just as surely. Those names are what a copy replaces; the
+    songs directory's own path stays whatever the host configured.
     """
     song_dir = song_txt.parent
     if _UNSUPPORTED_IN_NAME.search(song_dir.name) or _UNSUPPORTED_IN_NAME.search(song_txt.name):
         return True
-    return not song_dir.resolve().is_relative_to(usdx_songs_dir.resolve())
+    resolved = song_dir.resolve()
+    songs_dir = usdx_songs_dir.resolve()
+    if not resolved.is_relative_to(songs_dir):
+        return True
+    return any(_UNSUPPORTED_IN_NAME.search(part) for part in resolved.relative_to(songs_dir).parts)
 
 
 def _copy_into_songs_dir(song_txt: Path, usdx_songs_dir: Path) -> Path:
-    """Blocking. Copies the song's whole directory and answers the `.txt` inside the copy.
+    """Blocking. Copies the song's directory and answers the `.txt` inside the copy.
 
     The copy always lands in the same directory, so a leftover from a crash is overwritten
     rather than accumulating. The `.txt` keeps its name unless that name is what USDX
     cannot take, in which case it is `COPY_TXT_NAME` inside the copy.
+
+    A subfolder that holds a song of its own is left out (`_left_out`): a song folder may
+    hold further song folders below it, and copying a genre folder's song would otherwise
+    copy the whole genre — or, for a song lying loose in the songs directory, the library.
     """
     song_dir = song_txt.parent
     destination = usdx_songs_dir / COPY_DIR_NAME
     shutil.rmtree(destination, ignore_errors=True)
-    shutil.copytree(song_dir, destination)
+    shutil.copytree(song_dir, destination, ignore=_left_out(song_dir))
     copied_txt = destination / song_txt.name
     if _UNSUPPORTED_IN_NAME.search(song_txt.name):
         copied_txt = copied_txt.rename(destination / COPY_TXT_NAME)
     logger.debug("copied %s to %s for USDX", song_dir, destination)
     return copied_txt
+
+
+def _left_out(song_dir: Path) -> Callable[[str, list[str]], set[str]]:
+    """`copytree`'s `ignore` for one song: in the song's own folder, every subfolder holding
+    a song (`folders.find_other_song`); at every depth, an earlier copy and a link or junction
+    to a folder this copy has already been through, or to one above it.
+
+    `copytree` is run without `symlinks` and follows links and junctions, so a link inside the
+    song's folder back to it or to anything above it — `media\\library` pointing at the songs
+    directory — copied the folder into itself until the path was too long and the sing failed.
+    Every folder the copy enters is noted by its real path, and a link to one of them or to a
+    folder holding one is left out, which ends every such cycle. A link to a folder elsewhere
+    (shared media) is still copied.
+    """
+    top = os.fspath(song_dir)
+    entered: set[Path] = set()
+
+    def ignore(directory: str, names: list[str]) -> set[str]:
+        here = Path(directory)
+        entered.add(here.resolve())
+        left_out = {
+            name for name in names if folders.is_copy_dir(name) or _links_into(here / name, entered)
+        }
+        if directory == top:
+            left_out |= {
+                name
+                for name in names
+                if (song_dir / name).is_dir()
+                and folders.find_other_song(song_dir / name) is not None
+            }
+        return left_out
+
+    return ignore
+
+
+def _links_into(path: Path, folders_entered: set[Path]) -> bool:
+    """Whether `path` is a link or junction to one of `folders_entered` or to a folder above
+    one — or one that cannot be followed at all, which `copytree` would fail on."""
+    if not (path.is_symlink() or path.is_junction()):
+        return False
+    try:
+        target = path.resolve(strict=True)
+    except (OSError, RuntimeError):
+        return True
+    return any(entered.is_relative_to(target) for entered in folders_entered)
