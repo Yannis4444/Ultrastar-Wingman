@@ -23,7 +23,8 @@ The line above the list counts the songs the current filter holds. Two buttons
 sit beside that count, for whoever may use them.
 
 - :wingman-refresh: **Rescan** reads the song folders again, for songs you
-  copied in by hand. A finished download needs no rescan.
+  copied in or moved by hand. A moved song keeps its scores if you renamed
+  nothing. A finished download needs no rescan.
 - :wingman-plus: **Add songs** opens the online sources Wingman can download
   from. See [Download songs](download.md).
 

@@ -57,16 +57,20 @@ this section are the only times it writes.
   included, is one song if it holds a song file. A song folder may hold further
   song folders below it, as it may for Ultrastar Deluxe.
 - The folders Windows keeps for itself, marked both hidden and system, such as
-  `$RECYCLE.BIN` and `System Volume Information`, are skipped. A folder you hid
-  yourself, or one whose name starts with a dot, is read like any other.
+  `$RECYCLE.BIN` and `System Volume Information`, are skipped. So is
+  `ULTRASTAR_WINGMAN_SONG_COPY`, the copy of a song Wingman makes for Ultrastar
+  Deluxe while it plays. A folder you hid yourself, or one whose name starts
+  with a dot, is read like any other.
 - A link or junction to a folder elsewhere is followed, and every folder is read
   once however many ways lead to it. A song reached through a link is recorded
   under its real path.
 - The first `.txt` in a folder, in alphabetical order, that has both `#TITLE`
   and `#ARTIST` is the song file. Any other `.txt` there, a `readme.txt` for
-  one, is passed over. A folder without a song file is skipped.
+  one, is passed over. A folder without a song file is no song.
 - A folder Wingman cannot open is one warning in the console window. The songs
   it already knew below that folder stay in the library until it can look again.
+  A scanned folder that is not there at all, such as one on an unplugged drive,
+  takes its songs out of the library.
 - The file headers name a file inside the same folder. One that points outside
   it is ignored.
 
@@ -89,12 +93,15 @@ and the older single byte code pages all read. A file whose bytes do not
 survive a round trip is still read, but Wingman refuses to write it back.
 
 Every song has an id. A song that came from USDB is `usdb:<number>`, and every
-other song is `local:` and a random string. A song keeps its id as long as its
-folder stays where it is, and also when the folder moves: into a subfolder, or
-with the whole library onto another drive. A move is recognised when the folder
-name, the song file's name, and the title and artist all stay the same, and
-only one song fits. A folder holding a `wingman.json` that names a USDB id is
-imported under that id.
+other song is `local:` and a random string. A folder holding a `wingman.json`
+that names a USDB id is imported under that id.
+
+A song keeps its id while its folder stays where it is. It keeps it when the
+folder moves too, into a subfolder or with the whole library onto another
+drive. Wingman recognizes a move when the folder name, the song file's name,
+and the title and artist stay the same. A move that more than one song fits is
+a removed song and a new one, and so is a scan run while the folder is in
+neither place.
 
 Wingman changes a song folder in four cases. A download assembles a new folder
 under the songs directory. The metadata editor rewrites `#TITLE`, `#ARTIST`,

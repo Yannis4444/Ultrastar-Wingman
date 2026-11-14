@@ -78,6 +78,10 @@ copy, and the whole suite runs in about two and a half minutes:
 - A bug fix ships with the regression test that would have caught it.
 - Tests are deterministic: no sleeps for synchronization, no dependence on
   wall-clock time or test order.
+- A test that needs a folder link makes it with `conftest.make_link`: a
+  junction on Windows, which needs no privilege, and a symbolic link
+  elsewhere. A test built on a Windows symbolic link would skip on exactly the
+  machine that matters.
 - Fast: a test pays for what it checks and nothing else. Setup every test
   shares, like a migration walk, is done once (see
   [the test database](#the-test-database)). A slow suite stops being run.
