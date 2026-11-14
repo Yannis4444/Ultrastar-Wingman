@@ -62,6 +62,7 @@ _BOMS: tuple[tuple[bytes, str], ...] = (
 
 # What a file whose bytes nobody recognized is read as. Lossy on purpose (see `decode`).
 _FALLBACK_ENCODING = "cp1252"
+_UNDETECTED = "could not detect the encoding of a song txt, assuming cp1252"
 
 # Every character `str.splitlines` ends a line on. `rewrite_headers` splits the file with
 # `splitlines`, so it has to cut a single line into body and ending in the same places —
@@ -175,13 +176,28 @@ def decode(raw: bytes) -> str:
     """Lenient: a byte nothing can read becomes a replacement character rather than an
     error, because a song the scanner refuses to import is worse than a mangled lyric.
     Use `load_song_txt` when the file is going to be written back."""
-    bom, encoding = detect_encoding(raw)
+    text, assumption = decode_quietly(raw)
+    if assumption is not None:
+        logger.warning("%s", assumption)
+    return text
+
+
+def decode_quietly(raw: bytes) -> tuple[str, str | None]:
+    """`decode` without its warning: the text, and the sentence saying the encoding had to be
+    assumed (`None` when it was known). For a caller that only learns from the text whether
+    the file was a song at all, and a file that is none — a binary blob named `.txt` — is not
+    worth a warning on every scan (`folders.first_song`)."""
+    bom, encoding = _detected_encoding(raw)
+    if encoding is None:
+        return raw.decode(_FALLBACK_ENCODING, errors="replace"), _UNDETECTED
     try:
-        return raw[len(bom) :].decode(encoding, errors="replace")
+        return raw[len(bom) :].decode(encoding, errors="replace"), None
     except LookupError:
         # The detector named a code page this Python has no codec for.
-        logger.warning("no codec for the detected encoding '%s', assuming cp1252", encoding)
-        return raw[len(bom) :].decode(_FALLBACK_ENCODING, errors="replace")
+        return (
+            raw[len(bom) :].decode(_FALLBACK_ENCODING, errors="replace"),
+            f"no codec for the detected encoding '{encoding}', assuming cp1252",
+        )
 
 
 def load_song_txt(raw: bytes) -> SongTxtFile:
@@ -206,6 +222,15 @@ def load_song_txt(raw: bytes) -> SongTxtFile:
 
 def detect_encoding(raw: bytes) -> tuple[bytes, str]:
     """The file's BOM (empty when it has none) and the codec for the bytes behind it."""
+    bom, encoding = _detected_encoding(raw)
+    if encoding is None:
+        logger.warning("%s", _UNDETECTED)
+        return b"", _FALLBACK_ENCODING
+    return bom, encoding
+
+
+def _detected_encoding(raw: bytes) -> tuple[bytes, str | None]:
+    """`detect_encoding` without the fallback: `None` when nothing recognized the bytes."""
     for bom, encoding in _BOMS:
         if raw.startswith(bom):
             return bom, encoding
@@ -215,8 +240,7 @@ def detect_encoding(raw: bytes) -> tuple[bytes, str]:
         match = from_bytes(raw).best()
         if match is not None and match.encoding:
             return b"", match.encoding
-        logger.warning("could not detect the encoding of a song txt, assuming cp1252")
-        return b"", _FALLBACK_ENCODING
+        return b"", None
     return b"", "utf-8"
 
 

@@ -4,6 +4,7 @@ Pure functions only — nothing here launches Ultrastar Deluxe, which is a machi
 singleton: the answers below are what `UsdxLauncher.start` builds its command line from.
 """
 
+import sys
 from pathlib import Path
 
 from conftest import make_link
@@ -173,6 +174,41 @@ def test_the_copy_leaves_a_link_back_up_the_tree_behind(tmp_path: Path) -> None:
         "shared",
     ]
     assert (copied.parent / "media" / "shared" / "video.mp4").is_file()
+
+
+def test_the_copy_never_copies_itself(tmp_path: Path) -> None:
+    """A song lying loose in a folder that holds USDX's songs directory: the copy lands below
+    the very folder being copied, and was copied into itself until the path was too long."""
+    library = tmp_path / "library"
+    usdx_songs = library / "usdx songs"
+    usdx_songs.mkdir(parents=True)
+    song_txt = library / "song.txt"
+    song_txt.write_text("#TITLE:Title\n#ARTIST:Artist\n", encoding="utf-8")
+
+    copied = _copy_into_songs_dir(song_txt, usdx_songs)
+
+    assert copied == usdx_songs / COPY_DIR_NAME / "song.txt"
+    assert sorted(path.name for path in copied.parent.iterdir()) == ["song.txt", "usdx songs"]
+    assert list((copied.parent / "usdx songs").iterdir()) == []
+
+
+def test_an_earlier_copy_inside_the_song_stays_behind_at_any_depth(tmp_path: Path) -> None:
+    """In any case on Windows, where the launcher's path names a lower-case folder too."""
+    usdx_songs = tmp_path / "usdx" / "songs"
+    song_txt = make_song(tmp_path / "library", "Artist - Title (123)")
+    for nested in (Path(COPY_DIR_NAME), Path("media") / COPY_DIR_NAME.lower()):
+        (song_txt.parent / nested).mkdir(parents=True)
+        (song_txt.parent / nested / "stale.jpg").write_bytes(b"x")
+
+    copied = _copy_into_songs_dir(song_txt, usdx_songs)
+
+    assert sorted(path.name for path in copied.parent.iterdir()) == [
+        "media",
+        "song.mp3",
+        "song.txt",
+    ]
+    lower = copied.parent / "media" / COPY_DIR_NAME.lower()
+    assert lower.exists() is (sys.platform != "win32")
 
 
 def test_copying_replaces_what_an_earlier_crash_left_behind(tmp_path: Path) -> None:

@@ -90,7 +90,8 @@ logger = logging.getLogger(__name__)
 # Windows only. Not just cosmetic: USDX started without it never signals its exit.
 CREATE_NO_WINDOW = 0x08000000
 
-COPY_DIR_NAME = "ULTRASTAR_WINGMAN_SONG_COPY"
+# Declared in `songs.folders`, whose walk leaves the copy out of the library.
+COPY_DIR_NAME = folders.COPY_DIR_NAME
 # What the copied `.txt` is called when its own name is the problem. Nothing inside a
 # song refers to the `.txt` (the headers point the other way, at the media), so the file
 # may be renamed freely; the other files keep their names, USDX reads those off the disk.
@@ -316,7 +317,7 @@ def _copy_into_songs_dir(song_txt: Path, usdx_songs_dir: Path) -> Path:
 
 def _left_out(song_dir: Path) -> Callable[[str, list[str]], set[str]]:
     """`copytree`'s `ignore` for one song: in the song's own folder, every subfolder holding
-    a song (`folders.find_other_song`) and an earlier copy; at every depth, a link or junction
+    a song (`folders.find_other_song`); at every depth, an earlier copy and a link or junction
     to a folder this copy has already been through, or to one above it.
 
     `copytree` is run without `symlinks` and follows links and junctions, so a link inside the
@@ -332,16 +333,15 @@ def _left_out(song_dir: Path) -> Callable[[str, list[str]], set[str]]:
     def ignore(directory: str, names: list[str]) -> set[str]:
         here = Path(directory)
         entered.add(here.resolve())
-        left_out = {name for name in names if _links_into(here / name, entered)}
+        left_out = {
+            name for name in names if folders.is_copy_dir(name) or _links_into(here / name, entered)
+        }
         if directory == top:
             left_out |= {
                 name
                 for name in names
-                if name == COPY_DIR_NAME
-                or (
-                    (song_dir / name).is_dir()
-                    and folders.find_other_song(song_dir / name) is not None
-                )
+                if (song_dir / name).is_dir()
+                and folders.find_other_song(song_dir / name) is not None
             }
         return left_out
 

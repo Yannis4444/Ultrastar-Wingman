@@ -22,6 +22,7 @@ from ultrastar_wingman.songs.scanner import (
     scan_library,
     scan_song_directory,
 )
+from ultrastar_wingman.songs.txt import decode, parse_song_txt
 
 
 def make_song_dir(
@@ -699,6 +700,165 @@ async def test_a_broken_song_txt_is_still_a_warning(
     assert [record.getMessage() for record in caplog.records] == [
         f"Skipped the song {library / 'half' / 'half.txt'}: song txt without a TITLE and ARTIST tag"
     ]
+
+
+# A `.txt` no detector recognizes: every byte value, again and again.
+BINARY_BLOB = bytes(range(256)) * 64
+
+
+async def test_a_txt_that_is_no_song_is_silent_about_its_encoding(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Every txt at every depth is read now, and a binary blob named `.txt` would otherwise
+    say on every scan that its encoding was guessed."""
+    library = tmp_path / "songs"
+    make_song_dir(library, "song", title="Song")
+    (library / "song" / "a blob.txt").write_bytes(BINARY_BLOB)
+    (library / "blob.txt").write_bytes(BINARY_BLOB)
+    await configure(session, library)
+
+    with caplog.at_level(logging.WARNING):
+        await scan_library(session_factory)
+
+    assert [song.title for song in await songs_in_db(session)] == ["Song"]
+    assert caplog.records == []
+
+
+async def test_a_song_whose_encoding_is_guessed_still_says_so(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    library = tmp_path / "songs"
+    song_txt = library / "song" / "song.txt"
+    song_txt.parent.mkdir(parents=True)
+    song_txt.write_bytes(b"#TITLE:Junk\n#ARTIST:Bytes\n".ljust(100, b"\x81") + b"\x00\x9d\x8d" * 50)
+    await configure(session, library)
+
+    with caplog.at_level(logging.WARNING):
+        await scan_library(session_factory)
+
+    assert [song.title for song in await songs_in_db(session)] == ["Junk"]
+    assert [record.getMessage() for record in caplog.records] == [
+        f"{song_txt}: could not detect the encoding of a song txt, assuming cp1252"
+    ]
+
+
+async def test_a_large_txt_is_read_only_as_far_as_its_head(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A log of several megabytes left in the library sorts before the song: its head names
+    no song, so the rest is never read and the song behind it is still the song."""
+    library = tmp_path / "songs"
+    write_txt(library / "song" / "a server.txt", "12:00:00 a line of a log\n" * 100_000)
+    write_txt(library / "song" / "b song.txt", "#TITLE:Behind the log\n#ARTIST:Artist\n")
+    log = library / "song" / "a server.txt"
+    assert log.stat().st_size > folders.WHOLE_READ_BYTES
+    await configure(session, library)
+
+    with caplog.at_level(logging.DEBUG, logger=folders.__name__):
+        await scan_library(session_factory)
+
+    (song,) = await songs_in_db(session)
+    assert song.title == "Behind the log"
+    assert [
+        record.getMessage() for record in caplog.records if record.name == folders.__name__
+    ] == [f"{log} is too large for a song txt and names no song at its top"]
+
+
+# A body that takes every large song below past `folders.WHOLE_READ_BYTES`.
+LARGE_BODY = ": 0 4 0 lä\n" * 100_000 + "E\n"
+LARGE_DUET_BODY = ("P1\n" + ": 0 4 0 la\n" * 1_000 + "P2\n" + ": 0 4 0 lo\n" * 1_000) * 50
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        pytest.param(f"#TITLE:Bïg\n#ARTIST:Artist\n{LARGE_BODY}".encode(), id="utf-8"),
+        pytest.param(
+            f"#TITLE:Bïg\n#ARTIST:Artist\n{LARGE_BODY}".encode("utf-8-sig"), id="utf-8 bom"
+        ),
+        pytest.param(f"#TITLE:Bïg\n#ARTIST:Artist\n{LARGE_BODY}".encode("utf-16"), id="utf-16"),
+        pytest.param(f"#TITLE:Bïg\r\n#ARTIST:Artist\r\n{LARGE_BODY}".encode("cp1252"), id="cp1252"),
+        pytest.param(
+            f"\n\n\n#TITLE:Bïg\n#ARTIST:Artist\n#P1:A\n#P2:B\n{LARGE_DUET_BODY}".encode(),
+            id="duet after blank lines",
+        ),
+    ],
+)
+async def test_a_large_song_txt_is_still_a_song(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    raw: bytes,
+) -> None:
+    """Its headers stand at the top, inside the head, so the guard reads it whole — in UTF-16
+    too, whose `#TITLE` is no byte string a search for it would find — by the full scan, a
+    rescan and the scan of one folder after a download alike, and without a word. Whole means
+    exactly what reading the file whole without the guard says, decoding included."""
+    library = tmp_path / "songs"
+    song_txt = library / "big" / "song.txt"
+    song_txt.parent.mkdir(parents=True)
+    song_txt.write_bytes(raw)
+    assert len(raw) > folders.WHOLE_READ_BYTES
+    expected = parse_song_txt(decode(raw))
+    await configure(session, library)
+
+    with caplog.at_level(logging.WARNING):
+        await scan_library(session_factory)
+        again = await scan_library(session_factory)
+        song_id = await scan_song_directory(session, library / "big")
+
+    assert folders.first_song([song_txt]) == (song_txt, expected)
+    (song,) = await songs_in_db(session)
+    assert (song.title, song.artist, song.id) == (expected.title, "Artist", song_id)
+    assert (again.added, again.removed, again.updated, again.total) == (0, 0, 0, 1)
+    assert caplog.records == []
+
+
+def test_the_copy_is_known_by_its_name_as_the_file_system_compares_names() -> None:
+    assert folders.is_copy_dir(folders.COPY_DIR_NAME)
+    assert folders.is_copy_dir(folders.COPY_DIR_NAME.lower()) is (sys.platform == "win32")
+    assert not folders.is_copy_dir(f"{folders.COPY_DIR_NAME} (2)")
+
+
+async def test_the_launchers_copy_is_no_part_of_the_library(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+) -> None:
+    """While a sing runs, USDX's songs directory — a scanned root, as often as not — holds
+    the song's copy. A scan then would list it and the next one take it away again."""
+    library = tmp_path / "songs"
+    make_song_dir(library, "song", title="Song")
+    await configure(session, library)
+    await scan_library(session_factory)
+
+    make_song_dir(library, folders.COPY_DIR_NAME, title="The copy")
+    make_song_dir(library / "Rock", folders.COPY_DIR_NAME, title="A deeper copy")
+    # The launcher's path names this folder too where names are compared in any case.
+    lower = make_song_dir(library / "Pop" / "deep", folders.COPY_DIR_NAME.lower(), title="Lower")
+    during = await scan_library(session_factory)
+    shutil.rmtree(library / folders.COPY_DIR_NAME)
+    after = await scan_library(session_factory)
+
+    windows = sys.platform == "win32"
+    assert [(result.added, result.removed, result.updated) for result in (during, after)] == [
+        (0 if windows else 1, 0, 0),
+        (0, 0, 0),
+    ]
+    titles = [song.title for song in await songs_in_db(session)]
+    assert sorted(titles) == (["Song"] if windows else ["Lower", "Song"])
+    other = folders.find_other_song(library, besides=library / "song" / "song.txt")
+    assert other == (None if windows else lower / f"{lower.name}.txt")
 
 
 async def test_a_dot_name_and_a_hidden_folder_are_songs_like_any_other(

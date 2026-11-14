@@ -1,3 +1,5 @@
+import logging
+
 import pytest
 
 from conftest import FIXTURES
@@ -5,6 +7,8 @@ from ultrastar_wingman.songs.txt import (
     SongTxtEncodingError,
     SongTxtError,
     decode,
+    decode_quietly,
+    detect_encoding,
     load_song_txt,
     parse_song_txt,
     read_song_txt,
@@ -193,6 +197,21 @@ def test_wide_encodings_are_detected_by_their_bom(encoding: str) -> None:
     raw = "#TITLE:Wide\n#ARTIST:Load\n".encode(encoding)
     txt = parse_song_txt(decode(raw))
     assert (txt.title, txt.artist) == ("Wide", "Load")
+
+
+def test_only_decode_says_that_an_encoding_was_assumed(caplog: pytest.LogCaptureFixture) -> None:
+    """`decode_quietly` hands the sentence back for a caller that first has to find out
+    whether the file is a song at all; `decode` and `detect_encoding` still say it."""
+    raw = bytes(range(256)) * 64
+
+    with caplog.at_level(logging.WARNING):
+        text, assumption = decode_quietly(raw)
+        assert caplog.records == []
+        assert decode(raw) == text
+        assert detect_encoding(raw) == (b"", "cp1252")
+
+    assert assumption == "could not detect the encoding of a song txt, assuming cp1252"
+    assert [record.getMessage() for record in caplog.records] == [assumption, assumption]
 
 
 def test_undetectable_bytes_still_yield_the_tags() -> None:
