@@ -177,6 +177,8 @@ const DELETE_REFUSALS: Record<string, string> = {
     "Its files are still open. Close Ultrastar Deluxe and try again.",
   song_directory_is_a_library_root:
     "This song's folder holds your whole song library, so deleting it would take every other song with it. Fix the folder first.",
+  song_folder_holds_other_songs:
+    "This song's folder holds other songs too, so deleting it would take them with it. Move them out of the folder first.",
 };
 
 function authorName(author: CommentAuthor | null): string {

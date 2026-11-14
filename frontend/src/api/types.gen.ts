@@ -3913,7 +3913,7 @@ export type DeleteSongData = {
 
 export type DeleteSongErrors = {
     /**
-     * The song is playing, or its files could not be removed.
+     * The song is playing, its folder holds other songs, or its files could not be removed.
      */
     409: unknown;
     /**

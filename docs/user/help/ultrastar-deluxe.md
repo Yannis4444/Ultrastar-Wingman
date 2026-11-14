@@ -49,9 +49,10 @@ Three things get in the way.
   loaded every time. Wingman never touches that part of the file, so take the
   line out yourself while Ultrastar Deluxe is closed.
 - **The path carries unusual characters.** A song folder called `Björk - Jóga`
-  is copied to a plain name automatically. The folders above it are not. Move
-  Ultrastar Deluxe if a folder above it has letters beyond A to Z in its name,
-  such as ä, é, or ß.
+  is copied to a plain name automatically, and so is a song inside a folder
+  such as `Chansons françaises`. The folders above Ultrastar Deluxe's songs
+  folder are not. Move Ultrastar Deluxe if one of them has letters beyond A to
+  Z in its name, such as ä, é, or ß.
 
 ## Ultrastar Deluxe opens its menu and plays nothing
 

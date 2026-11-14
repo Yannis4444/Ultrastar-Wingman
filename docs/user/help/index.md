@@ -60,12 +60,15 @@ the line `WINGMAN_LOG_LEVEL=debug` to the `.env` file. See
   the Start menu entry **Ultrastar Wingman songs**, or download songs. Press
   ++win+r++ and enter `%LOCALAPPDATA%\Programs\Ultrastar Wingman` to open the
   program folder, unless you installed Wingman somewhere else.
-- Wingman looks exactly one level deep. `Songs\Artist - Title\song.txt` is
-  found. `Songs\Artist\Title\song.txt` is not. Point Wingman at the folder
-  whose direct subfolders are the songs, or add the inner folders under
-  **Additional directories** in the **Songs** group, behind **Advanced**.
+- Wingman looks through every folder below **Directory**, at any depth, so
+  `Songs\Artist\Title\song.txt` is found too. It skips only the folders Windows
+  keeps for itself, such as `$RECYCLE.BIN`. A folder Wingman cannot open is
+  named in the console window.
 - A song folder needs a song text file. A folder holding only audio and a cover
   is not a song.
+- One folder is one song. If a folder holds several song text files, Ultrastar
+  Deluxe shows each of them, and Wingman lists only the first in alphabetical
+  order. Give each song a folder of its own.
 - A song on disk that never shows up usually has a broken song text.
 - A song everybody else sees and you do not is not missing. A tag is holding it
   back. See

@@ -53,11 +53,20 @@ Wingman scans the **Directory** setting in the **Songs** group.
 more path per line. It reads those folders, and the four cases at the end of
 this section are the only times it writes.
 
-- Every direct subfolder of a scanned folder is one song. Wingman does not go
-  deeper.
-- The first `.txt` in a folder, in alphabetical order, is the song file. A
-  folder without one is skipped.
-- A song file without both `#TITLE` and `#ARTIST` is skipped as well.
+- Every folder at any depth below a scanned folder, the scanned folder itself
+  included, is one song if it holds a song file. A song folder may hold further
+  song folders below it, as it may for Ultrastar Deluxe.
+- The folders Windows keeps for itself, marked both hidden and system, such as
+  `$RECYCLE.BIN` and `System Volume Information`, are skipped. A folder you hid
+  yourself, or one whose name starts with a dot, is read like any other.
+- A link or junction to a folder elsewhere is followed, and every folder is read
+  once however many ways lead to it. A song reached through a link is recorded
+  under its real path.
+- The first `.txt` in a folder, in alphabetical order, that has both `#TITLE`
+  and `#ARTIST` is the song file. Any other `.txt` there, a `readme.txt` for
+  one, is passed over. A folder without a song file is skipped.
+- A folder Wingman cannot open is one warning in the console window. The songs
+  it already knew below that folder stay in the library until it can look again.
 - The file headers name a file inside the same folder. One that points outside
   it is ignored.
 
@@ -81,14 +90,18 @@ survive a round trip is still read, but Wingman refuses to write it back.
 
 Every song has an id. A song that came from USDB is `usdb:<number>`, and every
 other song is `local:` and a random string. A song keeps its id as long as its
-folder stays where it is. A folder holding a `wingman.json` that names a USDB
-id is imported under that id.
+folder stays where it is, and also when the folder moves: into a subfolder, or
+with the whole library onto another drive. A move is recognised when the folder
+name, the song file's name, and the title and artist all stay the same, and
+only one song fits. A folder holding a `wingman.json` that names a USDB id is
+imported under that id.
 
 Wingman changes a song folder in four cases. A download assembles a new folder
 under the songs directory. The metadata editor rewrites `#TITLE`, `#ARTIST`,
 `#LANGUAGE`, `#GENRE`, `#YEAR`, and `#EDITION` in one song file, and leaves
 every other byte of it alone. Deleting a song removes its whole folder from the
-disk, which takes `songs.delete`.
+disk, which takes `songs.delete`. A folder that also holds another song file,
+or another song's folder below it, is refused instead.
 
 Evening out the loudness writes `REPLAYGAIN_TRACK_GAIN` and
 `REPLAYGAIN_TRACK_PEAK` into the metadata of a song's audio file, and no audio

@@ -1,6 +1,8 @@
 import asyncio
 import contextlib
 import shutil
+import subprocess
+import sys
 from collections.abc import AsyncIterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
@@ -33,6 +35,21 @@ from ultrastar_wingman.songs import scanner
 from ultrastar_wingman.sources import usdb
 
 FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def make_link(link: Path, target: Path) -> None:
+    """A folder that is somewhere else: a junction on Windows, which needs no privilege (a
+    symbolic link does, so a test built on one would skip on exactly the machine that
+    matters), and a symbolic link everywhere else."""
+    if sys.platform == "win32":
+        subprocess.run(
+            ["cmd", "/c", "mklink", "/J", str(link), str(target)],
+            check=True,
+            capture_output=True,
+        )
+    else:
+        link.symlink_to(target, target_is_directory=True)
+
 
 BASE_URL = "http://wingman.test"
 

@@ -54,8 +54,8 @@ UI and proxies `/api` here).
 ### Song library
 
 `songs.directory` (the USDX songs dir) and `songs.additional_directories` (one
-path per line) are the roots Wingman scans; every direct subdirectory holding a
-`.txt` is one song. The library is scanned once at startup in the background and
+path per line) are the roots Wingman scans; every folder at any depth below them,
+a root itself included, holding a song `.txt` is one song (`songs/folders.py`). The library is scanned once at startup in the background and
 on `POST /api/v1/songs/rescan` (202, or 409 while a scan runs) — progress arrives
 as `songs.scan_started` / `songs.scan_finished` websocket events. Scanning is
 read-only: nothing is ever written into a song directory.

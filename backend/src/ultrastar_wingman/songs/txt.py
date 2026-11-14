@@ -158,6 +158,14 @@ def parse_song_txt(text: str) -> SongTxt:
     )
 
 
+def names_a_song(text: str) -> bool:
+    """Whether a txt that does not parse was meant to be a song: it has a `#TITLE` or an
+    `#ARTIST` with something behind it. A `readme.txt` or `license.txt` beside the song has
+    neither, and is not worth a warning on every scan."""
+    tags = _tags(text)
+    return "TITLE" in tags or "ARTIST" in tags
+
+
 def read_song_txt(path: Path) -> SongTxt:
     """Blocking: callers in async paths go through `asyncio.to_thread`."""
     return parse_song_txt(decode(path.read_bytes()))
