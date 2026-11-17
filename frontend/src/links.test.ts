@@ -1,4 +1,10 @@
-import { DOCS_LINKS, DOCS_URL, docsUrl } from "./links";
+import {
+  DOCS_LINKS,
+  DOCS_URL,
+  docsUrl,
+  releaseUrl,
+  REPOSITORY_URL,
+} from "./links";
 
 /**
  * The documentation's sources, read off the disk at test time. Keyed by the
@@ -79,6 +85,16 @@ test("a heading's id is the slug the site writes", () => {
   );
   expect(slug("Pass your own options to yt-dlp")).toBe(
     "pass-your-own-options-to-yt-dlp",
+  );
+});
+
+test("a release's page is its tag on the repository, the tag kept as given", () => {
+  expect(releaseUrl("v2.0.0-beta.2")).toBe(
+    "https://github.com/Yannis4444/Ultrastar-Wingman/releases/tag/v2.0.0-beta.2",
+  );
+  // Whatever the tag holds stays inside the path's one segment.
+  expect(releaseUrl("v1.0.0/../../evil?x#y")).toBe(
+    `${REPOSITORY_URL}/releases/tag/v1.0.0%2F..%2F..%2Fevil%3Fx%23y`,
   );
 });
 

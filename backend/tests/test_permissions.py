@@ -287,6 +287,8 @@ ROUTES: list[tuple[str, str, str, dict[str, object] | None]] = [
     # Starting a program on the karaoke PC is the host's business. Nothing is launched
     # here: USDX is not configured in this fixture, so a permitted caller gets a 400.
     ("settings.manage", "POST", "/api/v1/karaoke/usdx/launch", None),
+    # Installing an update is the host's business: a guest's phone is never told.
+    ("settings.manage", "GET", "/api/v1/updates", None),
     ("users.view", "GET", "/api/v1/users", None),
     # Memberships and accounts. Unknown ids, so a permitted caller gets a 404 and the matrix
     # moves nobody.

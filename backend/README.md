@@ -24,8 +24,8 @@ versioned with the rest of the API). The SQLite database is created at
 
 ### Bootstrap configuration
 
-Only paths, the bind address, the open-browser switch and the log level are
-configured outside the database — via environment variables (prefix
+Only paths, the bind address, the open-browser switch, the log level and the
+update check's release source are configured outside the database — via environment variables (prefix
 `WINGMAN_`) or a `.env` file in the working directory:
 
 | Variable | Default |
@@ -37,6 +37,7 @@ configured outside the database — via environment variables (prefix
 | `WINGMAN_OPEN_BROWSER` | `true` (open the host page at startup) |
 | `WINGMAN_USDX_DIR` | frozen: the `usdx` folder beside the exe when it holds `ultrastardx.exe`; from source: none. Set, every USDX path is derived from it and the `usdx.*` settings are withheld; empty switches a frozen build's own copy off. `--usdx-dir <dir>` on the command line overrides it |
 | `WINGMAN_LOG_LEVEL` | `info`. One of `debug` / `info` / `warning` / `error`, any case: the level of Wingman's and uvicorn's loggers (every other library stays at `warning`). `debug` also names the logger on every line and turns uvicorn's access log on, query strings stripped |
+| `WINGMAN_RELEASES_URL` | GitHub's `/repos/Yannis4444/Ultrastar-Wingman/releases?per_page=20`. Where `updates` asks for the published releases; another address is for a stand-in serving GitHub's JSON shape, to see the notice without a release. The switch is the `host.check_for_updates` setting |
 
 Everything else is a runtime setting: definitions live in
 `src/ultrastar_wingman/settings.py`, values in the `settings` table, exposed via

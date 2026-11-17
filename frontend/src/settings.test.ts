@@ -26,6 +26,7 @@ test.each([
   ["downloads.parallel", "Parallel"],
   ["auth.oidc_client_id", "OIDC client ID"],
   ["auth.oidc_enabled", "OIDC enabled"],
+  ["host.check_for_updates", "Check for updates"],
 ])("labelize(%s) is %s", (key, label) => {
   expect(labelize(key)).toBe(label);
 });

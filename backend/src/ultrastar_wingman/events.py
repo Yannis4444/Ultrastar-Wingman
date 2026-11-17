@@ -298,6 +298,16 @@ class MusicChanged(Event):
     music: MusicRead
 
 
+class UpdatesChanged(Event):
+    """The version check's answer moved: a newer Wingman was found, or the answer was dropped
+    because the check was switched off. No payload, the `tags.changed` precedent: the socket
+    is open to everybody, and only a reader who may change the settings is told what it
+    means (`GET /updates`). The host screen is opened before the first check has answered, so
+    without this it would never learn of a release."""
+
+    event: Literal["updates.changed"] = "updates.changed"
+
+
 class EventBus:
     """Fans events out to all connected sockets."""
 

@@ -15,6 +15,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from . import APP_NAME
 from .console import LogLevel
+from .updates.releases import GITHUB_RELEASES_URL
 
 # The folder beside the frozen executable that a build bringing its own Ultrastar Deluxe
 # puts it in, and the file that has to be in there for the folder to count.
@@ -59,6 +60,10 @@ class BootstrapSettings(BaseSettings):
     # How much the console window says (`console.py`). `debug` is the developer's view: the
     # logger of every line, and uvicorn's line per request.
     log_level: LogLevel = "info"
+    # Where the version check asks for the published releases (`updates`). GitHub's API for
+    # this repository; another address is for a stand-in that tries the notice without a
+    # release, never something a host needs. The switch to stop asking is a setting.
+    releases_url: str = GITHUB_RELEASES_URL
 
     @model_validator(mode="before")
     @classmethod

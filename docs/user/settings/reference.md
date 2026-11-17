@@ -26,6 +26,7 @@ the two swap. See [Sing a song](../party/sing.md).
 | Setting | What it does | Default |
 |---|---|---|
 | **Join URL** | The address the QR code on the host screen carries. Empty means Wingman picks your machine's address on the local network. The field names the address guests end up on either way | empty |
+| **Check for updates** | Wingman asks GitHub whether a newer version is out, a few seconds after it starts and then twice a day, or once an hour while GitHub does not answer, and the host screen says so. The question carries nothing about you or your party. Off, Wingman never asks. See [Update Wingman](../start/install.md#update-wingman) | on |
 
 ## Sound
 

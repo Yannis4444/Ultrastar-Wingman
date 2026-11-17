@@ -38,6 +38,9 @@ from .sound import MUSIC_KEYS
 from .sources.api import router as sources_router
 from .stats.api import router as stats_router
 from .tags.api import router as tags_router
+from .updates import service as updates
+from .updates.api import router as updates_router
+from .updates.versions import CHECK_FOR_UPDATES
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +58,7 @@ router.include_router(tags_router)
 router.include_router(comments_router)
 router.include_router(achievements_router)
 router.include_router(devices_router)
+router.include_router(updates_router)
 
 
 class Health(BaseModel):
@@ -200,6 +204,9 @@ async def update_setting(key: str, update: SettingUpdate, session: SessionDep) -
         # now, not at the next restart, and the switch going off ends a playing preview
         # (and going on again brings back the one of a selection still standing).
         await music.broadcast(await music.apply_settings(session))
+    if key == CHECK_FOR_UPDATES:
+        # Off drops a release already found, at once; on asks again soon, not in twelve hours.
+        await updates.switched(bool(result.value))
     return result
 
 

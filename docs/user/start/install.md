@@ -58,6 +58,20 @@ writes there when you download, edit, or delete a song. See
 
 ## Update Wingman
 
+Wingman tells you when a newer version is out. A few seconds after it starts,
+and twice a day after that, it asks GitHub for the releases. While GitHub does
+not answer, it asks once an hour instead. When one is newer
+than yours, the host screen says *Update available.* in its top left corner,
+with the controls that appear when you move the mouse. Its link opens the
+release's page, where the setups and the exe are. Wingman updates nothing by
+itself.
+
+A Wingman on a test version, such as `2.0.0-beta.1`, hears about the next test
+version and about the final release. A Wingman on a final release hears about
+final releases only. To stop Wingman asking, switch off **Check for updates**
+in the **Host** group of the settings. See
+[All settings](../settings/reference.md#host).
+
 Finish the song, close Wingman, then run the setup of the version you want. It
 replaces the installed Wingman in the same folder, offers to close one that is
 still open, and asks nothing else: the license, the folder, and the desktop

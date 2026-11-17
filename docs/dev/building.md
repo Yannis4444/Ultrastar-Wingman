@@ -392,6 +392,9 @@ Version numbers are semantic versions ([Versions](#versions)): `2.0.0-beta.1`,
    ```
 
 8. For a version with a suffix (`-beta.N`, `-rc.N`), tick **Set as a pre-release**. Publish.
+   The update check (`updates/`) reads exactly these two things: a tag that is not the
+   version behind a `v` is never offered to anybody, and a release marked pre-release is
+   offered only to hosts already on a pre-release. A draft is offered to nobody.
 
 A tag that is pushed is never moved. A build that turns out broken gets the next number
 (`2.0.0-beta.2`), not a second `v2.0.0-beta.1`.

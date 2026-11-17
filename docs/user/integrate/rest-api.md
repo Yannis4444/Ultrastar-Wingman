@@ -85,6 +85,7 @@ what the writes take. Reads and writes that take no capability say so.
 | `/auth`, `/users`, `/groups` | Accounts, logging in, groups, and what a group may do | None for `/auth`, then `users.view`, `users.manage`, `permissions.manage`. Reading `/groups` takes any one of those three or `tags.manage` |
 | `/join` | The address the QR code on the TV carries | None |
 | `/health` | The name and version of the running app | None |
+| `/updates` | The running version, and `available`: the newer release the update check found, its `version` and its `tag`, or `null` | `settings.manage` |
 
 The OpenAPI document does not carry these capabilities. A refused request does.
 Its `403` body names the exact one the endpoint wanted, which is the fastest

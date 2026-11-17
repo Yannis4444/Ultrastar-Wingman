@@ -16,9 +16,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 from .db import Base
 
 # The definitions live here, so a rule that only a domain module can state has to be
-# imported here. `karaoke.slots`, `karaoke.weighting`, `downloads.video_quality` and
-# `downloads.ytdlp_arguments` are leaves on purpose — they must never import this module
-# back, or the services that do close the circle.
+# imported here. `karaoke.slots`, `karaoke.weighting`, `downloads.video_quality`,
+# `downloads.ytdlp_arguments` and `updates.versions` are leaves on purpose — they must never
+# import this module back, or the services that do close the circle.
 from .downloads.video_quality import DEFAULT_VIDEO_FORMAT, validate_video_format
 from .downloads.ytdlp_arguments import validate_ytdlp_args
 from .join_url import validate_join_url
@@ -34,6 +34,7 @@ from .sound import (
     VOLUME_KEYS,
     validate_volume,
 )
+from .updates.versions import CHECK_FOR_UPDATES
 
 logger = logging.getLogger(__name__)
 
@@ -218,6 +219,20 @@ register(
             "makes Wingman guess wrong."
         ),
         validate=validate_join_url,
+    )
+)
+register(
+    SettingDefinition(
+        # `updates.service`: off, Wingman sends GitHub nothing at all.
+        key=CHECK_FOR_UPDATES,
+        value_type=bool,
+        default=True,
+        group="Host",
+        description=(
+            "Ask GitHub twice a day whether a newer Wingman is out, and say so on the host "
+            "screen. The question carries nothing about you or this party. Off, Wingman "
+            "never asks."
+        ),
     )
 )
 register(

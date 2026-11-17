@@ -65,6 +65,7 @@ API answers with. The OpenAPI document at
 | `song_tags.changed` | A tag was put on a song, or taken off one | `song_id`, `tag_id` |
 | `comments.changed` | Somebody commented on a song, took a comment back, or a moderator removed one | `song_id`, `count` |
 | `devices.changed` | A player selector was added, mapped, or forgotten, a card was given to somebody, a selector option changed, or a device came online, went quiet, or moved a card | None. Fetch `GET /devices` again |
+| `updates.changed` | The update check found a newer Wingman, or forgot the one it found because **Check for updates** was switched off | None. Fetch `GET /updates` again, which takes `settings.manage` |
 
 An event with no payload, and one that carries ids only, is deliberate. What a
 client may see of the tags, the groups, the playlists, and the achievements

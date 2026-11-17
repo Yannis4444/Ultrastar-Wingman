@@ -7,6 +7,15 @@
 /** Where the source, the issues and the releases are. */
 export const REPOSITORY_URL = "https://github.com/Yannis4444/Ultrastar-Wingman";
 
+/**
+ * One release's page on GitHub, where its setups and its exe are. Built here
+ * from the tag the backend names, never from an address it hands over: the
+ * tag is the release's own spelling (`v2.0.1`), so it is kept as given.
+ */
+export function releaseUrl(tag: string): string {
+  return `${REPOSITORY_URL}/releases/tag/${encodeURIComponent(tag)}`;
+}
+
 /** The documentation site, as `docs/zensical.toml`'s `site_url` names it. */
 export const DOCS_URL = "https://yannis4444.github.io/Ultrastar-Wingman/";
 

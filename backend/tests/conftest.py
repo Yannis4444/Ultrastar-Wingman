@@ -17,6 +17,7 @@ from sqlalchemy.engine.interfaces import DBAPIConnection
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import ConnectionPoolEntry
 
+from ultrastar_wingman import __version__
 from ultrastar_wingman.achievements import service as achievements
 from ultrastar_wingman.app import create_app
 from ultrastar_wingman.auth import oidc, permissions
@@ -33,6 +34,8 @@ from ultrastar_wingman.music import service as music
 from ultrastar_wingman.players import service as players
 from ultrastar_wingman.songs import scanner
 from ultrastar_wingman.sources import usdb
+from ultrastar_wingman.updates import releases as update_releases
+from ultrastar_wingman.updates import service as updates
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -375,6 +378,27 @@ def fresh_loudness_pass_state() -> None:
     previous test belongs to a loop that is gone, so it is forgotten, never cancelled."""
     loudness_pass._task = None
     loudness_pass._progress = loudness_pass._Progress()
+
+
+class _NoReleases:
+    """A release source that knows of no release and asks nobody."""
+
+    async def releases(self) -> list[update_releases.Release]:
+        return []
+
+
+@pytest.fixture(autouse=True)
+def no_release_requests(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every app's lifespan starts the version check, and the suite must never ask GitHub:
+    the check gets a source that knows no release. `test_updates*.py` hand the service
+    sources of their own. And the same reasoning as the music above for the cached answer: a
+    task left from a previous test belongs to a loop that is gone, so it is forgotten."""
+    monkeypatch.setattr(update_releases, "source_for", lambda url: _NoReleases())
+    updates._task = None
+    updates._wake = None
+    updates._available = None
+    updates._last_request = None
+    updates._current = __version__
 
 
 @pytest.fixture(autouse=True)
