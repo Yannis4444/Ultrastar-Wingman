@@ -54,6 +54,10 @@ A choice with nothing behind it cannot be picked. That is both wishlist choices
 while nobody has wished for anything, and **Favorites** while you have hearted
 nothing or are not logged in at all.
 
+Your phone remembers the choice for next time. When it cannot offer that
+choice, such as **Favorites** after you log out, the list opens on **All
+songs**. Your choice comes back on the next visit that can offer it.
+
 **All songs** leaves out the songs a tag folds away, the same songs the song
 list keeps back until you ask for them. There is no filter up here to ask with.
 The other three spin what people picked out by hand, a folded-away song

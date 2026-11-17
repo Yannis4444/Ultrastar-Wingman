@@ -155,7 +155,8 @@ screen** and presses **Spin** in the page itself, so the phone holds the room's 
 lock, and the row's `after` step puts the pills back on **This screen** before the tab is
 closed: that is the page's one way out, and closing a headless tab is not the `pagehide`
 that would give the lock back. The choice is kept per device, so the `reel` and
-`playlist-reel` rows pick **This screen** first too. The row waits about six seconds
+`playlist-reel` rows pick **This screen** first too. **Pick from** is kept per device as
+well, so `reel` puts it back on **All songs**, whichever row left it on the wishlist. The row waits about six seconds
 between the press and the shutter, because the phone reveals the song when the TV's reel
 lands, reduced motion or not; the TV in `host-reel` lands at once under the reduced motion
 every capture asks for.

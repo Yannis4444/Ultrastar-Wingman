@@ -46,6 +46,14 @@ test("the same answer keeps the same set", async () => {
   expect(result.current.ids).toBe(first);
 });
 
+test("loaded says the listing has answered, not merely that it is empty", async () => {
+  const { result } = render();
+  expect(result.current.loaded).toBe(false);
+
+  await waitFor(() => expect(result.current.loaded).toBe(true));
+  expect(result.current.ids.has("s1")).toBe(true);
+});
+
 test("a toggled favorite is a new set", async () => {
   const { result } = render();
 

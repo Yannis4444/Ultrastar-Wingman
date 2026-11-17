@@ -8,6 +8,13 @@ import { useHostSpin } from "../hooks/useHostSpin";
 import { useTags } from "../hooks/useTags";
 import { useWishlist } from "../hooks/useWishlist";
 import {
+  DEFAULT_SPIN_SCOPE,
+  readSpinScope,
+  SPIN_SCOPES,
+  writeSpinScope,
+  type SpinScope,
+} from "../spinScope";
+import {
   readSpinTarget,
   SPIN_TARGETS,
   writeSpinTarget,
@@ -24,8 +31,6 @@ import SongReel, { type Spin } from "./SongReel";
 import SpinButton from "./SpinButton";
 import "./SongSpinner.css";
 
-type Scope = "all" | "favorites" | "wishlist" | "weighted";
-
 /**
  * How long this screen's *Show it* holds still after SPIN started the reel:
  * the second tap of a double tap on SPIN lands inside it and is one spin, not a
@@ -37,15 +42,8 @@ type Scope = "all" | "favorites" | "wishlist" | "weighted";
  */
 export const SHOW_IT_DELAY_MS = 500;
 
-const SCOPES: [Scope, string][] = [
-  ["all", "All songs"],
-  ["favorites", "Favorites"],
-  ["wishlist", "Wishlist"],
-  ["weighted", "Wishlist (weighted)"],
-];
-
 function pool(
-  scope: Scope,
+  scope: SpinScope,
   songs: SongRead[],
   favorites: SongRead[],
   wishes: WishRead[],
@@ -69,7 +67,7 @@ function count(n: number, one: string, many: string): string {
  * shrug.
  */
 function poolCaption(
-  scope: Scope,
+  scope: SpinScope,
   songs: SongRead[],
   favorites: SongRead[],
   wishes: WishRead[],
@@ -137,7 +135,14 @@ export default function SongSpinner({
   playlistId,
 }: SongSpinnerProps) {
   const auth = useAuth();
-  const [scope, setScope] = useState<Scope>("all");
+  // The pool this device picked last (`spinScope.ts`), read once per visit and
+  // only for the library's reel: a playlist's pool is the playlist.
+  const [kept] = useState<SpinScope>(() =>
+    fixed === undefined ? readSpinScope() : DEFAULT_SPIN_SCOPE,
+  );
+  // The pool this visit stands on: a hand pick, or what the kept one settled
+  // into once the page could tell whether it can offer it. `null` until then.
+  const [chosen, setChosen] = useState<SpinScope | null>(null);
   const [spin, setSpin] = useState<Spin | null>(null);
   const [spinning, setSpinning] = useState(false);
   // *Show it* was pressed while this phone's reel runs: the reel lands at once
@@ -164,13 +169,15 @@ export default function SongSpinner({
   const onHost = target === "host";
   const host = useHostSpin({ active: onHost });
 
-  const library = useQuery({
+  const libraryQuery = useQuery({
     ...listSongsOptions(),
     enabled: fixed === undefined,
-  }).data?.songs;
+  });
+  const library = libraryQuery.data?.songs;
   const wishlist = useWishlist();
   const wishes = wishlist.wishes;
-  const favoriteIds = useFavorites({ enabled: fixed === undefined }).ids;
+  const favoriteList = useFavorites({ enabled: fixed === undefined });
+  const favoriteIds = favoriteList.ids;
   const tags = useTags();
   // The reel is the song list in another shape, so it hides the same songs
   // (§7). Only the library scope: a wish and a playlist are somebody's own
@@ -196,13 +203,46 @@ export default function SongSpinner({
     () => (library ?? []).filter((song) => favoriteIds.has(song.id)),
     [library, favoriteIds],
   );
-  const candidates = fixed ?? pool(scope, songs, favorites, wishes);
   /** An option with nothing behind it cannot be picked; *All songs* always can
       — an empty library is the library's state, not a closed door. */
-  const empty = (value: Scope): boolean =>
+  const empty = (value: SpinScope): boolean =>
     value === "all"
       ? false
       : (value === "favorites" ? favorites : wishes).length === 0;
+  /** Whether the reader may spin this pool at all: favorites belong to an
+      account, the wishlist to `wishlist.view`. Known before anything is
+      fetched, so a kept pool the reader has lost is never asked for. */
+  const allowed = (value: SpinScope): boolean =>
+    value === "all" ||
+    (value === "favorites"
+      ? favoriteList.available
+      : auth.can("wishlist.view"));
+  /** Whether this pool has arrived, so that its being empty is the truth. */
+  const known = (value: SpinScope): boolean =>
+    value === "all" ||
+    (value === "favorites"
+      ? !libraryQuery.isPending && favoriteList.loaded
+      : !wishlist.isPending);
+  // A kept pool the page cannot offer — not the reader's, or empty once it has
+  // arrived, which the select would draw disabled — is a first visit's *All
+  // songs*. Only for this visit: the stored choice stays for the one that can.
+  // Nothing is decided before /auth/me has answered: until then there is no
+  // account, and a kept *Favorites* would be settled away from its owner.
+  const keptSettled: SpinScope | null = !auth.loaded
+    ? null
+    : !allowed(kept)
+      ? DEFAULT_SPIN_SCOPE
+      : !known(kept)
+        ? null
+        : empty(kept)
+          ? DEFAULT_SPIN_SCOPE
+          : kept;
+  // Settled once, the way a hand pick is: a pool arriving or emptying later in
+  // the visit never moves the select (a wish taken off the landed song leaves
+  // it on the wishlist).
+  if (chosen === null && keptSettled !== null) setChosen(keptSettled);
+  const scope = chosen ?? keptSettled ?? kept;
+  const candidates = fixed ?? pool(scope, songs, favorites, wishes);
 
   /** The same pool for the TV: the playlist where there is one, else the select's scope. */
   const request: SpinRequest =
@@ -381,7 +421,8 @@ export default function SongSpinner({
             evening must not compete with the reel and the SPIN below (§7).
             The `<label>` wraps the select, which is what names it. On the TV's
             spin it stays live: a pool changed under a held selection leaves
-            the TV on it until the next press. */}
+            the TV on it until the next press. Kept per device, so the next
+            visit opens on the pool picked last. */}
         {fixed === undefined && (
           <label className="spinner-pick">
             <span className="spinner-pick-label">Pick from</span>
@@ -389,9 +430,15 @@ export default function SongSpinner({
               className="text-input text-input-quiet spinner-pick-select"
               value={scope}
               disabled={onHost ? host.busy : spinning}
-              onChange={(event) => setScope(event.target.value as Scope)}
+              onChange={(event) => {
+                // Only a hand pick is kept, never a fallback: a visit without
+                // an account must not erase a remembered *Favorites*.
+                const next = event.target.value as SpinScope;
+                setChosen(next);
+                writeSpinScope(next);
+              }}
             >
-              {SCOPES.map(([value, label]) => (
+              {SPIN_SCOPES.map(({ value, label }) => (
                 <option key={value} value={value} disabled={empty(value)}>
                   {label}
                 </option>

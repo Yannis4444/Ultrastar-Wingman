@@ -493,7 +493,10 @@ saved) where a jump to the top would throw away the place they were working in.
 - **Random song** (`/spinner`, and the playlist reel): what the reel may land on is one quiet
   `<select>` labelled *Pick from* — All songs, Favorites, Wishlist, Wishlist (weighted) — over
   the pool caption, never a bank of pills. An empty option is `disabled`; a playlist's reel
-  drops the select and keeps the caption. Only *All songs* is filtered by the
+  drops the select and keeps the caption. The pool is kept per device (`spinScope.ts`, a hand
+  pick alone writes it); a kept pool the page cannot offer on entry — not the reader's, or
+  empty once it has arrived — opens on *All songs* for that visit, settled once so nothing
+  arriving later moves the select. Only *All songs* is filtered by the
   `hide_by_default` tags: a favorite, a wish and a playlist are the reader's own choice.
   **Where the reel runs** is the column's first row: §4's pills, *This screen* · *Host
   screen* (`tv` before the word), centred, drawn for `karaoke.sing` and absent otherwise,
