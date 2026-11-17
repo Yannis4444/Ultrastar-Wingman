@@ -537,7 +537,13 @@ export default function Host() {
   const exchange = useMutation({
     ...exchangeHostTokenMutation(),
     // The session cookie is set now: everything cached was fetched as a guest.
-    onSuccess: () => void queryClient.invalidateQueries(),
+    // Cancelled first: a first fetch still on the wire (the page's own
+    // `/auth/me`, sent without the cookie) is one an invalidation joins rather
+    // than repeats, and its guest answer would then land as fresh.
+    onSuccess: async () => {
+      await queryClient.cancelQueries();
+      await queryClient.invalidateQueries();
+    },
     onError: () =>
       setError(
         "That host link does not work any more. It can only be used once. " +
@@ -732,7 +738,16 @@ export default function Host() {
                   className="icon-button icon-button-danger"
                   aria-label="Stop"
                   disabled={stop.isPending}
-                  onClick={() => setAskStop(true)}
+                  onClick={(event) => {
+                    // The confirmation gives the focus back to whatever held
+                    // it when it opened, and focus handed back that way is
+                    // `:focus-visible`: on Stop it would hold the chrome up
+                    // and keep the keys from the page once the dialog closes.
+                    // So a pointer's press lets go of it first. A keyboard's
+                    // click has no click count, and keeps it to come back to.
+                    if (event.detail > 0) event.currentTarget.blur();
+                    setAskStop(true);
+                  }}
                 >
                   <Icon name="stop" />
                 </button>

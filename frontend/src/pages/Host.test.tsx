@@ -300,6 +300,35 @@ test("the token from the host URL is exchanged and taken out of the URL", async 
   expect(exchangeHostToken).toHaveBeenCalledTimes(1);
 });
 
+test("a guest /auth/me still on the wire when the exchange succeeds is asked again", async () => {
+  // The first `/auth/me` goes out with no cookie; the exchange answers before
+  // it does. Joining that request on the invalidation would leave its guest
+  // answer standing as fresh, and the host screen without its gear.
+  let answerAsGuest: (value: unknown) => void = () => undefined;
+  getMe.mockReturnValueOnce(
+    new Promise((resolve) => {
+      answerAsGuest = resolve;
+    }),
+  );
+  getMe.mockResolvedValue(
+    meResponse(["settings.view"], { is_host: true, ...AS.host }),
+  );
+  exchangeHostToken.mockResolvedValue({
+    data: meResponse([], { is_host: true, ...AS.host }).data,
+  });
+  renderHost("/host?hostToken=secret-token");
+
+  await waitFor(() => expect(exchangeHostToken).toHaveBeenCalledTimes(1));
+  await act(async () => {
+    answerAsGuest(meResponse(["songs.view"]));
+  });
+
+  expect(
+    await screen.findByRole("link", { name: "Manage" }),
+  ).toBeInTheDocument();
+  expect(getMe).toHaveBeenCalledTimes(2);
+});
+
 test("no token in the URL means no exchange", async () => {
   renderHost("/host");
 
@@ -1970,6 +1999,33 @@ test("Back closes the Stop confirmation and gives the keys back to the page", as
   expect(key("ArrowDown")).toBe(false);
   await waitFor(() => expect(setMusicVolume).toHaveBeenCalledTimes(1));
 });
+
+test.each([
+  // A pointer's click counts clicks; a keyboard's Enter or Space counts none.
+  { by: "a pointer", detail: 1, keepsFocus: false },
+  { by: "the keyboard", detail: 0, keepsFocus: true },
+])(
+  "the Stop confirmation opened by $by gives the focus back: $keepsFocus",
+  async ({ detail, keepsFocus }) => {
+    asHost();
+    getCurrentSing.mockResolvedValue({ data: { sing: RUNNING } });
+    getMusic.mockResolvedValue({
+      data: playingMusic({ status: "blocked", blocked_by: "sing" }),
+    });
+    renderHost("/host");
+
+    const stop = await screen.findByRole("button", { name: "Stop" });
+    act(() => stop.focus());
+    fireEvent.click(stop, { detail });
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    // Focus a pointer gave would come back `:focus-visible` and hold the
+    // chrome up; a keyboard user goes on from where they were.
+    expect(document.activeElement === stop).toBe(keepsFocus);
+  },
+);
 
 test("F is nobody's in a browser that cannot go full screen", async () => {
   asHost();
