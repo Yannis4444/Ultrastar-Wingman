@@ -16,7 +16,8 @@ export function releaseUrl(tag: string): string {
   return `${REPOSITORY_URL}/releases/tag/${encodeURIComponent(tag)}`;
 }
 
-/** The documentation site, as `docs/zensical.toml`'s `site_url` names it. */
+/** The documentation site, as `docs/zensical.toml`'s `site_url` names it
+ *  (`links.test.ts` fails when the two part). */
 export const DOCS_URL = "https://yannis4444.github.io/Ultrastar-Wingman/";
 
 /**

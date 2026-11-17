@@ -51,6 +51,22 @@ function anchors(text: string): Set<string> {
   return ids;
 }
 
+/** The site's configuration, where its address is set. */
+const SITE_CONFIG = Object.values(
+  import.meta.glob<string>("../../docs/zensical.toml", {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  }),
+)[0];
+
+test("the documentation's address is the one the site is built for", () => {
+  const siteUrl = /^site_url\s*=\s*"([^"]*)"/m.exec(SITE_CONFIG ?? "")?.[1];
+  // Found first, so the comparison below never holds over two blanks.
+  expect(siteUrl, "docs/zensical.toml names no site_url").toBeDefined();
+  expect(DOCS_URL).toBe(siteUrl);
+});
+
 test("the documentation's sources are found", () => {
   // Without this the two tests below would pass over an empty map.
   expect(PAGES.has("index.md")).toBe(true);
