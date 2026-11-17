@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="frontend/public/logo.png" alt="The Ultrastar Wingman logo" width="140">
-</p>
+![Ultrastar Wingman, karaoke companion for Ultrastar Deluxe: the host screen on a TV with a song's results, the QR code to join and tonight's standing, and the song list on a phone in front of it](docs/social-preview/social-preview.png)
 
 # Ultrastar Wingman
 

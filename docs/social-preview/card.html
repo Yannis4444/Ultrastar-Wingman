@@ -1,0 +1,318 @@
+<!doctype html>
+<!--
+  The repository's social preview card, 1280x640. render.py draws it with headless Chrome;
+  docs/dev/screenshots.md says how. Everything that has to survive a site's crop (the logo,
+  the name, the tagline, both screens) carries data-measure, and render.py refuses a card
+  where one of them leaves GitHub's 40pt safe area. `?guides` draws that area's lines.
+  The two screens are real captures (capture_inputs.py), shown whole and unfiltered.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ultrastar Wingman social preview</title>
+<style>
+  :root {
+    /* The app's own tokens (frontend/src/index.css). */
+    --bg: #021720;
+    --color: #fff;
+    --color-dark: #ccc;
+    --blue: #4b92cd;
+    --pink: #9e3b95;
+    --pink-dark: #6d2d90;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    width: 1280px;
+    height: 640px;
+    overflow: hidden;
+    background: var(--bg);
+    /* The app's stack, Segoe UI on the machine the card is rendered on. */
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color: var(--color);
+  }
+  .card {
+    position: relative;
+    width: 1280px;
+    height: 640px;
+    overflow: hidden;
+    background:
+      /* the TV's light on the wall behind it */
+      radial-gradient(ellipse 560px 330px at 900px 290px, rgba(109, 45, 144, 0.5), rgba(109, 45, 144, 0) 72%),
+      radial-gradient(ellipse 380px 260px at 1080px 470px, rgba(75, 146, 205, 0.16), rgba(75, 146, 205, 0) 72%),
+      /* a cooler glow behind the brand and the phone */
+      radial-gradient(ellipse 520px 420px at 330px 330px, rgba(75, 146, 205, 0.2), rgba(75, 146, 205, 0) 70%),
+      radial-gradient(ellipse 1000px 560px at 640px 300px, #0a2633, var(--bg) 78%);
+  }
+  /* A few out-of-focus party lights along the top, in the band a site may crop away. */
+  .lights { position: absolute; inset: 0; pointer-events: none; }
+  .lights i {
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    filter: blur(6px);
+    opacity: 0.55;
+  }
+
+  /* ---------- the brand ---------- */
+  .brand {
+    position: absolute;
+    left: 100px;
+    top: 0;
+    bottom: 0;
+    width: 360px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    z-index: 5;
+  }
+  .logo {
+    width: 136px;
+    height: 136px;
+    margin-left: -12px;
+    filter: drop-shadow(0 0 22px rgba(120, 150, 255, 0.35)) drop-shadow(0 10px 26px rgba(109, 45, 144, 0.6));
+  }
+  /* As wide as their words, so the measured box is the text and not the column. */
+  .name, .tagline { width: max-content; }
+  .name {
+    margin: 8px 0 0;
+    font-size: 68px;
+    line-height: 0.98;
+    font-weight: 700;
+    letter-spacing: -1.5px;
+  }
+  .name span { display: block; }
+  .name .wing {
+    /* the logo's wings, light blue into purple */
+    background: linear-gradient(90deg, #7cc4f6 0%, #8f9cf3 50%, #c07ae0 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    padding-bottom: 6px;
+  }
+  .tagline {
+    margin: 16px 0 0;
+    font-size: 26px;
+    line-height: 1.28;
+    color: var(--color-dark);
+  }
+
+  /* ---------- the devices, one perspective for both ---------- */
+  .stage {
+    position: absolute;
+    inset: 0;
+    perspective: 1800px;
+    perspective-origin: 640px 320px;
+  }
+  .floor {
+    position: absolute;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0) 70%);
+  }
+  .floor.tv { left: 650px; top: 490px; width: 510px; height: 46px; filter: blur(12px); }
+  .floor.phone { left: 420px; top: 536px; width: 236px; height: 36px; filter: blur(9px); }
+
+  .tv {
+    position: absolute;
+    left: 592px;
+    top: 116px;
+    width: 588px;
+    transform-style: preserve-3d;
+    transform: rotateY(-14deg);
+  }
+  .tv-body {
+    position: relative;
+    width: 588px;
+    height: 338px;
+    transform-style: preserve-3d;
+  }
+  .tv-layer {
+    position: absolute;
+    inset: 0;
+    border-radius: 10px;
+    background: #0e141a;
+    outline: 1px solid transparent;
+  }
+  .tv-front {
+    position: absolute;
+    inset: 0;
+    border-radius: 10px;
+    padding: 8px;
+    background: linear-gradient(160deg, #2c3743 0%, #0b0f13 20%, #05080b 100%);
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.08),
+      0 0 110px rgba(109, 45, 144, 0.5),
+      0 30px 60px rgba(0, 0, 0, 0.55);
+    outline: 1px solid transparent;
+  }
+  .screen {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 3px;
+    overflow: hidden;
+    background: #000;
+  }
+  .screen img { display: block; width: 100%; height: 100%; }
+  .glass {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.025) 32%, rgba(255, 255, 255, 0) 33%);
+    pointer-events: none;
+  }
+  .tv-neck {
+    position: absolute;
+    left: 50%;
+    top: 338px;
+    width: 46px;
+    height: 32px;
+    margin-left: -23px;
+    background: linear-gradient(90deg, #0b0f13, #26303a 50%, #0b0f13);
+  }
+  .tv-foot {
+    position: absolute;
+    left: 50%;
+    top: 367px;
+    width: 220px;
+    height: 10px;
+    margin-left: -110px;
+    border-radius: 5px 5px 3px 3px;
+    background: linear-gradient(180deg, #2c3743, #0b0f13);
+  }
+
+  .phone {
+    position: absolute;
+    left: 430px;
+    top: 96px;
+    width: 208px;
+    height: 454px;
+    transform-style: preserve-3d;
+    transform: rotateY(-18deg) rotateX(2deg);
+    z-index: 3;
+  }
+  .phone-layer {
+    position: absolute;
+    inset: 0;
+    border-radius: 32px;
+    background: linear-gradient(90deg, #3d4955, #151b22 40%, #2e3742);
+    outline: 1px solid transparent;
+  }
+  .phone-front {
+    position: absolute;
+    inset: 0;
+    border-radius: 32px;
+    padding: 7px;
+    background: #05070a;
+    box-shadow:
+      0 0 0 1.5px #4c5866,
+      inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+      /* the TV's light on the phone's right edge */
+      10px 0 26px -12px rgba(176, 110, 230, 0.55),
+      0 0 56px rgba(75, 146, 205, 0.35);
+    outline: 1px solid transparent;
+  }
+  .phone .screen {
+    border-radius: 25px;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+  }
+  /* A status strip in the app's own background, so the camera sits over nothing of the
+     screenshot. */
+  .status { flex: 0 0 20px; position: relative; }
+  .phone .screen img { width: 100%; height: auto; flex: 0 0 auto; }
+  .island {
+    position: absolute;
+    left: 50%;
+    top: 6px;
+    width: 54px;
+    height: 13px;
+    margin-left: -27px;
+    border-radius: 7px;
+    background: #000;
+  }
+
+  /* ---------- ?guides: GitHub's template lines, for checking ---------- */
+  .guides { display: none; position: absolute; inset: 0; z-index: 20; pointer-events: none; }
+  .guides-on .guides { display: block; }
+  .guides i { position: absolute; background: #d0202f; }
+  .guides b { position: absolute; background: rgba(255, 60, 90, 0.18); }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="lights" aria-hidden="true">
+    <i style="left: 520px; top: 30px; background: #faa636"></i>
+    <i style="left: 610px; top: 44px; background: #9e3b95"></i>
+    <i style="left: 702px; top: 52px; background: #4b92cd"></i>
+    <i style="left: 796px; top: 50px; background: #faa636"></i>
+    <i style="left: 890px; top: 42px; background: #9e3b95"></i>
+    <i style="left: 984px; top: 30px; background: #4b92cd"></i>
+    <i style="left: 1076px; top: 18px; background: #faa636"></i>
+    <i style="left: 1166px; top: 8px; background: #9e3b95"></i>
+  </div>
+
+  <div class="stage">
+    <div class="floor tv"></div>
+    <div class="floor phone"></div>
+
+    <div class="tv">
+      <div class="tv-neck"></div>
+      <div class="tv-foot"></div>
+      <div class="tv-body">
+        <div class="tv-layer" style="transform: translateZ(-14px)"></div>
+        <div class="tv-layer" style="transform: translateZ(-10px)"></div>
+        <div class="tv-layer" style="transform: translateZ(-6px)"></div>
+        <div class="tv-layer" style="transform: translateZ(-3px)"></div>
+        <div class="tv-front" data-measure="tv">
+          <div class="screen">
+            <img src="tv.png" alt="">
+            <div class="glass"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="phone">
+      <div class="phone-layer" style="transform: translateZ(-12px)"></div>
+      <div class="phone-layer" style="transform: translateZ(-10px)"></div>
+      <div class="phone-layer" style="transform: translateZ(-8px)"></div>
+      <div class="phone-layer" style="transform: translateZ(-6px)"></div>
+      <div class="phone-layer" style="transform: translateZ(-4px)"></div>
+      <div class="phone-layer" style="transform: translateZ(-2px)"></div>
+      <div class="phone-front" data-measure="phone">
+        <div class="screen">
+          <div class="status"><div class="island"></div></div>
+          <img src="phone.png" alt="">
+          <div class="glass"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="brand">
+    <img class="logo" src="../../frontend/public/logo.png" alt="" data-measure="logo">
+    <h1 class="name" data-measure="name"><span>Ultrastar</span><span class="wing">Wingman</span></h1>
+    <p class="tagline" data-measure="tagline">Karaoke companion for<br>Ultrastar Deluxe</p>
+  </div>
+
+  <div class="guides" aria-hidden="true">
+    <b style="left: 0; top: 0; width: 1280px; height: 76px"></b>
+    <b style="left: 0; top: 564px; width: 1280px; height: 76px"></b>
+    <b style="left: 0; top: 76px; width: 76px; height: 488px"></b>
+    <b style="left: 1204px; top: 76px; width: 76px; height: 488px"></b>
+    <i style="left: 76px; top: 0; width: 4px; height: 640px"></i>
+    <i style="left: 1200px; top: 0; width: 4px; height: 640px"></i>
+    <i style="left: 0; top: 76px; width: 1280px; height: 4px"></i>
+    <i style="left: 0; top: 560px; width: 1280px; height: 4px"></i>
+  </div>
+</div>
+<script>
+  if (new URLSearchParams(location.search).has("guides")) {
+    document.body.classList.add("guides-on");
+  }
+</script>
+</body>
+</html>

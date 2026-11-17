@@ -48,7 +48,7 @@ for the visual look, never ground truth for code.
 | **Frontend checks** | `frontend/` | `npm run build` · `npm run lint` · `npm run format:check` · `npm test` |
 | Fix formatting | | `venv -m ruff format .` · `npm run format` |
 | **Docs build** | `docs/` | `..\venv\Scripts\python.exe -m zensical build --strict --clean` |
-| **Docs script checks** (`docs/screenshots`, `docs/tools`) | repo root | `venv -m ruff check --config backend/pyproject.toml docs/screenshots docs/tools` · same with `ruff format --check` |
+| **Docs script checks** (`docs/screenshots`, `docs/social-preview`, `docs/tools`) | repo root | `venv -m ruff check --config backend/pyproject.toml docs/screenshots docs/social-preview docs/tools` · same with `ruff format --check` |
 | One test | | `venv -m pytest tests/test_songs_api.py -k <name>` · `npx vitest run src/pages/Songs.test.tsx` |
 | **Build the exe + installer** | repo root | `.\installer\build.ps1` — `-OutDir <dir>` (default `installer\dist`; a running Wingman locks its exe, so build elsewhere while one runs from there), `-SkipFrontend`, `-SkipFirmware`, `-SkipInstaller` (exe alone, no Inno Setup), `-UsdxDir <built USDX game dir>` (also writes `UltrastarWingman-<version>-with-usdx-setup.exe`, e.g. `-UsdxDir D:\git\USDX-new\game`). See [building](docs/dev/building.md) |
 | Regenerate API client | `frontend/` | `npm run generate-api` (backend must be on :8080; offline variant in [recipes](docs/dev/recipes.md)) |
@@ -122,6 +122,7 @@ live in `tests/fixtures/`.
 |---|---|
 | `overrides/`, `tools/` | the site's non-page assets, outside `docs_dir`: `overrides/.icons/wingman/` is one SVG per app glyph, which a page writes as `:wingman-<name>:`, and `tools/export_icons.py` is what rewrites all of them out of `frontend/src/components/icons.tsx` |
 | `screenshots/` | the documentation screenshots, outside `docs_dir` so none of it ships: `seed.py` (a scratch Wingman filled from `scenario.py` + `songs.json` through `library.py`), `standin_usdx.py` and `fake_usdb.py` (the two stand-ins a screenshot run may not use for real), `capture.py` (headless Chrome over CDP, one row per manifest id, writing `docs/user/assets/screenshots/<section>/<id>.png`), and the gitignored `avatars/`. The procedure is [screenshots.md](docs/dev/screenshots.md) |
+| `social-preview/` | the repository's social preview card, also the README's first image, outside `docs_dir` and the installer: `card.html` (1280x640, the logo, the name, one tagline, a TV and a phone in one CSS 3D perspective), `tv.png` / `phone.png` (the `host-results` and `songs-list` captures, taken by `capture_inputs.py` through `capture.py` with initials avatars and a QR code for the documentation address `192.0.2.10:8080`), `render.py` (headless Chrome through `capture.Chrome`, writing `social-preview.png` and refusing a card whose measured logo, name, tagline or screens leave GitHub's safe area — inside the template's lines, x 80–1200, y 80–560 — or a file of 1 MB or more; `--overlay <path>` draws those lines, for a look outside the repository). Uploading it is a manual step, [screenshots.md](docs/dev/screenshots.md#the-social-preview-card) |
 
 ### Installer — `installer/`
 
