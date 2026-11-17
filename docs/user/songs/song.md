@@ -84,6 +84,10 @@ Two plain buttons end the row:
 
 You only see the buttons your groups let you use.
 
+Each of them opens over the song. :wingman-close: in its corner, or the Back
+button of your phone or browser, takes you back to the song. Back once more
+closes the song, and the list under it stays where you left it.
+
 ## Best scores
 
 **Best scores** opens the song's whole record. It is headed by the same

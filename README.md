@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="frontend/public/logo.png" alt="The Ultrastar Wingman logo" width="140">
-</p>
+![Ultrastar Wingman, karaoke companion for Ultrastar Deluxe: the host screen on a TV with a song's results, the QR code to join and tonight's standing, and the song list on a phone in front of it](docs/social-preview/social-preview.png)
 
 # Ultrastar Wingman
 
@@ -55,7 +53,8 @@ from the [releases](https://github.com/Yannis4444/Ultrastar-Wingman/releases).
    [Get started](https://yannis4444.github.io/Ultrastar-Wingman/start/).
 
 > [!NOTE]
-> Wingman is in beta. Back up your data folder before you update, and report
+> Wingman is in beta. The host screen says when a newer version is out. Back
+> up your data folder before you update, and report
 > what breaks in the [issues](https://github.com/Yannis4444/Ultrastar-Wingman/issues).
 
 Full guide: <https://yannis4444.github.io/Ultrastar-Wingman/>

@@ -130,6 +130,7 @@ Everything else it is configured with is a setting inside the app.
 | `WINGMAN_FRONTEND_DIR` | The built web app to serve | The copy that comes with Wingman, or `frontend/dist` when you run from source |
 | `WINGMAN_USDX_DIR` | An Ultrastar Deluxe folder Wingman treats as its own. See [Install and run](../start/install.md#bring-your-own-ultrastar-deluxe-along) | A `usdx` folder next to the exe that holds `ultrastardx.exe`, otherwise none |
 | `WINGMAN_LOG_LEVEL` | How much the console says: `debug`, `info`, `warning`, or `error`. `debug` adds the logger behind every line and one line per HTTP request, the query string left out. `warning` and `error` also hide the startup lines, `Data folder` and `Host UI` among them | `info` |
+| `WINGMAN_RELEASES_URL` | Where the update check asks for the list of releases, in the shape of GitHub's REST answer. Only for trying the check against a server of your own. To stop the check, use the **Check for updates** setting | GitHub's list of releases for Wingman |
 
 A file called `.env` in the folder Wingman is started from does the same, one
 name and value per line:

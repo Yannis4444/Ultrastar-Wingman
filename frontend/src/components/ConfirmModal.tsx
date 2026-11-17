@@ -1,9 +1,13 @@
+import type { ReactNode } from "react";
 import Modal from "./Modal";
 import "./ConfirmModal.css";
 
 interface ConfirmModalProps {
   title: string;
   message: string;
+  /** Drawn between the message and the buttons: a way to read more about
+   *  the consequence, such as a help link. Never a second message. */
+  children?: ReactNode;
   /** The bare verb of the action, never "OK" and never a second copy of the
    *  title (documentation.md §11): "Delete", "Stop", "Move". It has
    *  no default for that reason — the button the reader pressed to get here is
@@ -19,6 +23,7 @@ interface ConfirmModalProps {
 export default function ConfirmModal({
   title,
   message,
+  children,
   confirmLabel,
   danger,
   onConfirm,
@@ -27,6 +32,7 @@ export default function ConfirmModal({
   return (
     <Modal title={title} onClose={onCancel}>
       <p className="confirm-message">{message}</p>
+      {children}
       <div className="confirm-actions">
         <button type="button" className="button" onClick={onCancel}>
           Cancel

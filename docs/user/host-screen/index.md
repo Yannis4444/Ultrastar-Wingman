@@ -186,10 +186,18 @@ keyboard shortcuts under it.
   front when it is already open. It is there for a browser that may change the
   settings. See
   [Start Ultrastar Deluxe on its own](../start/ultrastar-deluxe.md#start-ultrastar-deluxe-on-its-own).
+- :wingman-info: **Documentation** opens this documentation in a new tab. It
+  is the last button of the row, for every browser.
 
 !!! warning
     A song that is stopped scores nothing. Ultrastar Deluxe writes a score only
     for a song sung to the end.
+
+When a newer Wingman is out, a browser that may change the settings sees one
+more line under the shortcuts: *Update available.* and **Download Wingman**
+with the new version number, which opens that release on GitHub in a new tab.
+It fades with the controls. See
+[Update Wingman](../start/install.md#update-wingman).
 
 When Ultrastar Deluxe will not start, the corner says why under the shortcuts,
 until the mouse rests. A song playing is one reason. Settings that do not point
@@ -212,12 +220,6 @@ gone and the music's controls stand in the top right corner instead.
   sound effects up or down together. During a song and with the music off it
   stands there alone.
 
-The line of keyboard shortcuts names each key before what it does: ++space++
-**Play or pause**, ++n++ **Skip**, ++arrow-up++ ++arrow-down++ **Volume**, and
-++f++ **Full screen**. It names only the keys whose button is on the screen
-right now. So it says less during a song, and a browser that may not control
-the music sees ++f++ at most.
-
 ## Keyboard shortcuts
 
 A keyboard on the karaoke PC works the same controls without the mouse. A key
@@ -234,5 +236,7 @@ controls, so you see what changed.
 | ++esc++ | Leaves full screen |
 
 Each key works where its button is drawn, so the music keys need a browser
-that may control the music. Hover a button to see its key, or read the line of
-shortcuts in the corner.
+that may control the music. Hover a button to see its key. The line of
+shortcuts in the corner names only the keys that work right now, so it says
+less during a song, and a browser that may not control the music sees ++f++ at
+most.

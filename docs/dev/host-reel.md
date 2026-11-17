@@ -162,6 +162,10 @@ for `karaoke.sing` and only where the server has a pool to spin (the library's s
 playlist's id); *Pick from* and the pool caption; the reel's window; the result slot; one
 action row of SPIN and *Play*. The choice is kept per device (`spinTarget.ts`), and a kept
 *Host screen* opens nothing on entry: the room's selection is taken by the first SPIN.
+*Pick from* is kept per device too (`spinScope.ts`, since 2026-11-17: a hand pick alone
+writes it, the library's reel alone reads it), and a kept pool the page cannot offer on
+entry — not the reader's, or empty once it has arrived — opens on *All songs* for that
+visit (ui-guidelines §7, *Random song*); both modes spin what the select shows.
 
 *Host screen* is `hooks/useHostSpin.ts` over `useSelectionLock`, six phases: `idle` (nothing
 held), `opening`, `spun`, `blocked`, `empty` and `lost`:

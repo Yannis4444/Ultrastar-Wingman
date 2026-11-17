@@ -26,6 +26,9 @@ settings, downloads). Treat those as read-only:
   page itself and consumes the one-time host token you need below. The console
   logs no request at the default level; `WINGMAN_LOG_LEVEL=debug` brings one
   line per request back (query strings stripped) and names every line's logger.
+  Like every Wingman, a scratch one asks GitHub for the releases five seconds
+  after it starts (`updates/`). To see the host corner's update line without a
+  release, point `WINGMAN_RELEASES_URL` at a stand-in serving GitHub's JSON.
 - The developer's backend may be the built exe, running out of
   `installer\dist\UltrastarWingman.exe`. It locks that file, so a build runs
   with `-OutDir <scratch>` ([building.md](building.md#the-live-exe-lock)). Any
@@ -85,7 +88,10 @@ Three harnesses that have proven reliable when Chrome automation is unavailable:
    carousel's first slide and from the panel's toggles row with `none` on `html`, `body`
    and `.modal` as well as the carousel's own `contain`, and from a page with no modal) — and
    `Input.synthesizeScrollGesture` never navigates at all, so neither says anything
-   about scroll containment on a phone. For pure CSS questions, a static HTML file with
+   about scroll containment on a phone. The browser's Back closes a dialog only on a page
+   that has had a user activation (`modalHistory.ts`): open it with a real
+   `Input.dispatchMouseEvent` click, or `Runtime.evaluate` with `userGesture: true`, before
+   you test Back, or Back leaves the page. For pure CSS questions, a static HTML file with
    the real `index.css` + the page's CSS and `chrome.exe --headless=new
    --virtual-time-budget=1500 --dump-dom file:///…` is enough (`--window-size`
    is ignored there — vary a wrapper div's width instead).

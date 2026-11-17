@@ -618,8 +618,13 @@ ROWS: dict[str, Row] = {
         viewport="phone",
         route="/spinner",
         steps=(
-            # Where the reel runs is kept per device: this one is the phone's own reel.
+            # Where the reel runs is kept per device: this one is the phone's own reel. So is
+            # what it picks from, and `reel-host-spin` leaves the wishlist behind.
             (SPIN_HERE, SPUN_HERE),
+            (
+                'setValue(q(".spinner-pick-select"), "all")',
+                'q(".spinner-pick-select").value === "all"',
+            ),
             (
                 # Reduced motion makes the reel reveal at once, so a spin is one click and one
                 # tick. Which song it lands on is `Math.random`'s, so it is spun until it is

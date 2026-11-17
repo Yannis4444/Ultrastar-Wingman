@@ -133,6 +133,9 @@ Never stop somebody else's Wingman to make room; see [verifying.md](verifying.md
 script reads it and passes it on:
 
 - `ultrastar_wingman.__version__` and `/api/v1/health` report it (package metadata).
+- The update check (`updates/versions.py`) compares it with the published releases' tags by
+  semver precedence, so `2.0.0-beta.10` is newer than `2.0.0-beta.2` and `2.0.0-rc.1` newer
+  than both, and `/api/v1/updates` reports it as `current`.
 - The exe's version resource (Properties > Details) and the installer's `AppVersion`, its
   file name and the version Apps & features shows carry the string as is.
 - `VersionInfoVersion` and the exe's binary file version need four numbers, so the script
@@ -392,6 +395,15 @@ Version numbers are semantic versions ([Versions](#versions)): `2.0.0-beta.1`,
    ```
 
 8. For a version with a suffix (`-beta.N`, `-rc.N`), tick **Set as a pre-release**. Publish.
+   The update check (`updates/`) reads exactly these two things: a tag that is no
+   semantic version (`v2.0.1` or `2.0.1`; a PEP 440 spelling such as `v2.0.0b1` is none) is
+   never offered to anybody, and a release marked pre-release, or one whose tag carries a
+   suffix, is offered only to hosts already on a pre-release. A draft is offered to nobody,
+   and only the twenty newest releases are read.
+9. When the host screen or the song list looks different in this release, take the social
+   preview card again, render it, and upload it by hand under the repository's **Settings →
+   General → Social preview**: GitHub does not read it from the repository
+   ([screenshots.md](screenshots.md#the-social-preview-card)).
 
 A tag that is pushed is never moved. A build that turns out broken gets the next number
 (`2.0.0-beta.2`), not a second `v2.0.0-beta.1`.

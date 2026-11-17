@@ -7,8 +7,12 @@ icon: wingman/alert
 The things that actually go wrong at a party, and what fixes them. Find your
 symptom, read the cause, do the fix.
 
-Everything to do with starting a song and getting its scores back has a page of
-its own. See [Ultrastar Deluxe problems](ultrastar-deluxe.md).
+Two kinds of problem have a page of their own:
+
+- [Ultrastar Deluxe problems](ultrastar-deluxe.md): starting a song and getting
+  its scores back.
+- [Download problems](downloads.md): the USDB login, a failed download, and
+  YouTube asking you to sign in.
 
 ## Wingman does not start
 
@@ -97,47 +101,6 @@ make a new browser the host. See [The host screen](../host-screen/index.md).
 
 A second start of Wingman leaves the link alone, because it stops before it
 opens a browser. See [Wingman does not start](#wingman-does-not-start).
-
-## The USDB login fails
-
-The **USDB** page says what went wrong.
-
-| Message | What it means |
-|---|---|
-| *Wingman has no USDB account yet* | The username or the password is empty. |
-| *USDB rejected those credentials* | The account or the password is wrong. Try them on usdb.animux.de in a browser. |
-| *The USDB login failed* | USDB answered, but never as logged in. Usually a wrong password, sometimes USDB being unhappy. Try again in a minute. |
-| *USDB could not be reached* | No internet, or USDB is down. |
-| *The song library directory is not configured yet* | Set **Directory** in the **Songs** group. A download needs somewhere to go. |
-
-Wingman remembers the login. If it expires mid-party, saving the credentials
-again logs in fresh.
-
-## A download fails
-
-Read the reason in the download row.
-
-- **Something about ffmpeg.** Wingman fetches ffmpeg itself on Windows, so this
-  usually means that fetch failed: no internet, or GitHub was unreachable. Try
-  again. On Linux and macOS, install ffmpeg yourself. Either way you can point
-  Wingman at a copy you already have with the **ffmpeg** setting in the
-  **Downloads** group, behind **Advanced**. A path you fill in there is used as
-  it is, with no fallback.
-- **Something about yt-dlp.** Wingman manages yt-dlp itself and needs internet
-  to fetch and update it. If you filled in the **yt-dlp path** setting in the
-  **Downloads** group, behind **Advanced**, check that the file is there and
-  current.
-- **A YouTube error.** The video is gone, private, or region-locked. Pick
-  another version of the song. A video that wants a signed-in account needs
-  [a browser's login](../songs/download.md#age-restricted-videos).
-- **The song directory already exists.** That folder is already in your song
-  library, and Wingman never writes over it. If Wingman lists it as a song,
-  [delete the song](../songs/fix-or-delete.md). Otherwise delete the folder
-  yourself. Then retry, and run a rescan afterwards.
-- **Interrupted by restart.** Wingman was restarted while the download ran.
-  Download it again.
-
-See [Download songs](../songs/download.md) for the queue itself.
 
 ## Somebody is missing from the player selection
 

@@ -99,6 +99,7 @@ is small.
 | Host | `selector/` | `cards.md` | Cards and players | Administrator | Assigning cards, several per person, unknown cards | How-to |
 | Host | `help/` | `index.md` | Fix a problem | Everyone | Symptom, cause, fix | Index |
 | Host | `help/` | `ultrastar-deluxe.md` | Ultrastar Deluxe problems | Host | The setup and launch failures | How-to |
+| Host | `help/` | `downloads.md` | Download problems | Host | The USDB login, a failed download's reason, a browser's YouTube login for yt-dlp, and the yt-dlp options people pass | How-to |
 | Manage | `people/` | `index.md` | People | Everyone | Accounts, guests, players, and logging in | Index |
 | Manage | `people/` | `players.md` | Players and avatars | Host | Guests, pictures, taking somebody out of the picker | How-to |
 | Manage | `people/` | `groups.md` | Groups and permissions | Administrator | What a group is, the built-ins and Trusted, making and deleting one, the two rules, and where the exact rights live | Reference |
@@ -154,7 +155,9 @@ Three things happen across several pages. Each has one owner, and the other page
 - A song from wish to score: `party/sing.md` owns the whole run. It starts at the wishlist
   and ends at the results on the TV.
 - Getting songs onto the machine: `songs/download.md` owns the search, the download, and the
-  queue.
+  queue, and `help/downloads.md` owns what to do when one fails. The app links to the
+  second from the yt-dlp arguments setting and from a failed download (`DOCS_LINKS` in
+  `frontend/src/links.ts`).
 - Pointing Wingman at Ultrastar Deluxe: `start/ultrastar-deluxe.md` owns the setup, and
   `help/ultrastar-deluxe.md` owns what to do when it fails.
 
@@ -173,7 +176,7 @@ Three things happen across several pages. Each has one owner, and the other page
 | `accounts-and-permissions.md` | `people/index.md`, `people/players.md`, `people/groups.md`, `people/single-sign-on.md` |
 | `statistics.md` | `scores/index.md`, `scores/party.md`, `scores/your-scores.md` |
 | `settings.md` | `settings/index.md`, `settings/reference.md` |
-| `troubleshooting.md` | `help/index.md`, `help/ultrastar-deluxe.md` |
+| `troubleshooting.md` | `help/index.md`, `help/ultrastar-deluxe.md`, `help/downloads.md` |
 | (new) | `host-screen/index.md`, `host-screen/manage.md`, everything under `selector/` and `integrate/` |
 
 Keep the old text where it is still true and still short. Rewriting a correct paragraph into
@@ -532,9 +535,9 @@ about, and the **Must be visible** column names that part alone.
 | `playlists` | `songs/playlists.md` | `/songs/playlists` | Three playlists, one global | 390x844 | The cover mosaics, the meta lines, the globe mark |
 | `playlist` | `songs/playlists.md` | `/songs/playlists/:id` | A playlist with eight songs | 390x844 | Header with the dice, the action row, song rows |
 | `playlist-manage` | `songs/playlists.md` | `/songs/playlists/:id/manage` | Same playlist, two members | 390x844 | Name, description, global checkbox, member rows |
-| `reel` | `party/reel.md` | `/spinner` | **This screen**, reel landed on "Sandstorm" by Darude | 390x844 | The **This screen** · **Host screen** pills, the **Pick from** select, the landed frame, the **Spin** button, and **Play** beside it |
+| `reel` | `party/reel.md` | `/spinner` | **This screen**, **Pick from** set back to **All songs** (kept per device, and `reel-host-spin` leaves it on **Wishlist**), reel landed on "Sandstorm" by Darude | 390x844 | The **This screen** · **Host screen** pills, the **Pick from** select, the landed frame, the **Spin** button, and **Play** beside it |
 | `playlist-reel` | `party/reel.md` | `/songs/playlists/:id/spinner` | The same playlist as `playlist`, **This screen**, landed on one of its eight songs | 390x844 | The playlist's name in the header, the pills, the landed frame, **Spin** and **Play** |
-| `reel-host-spin` | `party/reel.md` | `/spinner` | Signed in as Leela, **Host screen**, **Pick from** on **Wishlist**, **Spin** pressed, the reel on the TV landed on a wish | 390x844 | **Host screen** chosen, the cover in the frame, the title and the artist of the song the TV picked with the wishlist trash beside them, the **Spin again** die and **Play**, and no close or **Cancel** |
+| `reel-host-spin` | `party/reel.md` | `/spinner` | Signed in as Leela, **Host screen**, **Pick from** on **Wishlist** (which the phone keeps afterwards), **Spin** pressed, the reel on the TV landed on a wish | 390x844 | **Host screen** chosen, the cover in the frame, the title and the artist of the song the TV picked with the wishlist trash beside them, the **Spin again** die and **Play**, and no close or **Cancel** |
 | `usdb-search` | `songs/download.md` | `/usdb` | Search results for a common artist | 390x844 | Result rows and the download buttons |
 | `usdb-downloads` | `songs/download.md` | `/usdb` | One download at 60 percent, one queued | 390x844 | The downloads panel with both bars |
 | `tags-admin` | `tags/index.md` | `/user/tags` | Three tags of the party's own, beside Wingman's own `broken` | 390x844 | Tag rows, the Built-in heading, the eight built-in rows |
@@ -578,8 +581,16 @@ about, and the **Must be visible** column names that part alone.
   the same page is two too many.
 - Repeat one sentence rather than sending the reader away for one sentence. Link when the
   reader would need a whole page.
-- Do not link to `docs/dev/`, to the repository, or to source files from a user page.
+- Do not link to `docs/dev/`, to the repository, or to source files from a user page. The
+  one exception is the repository's releases page, where the downloads are
+  (`start/install.md`); its address is `REPOSITORY_URL` in `frontend/src/links.ts` plus
+  `/releases`.
 - Do not link to a heading in another page unless the heading is the answer.
+- The app links into the site too, and only through `DOCS_LINKS` in `frontend/src/links.ts`,
+  which names a page by its source path and a heading by its id. `links.test.ts` reads
+  `docs/user/` and fails when such a page or heading is renamed or removed: change the entry
+  in the same branch as the page. It also reads `docs/zensical.toml` and fails when
+  `site_url` and `DOCS_URL` part.
 
 ## 8. Tables, lists, code blocks and keys
 

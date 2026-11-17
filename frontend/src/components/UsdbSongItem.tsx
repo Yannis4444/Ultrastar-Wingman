@@ -1,7 +1,14 @@
 import { useState, type CSSProperties } from "react";
 import type { DownloadRead, UsdbSong } from "../api";
+import {
+  DOWNLOAD_HELP_LABEL,
+  DOWNLOAD_HELP_URL,
+  isYtdlpFailure,
+  shortError,
+} from "../downloads";
 import ConfirmModal from "./ConfirmModal";
 import CoverImage from "./CoverImage";
+import ExternalLink from "./ExternalLink";
 import { Icon } from "./icons";
 import "./SongListItem.css";
 import "./UsdbSongItem.css";
@@ -32,18 +39,6 @@ function rowState(
   if (download?.status === "finished") return "done";
   if (download?.status === "failed") return "failed";
   return song.downloaded ? "done" : "idle";
-}
-
-/** The first clause of an error. Backend errors read "code — message"; ffmpeg
- *  dumps its whole version banner after the first colon, and nobody reads that
- *  in a row. Duplicated in DownloadsPanel.tsx: exporting a non-component here
- *  would break fast refresh. */
-function shortError(error: string | null): string {
-  const first = (error ?? "Download failed")
-    .split("\n")[0]
-    .split(":")[0]
-    .trim();
-  return first.length > 100 ? `${first.slice(0, 99)}…` : first;
 }
 
 /** Five glyphs whatever the rating: a clipped gold overlay over a dim track,
@@ -210,7 +205,15 @@ export default function UsdbSongItem({
             setShowError(false);
           }}
           onCancel={() => setShowError(false)}
-        />
+        >
+          {isYtdlpFailure(download?.error) && (
+            <p className="usdb-error-help">
+              <ExternalLink href={DOWNLOAD_HELP_URL}>
+                {DOWNLOAD_HELP_LABEL}
+              </ExternalLink>
+            </p>
+          )}
+        </ConfirmModal>
       )}
     </div>
   );

@@ -269,6 +269,22 @@ export type AchievementUpdate = {
 };
 
 /**
+ * AvailableRelease
+ *
+ * A release newer than the running Wingman.
+ */
+export type AvailableRelease = {
+    /**
+     * Version
+     */
+    version: string;
+    /**
+     * Tag
+     */
+    tag: string;
+};
+
+/**
  * Body_import_achievements
  */
 export type BodyImportAchievements = {
@@ -2477,7 +2493,7 @@ export type SettingRead = {
 /**
  * SettingUpdate
  *
- * `value: null` resets the setting to the default from its definition.
+ * `value: null` resets the setting to its default, the value a fresh install has.
  */
 export type SettingUpdate = {
     /**
@@ -3047,6 +3063,19 @@ export type UnknownCardList = {
      * Uids
      */
     uids: Array<string>;
+};
+
+/**
+ * UpdateStatus
+ *
+ * Which version runs, and the newest one worth installing over it, if any.
+ */
+export type UpdateStatus = {
+    /**
+     * Current
+     */
+    current: string;
+    available: AvailableRelease | null;
 };
 
 /**
@@ -7508,6 +7537,22 @@ export type RotateDeviceTokenResponses = {
 };
 
 export type RotateDeviceTokenResponse = RotateDeviceTokenResponses[keyof RotateDeviceTokenResponses];
+
+export type GetUpdateStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/updates';
+};
+
+export type GetUpdateStatusResponses = {
+    /**
+     * Successful Response
+     */
+    200: UpdateStatus;
+};
+
+export type GetUpdateStatusResponse = GetUpdateStatusResponses[keyof GetUpdateStatusResponses];
 
 export type HealthData = {
     body?: never;

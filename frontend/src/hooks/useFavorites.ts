@@ -12,6 +12,10 @@ import { useAuth } from "../auth";
 export interface Favorites {
   /** False for an anonymous browser: favorites need an account to belong to. */
   available: boolean;
+  /** Whether the listing has answered, or failed: `ids` is all there will be
+      and not merely empty for now. Never for an anonymous browser or a caller
+      that did not ask for the listing. */
+  loaded: boolean;
   ids: Set<string>;
   toggle: (songId: string) => void;
 }
@@ -74,6 +78,7 @@ export function useFavorites({
 
   return {
     available,
+    loaded: available && enabled && !favorites.isPending,
     ids,
     toggle: (songId) =>
       (ids.has(songId) ? remove : add).mutate({ path: { song_id: songId } }),

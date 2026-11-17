@@ -6,7 +6,8 @@ import {
   updateSettingMutation,
 } from "../api/@tanstack/react-query.gen";
 import { errorDetail, errorMessage, missingPermission } from "../errors";
-import { labelize } from "../settings";
+import { labelize, SETTING_LINKS } from "../settings";
+import ExternalLink from "./ExternalLink";
 import { Icon } from "./icons";
 import "./SettingField.css";
 
@@ -110,6 +111,7 @@ export default function SettingField({ setting, readOnly }: Props) {
   };
 
   const label = labelize(setting.key);
+  const link = SETTING_LINKS[setting.key];
   const inputId = `setting-${setting.key}`;
   const describedBy = `${inputId}-description`;
   // Multi-line settings are recognised by their description, not by a key list:
@@ -223,6 +225,14 @@ export default function SettingField({ setting, readOnly }: Props) {
 
       <p className="setting-description" id={describedBy}>
         {setting.description}
+        {link !== undefined && (
+          // After the backend's words, never inside them: the description is
+          // plain text, and the address is the frontend's (`SETTING_LINKS`).
+          <>
+            {" "}
+            <ExternalLink href={link.href}>{link.label}</ExternalLink>
+          </>
+        )}
       </p>
 
       {save.isError && (

@@ -155,7 +155,8 @@ screen** and presses **Spin** in the page itself, so the phone holds the room's 
 lock, and the row's `after` step puts the pills back on **This screen** before the tab is
 closed: that is the page's one way out, and closing a headless tab is not the `pagehide`
 that would give the lock back. The choice is kept per device, so the `reel` and
-`playlist-reel` rows pick **This screen** first too. The row waits about six seconds
+`playlist-reel` rows pick **This screen** first too. **Pick from** is kept per device as
+well, so `reel` puts it back on **All songs**, whichever row left it on the wishlist. The row waits about six seconds
 between the press and the shutter, because the phone reveals the song when the TV's reel
 lands, reduced motion or not; the TV in `host-reel` lands at once under the reduced motion
 every capture asks for.
@@ -234,6 +235,24 @@ Open the PNG and look for:
 - The avatars are pictures, not initials. Initials mean the avatar folder was empty.
 - What the manifest row says has to be visible really is on screen, not merely in the
   page somewhere below the fold.
+
+## The social preview card
+
+The picture a link to the repository shows, and the first image of the README, is
+`docs/social-preview/social-preview.png`: `card.html` drawn at 1280x640 by `render.py`,
+which refuses a card whose logo, name, tagline or screens leave GitHub's safe area, or a
+file of 1 MB or more, GitHub's upload limit. Its two screens are `tv.png` and `phone.png`,
+taken by `capture_inputs.py` through `capture.py` with initials avatars and a QR code for
+`192.0.2.10:8080`, a documentation address that leads nowhere; take them again when the
+host screen or the song list changes, then render.
+
+```powershell
+venv\Scripts\python.exe docs\social-preview\capture_inputs.py
+venv\Scripts\python.exe docs\social-preview\render.py
+```
+
+Render on Windows, where the app's font stack is Segoe UI. GitHub does not read the file
+from the repository: upload it by hand under **Settings → General → Social preview**.
 
 ## Cleanup if the run dies
 

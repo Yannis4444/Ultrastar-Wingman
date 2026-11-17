@@ -337,6 +337,192 @@ test("the scope is one quiet select, opening on the whole library", async () => 
   expect(select).toHaveValue("wishlist");
 });
 
+test("the pool picked by hand is kept for the next visit on this device", async () => {
+  const wishes = [wish(AFRICA, 2)];
+  const { unmount } = renderSpinner([QUEEN, AFRICA], wishes);
+  await chooseScope("Wishlist (weighted)");
+  expect(window.localStorage.getItem("wingman.spinScope")).toBe("weighted");
+  unmount();
+
+  renderSpinner([QUEEN, AFRICA], wishes);
+
+  await waitFor(() => expect(pickFrom()).toHaveValue("weighted"));
+  expect(
+    await screen.findByText("1 wished song · 2 wishes"),
+  ).toBeInTheDocument();
+});
+
+test("a kept Favorites waits for the account it belongs to", async () => {
+  // Mounted before /auth/me has answered: there is no account for a moment,
+  // and the kept pool must not be settled away in it.
+  window.localStorage.setItem("wingman.spinScope", "favorites");
+  renderSpinner([QUEEN, AFRICA, WATERLOO], [], ["usdb:2", "usdb:3"]);
+
+  expect(await screen.findByText("2 favorites")).toBeInTheDocument();
+  expect(pickFrom()).toHaveValue("favorites");
+});
+
+test("a kept pool the reader may not spin opens on all songs, and asks for nothing", async () => {
+  window.localStorage.setItem("wingman.spinScope", "favorites");
+  // No account: favorites have nobody to belong to.
+  const { unmount } = renderSpinner([QUEEN, AFRICA], [], [], {
+    user: null,
+    ...AS.guest,
+  });
+
+  expect(await screen.findByText("2 songs")).toBeInTheDocument();
+  expect(pickFrom()).toHaveValue("all");
+  expect(listFavorites).not.toHaveBeenCalled();
+  unmount();
+  listWishlist.mockClear();
+
+  // Without the wishlist's right the same goes for both wishlist pools.
+  window.localStorage.setItem("wingman.spinScope", "wishlist");
+  renderSpinner([QUEEN, AFRICA], [wish(AFRICA)], [], ACCOUNT, [
+    "songs.view",
+    "karaoke.sing",
+  ]);
+
+  expect(await screen.findByText("2 songs")).toBeInTheDocument();
+  expect(pickFrom()).toHaveValue("all");
+  expect(listWishlist).not.toHaveBeenCalled();
+  // The fallback is not a pick: the device still keeps what it chose.
+  expect(window.localStorage.getItem("wingman.spinScope")).toBe("wishlist");
+});
+
+test("a kept pool that is empty this time opens on all songs and stays there", async () => {
+  window.localStorage.setItem("wingman.spinScope", "wishlist");
+  renderSpinner([QUEEN, AFRICA], []);
+
+  expect(await screen.findByText("2 songs")).toBeInTheDocument();
+  await waitFor(() => expect(listWishlist).toHaveBeenCalled());
+  expect(pickFrom()).toHaveValue("all");
+  expect(scopeOption("Wishlist")).toBeDisabled();
+
+  // A wish arriving later in the visit fills the option but moves nothing:
+  // the select is where the page settled it.
+  listWishlist.mockResolvedValue({ data: { wishes: [wish(AFRICA)] } });
+  await act(async () => {
+    FakeSocket.deliver({
+      event: "wishlist.updated",
+      song_id: "usdb:2",
+      count: 1,
+      latest: "2026-08-23T10:00:00",
+    });
+  });
+  await waitFor(() => expect(scopeOption("Wishlist")).toBeEnabled());
+  expect(pickFrom()).toHaveValue("all");
+  expect(window.localStorage.getItem("wingman.spinScope")).toBe("wishlist");
+});
+
+test("a kept value that is no pool of this select reads as all songs", async () => {
+  window.localStorage.setItem("wingman.spinScope", "playlist");
+  renderSpinner([QUEEN, AFRICA], [wish(AFRICA)]);
+
+  expect(await screen.findByText("2 songs")).toBeInTheDocument();
+  expect(pickFrom()).toHaveValue("all");
+});
+
+test("the page works where the device keeps nothing", async () => {
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+    throw new Error("blocked");
+  });
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new Error("blocked");
+  });
+  renderSpinner([QUEEN, AFRICA], [wish(AFRICA)]);
+
+  expect(await screen.findByText("2 songs")).toBeInTheDocument();
+  expect(pickFrom()).toHaveValue("all");
+  await chooseScope("Wishlist");
+  expect(pickFrom()).toHaveValue("wishlist");
+});
+
+test("a kept pool survives StrictMode's double mount, and reading it writes nothing", async () => {
+  window.localStorage.setItem("wingman.spinScope", "weighted");
+  const setItem = vi.spyOn(Storage.prototype, "setItem");
+  renderSpinner(
+    [QUEEN, AFRICA],
+    [wish(AFRICA, 2)],
+    [],
+    ACCOUNT,
+    SINGING,
+    {},
+    true,
+  );
+
+  expect(
+    await screen.findByText("1 wished song · 2 wishes"),
+  ).toBeInTheDocument();
+  expect(pickFrom()).toHaveValue("weighted");
+  expect(
+    setItem.mock.calls.filter(([key]) => key === "wingman.spinScope"),
+  ).toEqual([]);
+});
+
+test("a hand pick made while the kept pool loads is the one that stays", async () => {
+  window.localStorage.setItem("wingman.spinScope", "wishlist");
+  renderSpinner([QUEEN, AFRICA], []);
+  // The wishlist answers only after the reader has picked something else.
+  let answer: (value: { data: { wishes: WishRead[] } }) => void = () => {};
+  listWishlist.mockReset();
+  listWishlist.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+  );
+
+  await waitFor(() => expect(listWishlist).toHaveBeenCalled());
+  await waitFor(() => expect(scopeOption("All songs")).toBeEnabled());
+  fireEvent.change(pickFrom(), { target: { value: "all" } });
+  await act(async () => answer({ data: { wishes: [wish(AFRICA)] } }));
+
+  await waitFor(() => expect(scopeOption("Wishlist")).toBeEnabled());
+  expect(pickFrom()).toHaveValue("all");
+  expect(window.localStorage.getItem("wingman.spinScope")).toBe("all");
+});
+
+test("a kept Favorites with nothing hearted opens on all songs and stays kept", async () => {
+  window.localStorage.setItem("wingman.spinScope", "favorites");
+  renderSpinner([QUEEN, AFRICA], [], []);
+
+  await waitFor(() => expect(listFavorites).toHaveBeenCalled());
+  expect(await screen.findByText("2 songs")).toBeInTheDocument();
+  expect(pickFrom()).toHaveValue("all");
+  expect(scopeOption("Favorites")).toBeDisabled();
+  expect(window.localStorage.getItem("wingman.spinScope")).toBe("favorites");
+});
+
+test("a kept pool whose listing fails opens on all songs without a word", async () => {
+  window.localStorage.setItem("wingman.spinScope", "favorites");
+  renderSpinner([QUEEN, AFRICA], []);
+  listFavorites.mockReset();
+  listFavorites.mockRejectedValue(new Error("offline"));
+
+  expect(await screen.findByText("2 songs")).toBeInTheDocument();
+  expect(pickFrom()).toHaveValue("all");
+  expect(pickFrom()).toBeEnabled();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("a playlist's reel never reads the library reel's kept pool", async () => {
+  window.localStorage.setItem("wingman.spinScope", "weighted");
+  const getItem = vi.spyOn(Storage.prototype, "getItem");
+  renderSpinner([], [], [], ACCOUNT, SINGING, {
+    songs: [QUEEN, AFRICA],
+    playlistId: "p1",
+  });
+
+  expect(await screen.findByText("2 songs")).toBeInTheDocument();
+  expect(
+    screen.queryByRole("combobox", { name: "Pick from" }),
+  ).not.toBeInTheDocument();
+  expect(
+    getItem.mock.calls.filter(([key]) => key === "wingman.spinScope"),
+  ).toEqual([]);
+});
+
 test("the favorites scope spins the hearted songs and counts them", async () => {
   const { container } = renderSpinner(
     [QUEEN, AFRICA, WATERLOO],
@@ -913,7 +1099,24 @@ test("on the Host screen SPIN spins the select's scope on the TV", async () => {
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
 
+test("on the Host screen SPIN spins the kept pool as it would a picked one", async () => {
+  window.localStorage.setItem("wingman.spinScope", "weighted");
+  window.localStorage.setItem("wingman.spinTarget", "host");
+  renderSpinner([QUEEN, AFRICA, WATERLOO], [wish(AFRICA), wish(WATERLOO)]);
+
+  await waitFor(() => expect(pickFrom()).toHaveValue("weighted"));
+  await waitFor(() => expect(spinButton()).toBeEnabled());
+  fireEvent.click(spinButton());
+
+  await waitFor(() => expect(openPlayerSelection).toHaveBeenCalledTimes(1));
+  expect(openPlayerSelection.mock.calls[0][0].body.spin).toEqual({
+    scope: "weighted",
+  });
+});
+
 test("a playlist's reel spins that playlist on the host screen", async () => {
+  // Whatever pool the library's reel kept: a playlist's pool is the playlist.
+  window.localStorage.setItem("wingman.spinScope", "favorites");
   renderSpinner([], [], [], ACCOUNT, SINGING, {
     songs: [QUEEN, AFRICA],
     playlistId: "p1",
@@ -929,6 +1132,8 @@ test("a playlist's reel spins that playlist on the host screen", async () => {
     scope: "playlist",
     playlist_id: "p1",
   });
+  expect(window.localStorage.getItem("wingman.spinScope")).toBe("favorites");
+  expect(listFavorites).not.toHaveBeenCalled();
 });
 
 test("a fixed pool without a playlist to name offers no TV", async () => {

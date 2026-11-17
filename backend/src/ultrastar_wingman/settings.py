@@ -6,7 +6,7 @@ Definitions are code, values are data: adding a setting means adding one
 
 import json
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 
 from sqlalchemy import String, Text, delete, select
@@ -16,9 +16,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 from .db import Base
 
 # The definitions live here, so a rule that only a domain module can state has to be
-# imported here. `karaoke.slots`, `karaoke.weighting`, `downloads.video_quality` and
-# `downloads.ytdlp_arguments` are leaves on purpose — they must never import this module
-# back, or the services that do close the circle.
+# imported here. `karaoke.slots`, `karaoke.weighting`, `downloads.video_quality`,
+# `downloads.ytdlp_arguments` and `updates.versions` are leaves on purpose — they must never
+# import this module back, or the services that do close the circle.
 from .downloads.video_quality import DEFAULT_VIDEO_FORMAT, validate_video_format
 from .downloads.ytdlp_arguments import validate_ytdlp_args
 from .join_url import validate_join_url
@@ -34,6 +34,7 @@ from .sound import (
     VOLUME_KEYS,
     validate_volume,
 )
+from .updates.versions import CHECK_FOR_UPDATES
 
 logger = logging.getLogger(__name__)
 
@@ -91,7 +92,28 @@ class SettingValueError(ValueError):
         self.reason = reason
 
 
+@dataclass(frozen=True)
+class ComputedDefault:
+    """A default only the running Wingman knows, where a fresh install of it starts out with
+    a value the definition cannot state: the songs folder of the Ultrastar Deluxe a bundled
+    Wingman brought along.
+
+    `value` answers it without touching anything — `None` while there is none, and then the
+    definition's own default applies. `prepare` makes it usable before it is stored (that
+    folder created) and says whether it could; nothing is stored when it could not.
+
+    It is never read in place of a missing row: it is *stored* when it is applied — by a
+    reset, and by a seed for a fresh install — so everything that reads the setting reads
+    what was stored, and what a reset gives is exactly what a fresh install was given.
+    Supplied by the domain module that knows it (`compute_default`), which imports this
+    module, so the registry never imports it back."""
+
+    value: Callable[[], SettingValue | None]
+    prepare: Callable[[SettingValue], Awaitable[bool]] | None = None
+
+
 DEFINITIONS: dict[str, SettingDefinition] = {}
+COMPUTED_DEFAULTS: dict[str, ComputedDefault] = {}
 
 
 def register(definition: SettingDefinition) -> SettingDefinition:
@@ -99,6 +121,15 @@ def register(definition: SettingDefinition) -> SettingDefinition:
         raise ValueError(f"setting '{definition.key}' is already registered")
     DEFINITIONS[definition.key] = definition
     return definition
+
+
+def compute_default(key: str, computed: ComputedDefault) -> None:
+    """Give a registered setting a `ComputedDefault`. Once per key, like `register`."""
+    if key not in DEFINITIONS:
+        raise UnknownSettingError(key)
+    if key in COMPUTED_DEFAULTS:
+        raise ValueError(f"setting '{key}' already has a computed default")
+    COMPUTED_DEFAULTS[key] = computed
 
 
 register(
@@ -188,6 +219,20 @@ register(
             "makes Wingman guess wrong."
         ),
         validate=validate_join_url,
+    )
+)
+register(
+    SettingDefinition(
+        # `updates.service`: off, Wingman sends GitHub nothing at all.
+        key=CHECK_FOR_UPDATES,
+        value_type=bool,
+        default=True,
+        group="Host",
+        description=(
+            "Ask GitHub twice a day whether a newer Wingman is out, and say so on the host "
+            "screen. The question carries nothing about you or this party. Off, Wingman "
+            "never asks."
+        ),
     )
 )
 register(
@@ -500,9 +545,11 @@ class SettingsService:
         self,
         session: AsyncSession,
         definitions: Mapping[str, SettingDefinition] | None = None,
+        computed_defaults: Mapping[str, ComputedDefault] | None = None,
     ) -> None:
         self._session = session
         self._definitions = DEFINITIONS if definitions is None else definitions
+        self._computed = COMPUTED_DEFAULTS if computed_defaults is None else computed_defaults
 
     @property
     def definitions(self) -> Mapping[str, SettingDefinition]:
@@ -513,6 +560,14 @@ class SettingsService:
         if definition is None:
             raise UnknownSettingError(key)
         return definition
+
+    def default(self, key: str) -> SettingValue:
+        """What a reset gives: the computed default where there is one now, else the
+        definition's own."""
+        definition = self.definition(key)
+        computed = self._computed.get(key)
+        value = None if computed is None else computed.value()
+        return definition.default if value is None else value
 
     async def get(self, key: str) -> SettingValue:
         definition = self.definition(key)
@@ -543,13 +598,32 @@ class SettingsService:
         )
         return checked
 
-    async def reset(self, key: str) -> SettingValue:
-        """Drop the stored value so the definition's default applies again."""
+    async def store_computed_default(self, key: str) -> SettingValue | None:
+        """Store the setting's `ComputedDefault` once it has been prepared, and return it.
+        `None`, with nothing written, while there is none or it could not be prepared."""
         definition = self.definition(key)
-        await self._session.execute(delete(Setting).where(Setting.key == key))
+        computed = self._computed.get(key)
+        value = None if computed is None else computed.value()
+        if computed is None or value is None:
+            return None
+        checked = self._check(definition, value)
+        if computed.prepare is not None and not await computed.prepare(checked):
+            return None
+        await self._session.merge(Setting(key=key, value=json.dumps(checked)))
         await self._session.commit()
+        return checked
+
+    async def reset(self, key: str) -> SettingValue:
+        """Back to what a fresh install has: the computed default stored where there is one
+        and it could be prepared, otherwise no stored value, so the definition's applies."""
+        definition = self.definition(key)
+        value = await self.store_computed_default(key)
+        if value is None:
+            await self._session.execute(delete(Setting).where(Setting.key == key))
+            await self._session.commit()
+            value = definition.default
         logger.info("Setting '%s' reset to its default", key)
-        return definition.default
+        return value
 
     @staticmethod
     def _check(definition: SettingDefinition, value: object) -> SettingValue:

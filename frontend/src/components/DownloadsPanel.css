@@ -116,6 +116,23 @@
   cursor: pointer;
 }
 
+/* The way to the download help, under a reason yt-dlp gave. The reason's own
+   size and colour; the link is a 40px box for the finger, as the song modal's
+   USDB line is. Its top meets the reason's <summary> and never overlaps it, so
+   a tap meant to unfold the reason never opens the help; its foot gives back
+   the air the box adds under the words. */
+.downloads-help {
+  margin: 0 0 -10px 0;
+  font-size: 0.85em;
+  color: var(--color-dark);
+}
+
+.downloads-help .external-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+}
+
 .downloads-error pre {
   max-height: 10em;
   margin: 6px 0 0 0;

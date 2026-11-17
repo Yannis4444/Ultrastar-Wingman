@@ -47,6 +47,20 @@ button.usdb-item-open {
   white-space: nowrap;
 }
 
+/* The failure dialog's way to the download help, between the reason and the
+   buttons: the reason's colour, a 40px box for the finger pulled up into the
+   air under the reason, so the dialog grows by little more than one line. */
+.usdb-error-help {
+  margin: -12px 16px 4px 16px;
+  color: var(--color-dark);
+}
+
+.usdb-error-help .external-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+}
+
 /* The slot look comes from .icon-button; only the non-interactive states and
    the state colors are extras. */
 span.usdb-state {

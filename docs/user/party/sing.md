@@ -15,7 +15,8 @@ Deluxe does the rest. Anybody in the room can do this, account or not.
 5. Tap **Play**.
 
 At least one slot needs a player, so **Play** stays off until somebody stands on
-one.
+one. **Cancel** beside it, or the Back button of your phone, gives up the pick
+and starts nothing.
 
 While you pick, the TV plays the song from where its singing starts, so the room
 hears what is coming. See

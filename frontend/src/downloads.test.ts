@@ -1,0 +1,150 @@
+import { DOWNLOAD_HELP_URL, isYtdlpFailure, shortError } from "./downloads";
+
+/** The note `downloads/media.py` adds while the host's own arguments ran. */
+const ARGUMENTS_HINT =
+  "(yt-dlp ran with the yt-dlp arguments from the settings: check them too)";
+
+test.each([
+  // yt-dlp's last lines arrive joined by spaces: a warning first, then the
+  // error with its advice and links, which the short form leaves behind.
+  [
+    "yt-dlp failed with exit code 1: WARNING: [youtube] No supported JavaScript runtime could be found. ERROR: [youtube] dQw4w9WgXcQ: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies",
+    "yt-dlp: Sign in to confirm you’re not a bot",
+  ],
+  [
+    "yt-dlp failed with exit code 1: ERROR: [youtube] abc: Sign in to confirm your age",
+    "yt-dlp: Sign in to confirm your age",
+  ],
+  [
+    `yt-dlp failed with exit code 1: ERROR: could not find firefox cookies database in '***' ${ARGUMENTS_HINT}`,
+    "yt-dlp: could not find firefox cookies database in '***'",
+  ],
+  [
+    "yt-dlp failed with exit code 1: ERROR: [generic] '***' is not a valid URL",
+    "yt-dlp: '***' is not a valid URL",
+  ],
+  // The command line's own refusal, after its usage line.
+  [
+    `yt-dlp failed with exit code 2: Usage: yt-dlp [OPTIONS] URL [URL...] yt-dlp: error: no such option: --cookie ${ARGUMENTS_HINT}`,
+    "yt-dlp: no such option: --cookie",
+  ],
+  // A period inside a word is no sentence's end; a cause in brackets is noise.
+  [
+    "yt-dlp failed with exit code 1: ERROR: unable to write video.mp4.part (caused by PermissionError(13))",
+    "yt-dlp: unable to write video.mp4.part",
+  ],
+  // Nothing said: the exit code is all there is.
+  [
+    "yt-dlp failed with exit code 1: no error output",
+    "yt-dlp failed with exit code 1",
+  ],
+  [
+    `yt-dlp failed with exit code 3: no error output ${ARGUMENTS_HINT}`,
+    "yt-dlp failed with exit code 3",
+  ],
+  // No error said either: a crash's traceback, whose first words are only
+  // the oldest of the lines joined into the tail.
+  [
+    `yt-dlp failed with exit code 1: Traceback (most recent call last): File "x.py", line 1 ImportError: DLL load failed while importing _ssl`,
+    "yt-dlp failed with exit code 1",
+  ],
+  [
+    `yt-dlp failed with exit code 1: File "yt_dlp\\__main__.py", line 17, in <module> KeyError: 'formats'`,
+    "yt-dlp failed with exit code 1",
+  ],
+  // An error with no words behind its prefix says nothing either.
+  [
+    "yt-dlp failed with exit code 1: ERROR: [youtube] abc:",
+    "yt-dlp failed with exit code 1",
+  ],
+])("a yt-dlp run's failure is what yt-dlp said: %s", (reason, short) => {
+  expect(shortError(reason)).toBe(short);
+});
+
+test.each([
+  // The first clause, where an ffmpeg banner or an OS error follows.
+  [
+    "ffmpeg.exe failed with exit code 1: libavcodec 61 banner",
+    "ffmpeg.exe failed with exit code 1",
+  ],
+  [
+    "could not download yt-dlp: [Errno 11001] getaddrinfo failed",
+    "could not download yt-dlp",
+  ],
+  [
+    "the yt-dlp arguments setting ('downloads.ytdlp_arguments') is unusable: a quote is never closed",
+    "the yt-dlp arguments setting ('downloads.ytdlp_arguments') is unusable",
+  ],
+  // A drive letter's colon and an address's are not where a clause ends.
+  [
+    "cannot run yt-dlp 'C:\\Tools\\ytdl.exe': [WinError 2] The system cannot find the file specified",
+    "cannot run yt-dlp 'C:\\Tools\\ytdl.exe'",
+  ],
+  [
+    "directory_exists — D:\\Songs\\ABBA - Dancing Queen (1234)",
+    "directory_exists — D:\\Songs\\ABBA - Dancing Queen (1234)",
+  ],
+  [
+    "unreachable — https://usdb.animux.de/: [Errno 11001] getaddrinfo failed",
+    "unreachable — https://usdb.animux.de/",
+  ],
+  [
+    "yt-dlp finished but wrote no video.mp4",
+    "yt-dlp finished but wrote no video.mp4",
+  ],
+  ["interrupted by restart", "interrupted by restart"],
+])("any other failure is its first clause: %s", (reason, short) => {
+  expect(shortError(reason)).toBe(short);
+});
+
+test("a failure with no reason says so, and a long one ends in an ellipsis", () => {
+  expect(shortError(null)).toBe("Download failed");
+  expect(shortError(undefined)).toBe("Download failed");
+  expect(shortError("")).toBe("Download failed");
+  const long = shortError(
+    `yt-dlp failed with exit code 1: ERROR: [youtube] abc: ${"word ".repeat(40)}`,
+  );
+  expect(long).toHaveLength(100);
+  expect(long.endsWith("…")).toBe(true);
+});
+
+test("the download help is the failures section of Download problems", () => {
+  expect(DOWNLOAD_HELP_URL).toBe(
+    "https://yannis4444.github.io/Ultrastar-Wingman/help/downloads/#a-download-fails",
+  );
+});
+
+test("every reason the backend gives for a yt-dlp failure gets the help", () => {
+  // The wordings of `downloads/media.py`, one per way yt-dlp can fail.
+  for (const reason of [
+    "yt-dlp failed with exit code 1: ERROR: [youtube] abc: Sign in to confirm you’re not a bot",
+    "yt-dlp failed with exit code 2: yt-dlp: error: no such option: --cookie (yt-dlp ran with the yt-dlp arguments from the settings: check them too)",
+    // A real one, from yt-dlp 2026.10.26 handed a Firefox profile that is not there.
+    "yt-dlp failed with exit code 1: ERROR: could not find firefox cookies database in '***' (yt-dlp ran with the yt-dlp arguments from the settings: check them too)",
+    "yt-dlp finished but wrote no video.mp4",
+    "cannot run yt-dlp 'C:\\Tools\\ytdl.exe': [WinError 2] The system cannot find the file specified",
+    "could not download yt-dlp: [Errno 11001] getaddrinfo failed",
+    "the yt-dlp arguments setting ('downloads.ytdlp_arguments') is unusable: a quote is never closed",
+  ]) {
+    expect(isYtdlpFailure(reason)).toBe(true);
+  }
+});
+
+test("a failure the yt-dlp help cannot help with gets no link", () => {
+  for (const reason of [
+    null,
+    undefined,
+    "",
+    // The wordings of `sources/usdb.py`, `downloads/media.py` and the queue.
+    "no_video — the USDB entry names no YouTube video",
+    "directory_exists — D:\\Songs\\ABBA - Dancing Queen (1234)",
+    "invalid_credentials — USDB rejected the configured account",
+    "txt_not_found — check the USDB login",
+    "unreachable — https://usdb.animux.de/: [Errno 11001] getaddrinfo failed",
+    "ffmpeg.exe failed with exit code 1: libavcodec 61 banner",
+    "could not download ffmpeg: [Errno 11001] getaddrinfo failed",
+    "interrupted by restart",
+  ]) {
+    expect(isYtdlpFailure(reason)).toBe(false);
+  }
+});

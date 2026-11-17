@@ -27,7 +27,7 @@ from pathlib import Path
 import anyio
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..settings import SettingsService
+from ..settings import ComputedDefault, SettingsService, SettingValue, compute_default
 from ..songs.scanner import SONGS_DIRECTORY
 
 logger = logging.getLogger(__name__)
@@ -221,22 +221,17 @@ def _write_test(directory: Path) -> bool:
     return True
 
 
-async def seed_songs_directory(session: AsyncSession) -> Path | None:
-    """A bundled Wingman's first start: point `songs.directory` at the bundled Ultrastar
-    Deluxe's own songs folder, so a fresh install sings with no settings at all.
-
-    Only while the setting is empty: a folder the host typed later is theirs. And only once
-    the folder is there: a folder that cannot be made is not stored, so the setting stays
-    empty and the next start tries again. Returns the folder when it set one, `None`
-    otherwise.
-    """
+def _bundled_songs_folder() -> str | None:
+    """`songs.directory`'s default in the bundled mode: the bundled Ultrastar Deluxe's own
+    songs folder. None without a bundle, where the registry's empty default is the honest
+    one — a fresh install of the plain Wingman has no library either."""
     bundled = _bundled_dir
-    if bundled is None:
-        return None
-    settings = SettingsService(session)
-    if str(await settings.get(SONGS_DIRECTORY)).strip():
-        return None
-    songs = bundled / _DERIVED[SONGS_DIR]
+    return None if bundled is None else str(bundled / _DERIVED[SONGS_DIR])
+
+
+async def _create_songs_folder(value: SettingValue) -> bool:
+    """Whether the bundled songs folder is there, made now if need be."""
+    songs = Path(str(value))
     try:
         # Not `parents=True`: a mistyped `--usdx-dir` must not be conjured into existence
         # as an empty tree, and a drive that is not there must not be asked for one.
@@ -246,7 +241,35 @@ async def seed_songs_directory(session: AsyncSession) -> Path | None:
         # the directory fixed. Wingman starts either way; the status says the setting is
         # empty.
         logger.warning("cannot create the songs folder %s: %s", songs, error)
+        return False
+    return True
+
+
+# One rule for the first start and for a reset, so a reset gives what a fresh install got.
+compute_default(
+    SONGS_DIRECTORY,
+    ComputedDefault(value=_bundled_songs_folder, prepare=_create_songs_folder),
+)
+
+
+async def seed_songs_directory(session: AsyncSession) -> Path | None:
+    """A bundled Wingman's first start: point `songs.directory` at the bundled Ultrastar
+    Deluxe's own songs folder, so a fresh install sings with no settings at all. That folder
+    is the setting's computed default, which a reset stores too.
+
+    Only while the setting is empty: a folder the host typed later is theirs. And only once
+    the folder is there: a folder that cannot be made is not stored, so the setting stays
+    empty and the next start tries again. Returns the folder when it set one, `None`
+    otherwise.
+    """
+    if _bundled_dir is None:
         return None
-    await settings.set(SONGS_DIRECTORY, str(songs))
+    settings = SettingsService(session)
+    if str(await settings.get(SONGS_DIRECTORY)).strip():
+        return None
+    stored = await settings.store_computed_default(SONGS_DIRECTORY)
+    if stored is None:
+        return None
+    songs = Path(str(stored))
     logger.info("Songs folder set to the one of the Ultrastar Deluxe that came along: %s", songs)
     return songs

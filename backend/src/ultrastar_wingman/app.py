@@ -26,6 +26,7 @@ from .karaoke import usdx_paths
 from .music import service as music
 from .songs import scanner
 from .sources import usdb
+from .updates import service as updates
 
 API_PREFIX = "/api/v1"
 
@@ -66,9 +67,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # is the same kind of thing and the same shape; it picks nothing here, so startup is not
     # held up for a query nobody is waiting on.
     await music.start_watchdog(app.state.session_factory)
+    # Whether a newer Wingman is out. Only started here: the first request goes out a few
+    # seconds later, in its own task, so no answer from GitHub (or none at all) can hold up
+    # the start.
+    await updates.start(app.state.session_factory, settings.releases_url)
     try:
         yield
     finally:
+        # First: a request still on the wire is dropped, so a slow network cannot hold up
+        # the shutdown either.
+        await updates.stop()
         # Before `karaoke.shutdown()`, which kills the running song: that fires the hook
         # saying the speakers are free, and there is nobody left to tell about it.
         await music.stop_watchdog()

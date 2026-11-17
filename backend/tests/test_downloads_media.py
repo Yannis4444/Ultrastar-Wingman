@@ -465,8 +465,41 @@ async def test_run_ytdlp_reports_a_missing_executable(tmp_path: Path) -> None:
     async def report(percent: float | None, step: str) -> None:
         return None
 
-    with pytest.raises(DownloadError, match="cannot run"):
+    with pytest.raises(DownloadError, match="cannot run yt-dlp") as raised:
         await media.run_ytdlp(tmp_path / "not-there", [], report)
+    assert "not-there" in str(raised.value)
+
+
+async def test_a_yt_dlp_failure_names_yt_dlp_whatever_the_file_is_called(
+    tmp_path: Path,
+) -> None:
+    """The frontend offers the download help on a reason that says yt-dlp
+    (`downloads.ts`), and `downloads.ytdlp_path` may name a file anything."""
+    ytdlp = fake_executable(
+        tmp_path,
+        "my-downloader",
+        "import sys\nprint('ERROR: video unavailable', file=sys.stderr)\nsys.exit(1)\n",
+    )
+
+    async def report(percent: float | None, step: str) -> None:
+        return None
+
+    with pytest.raises(DownloadError) as raised:
+        await media.run_ytdlp(ytdlp, [], report)
+    assert str(raised.value).startswith("yt-dlp failed with exit code 1: ")
+    assert "my-downloader" not in str(raised.value)
+
+
+async def test_an_unusable_arguments_setting_names_yt_dlp(
+    session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(value: str) -> list[str]:
+        raise ValueError("a quote is never closed")
+
+    monkeypatch.setattr(media, "split_ytdlp_args", refuse)
+
+    with pytest.raises(DownloadError, match="yt-dlp arguments setting"):
+        await media.ytdlp_args(session)
 
 
 async def test_extract_audio_calls_ffmpeg(tmp_path: Path) -> None:

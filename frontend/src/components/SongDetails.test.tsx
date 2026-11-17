@@ -1,16 +1,20 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
+import { useState } from "react";
 import type { CommentRead, ScoreWithContext, SongRead, TagRead } from "../api";
 import { AS, meResponse, userRead } from "../test/auth";
 import { FakeSocket } from "../test/fakeSocket";
 import { iconNames } from "../test/icons";
 import { tagRead } from "../test/tags";
+import Modal from "./Modal";
+import { MARK } from "./modalHistory";
 import SongDetails from "./SongDetails";
 
 const {
@@ -2254,4 +2258,115 @@ test("a file Wingman cannot write back says which of its problems it is", async 
   expect(await screen.findByRole("alert")).toHaveTextContent(
     /cannot spell one of those values/,
   );
+});
+
+/* ------------------------------------------------- the browser's Back */
+
+/** The dialog depth of the history entry the browser stands on. */
+function historyDepth(): number {
+  const state = window.history.state as Record<string, unknown> | null;
+  const value = state?.[MARK];
+  return typeof value === "number" ? value : 0;
+}
+
+/** Back, and long enough for jsdom's traversal and the syncs after it. */
+async function pressBack(): Promise<void> {
+  window.history.back();
+  for (let round = 0; round < 4; round++)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 5)));
+}
+
+test("Back closes the song modal, and from a sub-view returns to the song first", async () => {
+  const onClose = vi.fn();
+  function Page() {
+    const [open, setOpen] = useState(true);
+    return open ? (
+      <SongDetails
+        song={song}
+        onClose={() => {
+          onClose();
+          setOpen(false);
+        }}
+      />
+    ) : null;
+  }
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <Page />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: /Best scores/ }));
+  expect(screen.getByRole("dialog", { name: "Best scores" })).toBeVisible();
+  await waitFor(() => expect(historyDepth()).toBe(2));
+
+  await pressBack();
+  expect(
+    screen.getByRole("dialog", { name: "Bohemian Rhapsody" }),
+  ).toBeInTheDocument();
+  expect(onClose).not.toHaveBeenCalled();
+  expect(historyDepth()).toBe(1);
+
+  await pressBack();
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(historyDepth()).toBe(0);
+});
+
+test("Sing handing the song over to the next dialog keeps one entry for one Back", async () => {
+  asAccount(["karaoke.sing"]);
+  const pickerClosed = vi.fn();
+  // The Random song page's shape: the modal closes and the page opens the
+  // dialog that carries on, in the one click.
+  function Page() {
+    const [open, setOpen] = useState<"song" | "players" | null>("song");
+    if (open === "song")
+      return (
+        <SongDetails
+          song={song}
+          onClose={() => setOpen(null)}
+          onSing={() => setOpen("players")}
+        />
+      );
+    if (open === "players")
+      return (
+        <Modal
+          title="Player selection"
+          fullscreen
+          onClose={() => {
+            pickerClosed();
+            setOpen(null);
+          }}
+        >
+          <p>Slots</p>
+        </Modal>
+      );
+    return null;
+  }
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <Page />
+    </QueryClientProvider>,
+  );
+  const sing = await screen.findByRole("button", { name: "Sing" });
+  await waitFor(() => expect(historyDepth()).toBe(1));
+  const length = window.history.length;
+
+  fireEvent.click(sing);
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  expect(
+    screen.getByRole("dialog", { name: "Player selection" }),
+  ).toBeVisible();
+  expect(window.history.length).toBe(length);
+  expect(historyDepth()).toBe(1);
+
+  await pressBack();
+  expect(pickerClosed).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(historyDepth()).toBe(0);
 });

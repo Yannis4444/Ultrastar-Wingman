@@ -16,8 +16,10 @@ import type {
   ScoreWithContext,
   SessionRead,
   SongRead,
+  UpdateStatus,
   WishRead,
 } from "../api";
+import { DOCS_URL } from "../links";
 import { achievementRead, achievementSettings } from "../test/achievements";
 import { AS, meResponse } from "../test/auth";
 import { FakeSocket } from "../test/fakeSocket";
@@ -32,6 +34,7 @@ const {
   getJoinInfo,
   getDeviceStatus,
   getPlayerSelection,
+  getUpdateStatus,
   launchUsdx,
   listAchievements,
   listKaraokeColors,
@@ -53,6 +56,7 @@ const {
   getJoinInfo: vi.fn(),
   getDeviceStatus: vi.fn(),
   getPlayerSelection: vi.fn(),
+  getUpdateStatus: vi.fn(),
   launchUsdx: vi.fn(),
   listAchievements: vi.fn(),
   listKaraokeColors: vi.fn(),
@@ -77,6 +81,7 @@ vi.mock("../api/sdk.gen", async (importOriginal) => ({
   getJoinInfo,
   getDeviceStatus,
   getPlayerSelection,
+  getUpdateStatus,
   launchUsdx,
   listAchievements,
   listKaraokeColors,
@@ -206,6 +211,17 @@ function withScores() {
   listSessionScores.mockResolvedValue({ data: { scores: PARTY } });
 }
 
+function upToDate(): UpdateStatus {
+  return { current: "2.0.0-beta.1", available: null };
+}
+
+function updateOut(): UpdateStatus {
+  return {
+    current: "2.0.0-beta.1",
+    available: { version: "2.0.0-beta.2", tag: "v2.0.0-beta.2" },
+  };
+}
+
 function renderHost(url: string) {
   window.history.replaceState(null, "", url);
   const client = new QueryClient({
@@ -253,6 +269,9 @@ beforeEach(() => {
   listWishlist.mockResolvedValue({ data: { wishes: [] } });
   launchUsdx.mockReset();
   launchUsdx.mockResolvedValue({ data: { started: true } });
+  // Nothing newer out unless a test says so.
+  getUpdateStatus.mockReset();
+  getUpdateStatus.mockResolvedValue({ data: upToDate() });
   for (const control of [pauseMusic, playMusic, skipMusic, setMusicVolume]) {
     control.mockReset();
     control.mockResolvedValue({ data: quietMusic() });
@@ -279,6 +298,35 @@ test("the token from the host URL is exchanged and taken out of the URL", async 
   // Nobody may re-share (or reload) a URL that carries a live token.
   expect(window.location.search).toBe("");
   expect(exchangeHostToken).toHaveBeenCalledTimes(1);
+});
+
+test("a guest /auth/me still on the wire when the exchange succeeds is asked again", async () => {
+  // The first `/auth/me` goes out with no cookie; the exchange answers before
+  // it does. Joining that request on the invalidation would leave its guest
+  // answer standing as fresh, and the host screen without its gear.
+  let answerAsGuest: (value: unknown) => void = () => undefined;
+  getMe.mockReturnValueOnce(
+    new Promise((resolve) => {
+      answerAsGuest = resolve;
+    }),
+  );
+  getMe.mockResolvedValue(
+    meResponse(["settings.view"], { is_host: true, ...AS.host }),
+  );
+  exchangeHostToken.mockResolvedValue({
+    data: meResponse([], { is_host: true, ...AS.host }).data,
+  });
+  renderHost("/host?hostToken=secret-token");
+
+  await waitFor(() => expect(exchangeHostToken).toHaveBeenCalledTimes(1));
+  await act(async () => {
+    answerAsGuest(meResponse(["songs.view"]));
+  });
+
+  expect(
+    await screen.findByRole("link", { name: "Manage" }),
+  ).toBeInTheDocument();
+  expect(getMe).toHaveBeenCalledTimes(2);
 });
 
 test("no token in the URL means no exchange", async () => {
@@ -1255,6 +1303,109 @@ test("a browser without the settings' right gets no Ultrastar Deluxe", async () 
   ).toBeNull();
 });
 
+test("the corner links to the documentation in a new tab, last in its row", async () => {
+  asHost();
+  renderHost("/host");
+  await screen.findByRole("button", { name: "Open Ultrastar Deluxe" });
+
+  const docs = screen.getByRole("link", { name: "Documentation" });
+  expect(docs).toHaveAttribute("href", DOCS_URL);
+  expect(docs).toHaveAttribute("target", "_blank");
+  expect(docs).toHaveAttribute("rel", "noopener noreferrer");
+  expect(docs).toHaveAttribute("title", "Documentation");
+  expect(iconNames(docs)).toEqual(["info"]);
+  // The gear's weight: an icon button, never a filled one.
+  expect(docs).toHaveClass("icon-button");
+  expect(docs).not.toHaveClass("button");
+  // Last in the row, so the gear, full screen and Ultrastar Deluxe stay put.
+  expect(docs.parentElement).toHaveClass("host-controls-row");
+  expect(docs.parentElement?.lastElementChild).toBe(docs);
+});
+
+test("a guest who found the host page still gets the documentation", async () => {
+  renderHost("/host");
+
+  await screen.findByText("Scan to join");
+  expect(screen.getByRole("link", { name: "Documentation" })).toHaveAttribute(
+    "href",
+    DOCS_URL,
+  );
+});
+
+test("a newer Wingman is named under the legend, linking to its release", async () => {
+  asHost();
+  getUpdateStatus.mockResolvedValue({ data: updateOut() });
+  const { container } = renderHost("/host");
+
+  const download = await screen.findByRole("link", {
+    name: "Download Wingman 2.0.0-beta.2",
+  });
+  expect(download).toHaveAttribute(
+    "href",
+    "https://github.com/Yannis4444/Ultrastar-Wingman/releases/tag/v2.0.0-beta.2",
+  );
+  expect(download).toHaveAttribute("target", "_blank");
+  expect(download).toHaveAttribute("rel", "noopener noreferrer");
+  expect(iconNames(download)).toEqual(["external-link"]);
+  const line = download.closest("p") as HTMLElement;
+  expect(line).toHaveClass("host-update");
+  expect(line).toHaveTextContent(/^Update available\. Download Wingman/);
+  // In the corner that fades, after the legend: nothing above it moves.
+  const controls = container.querySelector(".host-controls");
+  expect(
+    [...(controls?.children ?? [])].map((child) => child.className),
+  ).toEqual(["host-controls-row", "host-legend", "host-update"]);
+  // Quiet: no button, no banner.
+  expect(line.querySelector(".button")).toBeNull();
+});
+
+test("nothing is said while no newer Wingman is known", async () => {
+  asHost();
+  renderHost("/host");
+  await screen.findByRole("button", { name: "Open Ultrastar Deluxe" });
+
+  await waitFor(() => expect(getUpdateStatus).toHaveBeenCalled());
+  await act(async () => undefined);
+  expect(screen.queryByText(/Update available/)).toBeNull();
+  expect(document.querySelector(".host-update")).toBeNull();
+});
+
+test("a browser that may not change the settings is never told about an update", async () => {
+  getMe.mockResolvedValue(
+    meResponse(["settings.view", "music.view"], { ...AS.user }),
+  );
+  getUpdateStatus.mockResolvedValue({ data: updateOut() });
+  renderHost("/host");
+
+  await screen.findByText("Scan to join");
+  await act(async () => undefined);
+  expect(getUpdateStatus).not.toHaveBeenCalled();
+  expect(screen.queryByText(/Update available/)).toBeNull();
+});
+
+test("the line appears when the server's check finds a release after the page opened", async () => {
+  asHost();
+  renderHost("/host");
+  await waitFor(() => expect(getUpdateStatus).toHaveBeenCalledTimes(1));
+  expect(screen.queryByText(/Update available/)).toBeNull();
+
+  getUpdateStatus.mockResolvedValue({ data: updateOut() });
+  act(() => FakeSocket.deliver({ event: "updates.changed" }));
+
+  expect(
+    await screen.findByRole("link", { name: "Download Wingman 2.0.0-beta.2" }),
+  ).toBeInTheDocument();
+
+  // And a Wingman that came back, the update installed, is asked again.
+  getUpdateStatus.mockResolvedValue({ data: upToDate() });
+  act(() =>
+    FakeSocket.deliver({ event: "server.ready", version: "2.0.0-beta.2" }),
+  );
+  await waitFor(() =>
+    expect(document.querySelector(".host-update")).toBeNull(),
+  );
+});
+
 test("a refused launch says why in the overlay, and goes once the mouse rests", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   asHost();
@@ -1827,6 +1978,54 @@ test("no shortcut while a dialog is open", async () => {
   expect(pauseMusic).not.toHaveBeenCalled();
   expect(setMusicVolume).not.toHaveBeenCalled();
 });
+
+test("Back closes the Stop confirmation and gives the keys back to the page", async () => {
+  asHost();
+  getCurrentSing.mockResolvedValue({ data: { sing: RUNNING } });
+  getMusic.mockResolvedValue({
+    data: playingMusic({ status: "blocked", blocked_by: "sing" }),
+  });
+  renderHost("/host");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
+  expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  expect(key("ArrowDown")).toBe(true);
+
+  window.history.back();
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  // Cancel, not Stop: the song goes on.
+  expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
+
+  expect(key("ArrowDown")).toBe(false);
+  await waitFor(() => expect(setMusicVolume).toHaveBeenCalledTimes(1));
+});
+
+test.each([
+  // A pointer's click counts clicks; a keyboard's Enter or Space counts none.
+  { by: "a pointer", detail: 1, keepsFocus: false },
+  { by: "the keyboard", detail: 0, keepsFocus: true },
+])(
+  "the Stop confirmation opened by $by gives the focus back: $keepsFocus",
+  async ({ detail, keepsFocus }) => {
+    asHost();
+    getCurrentSing.mockResolvedValue({ data: { sing: RUNNING } });
+    getMusic.mockResolvedValue({
+      data: playingMusic({ status: "blocked", blocked_by: "sing" }),
+    });
+    renderHost("/host");
+
+    const stop = await screen.findByRole("button", { name: "Stop" });
+    act(() => stop.focus());
+    fireEvent.click(stop, { detail });
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    // Focus a pointer gave would come back `:focus-visible` and hold the
+    // chrome up; a keyboard user goes on from where they were.
+    expect(document.activeElement === stop).toBe(keepsFocus);
+  },
+);
 
 test("F is nobody's in a browser that cannot go full screen", async () => {
   asHost();

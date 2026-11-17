@@ -70,7 +70,7 @@ says. It doesn't say how many players hold it either.
 
 ![One badge over the blurred page, with its name, its description, how many players hold it, the day it was earned, and the Share button under them](../assets/screenshots/achievements/achievement-modal.png){ width="320" loading=lazy }
 /// caption
-Tap the darkened page above or below it, or :wingman-close: in the corner.
+Tap the darkened page above or below it, :wingman-close: in the corner, or your phone's Back button.
 ///
 
 ## Share a badge

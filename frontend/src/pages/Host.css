@@ -156,7 +156,7 @@
 /* The chrome is two groups (§7), revealed and faded together by the one idle
    timer: the screen's here, the music's at the foot. Top-left because the QR
    owns the right: the row of buttons, then the legend 12px under it, the
-   corner's last line but for a refusal. The row wraps rather than leaving the
+   corner's last line but for the update line and a refusal. The row wraps rather than leaving the
    screen, and while the rail stands it wraps before the QR card's column: the
    card is what the room is scanning. */
 .host-page {
@@ -265,6 +265,15 @@
   display: flex;
   flex-wrap: wrap;
   gap: 4px 16px;
+  margin: 0;
+  color: var(--color-darker);
+  font-size: 14px;
+}
+
+/* A newer Wingman is out: the legend's voice, under it, with the release's
+   page as an `ExternalLink` in the same colour. No fill, no banner: the corner
+   is the host's, and the TV across the room is the party's. */
+.host-update {
   margin: 0;
   color: var(--color-darker);
   font-size: 14px;

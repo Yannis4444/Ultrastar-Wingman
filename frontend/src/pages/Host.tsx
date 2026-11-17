@@ -15,12 +15,15 @@ import {
   getCurrentSingQueryKey,
   getJoinInfoOptions,
   getJoinInfoQueryKey,
+  getUpdateStatusOptions,
+  getUpdateStatusQueryKey,
   launchUsdxMutation,
   stopSingingMutation,
 } from "../api/@tanstack/react-query.gen";
 import { useAuth } from "../auth";
 import ConfirmModal from "../components/ConfirmModal";
 import CurrentlyPlaying from "../components/CurrentlyPlaying";
+import ExternalLink from "../components/ExternalLink";
 import HostAchievements, {
   type HostAchievementsPhase,
 } from "../components/HostAchievements";
@@ -45,6 +48,7 @@ import {
   nudgedVolume,
   SHORTCUT_KEYS,
 } from "../hostShortcuts";
+import { DOCS_URL, releaseUrl } from "../links";
 import { manageEntries } from "../manage";
 import { hasTransport } from "../music";
 import type { LeaderboardOrder } from "../stats";
@@ -422,6 +426,39 @@ function HostLegend({ entries }: { entries: LegendEntry[] }) {
 }
 
 /**
+ * A newer Wingman is out: one quiet line under the legend, in its voice, with
+ * the way to the release's downloads. Only for a browser that may change the
+ * settings, which is who installs an update; a guest who found this page is
+ * never told. Nothing at all while the backend knows of nothing newer, which is
+ * also what it says while its check is switched off or has had no answer.
+ *
+ * The backend checks a few seconds after it starts, and this page is usually
+ * open by then, so the answer is asked again when it changes, and when the
+ * socket comes back (a restarted Wingman may be the update itself).
+ */
+function HostUpdate() {
+  const queryClient = useQueryClient();
+  const auth = useAuth();
+  const allowed = auth.loaded && auth.can("settings.manage");
+  const status = useQuery({ ...getUpdateStatusOptions(), enabled: allowed });
+  const refresh = () =>
+    void queryClient.invalidateQueries({ queryKey: getUpdateStatusQueryKey() });
+  useWingmanEvent("updates.changed", refresh);
+  useWingmanEvent("server.ready", refresh);
+
+  const available = allowed ? (status.data?.available ?? null) : null;
+  if (available === null) return null;
+  return (
+    <p className="host-update">
+      Update available.{" "}
+      <ExternalLink href={releaseUrl(available.tag)}>
+        {`Download Wingman ${available.version}`}
+      </ExternalLink>
+    </p>
+  );
+}
+
+/**
  * The stage while USDX is idle and nothing has been scored: whose screen this
  * is, and what to do about it. It is the only state that says the name — a TV
  * playing a song does not need to be told which app it is, and the rail needs
@@ -500,7 +537,13 @@ export default function Host() {
   const exchange = useMutation({
     ...exchangeHostTokenMutation(),
     // The session cookie is set now: everything cached was fetched as a guest.
-    onSuccess: () => void queryClient.invalidateQueries(),
+    // Cancelled first: a first fetch still on the wire (the page's own
+    // `/auth/me`, sent without the cookie) is one an invalidation joins rather
+    // than repeats, and its guest answer would then land as fresh.
+    onSuccess: async () => {
+      await queryClient.cancelQueries();
+      await queryClient.invalidateQueries();
+    },
     onError: () =>
       setError(
         "That host link does not work any more. It can only be used once. " +
@@ -695,7 +738,16 @@ export default function Host() {
                   className="icon-button icon-button-danger"
                   aria-label="Stop"
                   disabled={stop.isPending}
-                  onClick={() => setAskStop(true)}
+                  onClick={(event) => {
+                    // The confirmation gives the focus back to whatever held
+                    // it when it opened, and focus handed back that way is
+                    // `:focus-visible`: on Stop it would hold the chrome up
+                    // and keep the keys from the page once the dialog closes.
+                    // So a pointer's press lets go of it first. A keyboard's
+                    // click has no click count, and keeps it to come back to.
+                    if (event.detail > 0) event.currentTarget.blur();
+                    setAskStop(true);
+                  }}
                 >
                   <Icon name="stop" />
                 </button>
@@ -724,10 +776,26 @@ export default function Host() {
                   </p>
                 </div>
               )}
+          {/* Last in the row, so nothing that was there moves for it. For
+              every browser on this page, like full screen: reading the
+              documentation is nobody's right to withhold. */}
+          <a
+            className="icon-button"
+            href={DOCS_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Documentation"
+            title="Documentation"
+          >
+            <Icon name="info" />
+          </a>
         </div>
         {/* No line says this browser holds host rights: drawn only where it
             is true, it would say nothing (§7). */}
         <HostLegend entries={legend} />
+        {/* Under the legend rather than over it, so the line arriving a few
+            seconds after the page moves nothing that was already there. */}
+        <HostUpdate />
         {/* Last, so a refusal coming and going moves nothing above it. */}
         {launchRefusal.map((sentence) => (
           <p className="error-notice host-error" role="alert" key={sentence}>

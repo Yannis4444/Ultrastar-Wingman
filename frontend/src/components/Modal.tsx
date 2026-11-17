@@ -1,5 +1,12 @@
-import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { Icon } from "./icons";
+import { layersChanged, openLayer } from "./modalHistory";
 import { openModals } from "./modalStack";
 import "./Modal.css";
 
@@ -20,6 +27,13 @@ interface ModalProps {
    * the whole list holds, so it belongs to the panel and not to a row in it.
    */
   headerAction?: ReactNode;
+  /**
+   * A sub-view standing in for the view of the same dialog under it — the song
+   * modal's Best scores, Tags, Edit details… — whose close goes back to that
+   * view. It takes a Back of its own: one Back returns to the song, the next
+   * closes it (see `modalHistory`).
+   */
+  stacked?: boolean;
   children: ReactNode;
 }
 
@@ -37,6 +51,7 @@ export default function Modal({
   hideTitle,
   bare,
   headerAction,
+  stacked = false,
   children,
 }: ModalProps) {
   const panel = useRef<HTMLDivElement>(null);
@@ -44,6 +59,25 @@ export default function Modal({
   const pressedOn = useRef<EventTarget | null>(null);
   /** What held the focus when this dialog opened, to give it back. */
   const opener = useRef<Element | null>(null);
+  // The latest props, for the history layer below, which lives as long as the
+  // dialog: Back closes it through whatever `onClose` it has by then.
+  const latest = useRef({ onClose, stacked });
+  useLayoutEffect(() => {
+    latest.current = { onClose, stacked };
+  });
+
+  // The browser's Back closes the topmost dialog: one history entry per open
+  // dialog, kept by `modalHistory`. Layout effects, so a close the Back itself
+  // caused has taken the layer away by the time it looks again.
+  useLayoutEffect(
+    () =>
+      openLayer(
+        () => latest.current.onClose(),
+        () => (latest.current.stacked ? 2 : 1),
+      ),
+    [],
+  );
+  useLayoutEffect(() => layersChanged(), [stacked]);
 
   // First, so `document.activeElement` is still whatever opened this dialog
   // when it is read: the focus effect below moves it into the panel.

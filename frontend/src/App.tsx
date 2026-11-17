@@ -64,7 +64,7 @@ const UserStats = lazy(() => import("./pages/UserStats"));
  * A layout effect, so the new page is painted at the top rather than painted
  * where the old one stood and moved a frame later.
  */
-function ScrollToTop() {
+export function ScrollToTop() {
   const { pathname } = useLocation();
   const navigation = useNavigationType();
 

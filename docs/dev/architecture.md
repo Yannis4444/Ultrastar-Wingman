@@ -33,6 +33,7 @@ the user first (see [implementation-plan.md](implementation-plan.md)).
 | Player selector | built-in web UI | NFC tag device via REST API |
 | Auth provider | local accounts | OIDC (Keycloak) |
 | Settings | file/DB-backed registry | new settings without schema surgery |
+| Release source (`updates/releases.py`) | GitHub's releases API, the address overridable by `WINGMAN_RELEASES_URL` | another host for the releases; the tests' fakes |
 
 An extension point is a small Python ABC/Protocol in its own module, with
 implementations registered in one place (a plain dict/registry — no plugin

@@ -18,9 +18,11 @@ USDB only answers logged-in accounts, so Wingman needs one of its own.
 4. The login form disappears once it worked, and the search is usable.
 
 The two are the **Username** and **Password** settings in the **USDB** group,
-so they can also be filled in under **User** > **Settings**. The password is
+so they can also be filled in under **User** > **Settings**. There,
+**Open usdb.animux.de** under **Username** leads to the site. The password is
 stored and never shown again: the field only says whether one is set. See
-[Settings](../settings/index.md).
+[Settings](../settings/index.md). When the login fails, the message says why.
+See [Download problems](../help/downloads.md#the-usdb-login-fails).
 
 !!! note
     Only somebody who may change settings gets the login form. Everybody else
@@ -80,7 +82,8 @@ opens the queue. It turns into a ring while something is running, and into
 
 The panel lists what this run of Wingman has been doing. Each row carries its
 state, the song's name, the step it is on with a percentage, and a progress
-bar. A failed row carries the reason, which unfolds into the full text.
+bar. A failed row carries the reason, which unfolds into the full text. When
+yt-dlp failed, a **Help with failed downloads** link follows it.
 
 ![The Downloads panel with one song waiting in the queue and another downloading the video at 60 percent](../assets/screenshots/songs/usdb-downloads.png){ width="320" loading=lazy }
 /// caption
@@ -125,28 +128,13 @@ downloaded: Ultrastar Deluxe plays it, and the audio comes out of that file.
     ffmpeg already on your system is used instead. On Linux and macOS, install
     ffmpeg yourself.
 
-## Age-restricted videos
-
-YouTube shows some videos only to a signed-in account. yt-dlp can borrow the
-YouTube login of a browser on the PC that runs Wingman.
-
-1. Sign in to YouTube in that browser, for example Firefox.
-2. Open **User** > **Settings**, and unfold **Advanced** in the **Downloads**
-   group.
-3. Type `--cookies-from-browser firefox` into **yt-dlp arguments**, with your
-   browser's name in place of `firefox`. yt-dlp reads brave, chrome, chromium,
-   edge, firefox, opera, safari, vivaldi, and whale.
-4. Retry the download.
-
-A cookies file works too: `--cookies` followed by the file's path. See
-[Settings reference](../settings/reference.md#downloads) for how the field
-reads what you type.
-
 ## After the download
 
 A song that is already in your library is never downloaded twice. Everything
-else that goes wrong ends up as a reason in the download row. See
-[Fix a problem](../help/index.md) for what each one means.
+else that goes wrong ends up as a reason in the download row. YouTube shows
+some videos only to a signed-in account, and yt-dlp can borrow a browser's
+login for them. See [Download problems](../help/downloads.md) for what each
+reason means and how to pass that login on.
 
 A song that arrives with a misspelled artist or no year is corrected in its own
 view. An unusable one is deleted with its files there too. See

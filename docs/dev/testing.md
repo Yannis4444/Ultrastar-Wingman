@@ -68,8 +68,10 @@ copy, and the whole suite runs in about two and a half minutes:
 ## Doesn't need tests
 
 - Trivial CRUD glue, one-line delegations, UI layout/styling.
-- Live external services. Never call usdb.animux.de, YouTube, or a real USDX
-  process in tests — that's what the interfaces and fixtures are for. Adapter
+- Live external services. Never call usdb.animux.de, YouTube, GitHub, or a real USDX
+  process in tests — that's what the interfaces and fixtures are for. Every app's
+  lifespan starts the update check, so the autouse `no_release_requests` hands it a
+  source that knows no release. Adapter
   code that only forwards to an external process is covered by manual testing
   and its contract tests against a fake.
 

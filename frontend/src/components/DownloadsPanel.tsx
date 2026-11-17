@@ -1,6 +1,13 @@
 import { useState } from "react";
 import type { DownloadRead } from "../api";
+import {
+  DOWNLOAD_HELP_LABEL,
+  DOWNLOAD_HELP_URL,
+  isYtdlpFailure,
+  shortError,
+} from "../downloads";
 import CheckOption from "./CheckOption";
+import ExternalLink from "./ExternalLink";
 import { Icon } from "./icons";
 import { Ring } from "./UsdbSongItem";
 import "./DownloadsPanel.css";
@@ -21,15 +28,6 @@ interface DownloadsPanelProps {
 }
 
 const RUNNING = new Set(["queued", "running"]);
-
-/** The first clause of an error — see the twin in UsdbSongItem.tsx. */
-function shortError(error: string | null): string {
-  const first = (error ?? "Download failed")
-    .split("\n")[0]
-    .split(":")[0]
-    .trim();
-  return first.length > 100 ? `${first.slice(0, 99)}…` : first;
-}
 
 function name(download: DownloadRead): string {
   // Title and artist only exist once the song text was parsed.
@@ -183,6 +181,16 @@ export default function DownloadsPanel({
                   <pre>{download.error}</pre>
                 </details>
               )}
+              {/* Under the reason, never inside its summary: a tap there
+                  unfolds the text. Only where the help can help. */}
+              {download.status === "failed" &&
+                isYtdlpFailure(download.error) && (
+                  <p className="downloads-help">
+                    <ExternalLink href={DOWNLOAD_HELP_URL}>
+                      {DOWNLOAD_HELP_LABEL}
+                    </ExternalLink>
+                  </p>
+                )}
             </li>
           ))}
         </ul>

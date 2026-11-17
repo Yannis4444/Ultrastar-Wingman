@@ -44,3 +44,10 @@ venv\Scripts\python.exe docs\screenshots\seed.py teardown
 
 Nothing here ever touches the developer's own Wingman on port 8080 or their real data
 directory. The scratch instance listens on 8091 and the stand-in USDB on 8092.
+
+## Used from outside this folder
+
+`docs/social-preview/capture_inputs.py` takes the social preview card's two screens through
+`capture.run`, `scenario.JOIN_URL` and `seed.command_teardown`, building the arguments
+`capture.run` reads by hand. Change one of those and run it again; see
+[the social preview card](../dev/screenshots.md#the-social-preview-card).

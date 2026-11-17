@@ -68,8 +68,16 @@ def redactor(args: Sequence[str]) -> Callable[[str], str]:
     A value is also hidden the way Python and JSON print it, backslashes doubled: yt-dlp
     hides `--username` and `--password` in its `--verbose` command line itself, but not a
     `--cookies` path or a `--proxy`, and a traceback quotes them in that form — a
-    `FileNotFoundError: ... 'C:\\\\My Files\\\\c.txt'` among the last lines of stderr."""
+    `FileNotFoundError: ... 'C:\\\\My Files\\\\c.txt'` among the last lines of stderr.
+
+    A value that names something and then a place behind a colon has that place hidden on its
+    own too, because yt-dlp quotes it alone: `--cookies-from-browser firefox:C:\\...\\profile`
+    fails with `could not find firefox cookies database in 'C:\\\\...\\\\profile'`, a folder
+    that names the host's Windows account. The name stays: it is yt-dlp's word (`firefox`,
+    `node`, or `youtube` in `--extractor-args youtube:...`, which every YouTube message
+    carries), never the host's."""
     plain = {value for arg in args for value in _values_of(arg) if value}
+    plain |= {place for value in plain for place in _places_of(value) if place}
     values = sorted(
         plain
         | {repr(value)[1:-1] for value in plain}
@@ -97,6 +105,22 @@ def _values_of(arg: str) -> tuple[str, ...]:
         return (arg, arg[2:]) if len(arg) > 2 else ()
     _, _, value = arg.partition("=")
     return (value,)
+
+
+# A name of two characters or more, then a colon that starts no `//`: yt-dlp's
+# `BROWSER[+KEYRING][:PROFILE][::CONTAINER]` and `RUNTIME[:PATH]`. Never a drive letter
+# (`C:\...`, a whole path hidden as itself) and never a URL's scheme.
+_NAMED_VALUE = re.compile(r"[A-Za-z][\w+]+:(?!//)(.*)", re.DOTALL)
+
+
+def _places_of(value: str) -> tuple[str, ...]:
+    """What follows the name of a `name:place` value — the profile and the container, each
+    on its own, and both together. `firefox::Personal` is a container and no profile."""
+    match = _NAMED_VALUE.fullmatch(value)
+    if match is None:
+        return ()
+    place = match.group(1)
+    return (place, *place.removeprefix(":").split("::"))
 
 
 # yt-dlp asks for the password of a login given without one, and it asks the console

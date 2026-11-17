@@ -83,7 +83,11 @@ changed `input`. The output is identical to `npm run generate-api`.
    the description is user-facing text (task-first, no jargon). Add
    `advanced=True` when a normal setup never touches it — an override of
    something Wingman derives, or a knob only a broken environment needs: the
-   page folds those away inside their group.
+   page folds those away inside their group. A default only the running app
+   knows (a bundled Wingman's songs folder) is a `ComputedDefault`, given by
+   the domain module that knows it through `compute_default(key, …)`: it is
+   what `GET /settings` reports as `default` and what a reset stores, after
+   its `prepare` has made it usable — never read in place of a missing row.
 2. Read it where needed via `SettingsService`; react to changes by
    subscribing to `setting.changed` if the value is consumed by a long-lived
    object.
