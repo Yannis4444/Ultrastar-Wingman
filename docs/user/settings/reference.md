@@ -26,7 +26,7 @@ the two swap. See [Sing a song](../party/sing.md).
 | Setting | What it does | Default |
 |---|---|---|
 | **Join URL** | The address the QR code on the host screen carries. Empty means Wingman picks your machine's address on the local network. The field names the address guests end up on either way | empty |
-| **Check for updates** | Wingman asks GitHub whether a newer version is out, a few seconds after it starts and then twice a day, or once an hour while GitHub does not answer, and the host screen says so. The question carries nothing about you or your party. Off, Wingman never asks. See [Update Wingman](../start/install.md#update-wingman) | on |
+| **Check for updates** | Wingman asks GitHub whether a newer version is out, and the host screen says so. The question carries nothing about you or your party. Off, Wingman never asks. See [Update Wingman](../start/install.md#update-wingman) | on |
 
 ## Sound
 
@@ -85,7 +85,7 @@ line saying so instead. See
 
 | Setting | What it does | Default |
 |---|---|---|
-| **Username** | The usdb.animux.de account songs are searched and downloaded with | empty |
+| **Username** | The usdb.animux.de account songs are searched and downloaded with. Its description ends in **Open usdb.animux.de**, where the account is made | empty |
 | **Password** | The password of that account. Stored and never shown again | empty |
 
 ### Advanced
@@ -122,7 +122,7 @@ the choices. See [Download songs](../songs/download.md).
 |---|---|---|
 | **ffmpeg** | The ffmpeg program, which pulls the audio out of the video. The default uses the one on your system, or a copy Wingman downloads on Windows | `ffmpeg` |
 | **yt-dlp path** | The yt-dlp program. Empty means Wingman downloads and updates its own copy | empty |
-| **yt-dlp arguments** | Extra yt-dlp options for every download. Stored and never shown again | empty |
+| **yt-dlp arguments** | Extra yt-dlp options for every download. Stored and never shown again. Its description ends in **Help with yt-dlp options** | empty |
 
 **yt-dlp arguments** takes yt-dlp's own options, typed the way they follow
 `yt-dlp` on a command line. Spaces separate them. Put quotes around one that
@@ -133,7 +133,7 @@ progress display come after yours and win. An option that turns the video into
 something else, such as `--extract-audio` or `--recode-video`, leaves Wingman no
 video, and the download fails. Wingman refuses a `--username` without its
 `--password`, because yt-dlp would stop the download to ask for the password
-and wait for an answer forever. While the field is set, the
+and wait for an answer forever. While the field is set, the full
 reason of a failed download says so, because a mistyped option often fails with
 a message that names nothing you typed.
 

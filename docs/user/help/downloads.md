@@ -22,7 +22,9 @@ again logs in fresh.
 
 The download row in the **Downloads** panel carries the first part of the
 reason. Tap it to unfold the full text. On the **USDB** page, a failed song's
-:wingman-alert: opens the same first part. A reason that names yt-dlp, the
+:wingman-alert: opens the same first part. When yt-dlp itself failed, that
+part is the first sentence of what yt-dlp said, such as *yt-dlp: Sign in to
+confirm you're not a bot*. A reason that names yt-dlp, the
 program that fetches the video, comes with a **Help with failed downloads**
 link to this section.
 
@@ -52,7 +54,7 @@ link to this section.
 - **Interrupted by restart.** Wingman was restarted while the download ran.
   Download it again.
 
-A reason that ends in *check them too* means **yt-dlp arguments** was set
+A full reason that ends in *check them too* means **yt-dlp arguments** was set
 during that download. A mistyped option there often fails with a message that
 names nothing you typed. See
 [Pass your own options to yt-dlp](#pass-your-own-options-to-yt-dlp).

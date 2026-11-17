@@ -18,9 +18,11 @@ USDB only answers logged-in accounts, so Wingman needs one of its own.
 4. The login form disappears once it worked, and the search is usable.
 
 The two are the **Username** and **Password** settings in the **USDB** group,
-so they can also be filled in under **User** > **Settings**. The password is
+so they can also be filled in under **User** > **Settings**. There,
+**Open usdb.animux.de** under **Username** leads to the site. The password is
 stored and never shown again: the field only says whether one is set. See
-[Settings](../settings/index.md).
+[Settings](../settings/index.md). When the login fails, the message says why.
+See [Download problems](../help/downloads.md#the-usdb-login-fails).
 
 !!! note
     Only somebody who may change settings gets the login form. Everybody else

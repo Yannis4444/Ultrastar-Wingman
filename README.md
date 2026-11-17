@@ -53,7 +53,8 @@ from the [releases](https://github.com/Yannis4444/Ultrastar-Wingman/releases).
    [Get started](https://yannis4444.github.io/Ultrastar-Wingman/start/).
 
 > [!NOTE]
-> Wingman is in beta. Back up your data folder before you update, and report
+> Wingman is in beta. The host screen says when a newer version is out. Back
+> up your data folder before you update, and report
 > what breaks in the [issues](https://github.com/Yannis4444/Ultrastar-Wingman/issues).
 
 Full guide: <https://yannis4444.github.io/Ultrastar-Wingman/>

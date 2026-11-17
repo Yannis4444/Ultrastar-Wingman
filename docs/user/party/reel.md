@@ -39,24 +39,22 @@ has landed.
 | **Wishlist** | Only wished songs, each with the same chance |
 | **Wishlist (weighted)** | Only wished songs, every wish adds to a song's chance |
 
-Weighted is the fair one for a full room. Every wish adds to a song's chance,
-so a song three people wished for comes up more often. Each further wish of the
-same person counts a little less, though. A long wishlist does not drown out a
-short one: one guest's single wish still stands a fair chance next to somebody's
-twenty. **Fair wishes** under **Karaoke** in **Settings** switches that off, and
-then every wish counts the same.
+Weighted is the fair one for a full room: a song three people wished for comes
+up more often. Each further wish of the same person counts a little less,
+though, so one guest's single wish still stands a fair chance next to
+somebody's twenty. **Fair wishes** under **Karaoke** in **Settings** switches
+that off, and then every wish counts the same.
 
 Its line counts both numbers: the wished songs, and the wishes behind them. The
 wishes of a player hidden from the singer picker are not among them. See
 [Wish for a song](wishlist.md).
 
-A choice with nothing behind it cannot be picked. That is both wishlist choices
-while nobody has wished for anything, and **Favorites** while you have hearted
-nothing or are not logged in at all.
-
-Your phone remembers the choice for next time. When it cannot offer that
-choice, such as **Favorites** after you log out, the list opens on **All
-songs**. Your choice comes back on the next visit that can offer it.
+A choice with nothing behind it cannot be picked: both wishlist choices while
+nobody has wished for anything, and **Favorites** while you have hearted
+nothing or are not logged in at all. Your phone remembers the choice for next
+time. When it cannot offer it, such as **Favorites** after you log out, the
+list opens on **All songs**, and your choice comes back on the next visit that
+can offer it.
 
 **All songs** leaves out the songs a tag folds away, the same songs the song
 list keeps back until you ask for them. There is no filter up here to ask with.
@@ -69,15 +67,12 @@ altogether can win in none of the four. See
 
 Spun one of the two wishlist choices and the room will not sing what came up?
 The party's helpers get :wingman-trash: **Take off the wishlist for
-everybody** right beside the winner's title once the reel lands on a wished
-song. It takes the song off the wishlist for everybody, with no question in
-between. The winner stays on screen, and the line under **Pick from** counts
-one song fewer. Trusted and Admin hold that by default, the same as the button
-on the wishlist itself. See [Wish for a song](wishlist.md#take-a-wish-back).
-
-The button is not there on a playlist's reel or on **All songs** and
-**Favorites**. It also stands beside the title when the reel spins on the TV.
-See [Spin on the host screen](#spin-on-the-host-screen).
+everybody** beside the winner's title once the reel lands on a wished song. It
+asks nothing first. The winner stays on screen, and the line under **Pick
+from** counts one song fewer. Trusted and Admin hold that by default, the same
+as the button on the wishlist itself. See
+[Wish for a song](wishlist.md#take-a-wish-back). The button is not there on a
+playlist's reel or on **All songs** and **Favorites**.
 
 ## Spin on the host screen
 
@@ -107,21 +102,18 @@ the page does the same. There is no other button to close it.
 Changed the **Pick from** list while the TV shows a song? The TV keeps that
 song until you tap **Spin again**. Then it spins over the new choice.
 
-On a wishlist choice, the party's helpers find :wingman-trash: **Take off the
-wishlist for everybody** beside the title here as well, once the TV's reel has
-landed on a song still wished for. The song comes off the wishlist and stays on
-the phone. **Play** still picks the singers for it, and **Spin again** picks
-another song.
+On a wishlist choice, :wingman-trash: **Take off the wishlist for everybody**
+stands beside the title here as well, once the TV's reel has landed on a song
+still wished for. **Play** still picks the singers for that song.
 
 ![The Random song page on Host screen, landed on a wished song: the cover in the frame, the title and the artist with the trash beside them, the Spin again die, and Play](../assets/screenshots/party/reel-host-spin.png){ width="320" loading=lazy }
 /// caption
 The same page, with the TV's pick under its cover. The animation is the TV's.
 ///
 
-Wingman picks the song here, by the table above and as you see the library. A
-song hidden from you cannot win on the TV either. A choice with nothing behind
-it gets a sentence where the song would be, such as *The wishlist is empty. The
-reel has nothing to land on.*
+Wingman picks the song by the table above, as you see the library. A choice
+with nothing behind it gets a sentence where the song would be, such as *The
+wishlist is empty. The reel has nothing to land on.*
 
 A song the TV's reel landed on and the room spun past comes up less often for
 the next half hour. Right after the spin it has a fifth of its chance, and it
@@ -135,11 +127,8 @@ room hears what it picked. It keeps playing after you tap **Play** while the
 singers are picked, and **Spin again** starts the next song in its place. The
 background music, if any, fades out for it and comes back afterwards. **Song
 preview** under **Sound** in **Settings** switches this off, and **Preview
-volume** beside it sets how loud it plays (see
-[Background music](music.md#the-song-being-picked)). The TV's reel also ticks
-for every cover that passes and clicks when it lands, unless **Sound effects**
-under **Sound** is off. See
-[Sound effects](../host-screen/index.md#sound-effects).
+volume** beside it sets how loud it plays. See
+[Background music](music.md#the-song-being-picked).
 
 Spinning on the host screen holds the room the way **Sing** does. Nobody else
 can start a song while your phone holds the pick. If somebody is already
@@ -148,13 +137,11 @@ picking singers, the phone says so and offers **Take over** in place of
 phone reads *Somebody else took over the selection.* Tap **Spin** to start a
 new pick.
 
-On the TV, the reel stands where the song's cover stands while singers are
-picked. It shows the reel and the song alone, and the microphone slots appear
-once you tap **Play**. If cards on a player selector already fill every slot,
-and the selector starts songs on its own, the countdown starts at that moment.
-See [The host screen](../host-screen/index.md). The start button of a
+On the TV, the microphone slots appear under the song once you tap **Play**.
+If cards on a player selector already fill every slot, and the selector starts
+songs on its own, the countdown starts at that moment. The start button of a
 [player selector](../selector/index.md) spins the same reel, with the slots
-along the foot from the start.
+along the foot from the start. See [The host screen](../host-screen/index.md).
 
 ## One playlist's reel
 
@@ -170,7 +157,7 @@ The header names the playlist, so the reel picks from its eight songs alone.
 The dice appears once the playlist has a song in it. A song only folded away by
 a tag can win here, the same way the playlist itself still lists it. Somebody
 put it there on purpose. :wingman-tv: **Host screen** is here too, and spins
-this playlist on the TV. A playlist's reel never takes a song off the wishlist.
+this playlist on the TV.
 
 !!! note
     A phone set to reduce motion skips the animation and shows the winner right

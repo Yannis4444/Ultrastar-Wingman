@@ -27,7 +27,10 @@ A group that carries settings a normal setup never touches ends in an
 **Advanced** line. Those are overrides of things Wingman works out on its own.
 Click the line to fold them out.
 
-Each setting shows its name, its box, and one line saying what it does.
+Each setting shows its name, its box, and one line saying what it does. Where
+the help or the account a setting needs lives outside Wingman, the line ends
+in a link that opens in a new tab, such as **Open usdb.animux.de** under
+**Username** in the **USDB** group.
 
 ![The Settings page with the Karaoke, Host, Sound, Songs, and USDX group headings, the Base path field, and the Advanced line under it](../assets/screenshots/settings/settings.png){ width="320" loading=lazy }
 /// caption
