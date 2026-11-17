@@ -3,13 +3,14 @@
     venv\\Scripts\\python.exe docs\\social-preview\\capture_inputs.py
 
 The card shows the documentation's own ``host-results`` and ``songs-list`` pictures, taken
-by ``docs/screenshots/capture.py`` against the same seeded party, with two differences
-that only matter for a picture posted wherever a link to the repository goes:
-
-- the players keep the app's own initials avatars (an empty avatar folder), so no
-  character picture is on it;
-- the QR code on the TV encodes ``JOIN_URL`` below, an address of the documentation range
-  (RFC 5737) that leads nowhere on anybody's network, instead of the seeded LAN address.
+by ``docs/screenshots/capture.py`` against the same seeded party, with the same character
+pictures out of ``docs/screenshots/avatars/`` — all ten of them, or nothing is taken. Two
+things differ: the address printed under the TV's QR code is ``JOIN_URL`` below, an
+address of the documentation range (RFC 5737) that leads nowhere on anybody's network,
+instead of the seeded LAN address; and the scores after the song, which come out of the
+scratch directory (``DEFAULT_DATA_DIR``). The code itself encodes
+``capture.SCANNED_QR_LINK``, as on every documentation picture of the TV, because
+``capture.py`` swaps it on every capture.
 
 It writes ``tv.png`` and ``phone.png`` beside this file and touches nothing under
 ``docs/user``. Then ``render.py`` draws the card. The frontend has to be built first
@@ -38,11 +39,22 @@ JOIN_URL = "http://192.0.2.10:8080"
 SHOTS = {"host-results": "tv.png", "songs-list": "phone.png"}
 
 # Not the documentation run's directory or ports: that run reuses an instance it finds
-# standing, and one seeded here would hand it the wrong avatars and the wrong join URL.
+# standing, and one seeded here would hand it the wrong join URL. A directory of its own
+# also gives the card's song scores of its own, because the stand-in launcher derives them
+# from the song folder's full path: keep this default, or the card's numbers move.
 DEFAULT_DATA_DIR = Path(tempfile.gettempdir()) / "wingman-social-preview"
 DEFAULT_PORT = 8093
 DEFAULT_USDB_PORT = 8094
 DEFAULT_CDP_PORT = 9348
+
+
+def missing_avatars(folder: Path) -> list[str]:
+    """The characters ``seed.upload_avatars`` would find no picture for in ``folder``."""
+    return [
+        name
+        for name, stem in scenario.AVATAR_STEMS.items()
+        if not any(path.suffix.lower() in seed.AVATAR_TYPES for path in folder.glob(f"{stem}.*"))
+    ]
 
 
 def main() -> int:
@@ -52,7 +64,19 @@ def main() -> int:
     parser.add_argument("--usdb-port", type=int, default=DEFAULT_USDB_PORT)
     parser.add_argument("--cdp-port", type=int, default=DEFAULT_CDP_PORT)
     parser.add_argument("--chrome", type=Path, default=capture.DEFAULT_CHROME)
+    parser.add_argument("--avatars", type=Path, default=seed.DEFAULT_AVATARS)
     arguments = parser.parse_args()
+
+    # The documentation run takes a missing picture as initials, which on a card would be
+    # a mix of pictures and letters nobody chose.
+    missing = missing_avatars(arguments.avatars)
+    if missing:
+        print(
+            f"error: no picture for {', '.join(missing)} in {arguments.avatars} — the card "
+            "is taken with every character's picture or not at all",
+            file=sys.stderr,
+        )
+        return 1
 
     if (arguments.data_dir / seed.STATE_FILE).is_file():
         print(
@@ -66,8 +90,6 @@ def main() -> int:
     status = 0
     with tempfile.TemporaryDirectory() as scratch:
         output = Path(scratch) / "shots"
-        no_avatars = Path(scratch) / "no-avatars"
-        no_avatars.mkdir()
         capture.OUTPUT_ROOT = output
         manifest = capture.read_manifest()
         try:
@@ -79,7 +101,7 @@ def main() -> int:
                         usdb_port=arguments.usdb_port,
                         cdp_port=arguments.cdp_port,
                         chrome=arguments.chrome,
-                        avatars=no_avatars,
+                        avatars=arguments.avatars,
                         all=False,
                         id=identifier,
                         keep=True,

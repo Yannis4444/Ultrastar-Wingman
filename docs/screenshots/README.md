@@ -18,7 +18,7 @@ the rules the pictures follow are section 6 of
 | `standin_usdx.py` | Takes Ultrastar Deluxe's place. It holds the song until a sentinel file appears, so a picture can be taken of a song that is playing. |
 | `fake_usdb.py` | Takes usdb.animux.de's place, so the download pages can be photographed without an account and without touching the real site. |
 | `usdb_catalogue.json` | What that stand-in server has in its catalogue. |
-| `avatars/` | The player pictures. Gitignored, so they are never repository content. A missing file is reported and that player keeps the app's own initials avatar. |
+| `avatars/` | The player pictures. Gitignored, so they are never repository content. A missing file is reported and that player keeps the app's own initials avatar, except on the social preview card, which is not taken without all ten. |
 
 ## The short version
 
@@ -48,6 +48,8 @@ directory. The scratch instance listens on 8091 and the stand-in USDB on 8092.
 ## Used from outside this folder
 
 `docs/social-preview/capture_inputs.py` takes the social preview card's two screens through
-`capture.run`, `scenario.JOIN_URL` and `seed.command_teardown`, building the arguments
-`capture.run` reads by hand. Change one of those and run it again; see
+`capture.run`, `scenario.JOIN_URL`, `scenario.AVATAR_STEMS`, `seed.AVATAR_TYPES`,
+`seed.DEFAULT_AVATARS` and `seed.command_teardown`, building the arguments `capture.run`
+reads by hand. The QR code's link comes along with `capture.run`. Change one of those and
+run it again; see
 [the social preview card](../dev/screenshots.md#the-social-preview-card).

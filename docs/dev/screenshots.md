@@ -167,6 +167,31 @@ To look at one of those pages by hand, keep the device online yourself:
 venv\Scripts\python.exe docs\screenshots\seed.py report --hold 60
 ```
 
+## The QR code on the TV
+
+Somebody will scan a picture of the TV. Every picture of the host screen that shows the
+QR code is taken with a code that encodes `SCANNED_QR_LINK` in `capture.py`, a video
+link, instead of the instance's join address. The line printed under the code stays the
+real join address, `192.168.1.42:8091`.
+
+The app is not changed for it. The swap happens in the headless browser, for every page
+opened at the host viewport:
+
+1. The page's `GET /join` request never reaches the backend. Chrome's `Fetch` domain
+   answers it with the instance's own answer, with the link in place of the address. The
+   app's own QR component then draws the code for the link, at its own size, quiet zone,
+   colours and error correction.
+2. A script that runs before the app's own (`join_line_keeper`) puts the line under the
+   code back to the real address the moment the app writes the link into it. That happens
+   before the browser lays the page out, so the longer line never wraps and never moves
+   the standing below it.
+3. `shoot` waits for that to have happened before the shutter, so a code drawn for the
+   address the page falls back on while the answer is out is never photographed. Then it
+   checks the line once more.
+
+Three rows show the code: `host-screen`, `host-playing` and `host-results`. The other host
+rows are takeovers or the Manage page, with no rail.
+
 ## Capturing one id
 
 ```powershell
@@ -195,7 +220,8 @@ The folder is gitignored, so the pictures are never repository content. Each one
 uploaded as it lies on disk, never cropped or re-encoded, so crop a picture by hand if it
 looks wrong in the round frame. A missing picture is not an error: the seed prints a line
 naming the characters it found no file for, and those players keep the app's own initials
-avatar.
+avatar. The social preview card is the exception and is not taken at all then (see
+[The social preview card](#the-social-preview-card)).
 
 ## Adding a manifest row
 
@@ -231,7 +257,8 @@ Open the PNG and look for:
 - No browser chrome, no desktop, no clock.
 - Dark theme. The app has one.
 - No real data. No real name, no real path, no address of the machine it was taken on.
-  The join URL has to read `192.168.1.42:8091`.
+  The join URL under the QR code has to read `192.168.1.42:8091`, and the code itself has
+  to scan as the link in [The QR code on the TV](#the-qr-code-on-the-tv).
 - The avatars are pictures, not initials. Initials mean the avatar folder was empty.
 - What the manifest row says has to be visible really is on screen, not merely in the
   page somewhere below the fold.
@@ -244,9 +271,15 @@ which refuses a card whose logo, name, tagline or screens leave GitHub's safe ar
 of text whose glyphs leave that area or are cut by their own box (the gradient on *Wingman*
 paints only inside its box, and once cut off the g's descender), or a file of 1 MB or more,
 GitHub's upload limit. Its two screens are `tv.png` and `phone.png`,
-taken by `capture_inputs.py` through `capture.py` with initials avatars and a QR code for
-`192.0.2.10:8080`, a documentation address that leads nowhere; take them again when the
-host screen or the song list changes, then render.
+taken by `capture_inputs.py` through `capture.py` with the character pictures of
+[Avatars](#avatars) and a QR code that encodes the same link as every documentation
+picture. The line under the code reads `192.0.2.10:8080`, a documentation address that
+leads nowhere. The script refuses to start unless all ten pictures are there, because a
+card with some initials among the pictures is a mix nobody chose. Take the two screens
+again when the host screen or the song list changes, then render.
+
+The card runs on its own scratch directory and ports, so the scores after its song are not
+the documentation's: the stand-in launcher derives them from the song folder's full path.
 
 ```powershell
 venv\Scripts\python.exe docs\social-preview\capture_inputs.py

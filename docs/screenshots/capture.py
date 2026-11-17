@@ -76,6 +76,15 @@ BADGE_SINGER = scenario.PENDING_SINGER
 # number the picture is not about.
 BADGE_SCORE = 8421
 
+# What somebody who scans the QR code in a picture of the TV opens: every screenshot of the
+# host screen, the documentation's and the social preview card's alike. Only the code
+# encodes it; the address printed under the code stays the instance's real join address.
+# The swap happens in the browser at capture time (`Browser.open`, `join_line_keeper`) and
+# nowhere in the app.
+SCANNED_QR_LINK = "https://youtu.be/dQw4w9WgXcQ"
+# The request the host screen asks its join address with (`GET /join`).
+JOIN_REQUEST = "*/api/v1/join"
+
 
 class CaptureError(RuntimeError):
     """Something the person running the capture has to fix."""
@@ -204,7 +213,9 @@ class Chrome:
     """A headless Chrome and one websocket to it.
 
     Every command is sent and answered before the next one goes out, so anything else that
-    arrives on the socket in between is an event nobody asked for and is dropped.
+    arrives on the socket in between is an event nobody asked for and is dropped — but for
+    one: a request a tab's ``Fetch`` domain holds back (``answer_join``), which is answered
+    the moment it arrives, whichever command was waiting.
     """
 
     def __init__(self, binary: Path, port: int, profile: Path) -> None:
@@ -238,6 +249,8 @@ class Chrome:
             seed._kill(self.process.pid)
             raise
         self._next_id = 0
+        # Per tab (session id): the body its join request is answered with.
+        self._join_answers: dict[str, str] = {}
 
     def _debugger_url(self, port: int) -> str:
         deadline = time.monotonic() + 60.0
@@ -269,11 +282,52 @@ class Chrome:
             if left <= 0:
                 raise CaptureError(f"{method} did not answer in {timeout:.0f}s")
             answer = json.loads(self.socket.recv(timeout=left))
+            if answer.get("method") == "Fetch.requestPaused":
+                self._answer_paused(answer)
+                continue
             if answer.get("id") != message["id"]:
                 continue
             if "error" in answer:
                 raise CaptureError(f"{method} failed: {answer['error']}")
             return dict(answer.get("result", {}))
+
+    def _send(self, method: str, params: dict[str, Any], session_id: str) -> None:
+        """A command whose answer nobody waits for: ``call``'s loop skips it on arrival."""
+        self._next_id += 1
+        message = {"id": self._next_id, "method": method, "params": params}
+        self.socket.send(json.dumps({**message, "sessionId": session_id}))
+
+    def answer_join(self, session_id: str, answer: dict[str, Any]) -> None:
+        """Answer this tab's join request with ``answer`` instead of letting it through.
+
+        The request never reaches the backend; ``Fetch`` holds it in the browser and
+        ``_answer_paused`` fulfils it with this body, so the page's own code — the app's QR
+        component included — gets it exactly as it would get the server's.
+        """
+        self._join_answers[session_id] = json.dumps(answer)
+        self.call(
+            "Fetch.enable",
+            {"patterns": [{"urlPattern": JOIN_REQUEST, "requestStage": "Request"}]},
+            session_id=session_id,
+        )
+
+    def _answer_paused(self, event: dict[str, Any]) -> None:
+        session_id = str(event.get("sessionId", ""))
+        request_id = event["params"]["requestId"]
+        body = self._join_answers.get(session_id)
+        if body is None:  # never: only a tab given an answer enables Fetch
+            self._send("Fetch.continueRequest", {"requestId": request_id}, session_id)
+            return
+        self._send(
+            "Fetch.fulfillRequest",
+            {
+                "requestId": request_id,
+                "responseCode": 200,
+                "responseHeaders": [{"name": "Content-Type", "value": "application/json"}],
+                "body": base64.b64encode(body.encode()).decode(),
+            },
+            session_id,
+        )
 
     def close(self) -> None:
         with contextlib.suppress(OSError):
@@ -288,6 +342,9 @@ class Page:
     chrome: Chrome
     target_id: str
     session_id: str
+    # On the TV: the join address the instance really answers with, which the line under
+    # the QR code is kept on (``join_line_keeper``).
+    join_url: str | None = None
 
     def evaluate(self, code: str, timeout: float = 60.0) -> Any:
         """Run JavaScript with the prelude in scope and hand back what it answers."""
@@ -357,10 +414,18 @@ class Browser:
     rows out of the picture entirely.
     """
 
-    def __init__(self, chrome: Chrome, base_url: str, cookies: dict[str, dict[str, str]]) -> None:
+    def __init__(
+        self,
+        chrome: Chrome,
+        base_url: str,
+        cookies: dict[str, dict[str, str]],
+        join: dict[str, Any],
+    ) -> None:
         self.chrome = chrome
         self.base_url = base_url
         self.cookies = cookies
+        # The instance's own answer to `GET /join`, read once before the first page.
+        self.join = join
         self._contexts: dict[str, str] = {}
 
     def _context(self, identity: str) -> str:
@@ -404,6 +469,19 @@ class Browser:
                 {"name": name, "value": value, "url": self.base_url},
                 session_id=session,
             )
+        # The TV is the one screen that draws the QR code. Its join request is answered with
+        # the instance's own answer but for the address, which is the link a scanned
+        # picture opens: so the code is the one the app's own QR component draws for that
+        # link, at its size, quiet zone, colours and error correction. The address printed
+        # under the code comes from the same answer and is kept on the real one.
+        if viewport == "host":
+            page.join_url = str(self.join["url"])
+            self.chrome.call(
+                "Page.addScriptToEvaluateOnNewDocument",
+                {"source": join_line_keeper(page.join_url)},
+                session_id=session,
+            )
+            self.chrome.answer_join(session, {**self.join, "url": SCANNED_QR_LINK})
         return page
 
 
@@ -1152,6 +1230,73 @@ def prepare(page: Page, row: Row) -> None:
             page.await_ready(wait_for, f"'{wait_for}' after a step")
 
 
+def printed(address: str) -> str:
+    """JavaScript for the line the host screen prints under its QR code for ``address``.
+
+    The app's own rule (``Host.tsx``): ``http://`` is dropped, any other scheme is kept.
+    """
+    return f"{json.dumps(address)}.replace(/^http:\\/\\//, '')"
+
+
+# Set on the TV's window once the line under the code has read the scanned link and been
+# given the real address back (``join_line_keeper``).
+JOIN_LINE_KEPT = "window.__wingmanJoinLineKept === true"
+
+
+def join_line_keeper(join_url: str) -> str:
+    """JavaScript, run in the TV's page before the app's own, that keeps the line under the
+    QR code on the instance's real join address.
+
+    The code and the line are drawn from one join answer, which on the TV carries the link a
+    scanned picture opens (``Browser.open``), so the app prints the link under its code. A
+    ``MutationObserver`` gives the line the real address back the moment the app writes the
+    link into it: observers run before the browser lays the page out, so the longer line is
+    never laid out at all. It would wrap onto a second line and push the rail's standing
+    down, and the avatars drawn there once then stay a few shades off for the rest of the
+    page's life. Nothing else on the page is touched.
+    """
+    return f"""
+(() => {{
+  const link = {printed(SCANNED_QR_LINK)};
+  const real = {printed(join_url)};
+  new MutationObserver(() => {{
+    const line = document.querySelector(".host-join-url");
+    if (line && line.textContent === link) {{
+      line.textContent = real;
+      window.__wingmanJoinLineKept = true;
+    }}
+  }}).observe(document, {{ subtree: true, childList: true, characterData: true }});
+}})();
+"""
+
+
+def await_join_swap(page: Page) -> None:
+    """Wait until the TV's QR code is the one drawn for the scanned link.
+
+    The keeper only acts on a line that read the link, and the line and the code come from
+    the same answer, so its mark is the proof — the page draws a code for its own address
+    while the answer is out, and that one must not be photographed.
+    """
+    if page.join_url is None or not page.truthy('q(".host-join")'):
+        return
+    # Polled rather than `await_ready`ed: the mark never goes back, so once is enough, and
+    # the shutter of a song playing should not wait out a second poll it does not need.
+    deadline = time.monotonic() + READY_TIMEOUT
+    while not page.truthy(JOIN_LINE_KEPT):
+        if time.monotonic() > deadline:
+            raise CaptureError("the QR code was never drawn for the scanned link")
+        time.sleep(0.1)
+
+
+def check_join_line(page: Page) -> None:
+    """The line under the code still read the real address when the shutter went."""
+    if page.join_url is None or not page.truthy('q(".host-join")'):
+        return
+    line = f'text(q(".host-join-url")) === {printed(page.join_url)}'
+    if not page.truthy(f"{JOIN_LINE_KEPT} && {line}"):
+        raise CaptureError("the line under the QR code did not read the join address")
+
+
 def shoot(page: Page, row: Row, identifier: str, section: str) -> str:
     page.await_ready(row.ready, row.ready)
     if row.scroll is not None:
@@ -1160,7 +1305,10 @@ def shoot(page: Page, row: Row, identifier: str, section: str) -> str:
         # slower run.
         page.await_ready(row.ready, f"{row.ready} after scrolling")
     time.sleep(row.settle)
-    return write_png(identifier, section, page.screenshot(), row.viewport)
+    await_join_swap(page)
+    data = page.screenshot()
+    check_join_line(page)
+    return write_png(identifier, section, data, row.viewport)
 
 
 def capture_row(
@@ -1544,7 +1692,7 @@ def run(arguments: argparse.Namespace) -> int:
     try:
         chrome = Chrome(arguments.chrome, arguments.cdp_port, arguments.data_dir / "chrome-profile")
         identities = {ROWS[identifier].identity for identifier in wanted}
-        browser = Browser(chrome, base, cookie_jars(state, identities))
+        browser = Browser(chrome, base, cookie_jars(state, identities), state.api.get("/join"))
 
         for identifier in manifest:
             row = ROWS[identifier]
