@@ -540,6 +540,27 @@ async def test_download_hands_yt_dlp_the_hosts_own_arguments(
     assert arguments.index("--format") > 1
 
 
+async def test_a_yt_dlp_run_that_fails_before_its_first_percentage_is_the_video_step(
+    site: FakeUsdb, environment: Environment, queue: None, session: AsyncSession
+) -> None:
+    """A sign-in or a bot check ends yt-dlp before it prints any progress, and the row
+    must not go on reading the images step that came before it."""
+    failing = fake_executable(
+        environment.tools,
+        "yt-dlp-signin",
+        "import sys\n"
+        "print('ERROR: [youtube] abc: Sign in to confirm you are not a bot', file=sys.stderr)\n"
+        "sys.exit(1)\n",
+    )
+    await SettingsService(session).set(media.YTDLP_PATH_SETTING, str(failing))
+
+    row = await download(session)
+
+    assert row.status == "failed"
+    assert row.error is not None and "Sign in to confirm" in row.error
+    assert row.step == media.VIDEO_STEP
+
+
 @pytest.mark.parametrize(
     "cover",
     [

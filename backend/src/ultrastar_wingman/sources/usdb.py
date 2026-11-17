@@ -305,6 +305,11 @@ async def _download(
         _write_txt, work_dir / f"{target.name}.txt", _rewrite(txt, background is not None)
     )
 
+    # Before yt-dlp starts, not on its first percentage: a run that fails before it prints
+    # one — a sign-in, a bot check, the host's own arguments refused — would otherwise
+    # leave the row reading the images step. Above the two settings it reads for the same
+    # reason.
+    await report(None, media.VIDEO_STEP)
     await media.download_video(
         ytdlp,
         video_url,
