@@ -3,8 +3,16 @@
   The repository's social preview card, 1280x640. render.py draws it with headless Chrome;
   docs/dev/screenshots.md says how. Everything that has to survive a site's crop (the logo,
   the name, the tagline, both screens) carries data-measure, and render.py refuses a card
-  where one of them leaves GitHub's 40pt safe area. `?guides` draws that area's lines.
-  The two screens are real captures (capture_inputs.py), shown whole and unfiltered.
+  where one of them leaves GitHub's 40pt safe area. Every line of text carries data-ink, and
+  render.py also refuses a card where a line's glyphs reach outside its own box, which is
+  where a gradient clipped to the text stops painting. `?guides` draws the safe area's lines.
+  The two screens are real captures (capture_inputs.py), unfiltered, every piece of their
+  content shown: the phone covers only the TV's far bezel and a strip of tv.png's empty margin.
+
+  The brand on the left, the devices on the right: the TV turned to face right, with the
+  phone standing nearer, in front of the TV's far bezel, turned back towards it. The TV
+  stands lower than the phone's top, so its far corner goes behind the phone instead of
+  meeting the phone's shoulder.
 -->
 <html lang="en">
 <head>
@@ -38,64 +46,79 @@
     height: 640px;
     overflow: hidden;
     background:
-      /* the TV's light on the wall behind it */
-      radial-gradient(ellipse 560px 330px at 900px 290px, rgba(109, 45, 144, 0.5), rgba(109, 45, 144, 0) 72%),
-      radial-gradient(ellipse 380px 260px at 1080px 470px, rgba(75, 146, 205, 0.16), rgba(75, 146, 205, 0) 72%),
-      /* a cooler glow behind the brand and the phone */
-      radial-gradient(ellipse 520px 420px at 330px 330px, rgba(75, 146, 205, 0.2), rgba(75, 146, 205, 0) 70%),
+      /* the TV's light on the wall behind it, thrown to the right, onto the phone */
+      radial-gradient(ellipse 540px 330px at 778px 304px, rgba(109, 45, 144, 0.5), rgba(109, 45, 144, 0) 72%),
+      radial-gradient(ellipse 360px 260px at 1070px 420px, rgba(158, 59, 149, 0.14), rgba(158, 59, 149, 0) 72%),
+      /* and on the floor the two stand on */
+      radial-gradient(ellipse 440px 70px at 800px 528px, rgba(109, 45, 144, 0.32), rgba(109, 45, 144, 0) 72%),
+      /* a cooler glow behind the brand */
+      radial-gradient(ellipse 420px 420px at 247px 300px, rgba(75, 146, 205, 0.2), rgba(75, 146, 205, 0) 70%),
       radial-gradient(ellipse 1000px 560px at 640px 300px, #0a2633, var(--bg) 78%);
   }
-  /* A few out-of-focus party lights along the top, in the band a site may crop away. */
+  /* A few out-of-focus party lights over the devices, in the band a site may crop away. */
   .lights { position: absolute; inset: 0; pointer-events: none; }
   .lights i {
     position: absolute;
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
     border-radius: 50%;
     filter: blur(6px);
-    opacity: 0.55;
+    opacity: 0.5;
   }
 
   /* ---------- the brand ---------- */
   .brand {
     position: absolute;
-    left: 100px;
+    left: 92px;
+    width: 310px;
     top: 0;
     bottom: 0;
-    width: 360px;
     display: flex;
     flex-direction: column;
+    align-items: center;
     justify-content: center;
+    text-align: center;
     z-index: 5;
   }
+  /* The box is the drawing: logo.png has air round its art (alpha bounds 51..750 by
+     86..714 of 800), and the picture hangs that air outside the box, so the measured
+     logo, its gap to the name and its centring are the drawing's own. */
   .logo {
-    width: 136px;
-    height: 136px;
-    margin-left: -12px;
-    filter: drop-shadow(0 0 22px rgba(120, 150, 255, 0.35)) drop-shadow(0 10px 26px rgba(109, 45, 144, 0.6));
+    position: relative;
+    width: 240px;
+    height: 215.6px;
   }
-  /* As wide as their words, so the measured box is the text and not the column. */
-  .name, .tagline { width: max-content; }
+  .logo img {
+    position: absolute;
+    left: -17.5px;
+    top: -29.5px;
+    width: 274.7px;
+    height: 274.7px;
+    filter: drop-shadow(0 0 28px rgba(120, 150, 255, 0.35)) drop-shadow(0 12px 30px rgba(109, 45, 144, 0.6));
+  }
   .name {
-    margin: 8px 0 0;
+    margin: 12px 0 0;
     font-size: 68px;
-    line-height: 0.98;
+    line-height: 1;
     font-weight: 700;
     letter-spacing: -1.5px;
   }
-  .name span { display: block; }
+  .name span, .tagline span { display: block; }
   .name .wing {
-    /* the logo's wings, light blue into purple */
+    /* The gradient is clipped to the glyphs but painted only over the span's own box, so
+       the box has to reach below the g's descender (Segoe UI's runs about 0.21em under the
+       baseline, more than a line-height of 1 leaves). The padding is that room, and it
+       keeps the descender inside the measured name; render.py checks it. */
     background: linear-gradient(90deg, #7cc4f6 0%, #8f9cf3 50%, #c07ae0 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    padding-bottom: 6px;
+    padding: 0 4px 0.26em;
   }
   .tagline {
-    margin: 16px 0 0;
+    margin: 4px 0 0;
     font-size: 26px;
-    line-height: 1.28;
+    line-height: 1.3;
     color: var(--color-dark);
   }
 
@@ -103,29 +126,29 @@
   .stage {
     position: absolute;
     inset: 0;
-    perspective: 1800px;
-    perspective-origin: 640px 320px;
+    perspective: 1700px;
+    perspective-origin: 798px 312px;
   }
   .floor {
     position: absolute;
     border-radius: 50%;
     background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0) 70%);
   }
-  .floor.tv { left: 650px; top: 490px; width: 510px; height: 46px; filter: blur(12px); }
-  .floor.phone { left: 420px; top: 536px; width: 236px; height: 36px; filter: blur(9px); }
+  .floor.tv { left: 468px; top: 498px; width: 520px; height: 44px; filter: blur(12px); }
+  .floor.phone { left: 958px; top: 522px; width: 220px; height: 32px; filter: blur(9px); }
 
   .tv {
     position: absolute;
-    left: 592px;
-    top: 116px;
-    width: 588px;
+    left: 454px;
+    top: 136px;
+    width: 556px;
     transform-style: preserve-3d;
-    transform: rotateY(-14deg);
+    transform: rotateY(16deg);
   }
   .tv-body {
     position: relative;
-    width: 588px;
-    height: 338px;
+    width: 556px;
+    height: 321px;
     transform-style: preserve-3d;
   }
   .tv-layer {
@@ -140,7 +163,7 @@
     inset: 0;
     border-radius: 10px;
     padding: 8px;
-    background: linear-gradient(160deg, #2c3743 0%, #0b0f13 20%, #05080b 100%);
+    background: linear-gradient(200deg, #2c3743 0%, #0b0f13 20%, #05080b 100%);
     box-shadow:
       0 0 0 1px rgba(255, 255, 255, 0.08),
       0 0 110px rgba(109, 45, 144, 0.5),
@@ -159,13 +182,13 @@
   .glass {
     position: absolute;
     inset: 0;
-    background: linear-gradient(115deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.025) 32%, rgba(255, 255, 255, 0) 33%);
+    background: linear-gradient(245deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.025) 32%, rgba(255, 255, 255, 0) 33%);
     pointer-events: none;
   }
   .tv-neck {
     position: absolute;
     left: 50%;
-    top: 338px;
+    top: 321px;
     width: 46px;
     height: 32px;
     margin-left: -23px;
@@ -174,7 +197,7 @@
   .tv-foot {
     position: absolute;
     left: 50%;
-    top: 367px;
+    top: 350px;
     width: 220px;
     height: 10px;
     margin-left: -110px;
@@ -184,19 +207,19 @@
 
   .phone {
     position: absolute;
-    left: 430px;
-    top: 96px;
-    width: 208px;
-    height: 454px;
+    left: 978px;
+    top: 112px;
+    width: 196px;
+    height: 428px;
     transform-style: preserve-3d;
-    transform: rotateY(-18deg) rotateX(2deg);
+    transform: rotateY(-16deg) rotateX(2deg);
     z-index: 3;
   }
   .phone-layer {
     position: absolute;
     inset: 0;
     border-radius: 32px;
-    background: linear-gradient(90deg, #3d4955, #151b22 40%, #2e3742);
+    background: linear-gradient(90deg, #2e3742, #151b22 60%, #3d4955);
     outline: 1px solid transparent;
   }
   .phone-front {
@@ -208,8 +231,8 @@
     box-shadow:
       0 0 0 1.5px #4c5866,
       inset 0 0 0 1px rgba(255, 255, 255, 0.06),
-      /* the TV's light on the phone's right edge */
-      10px 0 26px -12px rgba(176, 110, 230, 0.55),
+      /* the TV's light on the phone's left edge */
+      -10px 0 26px -12px rgba(176, 110, 230, 0.6),
       0 0 56px rgba(75, 146, 205, 0.35);
     outline: 1px solid transparent;
   }
@@ -244,14 +267,14 @@
 <body>
 <div class="card">
   <div class="lights" aria-hidden="true">
-    <i style="left: 520px; top: 30px; background: #faa636"></i>
-    <i style="left: 610px; top: 44px; background: #9e3b95"></i>
-    <i style="left: 702px; top: 52px; background: #4b92cd"></i>
-    <i style="left: 796px; top: 50px; background: #faa636"></i>
-    <i style="left: 890px; top: 42px; background: #9e3b95"></i>
-    <i style="left: 984px; top: 30px; background: #4b92cd"></i>
-    <i style="left: 1076px; top: 18px; background: #faa636"></i>
-    <i style="left: 1166px; top: 8px; background: #9e3b95"></i>
+    <i style="left: 478px; top: 22px; background: #faa636"></i>
+    <i style="left: 572px; top: 36px; background: #9e3b95"></i>
+    <i style="left: 668px; top: 44px; background: #4b92cd"></i>
+    <i style="left: 764px; top: 46px; background: #faa636"></i>
+    <i style="left: 860px; top: 42px; background: #9e3b95"></i>
+    <i style="left: 954px; top: 32px; background: #4b92cd"></i>
+    <i style="left: 1046px; top: 18px; background: #faa636"></i>
+    <i style="left: 1136px; top: 8px; background: #9e3b95"></i>
   </div>
 
   <div class="stage">
@@ -293,9 +316,9 @@
   </div>
 
   <div class="brand">
-    <img class="logo" src="../../frontend/public/logo.png" alt="" data-measure="logo">
-    <h1 class="name" data-measure="name"><span>Ultrastar</span><span class="wing">Wingman</span></h1>
-    <p class="tagline" data-measure="tagline">Karaoke companion for<br>Ultrastar Deluxe</p>
+    <div class="logo" data-measure="logo"><img src="../../frontend/public/logo.png" alt=""></div>
+    <h1 class="name" data-measure="name"><span data-ink>Ultrastar</span><span class="wing" data-ink>Wingman</span></h1>
+    <p class="tagline" data-measure="tagline"><span data-ink>Karaoke companion for</span><span data-ink>Ultrastar Deluxe</span></p>
   </div>
 
   <div class="guides" aria-hidden="true">

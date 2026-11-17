@@ -240,8 +240,10 @@ Open the PNG and look for:
 
 The picture a link to the repository shows, and the first image of the README, is
 `docs/social-preview/social-preview.png`: `card.html` drawn at 1280x640 by `render.py`,
-which refuses a card whose logo, name, tagline or screens leave GitHub's safe area, or a
-file of 1 MB or more, GitHub's upload limit. Its two screens are `tv.png` and `phone.png`,
+which refuses a card whose logo, name, tagline or screens leave GitHub's safe area, a line
+of text whose glyphs leave that area or are cut by their own box (the gradient on *Wingman*
+paints only inside its box, and once cut off the g's descender), or a file of 1 MB or more,
+GitHub's upload limit. Its two screens are `tv.png` and `phone.png`,
 taken by `capture_inputs.py` through `capture.py` with initials avatars and a QR code for
 `192.0.2.10:8080`, a documentation address that leads nowhere; take them again when the
 host screen or the song list changes, then render.
