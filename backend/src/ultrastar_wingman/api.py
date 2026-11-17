@@ -121,17 +121,21 @@ class SettingRead(BaseModel):
 
 
 class SettingUpdate(BaseModel):
-    """`value: null` resets the setting to the default from its definition."""
+    """`value: null` resets the setting to its default, the value a fresh install has."""
 
     value: SettingValue | None
 
 
-def _read(definition: SettingDefinition, value: SettingValue, is_set: bool) -> SettingRead:
+def _read(
+    definition: SettingDefinition, value: SettingValue, default: SettingValue, is_set: bool
+) -> SettingRead:
     return SettingRead(
         key=definition.key,
         value=None if definition.secret else value,
         value_type=definition.value_type.__name__,
-        default=None if definition.secret else definition.default,
+        # What a reset gives, a computed default included: the page offers the reset, and
+        # names this value on it, only where the setting holds something else.
+        default=None if definition.secret else default,
         group=definition.group,
         description=definition.description,
         secret=definition.secret,
@@ -153,7 +157,7 @@ async def list_settings(session: SessionDep) -> list[SettingRead]:
     # its paths are not something to offer. The definitions stay: they are code.
     withheld = frozenset(usdx_paths.KEYS) if usdx_paths.bundled_dir() is not None else frozenset()
     return [
-        _read(definition, values[key], key in stored)
+        _read(definition, values[key], service.default(key), key in stored)
         for key, definition in service.definitions.items()
         if key not in withheld
     ]
@@ -180,7 +184,13 @@ async def update_setting(key: str, update: SettingUpdate, session: SessionDep) -
     except (SettingTypeError, SettingValueError) as error:
         # The registry's own complaint, verbatim: the settings UI shows it under the field.
         raise HTTPException(status_code=422, detail=str(error)) from error
-    result = _read(service.definition(key), value, is_set=update.value is not None)
+    # Asked rather than assumed from the request: a reset stores a computed default.
+    result = _read(
+        service.definition(key),
+        value,
+        service.default(key),
+        is_set=key in await service.stored_keys(),
+    )
     # `result.value`, never `value`: the websocket is open to anonymous clients, so a secret
     # setting (usdb.password) must reach it masked exactly like the GET response masks it.
     await event_bus.broadcast(SettingChanged(key=key, value=result.value))

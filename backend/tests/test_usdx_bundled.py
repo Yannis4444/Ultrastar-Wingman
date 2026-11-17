@@ -565,6 +565,79 @@ async def test_the_seed_tries_again_on_the_next_start(
     assert await SettingsService(session).get("songs.directory") == str(usdx / "songs")
 
 
+async def test_the_bundled_songs_folder_is_the_setting_s_default(bundled: Bundled) -> None:
+    """So the page offers no reset on a fresh install, and names the folder on the one it
+    offers once the host has typed another."""
+    songs = str(bundled.usdx / "songs")
+    rows = {row["key"]: row for row in (await bundled.client.get("/api/v1/settings")).json()}
+
+    assert rows["songs.directory"]["value"] == songs
+    assert rows["songs.directory"]["default"] == songs
+    assert rows["songs.directory"]["is_set"] is True
+
+
+async def test_a_reset_gives_the_bundled_songs_folder_back(
+    bundled: Bundled, tmp_path: Path, broadcast_events: list[dict[str, object]]
+) -> None:
+    """What a fresh install of the same edition has, not an empty field: the complaint was a
+    reset that left the bundled Wingman with no library until the next start."""
+    chosen = tmp_path / "my-songs"
+    chosen.mkdir()
+    await bundled.client.patch("/api/v1/settings/songs.directory", json={"value": str(chosen)})
+    # Removed by hand meanwhile: the reset makes it again, as the first start did.
+    (bundled.usdx / "songs").rmdir()
+    broadcast_events.clear()
+
+    response = await bundled.client.patch("/api/v1/settings/songs.directory", json={"value": None})
+
+    songs = str(bundled.usdx / "songs")
+    assert response.status_code == 200
+    assert response.json()["value"] == songs
+    assert response.json()["default"] == songs
+    assert response.json()["is_set"] is True
+    assert (bundled.usdx / "songs").is_dir()
+    # The same event a folder typed by hand sends, and nothing else: no scan follows either.
+    assert broadcast_events == [
+        {"event": "setting.changed", "key": "songs.directory", "value": songs}
+    ]
+    session_factory: async_sessionmaker[AsyncSession] = bundled.app.state.session_factory
+    async with session_factory() as session:
+        assert await SettingsService(session).get("songs.directory") == songs
+    status = (await bundled.client.get("/api/v1/karaoke/status")).json()
+    assert status["problems"] == []
+
+
+async def test_a_reset_stores_no_folder_that_cannot_be_made(
+    session: AsyncSession, tmp_path: Path
+) -> None:
+    """The seed's rule: never the parents, and nothing stored where the folder is not."""
+    usdx = tmp_path / "drive" / "usdx"
+    usdx_paths.configure(usdx)
+    settings = SettingsService(session)
+    await settings.set("songs.directory", str(tmp_path))
+
+    assert await settings.reset("songs.directory") == ""
+    assert await settings.get("songs.directory") == ""
+    assert await settings.stored_keys() == set()
+    assert not (tmp_path / "drive").exists()
+    # Still the default the page names: pressing reset again is how the host tries again.
+    assert settings.default("songs.directory") == str(usdx / "songs")
+
+
+async def test_without_a_bundle_a_reset_empties_the_songs_folder(client: AsyncClient) -> None:
+    """A fresh install of the plain Wingman has no library to point at, so empty is the
+    honest default there: nothing is derived from the Ultrastar Deluxe paths."""
+    await client.patch("/api/v1/settings/usdx.base_path", json={"value": "C:/USDX"})
+    await client.patch("/api/v1/settings/songs.directory", json={"value": "D:/songs"})
+
+    response = await client.patch("/api/v1/settings/songs.directory", json={"value": None})
+
+    assert response.status_code == 200
+    assert response.json()["value"] == ""
+    assert response.json()["default"] == ""
+    assert response.json()["is_set"] is False
+
+
 async def test_without_a_bundle_the_usdx_group_is_one_path_and_five_overrides(
     client: AsyncClient,
 ) -> None:

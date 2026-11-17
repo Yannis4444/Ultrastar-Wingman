@@ -7,7 +7,8 @@ Two settings are all it needs before the first song.
     A Wingman installed with the setup that comes with Ultrastar Deluxe
     already knows where it is. Skip step 2 below: the **USDX** group holds no
     paths then, only the **Run Ultrastar Deluxe** row. **Directory** starts
-    out as that Ultrastar Deluxe's own `songs` folder, which is empty. Copy
+    out as that Ultrastar Deluxe's own `songs` folder, which is empty, and
+    its :wingman-refresh: **Reset** puts that folder back. Copy
     song folders in through the Start menu entry **Ultrastar Wingman songs**
     and click :wingman-refresh: **Rescan**, or download songs.
 

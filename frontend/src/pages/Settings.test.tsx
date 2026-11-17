@@ -468,6 +468,28 @@ test("reset to default sends null and only shows up on a changed setting", async
   ).not.toBeInTheDocument();
 });
 
+test("a reset that answers with a folder shows it at once and offers no second reset", async () => {
+  // A Wingman with its own Ultrastar Deluxe: the songs folder's default is
+  // that one's own, and a reset stores it rather than emptying the field.
+  const BUNDLED_SONGS = "C:/Wingman/usdx/songs";
+  listSettings.mockResolvedValue({
+    data: [{ ...DIRECTORY, default: BUNDLED_SONGS }],
+  });
+  updateSetting.mockResolvedValue({
+    data: { ...DIRECTORY, value: BUNDLED_SONGS, default: BUNDLED_SONGS },
+  });
+  renderSettings();
+
+  const reset = await screen.findByRole("button", { name: "Reset Directory" });
+  expect(reset).toHaveAttribute("title", `Reset to ${BUNDLED_SONGS}`);
+  fireEvent.click(reset);
+
+  expect(await screen.findByDisplayValue(BUNDLED_SONGS)).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Reset Directory" }),
+  ).not.toBeInTheDocument();
+});
+
 test("the default value is part of the reset button", async () => {
   renderSettings();
 

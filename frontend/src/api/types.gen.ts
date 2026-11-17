@@ -2477,7 +2477,7 @@ export type SettingRead = {
 /**
  * SettingUpdate
  *
- * `value: null` resets the setting to the default from its definition.
+ * `value: null` resets the setting to its default, the value a fresh install has.
  */
 export type SettingUpdate = {
     /**

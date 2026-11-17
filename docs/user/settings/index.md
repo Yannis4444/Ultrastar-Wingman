@@ -45,7 +45,9 @@ lines saves when you leave it, because ++enter++ starts a line there.
 
 A setting that no longer holds its default grows :wingman-refresh: **Reset**
 next to its name. It puts the default back and says what that default is when
-you point at it.
+you point at it. The default is what a fresh install starts out with. For
+**Directory** in a Wingman that comes with its own Ultrastar Deluxe, that is
+[that Ultrastar Deluxe's `songs` folder](reference.md#songs).
 
 Most settings take hold at once. These do not:
 

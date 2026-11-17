@@ -46,7 +46,12 @@ touches Ultrastar Deluxe, which mixes a song being sung itself. See
 
 | Setting | What it does | Default |
 |---|---|---|
-| **Directory** | The folder Wingman scans for songs. Downloads land here | empty |
+| **Directory** | The folder Wingman scans for songs. Downloads land here | empty, or the `songs` folder of the Ultrastar Deluxe that came with Wingman |
+
+A Wingman that comes with its own Ultrastar Deluxe starts out with that one's
+`songs` folder in **Directory**. :wingman-refresh: **Reset** puts it back, and
+makes the folder again if it is gone. Without such an Ultrastar Deluxe there is
+no folder to put back, so **Reset** empties the field.
 
 ### Advanced
 

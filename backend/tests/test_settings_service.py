@@ -1,9 +1,12 @@
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from ultrastar_wingman.karaoke import usdx_paths  # noqa: F401 - gives songs.directory its default
 from ultrastar_wingman.karaoke.weighting import FAIR_WISHES, REST_SKIPPED
 from ultrastar_wingman.settings import (
+    COMPUTED_DEFAULTS,
     DEFINITIONS,
+    ComputedDefault,
     Setting,
     SettingDefinition,
     SettingsService,
@@ -11,6 +14,7 @@ from ultrastar_wingman.settings import (
     SettingValue,
     SettingValueError,
     UnknownSettingError,
+    compute_default,
 )
 
 
@@ -147,6 +151,85 @@ async def test_reset_drops_the_stored_value(session: AsyncSession) -> None:
 
 async def test_reset_of_an_untouched_setting_is_a_no_op(session: AsyncSession) -> None:
     assert await make_service(session).reset("test.count") == 3
+
+
+class Computed:
+    """A computed default whose value and whose preparing a test steers."""
+
+    def __init__(self, value: SettingValue | None, prepares: bool = True) -> None:
+        self.value = value
+        self.prepares = prepares
+        self.prepared: list[SettingValue] = []
+
+    def default(self) -> ComputedDefault:
+        async def prepare(value: SettingValue) -> bool:
+            self.prepared.append(value)
+            return self.prepares
+
+        return ComputedDefault(value=lambda: self.value, prepare=prepare)
+
+
+def computed_service(session: AsyncSession, computed: Computed) -> SettingsService:
+    return SettingsService(session, TEST_DEFINITIONS, {"test.text": computed.default()})
+
+
+async def test_a_computed_default_is_what_a_reset_stores(session: AsyncSession) -> None:
+    """What a fresh install of this Wingman starts out with: stored, so every reader reads it,
+    and reported as the default, so nothing offers to reset it again."""
+    computed = Computed("D:/usdx/songs")
+    service = computed_service(session, computed)
+    await service.set("test.text", "C:/elsewhere")
+
+    assert service.default("test.text") == "D:/usdx/songs"
+    assert await service.reset("test.text") == "D:/usdx/songs"
+    assert computed.prepared == ["D:/usdx/songs"]
+    assert await service.get("test.text") == "D:/usdx/songs"
+    assert await service.stored_keys() == {"test.text"}
+
+
+async def test_a_computed_default_that_cannot_be_prepared_stores_nothing(
+    session: AsyncSession,
+) -> None:
+    computed = Computed("Z:/usdx/songs", prepares=False)
+    service = computed_service(session, computed)
+    await service.set("test.text", "C:/elsewhere")
+
+    assert await service.reset("test.text") == "hello"
+    assert await service.get("test.text") == "hello"
+    assert await service.stored_keys() == set()
+    # Still the default the page names: a reset is how the host tries again.
+    assert service.default("test.text") == "Z:/usdx/songs"
+
+
+async def test_without_a_computed_value_the_definition_s_default_applies(
+    session: AsyncSession,
+) -> None:
+    computed = Computed(None)
+    service = computed_service(session, computed)
+    await service.set("test.text", "changed")
+
+    assert service.default("test.text") == "hello"
+    assert await service.store_computed_default("test.text") is None
+    assert await service.get("test.text") == "changed"
+    assert await service.reset("test.text") == "hello"
+    assert computed.prepared == []
+    assert await service.stored_keys() == set()
+
+
+async def test_a_computed_default_is_held_to_the_definition(session: AsyncSession) -> None:
+    service = computed_service(session, Computed(5))
+
+    with pytest.raises(SettingTypeError):
+        await service.reset("test.text")
+
+
+def test_a_computed_default_belongs_to_a_registered_setting_once() -> None:
+    with pytest.raises(UnknownSettingError):
+        compute_default("test.nope", ComputedDefault(value=lambda: None))
+    # `karaoke.usdx_paths` gives the songs folder its own, at import.
+    assert "songs.directory" in COMPUTED_DEFAULTS
+    with pytest.raises(ValueError, match="already has"):
+        compute_default("songs.directory", ComputedDefault(value=lambda: None))
 
 
 async def test_unknown_key_raises(session: AsyncSession) -> None:
