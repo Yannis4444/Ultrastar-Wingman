@@ -802,6 +802,21 @@ test("cancel gives the room's selection back", async () => {
   expect(onClose).toHaveBeenCalled();
 });
 
+test("the browser's Back is Cancel: the room is given back once", async () => {
+  const onClose = vi.fn();
+  const { unmount } = renderSelection(onClose);
+  await screen.findByRole("button", { name: "Slot blue: empty" });
+
+  window.history.back();
+  await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(releases()).toHaveLength(1));
+  expectRelease(releases()[0]);
+
+  // The unmount that follows finds the token gone.
+  unmount();
+  expect(releases()).toHaveLength(1);
+});
+
 test("a selection that opens after cancel is given straight back", async () => {
   let land: (() => void) | null = null;
   openPlayerSelection.mockImplementationOnce(

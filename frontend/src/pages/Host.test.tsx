@@ -1828,6 +1828,27 @@ test("no shortcut while a dialog is open", async () => {
   expect(setMusicVolume).not.toHaveBeenCalled();
 });
 
+test("Back closes the Stop confirmation and gives the keys back to the page", async () => {
+  asHost();
+  getCurrentSing.mockResolvedValue({ data: { sing: RUNNING } });
+  getMusic.mockResolvedValue({
+    data: playingMusic({ status: "blocked", blocked_by: "sing" }),
+  });
+  renderHost("/host");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
+  expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  expect(key("ArrowDown")).toBe(true);
+
+  window.history.back();
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  // Cancel, not Stop: the song goes on.
+  expect(screen.getByRole("button", { name: "Stop" })).toBeInTheDocument();
+
+  expect(key("ArrowDown")).toBe(false);
+  await waitFor(() => expect(setMusicVolume).toHaveBeenCalledTimes(1));
+});
+
 test("F is nobody's in a browser that cannot go full screen", async () => {
   asHost();
   renderHost("/host");

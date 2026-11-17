@@ -560,6 +560,7 @@ export default function SongDetails({
         <Modal
           title="Edit details"
           bare
+          stacked
           onClose={() => {
             setNotice(null);
             setForm(null);
@@ -662,7 +663,7 @@ export default function SongDetails({
 
   if (view === "scores") {
     return (
-      <Modal title="Best scores" bare onClose={() => setView("main")}>
+      <Modal title="Best scores" bare stacked onClose={() => setView("main")}>
         {/* The song's whole history as the phones' one score overview (§7),
             so the ranking below has something to be read against — in its
             line form at any count, the dated strip under it being this view's
@@ -706,6 +707,7 @@ export default function SongDetails({
       <Modal
         title="Add to playlist"
         bare
+        stacked
         onClose={() => {
           // Leaving the sub-view abandons a half-typed name: coming back to a
           // field the reader does not remember opening is worse than the row.
@@ -816,6 +818,7 @@ export default function SongDetails({
       <Modal
         title="Open in a streaming service"
         bare
+        stacked
         onClose={() => setView("main")}
       >
         {/* A search on each service rather than a link to the recording: no
@@ -859,6 +862,7 @@ export default function SongDetails({
       <Modal
         title="Tags"
         bare
+        stacked
         onClose={() => {
           setNotice(null);
           setView("main");
@@ -955,6 +959,7 @@ export default function SongDetails({
         <Modal
           title="Comments"
           bare
+          stacked
           onClose={() => {
             setNotice(null);
             setView("main");

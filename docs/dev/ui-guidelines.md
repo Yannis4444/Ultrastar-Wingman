@@ -335,7 +335,7 @@ panel holds (the party picker's *show all*), never for a row's own action.
   and `title`, a count's with its number ("Comments, 3"). `trophy` needs a score (and
   `stats.history`); `tag` and `comment` stand at zero, the first tag or comment being what they
   lead to, and `tag` goes only when the reader may neither see nor set a single tag.
-- **Sub-views** replace the modal body, the header's close acting as back: Best scores, Add to
+- **Sub-views** replace the modal body, the header's close — and the browser's Back — acting as back: Best scores, Add to
   playlist, Open in a streaming service, Tags, Comments, Edit details, Player selection, and Add
   songs (same mechanism, from the playlist page), each opened by the button that names it.
   **Open in a streaming service**'s sub-view is one `.song-option` per service, Spotify,
@@ -390,7 +390,12 @@ panel holds (the party picker's *show all*), never for a row's own action.
   same lock without a modal — the Random song page is its view (§7) — and Play (or the song
   modal's Sing there) hands it to this one. A fullscreen modal that holds no lock is a §6 route. A backdrop click closes any modal; Escape and the Tab
   trap belong to the topmost one alone (`Modal` keeps a stack), and closing restores the
-  opener's focus. **Confirmations always use `ConfirmModal`** (`window.confirm` is banned):
+  opener's focus. **The browser's Back closes the topmost dialog** and nothing else: every open
+  `Modal` holds one history entry (`modalHistory.ts`), a sub-view (`stacked`) one more, so Back
+  runs the top one's own `onClose` — a sub-view's goes back to its view, the player selection's
+  is its Cancel — while the page under it does not re-render and keeps the scroll offset it had
+  when the dialog opened, and a dialog closed any other way takes its entry with it. No dialog pushes history or calls `history.back()` itself.
+  **Confirmations always use `ConfirmModal`** (`window.confirm` is banned):
   title, one-sentence consequence, `confirmLabel`, `danger` for stop/delete/replace.
 
 ## 6. Sub-pages and navigation
