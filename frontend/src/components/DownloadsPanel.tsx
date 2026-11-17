@@ -1,6 +1,12 @@
 import { useState } from "react";
 import type { DownloadRead } from "../api";
+import {
+  DOWNLOAD_HELP_LABEL,
+  DOWNLOAD_HELP_URL,
+  isYtdlpFailure,
+} from "../downloads";
 import CheckOption from "./CheckOption";
+import ExternalLink from "./ExternalLink";
 import { Icon } from "./icons";
 import { Ring } from "./UsdbSongItem";
 import "./DownloadsPanel.css";
@@ -183,6 +189,16 @@ export default function DownloadsPanel({
                   <pre>{download.error}</pre>
                 </details>
               )}
+              {/* Under the reason, never inside its summary: a tap there
+                  unfolds the text. Only where the help can help. */}
+              {download.status === "failed" &&
+                isYtdlpFailure(download.error) && (
+                  <p className="downloads-help">
+                    <ExternalLink href={DOWNLOAD_HELP_URL}>
+                      {DOWNLOAD_HELP_LABEL}
+                    </ExternalLink>
+                  </p>
+                )}
             </li>
           ))}
         </ul>

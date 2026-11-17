@@ -136,7 +136,8 @@ the whole line anew. In the console window and in the reason of a failed
 download, every value you typed reads as `***`. yt-dlp's options include
 `--exec`, which runs any program you name. Whoever may change settings can
 therefore run programs on the karaoke PC through this field. See
-[Download songs](../songs/download.md#age-restricted-videos) for the usual use.
+[Download problems](../help/downloads.md#youtube-asks-you-to-sign-in) for the
+usual use.
 
 ## Auth
 

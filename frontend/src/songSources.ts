@@ -32,6 +32,13 @@ export const SONG_SOURCES: SongSource[] = [
 ];
 
 /**
+ * The public USDB site, where an account is made: its front page carries the
+ * login box and the *Register* link. The settings link it beside the USDB
+ * username, for the same reason as `USDB_SONG_PAGE` below.
+ */
+export const USDB_SITE = "https://usdb.animux.de/";
+
+/**
  * A USDB song's own page, the address the song modal's fine print links to
  * with the song's number appended. A constant rather than the backend's
  * `usdb.base_url`: that setting is where Wingman downloads from, which a host

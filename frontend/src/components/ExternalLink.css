@@ -1,0 +1,20 @@
+/* A link inside a line of text: the line's own size and colour, told apart by
+   its underline and the glyph after it rather than a colour of its own, like
+   the user page's GitHub link. One piece, so the glyph never wraps away from
+   the words it belongs to. */
+.external-link {
+  color: inherit;
+  text-decoration: underline;
+  white-space: nowrap;
+  border-radius: var(--border-radius-small);
+}
+
+.external-link:hover {
+  color: var(--color);
+}
+
+.external-link-icon {
+  margin-left: 4px;
+  font-size: 1em;
+  vertical-align: -0.125em;
+}

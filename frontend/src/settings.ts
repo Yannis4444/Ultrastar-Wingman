@@ -1,3 +1,6 @@
+import { DOCS_LINKS, docsUrl } from "./links";
+import { USDB_SITE } from "./songSources";
+
 /**
  * Words that plain capitalization gets wrong. Everything else is turned into
  * sentence case, so a new registry entry needs no UI change at all.
@@ -23,6 +26,28 @@ const WORD_OVERRIDES: Record<string, string> = {
 const KEY_LABELS: Record<string, string> = {
   "sound.reel_preview": "Song preview",
   "sound.effects": "Sound effects",
+};
+
+/** A link a setting's row offers after its description. */
+export interface SettingLink {
+  /** What the link opens, a fragment with no period. */
+  label: string;
+  href: string;
+}
+
+/**
+ * Links that end a setting's description, for a setting whose explanation or
+ * prerequisite lives outside the app. Kept here rather than in the backend's
+ * description, which is plain text and never drawn as markup. Every row draws
+ * its link, a reader who may not change the setting included.
+ */
+export const SETTING_LINKS: Record<string, SettingLink | undefined> = {
+  "downloads.ytdlp_arguments": {
+    label: "Help with yt-dlp options",
+    href: docsUrl(DOCS_LINKS.ytdlpOptions),
+  },
+  // The account the two USDB settings hold is made on the site itself.
+  "usdb.username": { label: "Open usdb.animux.de", href: USDB_SITE },
 };
 
 /**

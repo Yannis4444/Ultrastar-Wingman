@@ -67,6 +67,7 @@ nav = [
     { "Fix a problem" = [
       "help/index.md",
       { "Ultrastar Deluxe problems" = "help/ultrastar-deluxe.md" },
+      { "Download problems" = "help/downloads.md" },
     ] },
   ] },
   { "Manage" = [

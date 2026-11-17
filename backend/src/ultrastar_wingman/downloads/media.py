@@ -44,6 +44,11 @@ _HIDDEN_ARGUMENTS = "<downloads.ytdlp_arguments>"
 # never names them, and a dangling option or a stray word reads as the video's fault.
 _ARGUMENTS_HINT = "yt-dlp ran with the yt-dlp arguments from the settings: check them too"
 
+# What every failure of a yt-dlp run calls the program, whatever `downloads.ytdlp_path` names
+# the file: the frontend offers the download help on a reason that says "yt-dlp"
+# (`frontend/src/downloads.ts`), and a configured `ytdl.exe` must not cost a host that link.
+YTDLP_NAME = "yt-dlp"
+
 LATEST_RELEASE_URL = "https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest"
 ASSET_NAME = "yt-dlp.exe" if sys.platform == "win32" else "yt-dlp"
 
@@ -360,7 +365,9 @@ async def ytdlp_args(session: AsyncSession) -> list[str]:
     try:
         return split_ytdlp_args(configured)
     except ValueError as error:
-        raise DownloadError(f"the setting '{YTDLP_ARGS_SETTING}' is unusable: {error}") from error
+        raise DownloadError(
+            f"the {YTDLP_NAME} arguments setting ('{YTDLP_ARGS_SETTING}') is unusable: {error}"
+        ) from error
 
 
 async def download_video(
@@ -386,7 +393,7 @@ async def download_video(
     # left to the next step it would read as ffmpeg not finding its input.
     if not await asyncio.to_thread(destination.is_file):
         raise DownloadError(
-            f"yt-dlp finished but wrote no {destination.name}"
+            f"{YTDLP_NAME} finished but wrote no {destination.name}"
             + (f"; {_ARGUMENTS_HINT}" if extra_args else "")
         )
     return destination
@@ -441,6 +448,7 @@ async def run_ytdlp(
     await _run(
         command,
         on_line,
+        name=YTDLP_NAME,
         shown=shown,
         redact=redact,
         hint=_ARGUMENTS_HINT if extra_args else None,
@@ -475,11 +483,13 @@ async def _run(
     command: Sequence[str],
     on_line: Callable[[str], Awaitable[None]] | None = None,
     *,
+    name: str | None = None,
     shown: Sequence[str] | None = None,
     redact: Callable[[str], str] | None = None,
     hint: str | None = None,
 ) -> None:
-    """`shown` is what the debug log may print in place of `command`, and `redact` what
+    """`name` is what a failure calls the program, its file name by default.
+    `shown` is what the debug log may print in place of `command`, and `redact` what
     the stderr tail goes through before it becomes the error — for a command that carries
     something the console and the download's message must not (the host's own yt-dlp
     arguments). `hint` is added to the message of a non-zero exit.
@@ -490,6 +500,7 @@ async def _run(
     itself, and a closed stdin leaves it waiting — which is why the setting refuses that
     login at the door (`ytdlp_arguments.validate_ytdlp_args`)."""
     logger.debug("running %s", command if shown is None else shown)
+    program = Path(command[0]).name if name is None else name
     try:
         process = await asyncio.create_subprocess_exec(
             *command,
@@ -498,7 +509,8 @@ async def _run(
             stderr=asyncio.subprocess.PIPE,
         )
     except OSError as error:
-        raise DownloadError(f"cannot run '{command[0]}': {error}") from error
+        where = "" if name is None else f"{name} "
+        raise DownloadError(f"cannot run {where}'{command[0]}': {error}") from error
     # Both pipes are read at the same time: a tool that fills the stderr buffer while we
     # only read stdout would block forever.
     errors = asyncio.create_task(_read_lines(process.stderr))
@@ -509,7 +521,7 @@ async def _run(
         tail = " ".join(stderr[-_STDERR_TAIL_LINES:]) or "no error output"
         if redact is not None:
             tail = redact(tail)
-        message = f"{Path(command[0]).name} failed with exit code {code}: {tail}"
+        message = f"{program} failed with exit code {code}: {tail}"
         raise DownloadError(message if hint is None else f"{message} ({hint})")
 
 

@@ -116,7 +116,7 @@ may wear is the picker's list below, never this table.
 | `pause` / `skip` / `volume` | the background music's transport on the player and in the host screen's overlay, and `volume` labelling the **Sound** settings group and the `music` capability area | two upright bars at `play`'s own height · `play` again with the bar it runs into · a speaker cone under two arcs. None of the three is pickable: pausing is not a thing a song is about, and `volume` is doing a job in the two places it labels, the way `tv` labels the Host group |
 | `fullscreen` / `fullscreen-exit` | the host screen's full-screen control: enter, and while in full screen leave | four corner brackets at the edges of the square, corners pointing out · the same four with their corners pointing in towards the middle. Neither is pickable |
 | `upload` / `download` | the Achievements admin's two archive buttons: one in, one out | `download` mirrored — the same shaft, arrowhead and tray bar, the arrow coming up out of the bar instead of down into it. Neither is pickable: an archive is not a thing a tag or an achievement is about |
-| `trash` · `share` / `external-link` / `shuffle` | removing for everybody: an account or a player in the people admin, a comment, a song off the wishlist (the wishlist tile, the landed song on the Random song page in either mode), `close` staying the reader's own take-back · a picture to send: the party bar's button, *Share stats* (the glyph alone), `/user/stats`' *Share my stats*, the sing view's and the achievement modal's **Share**, the share panel's **Share** · a link that leaves Wingman: the song modal's *Open in a streaming service* button and every service behind it, and its USDB fine print · *Shuffle again* beside the Songs sort while it is *Random* | `trash` as drawn · three discs, one at the left middle and two at the right top and bottom, joined by two bars, never `upload`'s arrow out of a tray, which is the archive · a square outline open at its upper-right corner, an arrow leaving through the gap to the top right · two arrows running left to right, crossing once, heads at the right. None is pickable, and the dice never stand in for `shuffle`: they are the reel's |
+| `trash` · `share` / `external-link` / `shuffle` | removing for everybody: an account or a player in the people admin, a comment, a song off the wishlist (the wishlist tile, the landed song on the Random song page in either mode), `close` staying the reader's own take-back · a picture to send: the party bar's button, *Share stats* (the glyph alone), `/user/stats`' *Share my stats*, the sing view's and the achievement modal's **Share**, the share panel's **Share** · a link that leaves Wingman: the song modal's *Open in a streaming service* button and every service behind it, its USDB fine print, and every `ExternalLink` (§4) · *Shuffle again* beside the Songs sort while it is *Random* | `trash` as drawn · three discs, one at the left middle and two at the right top and bottom, joined by two bars, never `upload`'s arrow out of a tray, which is the archive · a square outline open at its upper-right corner, an arrow leaving through the gap to the top right · two arrows running left to right, crossing once, heads at the right. None is pickable, and the dice never stand in for `shuffle`: they are the reel's |
 | `log-out` | *Log out* on the user tile, the glyph alone | a door frame open to the right, one two-unit band with `external-link`'s rounded outside and square inside, and an arrow leaving through the opening, its shaft starting inside the frame and its solid triangular head out past it. Never `power`, which opens Ultrastar Deluxe. Not pickable |
 | `card` | the player selector device: the *Player selector* entry of the manage menu, the admin page's device rows, and the `devices` capability area | a card lying on its side, 20 by 12 with a corner radius of 2, its chip counter-wound out of the upper left. Wider and rounder than `tv`'s case, and the chip sits off centre where a bank card carries one. Not pickable: a card is not a thing a song is about |
 | `shield` · `users` | Admin and the rights behind it: the *Permissions* entry of the manage menu, Admin's 40px square on the Groups page and in the account's groups panel, and the host's square on the user tile · a group of accounts: every other group's square on those two surfaces, a job like the *Players & accounts* entry's ([permission-groups.md](permission-groups.md) §9) | both as drawn. `shield` is not pickable; `users` stays pickable, meaning a song sung by several (the *Duet* facet), and wears the group meaning only as a group's square |
@@ -273,6 +273,20 @@ exception). Tests identify glyphs with `iconNames()` from `src/test/icons.ts`.
   the bar, never the button, whose focus ring would fade with it — and stays focusable. Its name is the option's (`aria-label` and `title`), never the action. The share
   panel's options row (share-cards §5) is its first user; `eye` / `eye-off` stay glyphs,
   reading a state that is not an option.
+- **A link that leaves Wingman from a line of text** is `ExternalLink`
+  (`components/ExternalLink.tsx`): the words in the line's own size and colour, underlined,
+  `--color` on hover, and a trailing `external-link` at 1em glued to them; `target="_blank"
+  rel="noopener noreferrer"`; its name is the words, a fragment with no period that says what
+  it opens (*Help with yt-dlp options*, *Open usdb.animux.de*). Every address comes from
+  `links.ts` or `songSources.ts` — a page of the documentation through `DOCS_LINKS` — and
+  never out of backend text, which is not drawn as markup. A **setting** whose help or
+  prerequisite lives outside the app ends its 0.85em description with one, after a space
+  (`SETTING_LINKS` in `settings.ts`, drawn by `SettingField` for every reader, view-only
+  included). A **failure** the documentation can help with carries one under its reason,
+  outside the reason's `<summary>`, as a 40px tall box that starts under the summary, never
+  over it, and gives the air under its words back: the
+  downloads panel's row and the result row's *Download failed* dialog, for a yt-dlp failure
+  alone (`downloads.ts`), never for one the page cannot help with.
 - **`Loading`** (`components/Loading.tsx`) is the only loading indicator — every `Suspense`
   fallback and `isPending` branch uses it. `SongSpinner` is the reel, not a loader.
 
@@ -876,7 +890,7 @@ saved) where a jump to the top would throw away the place they were working in.
   label, *Saved* and the reset `.icon-button-bordered` on the first, the quiet input alone on
   the second, which makes every input on the page one width. A `bool` is the exception — its
   checkbox ends the label's line and there is no second. Every field keeps its 0.85em
-  description; complex settings get their own sub-page, not an inline block. A group's
+  description, ending in the setting's `ExternalLink` where it has one (§4); complex settings get their own sub-page, not an inline block. A group's
   `advanced=True` settings follow its ordinary ones in a nested
   `<details class="settings-advanced">` labelled *Advanced*, closed by default — never a section
   of its own, never a group's only content.

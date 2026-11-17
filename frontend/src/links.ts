@@ -1,8 +1,47 @@
 /**
  * Addresses that point outside the app. They live in one place so a move of
- * the repository — or a documentation site appearing later — is a one-line
- * change rather than a grep.
+ * the repository or of the documentation site is a one-line change rather
+ * than a grep.
  */
 
 /** Where the source, the issues and the releases are. */
 export const REPOSITORY_URL = "https://github.com/Yannis4444/Ultrastar-Wingman";
+
+/** The documentation site, as `docs/zensical.toml`'s `site_url` names it. */
+export const DOCS_URL = "https://yannis4444.github.io/Ultrastar-Wingman/";
+
+/**
+ * One place in the documentation: the page's source file under `docs/user/`
+ * (`help/downloads.md`), and optionally the id of a heading on it. An id is
+ * the heading's own words, lower case, punctuation dropped and spaces turned
+ * into hyphens, which is what the site's table of contents writes.
+ */
+export interface DocsLink {
+  page: `${string}.md`;
+  anchor?: string;
+}
+
+/**
+ * Every place in the documentation the app links to. Named here and nowhere
+ * else, so `links.test.ts` can check each one against the pages on disk: a
+ * page renamed or a heading reworded fails a test rather than a reader.
+ */
+export const DOCS_LINKS = {
+  /** What the yt-dlp arguments setting is for, and the options people pass. */
+  ytdlpOptions: {
+    page: "help/downloads.md",
+    anchor: "pass-your-own-options-to-yt-dlp",
+  },
+  /** What a failed download's reason means, and what to do about it. */
+  downloadFails: { page: "help/downloads.md", anchor: "a-download-fails" },
+} as const satisfies Record<string, DocsLink>;
+
+/**
+ * The address of one place in the documentation. The site serves every page
+ * as a folder of its own: `help/downloads.md` is `help/downloads/`, and an
+ * `index.md` is its folder's address (`help/index.md` is `help/`).
+ */
+export function docsUrl({ page, anchor }: DocsLink): string {
+  const path = page.replace(/(^|\/)index\.md$/, "$1").replace(/\.md$/, "/");
+  return `${DOCS_URL}${path}${anchor === undefined ? "" : `#${anchor}`}`;
+}

@@ -1,4 +1,17 @@
-import { labelize } from "./settings";
+import { labelize, SETTING_LINKS } from "./settings";
+
+test("the two settings that need an outside page link to it", () => {
+  expect(SETTING_LINKS["downloads.ytdlp_arguments"]).toEqual({
+    label: "Help with yt-dlp options",
+    href: "https://yannis4444.github.io/Ultrastar-Wingman/help/downloads/#pass-your-own-options-to-yt-dlp",
+  });
+  // The public site, never the backend's `usdb.base_url`.
+  expect(SETTING_LINKS["usdb.username"]).toEqual({
+    label: "Open usdb.animux.de",
+    href: "https://usdb.animux.de/",
+  });
+  expect(Object.keys(SETTING_LINKS)).toHaveLength(2);
+});
 
 test.each([
   ["usdb.base_url", "Base URL"],

@@ -455,6 +455,10 @@ test("the downloads modal shows a failure and retries it with force", async () =
   expect(
     within(dialog).getAllByText("no_video — the song has no video link").length,
   ).toBeGreaterThan(0);
+  // Not yt-dlp's failure: the download help has nothing to say about it.
+  expect(
+    within(dialog).queryByRole("link", { name: "Help with failed downloads" }),
+  ).toBeNull();
 
   fireEvent.click(
     within(dialog).getByRole("button", {
@@ -499,6 +503,9 @@ test("a failed row explains itself and retries with force", async () => {
   expect(
     within(dialog).getByText("ffmpeg failed with exit code 1"),
   ).toBeInTheDocument();
+  expect(
+    within(dialog).queryByRole("link", { name: "Help with failed downloads" }),
+  ).toBeNull();
 
   // The retry forces — the failed attempt may have left a broken copy behind,
   // which `already_downloaded` would otherwise block.
@@ -510,6 +517,70 @@ test("a failed row explains itself and retries with force", async () => {
       }),
     ),
   );
+});
+
+const YTDLP_FAILURE =
+  "yt-dlp failed with exit code 1: ERROR: [youtube] abc: Sign in to confirm your age";
+const HELP_URL =
+  "https://yannis4444.github.io/Ultrastar-Wingman/help/downloads/#a-download-fails";
+
+test("a yt-dlp failure in the panel links to the download help", async () => {
+  listDownloads.mockResolvedValue({
+    data: {
+      downloads: [
+        download({
+          status: "failed",
+          progress: null,
+          step: null,
+          error: YTDLP_FAILURE,
+        }),
+      ],
+    },
+  });
+  renderUsdb();
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Downloads: 1 failed" }),
+  );
+  const dialog = await screen.findByRole("dialog", { name: "Downloads" });
+  const help = within(dialog).getByRole("link", {
+    name: "Help with failed downloads",
+  });
+  expect(help).toHaveAttribute("href", HELP_URL);
+  expect(help).toHaveAttribute("target", "_blank");
+  // Outside the summary, whose tap unfolds the full reason.
+  expect(help.closest("summary")).toBeNull();
+});
+
+test("a yt-dlp failure's dialog links to the download help", async () => {
+  listDownloads.mockResolvedValue({
+    data: {
+      downloads: [
+        download({
+          status: "failed",
+          progress: null,
+          step: null,
+          error: YTDLP_FAILURE,
+        }),
+      ],
+    },
+  });
+  renderUsdb();
+
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Download of ABBA – Dancing Queen failed, show the error",
+    }),
+  );
+  const dialog = await screen.findByRole("dialog", {
+    name: "Download failed",
+  });
+  expect(
+    within(dialog).getByText("yt-dlp failed with exit code 1"),
+  ).toBeInTheDocument();
+  expect(
+    within(dialog).getByRole("link", { name: "Help with failed downloads" }),
+  ).toHaveAttribute("href", HELP_URL);
 });
 
 test("the downloads live behind the header button, not on the page", async () => {

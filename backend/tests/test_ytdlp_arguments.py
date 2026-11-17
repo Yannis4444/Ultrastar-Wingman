@@ -199,6 +199,48 @@ def test_a_value_is_hidden_the_way_python_prints_it() -> None:
     )
 
 
+def test_a_browser_profile_is_hidden_in_the_pieces_yt_dlp_quotes() -> None:
+    """A real line, from yt-dlp 2026.10.26 handed a Firefox profile folder that does not
+    exist: the folder names the host's Windows account, and every guest phone gets it."""
+    redact = redactor(["--cookies-from-browser", r"firefox:C:\Users\you\Profiles\abcd.default"])
+
+    assert (
+        redact(
+            "ERROR: could not find firefox cookies database in "
+            "'C:\\\\Users\\\\you\\\\Profiles\\\\abcd.default'"
+        )
+        == f"ERROR: could not find firefox cookies database in '{REDACTED}'"
+    )
+
+
+def test_a_profile_and_its_container_are_hidden_alone_and_together() -> None:
+    redact = redactor(["--cookies-from-browser", "firefox:Work::Personal"])
+
+    assert redact("profile Work, container Personal, Work::Personal") == (
+        f"profile {REDACTED}, container {REDACTED}, {REDACTED}"
+    )
+    assert redactor(["--cookies-from-browser", "firefox::Personal"])("in Personal") == (
+        f"in {REDACTED}"
+    )
+
+
+def test_the_name_before_a_colon_is_yt_dlps_word_and_stays() -> None:
+    """`youtube` is in every YouTube message: hiding it would shred the sign-in reason
+    the download help is about."""
+    redact = redactor(["--extractor-args", "youtube:player_client=web"])
+
+    assert redact("ERROR: [youtube] abc: Sign in, see www.youtube.com") == (
+        "ERROR: [youtube] abc: Sign in, see www.youtube.com"
+    )
+
+
+def test_neither_a_drive_letter_nor_a_url_scheme_splits_a_value() -> None:
+    redact = redactor(["--cookies", r"C:\c.txt", "--proxy", "socks5://127.0.0.1:1080"])
+
+    assert redact(r"C, \c.txt and socks5 stay") == r"C, \c.txt and socks5 stay"
+    assert redact(r"no C:\c.txt here") == f"no {REDACTED} here"
+
+
 def test_a_value_attached_to_a_short_option_is_hidden() -> None:
     """yt-dlp's own `--verbose` masking knows `-p secret` and `--password=secret`, not
     `-psecret`."""

@@ -234,6 +234,60 @@ test("every group becomes a section with human labels and help text", async () =
   );
 });
 
+test("a setting whose help lives elsewhere links to it after its description", async () => {
+  const ARGUMENTS = setting({
+    key: "downloads.ytdlp_arguments",
+    group: "Downloads",
+    value: null,
+    secret: true,
+    advanced: true,
+    description: "Extra yt-dlp options for every download.",
+  });
+  listSettings.mockResolvedValue({ data: [...SETTINGS, ARGUMENTS] });
+  renderSettings();
+
+  const help = await screen.findByRole("link", {
+    name: "Help with yt-dlp options",
+  });
+  expect(help).toHaveAttribute(
+    "href",
+    "https://yannis4444.github.io/Ultrastar-Wingman/help/downloads/#pass-your-own-options-to-yt-dlp",
+  );
+  expect(help).toHaveAttribute("target", "_blank");
+  expect(help).toHaveAttribute("rel", "noopener noreferrer");
+  // After the backend's words, in the line the input is described by.
+  const description = help.closest("p");
+  expect(description).toHaveTextContent(
+    "Extra yt-dlp options for every download. Help with yt-dlp options",
+  );
+  expect(screen.getByLabelText("yt-dlp arguments")).toHaveAttribute(
+    "aria-describedby",
+    description?.id,
+  );
+
+  // The USDB account is made on the site itself.
+  expect(
+    screen.getByRole("link", { name: "Open usdb.animux.de" }),
+  ).toHaveAttribute("href", "https://usdb.animux.de/");
+  // One link each, and none on a setting with nothing to link to.
+  expect(screen.getAllByRole("link", { name: /yt-dlp|usdb/i })).toHaveLength(2);
+});
+
+test("a reader who may not change the settings still gets the links", async () => {
+  getMe.mockResolvedValue(
+    meResponse(["settings.view"], {
+      user: userRead({ groups: MEMBER_OF.user }),
+      ...AS.user,
+    }),
+  );
+  renderSettings();
+
+  expect(await screen.findByLabelText("Username")).toBeDisabled();
+  expect(
+    screen.getByRole("link", { name: "Open usdb.animux.de" }),
+  ).toBeInTheDocument();
+});
+
 test("a text setting is saved on blur", async () => {
   updateSetting.mockResolvedValue({
     data: { ...USERNAME, value: "singer", is_set: true },

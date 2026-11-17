@@ -99,6 +99,7 @@ is small.
 | Host | `selector/` | `cards.md` | Cards and players | Administrator | Assigning cards, several per person, unknown cards | How-to |
 | Host | `help/` | `index.md` | Fix a problem | Everyone | Symptom, cause, fix | Index |
 | Host | `help/` | `ultrastar-deluxe.md` | Ultrastar Deluxe problems | Host | The setup and launch failures | How-to |
+| Host | `help/` | `downloads.md` | Download problems | Host | The USDB login, a failed download's reason, a browser's YouTube login for yt-dlp, and the yt-dlp options people pass | How-to |
 | Manage | `people/` | `index.md` | People | Everyone | Accounts, guests, players, and logging in | Index |
 | Manage | `people/` | `players.md` | Players and avatars | Host | Guests, pictures, taking somebody out of the picker | How-to |
 | Manage | `people/` | `groups.md` | Groups and permissions | Administrator | What a group is, the built-ins and Trusted, making and deleting one, the two rules, and where the exact rights live | Reference |
@@ -154,7 +155,9 @@ Three things happen across several pages. Each has one owner, and the other page
 - A song from wish to score: `party/sing.md` owns the whole run. It starts at the wishlist
   and ends at the results on the TV.
 - Getting songs onto the machine: `songs/download.md` owns the search, the download, and the
-  queue.
+  queue, and `help/downloads.md` owns what to do when one fails. The app links to the
+  second from the yt-dlp arguments setting and from a failed download (`DOCS_LINKS` in
+  `frontend/src/links.ts`).
 - Pointing Wingman at Ultrastar Deluxe: `start/ultrastar-deluxe.md` owns the setup, and
   `help/ultrastar-deluxe.md` owns what to do when it fails.
 
@@ -173,7 +176,7 @@ Three things happen across several pages. Each has one owner, and the other page
 | `accounts-and-permissions.md` | `people/index.md`, `people/players.md`, `people/groups.md`, `people/single-sign-on.md` |
 | `statistics.md` | `scores/index.md`, `scores/party.md`, `scores/your-scores.md` |
 | `settings.md` | `settings/index.md`, `settings/reference.md` |
-| `troubleshooting.md` | `help/index.md`, `help/ultrastar-deluxe.md` |
+| `troubleshooting.md` | `help/index.md`, `help/ultrastar-deluxe.md`, `help/downloads.md` |
 | (new) | `host-screen/index.md`, `host-screen/manage.md`, everything under `selector/` and `integrate/` |
 
 Keep the old text where it is still true and still short. Rewriting a correct paragraph into
@@ -580,6 +583,10 @@ about, and the **Must be visible** column names that part alone.
   reader would need a whole page.
 - Do not link to `docs/dev/`, to the repository, or to source files from a user page.
 - Do not link to a heading in another page unless the heading is the answer.
+- The app links into the site too, and only through `DOCS_LINKS` in `frontend/src/links.ts`,
+  which names a page by its source path and a heading by its id. `links.test.ts` reads
+  `docs/user/` and fails when such a page or heading is renamed or removed: change the entry
+  in the same branch as the page.
 
 ## 8. Tables, lists, code blocks and keys
 
