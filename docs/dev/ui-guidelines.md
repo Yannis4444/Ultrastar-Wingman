@@ -276,7 +276,10 @@ exception). Tests identify glyphs with `iconNames()` from `src/test/icons.ts`.
   reading a state that is not an option.
 - **A link that leaves Wingman from a line of text** is `ExternalLink`
   (`components/ExternalLink.tsx`): the words in the line's own size and colour, underlined,
-  `--color` on hover, and a trailing `external-link` at 1em glued to them; `target="_blank"
+  `--color` on hover, and a trailing `external-link` at 1em glued to them; its focus ring
+  drawn inside its own box (`outline-offset: -2px`, on 2px of padding the box gives back as
+  a negative margin), because an inline box is no taller than its line and the global ring
+  struck through the lines above and below; `target="_blank"
   rel="noopener noreferrer"`; its name is the words, a fragment with no period that says what
   it opens (*Help with yt-dlp options*, *Open usdb.animux.de*). Every address comes from
   `links.ts` or `songSources.ts` — a page of the documentation through `DOCS_LINKS` — and

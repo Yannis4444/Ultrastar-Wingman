@@ -7,6 +7,17 @@
   text-decoration: underline;
   white-space: nowrap;
   border-radius: var(--border-radius-small);
+  /* Room for the focus ring beside the words, taken back out of the line so
+     nothing moves: the ring below lies on these two pixels. */
+  padding: 0 2px;
+  margin: 0 -2px;
+}
+
+/* Inside the link's own box, never around it. The global ring stands 2px off
+   and is 2px wide, and an inline box is no taller than its line: in a line of
+   text it struck through the line above and the one below. */
+.external-link:focus-visible {
+  outline-offset: -2px;
 }
 
 .external-link:hover {
