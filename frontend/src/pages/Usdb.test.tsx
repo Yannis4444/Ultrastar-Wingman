@@ -550,6 +550,14 @@ test("a yt-dlp failure in the panel links to the download help", async () => {
   expect(help).toHaveAttribute("target", "_blank");
   // Outside the summary, whose tap unfolds the full reason.
   expect(help.closest("summary")).toBeNull();
+  // The row's one line is what yt-dlp said; the whole reason unfolds under it.
+  const summary = within(dialog).getByText(
+    "yt-dlp: Sign in to confirm your age",
+  );
+  expect(summary.tagName).toBe("SUMMARY");
+  expect(summary.parentElement?.querySelector("pre")).toHaveTextContent(
+    YTDLP_FAILURE,
+  );
 });
 
 test("a yt-dlp failure's dialog links to the download help", async () => {
@@ -575,8 +583,9 @@ test("a yt-dlp failure's dialog links to the download help", async () => {
   const dialog = await screen.findByRole("dialog", {
     name: "Download failed",
   });
+  // What yt-dlp said, not the exit code alone.
   expect(
-    within(dialog).getByText("yt-dlp failed with exit code 1"),
+    within(dialog).getByText("yt-dlp: Sign in to confirm your age"),
   ).toBeInTheDocument();
   expect(
     within(dialog).getByRole("link", { name: "Help with failed downloads" }),
