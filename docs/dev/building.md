@@ -401,9 +401,9 @@ Version numbers are semantic versions ([Versions](#versions)): `2.0.0-beta.1`,
    suffix, is offered only to hosts already on a pre-release. A draft is offered to nobody,
    and only the twenty newest releases are read.
 9. When the host screen or the song list looks different in this release, take the social
-   preview card again, render it, and upload it by hand under the repository's **Settings →
-   General → Social preview**: GitHub does not read it from the repository
-   ([screenshots.md](screenshots.md#the-social-preview-card)).
+   preview card again, render it, and upload `social-preview.png` by hand under the
+   repository's **Settings → General → Social preview**: GitHub does not read it from the
+   repository ([screenshots.md](screenshots.md#the-social-preview-card)).
 
 A tag that is pushed is never moved. A build that turns out broken gets the next number
 (`2.0.0-beta.2`), not a second `v2.0.0-beta.1`.

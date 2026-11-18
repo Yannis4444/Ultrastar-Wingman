@@ -454,6 +454,10 @@ own library, names, and scores never appear.
   those players keep the app's own initials avatar.
 - The folder is gitignored, so the pictures never enter the repository. `docs/.gitignore`
   carries the rule.
+- The join address is `192.168.1.42:8091`, and that is what every picture of the TV prints
+  under its QR code. The code itself is swapped while the picture is taken, so scanning a
+  screenshot opens a video link instead (see
+  [screenshots.md](screenshots.md#the-qr-code-on-the-tv)). The app is not changed for it.
 - The song list is about 40 plausible entries. Five of them are fixed Easter eggs.
   "Sandstorm" by Darude and "Tequila" by The Champs are both terrible karaoke songs, and both
   are wished for. "Rap God" by Eminem carries an implausible 9,842 for Bender. The one duet is
