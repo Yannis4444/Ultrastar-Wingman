@@ -1,4 +1,4 @@
-![Ultrastar Wingman, karaoke companion for Ultrastar Deluxe: the host screen on a TV with a song's results, the QR code to join and tonight's standing, and the song list on a phone standing beside it](docs/social-preview/social-preview.png)
+<img src="docs/social-preview/social-preview@2x.png" width="1280" alt="Ultrastar Wingman, karaoke companion for Ultrastar Deluxe: the host screen on a TV with a song's results, the QR code to join and tonight's standing, and the song list on a phone standing beside it">
 
 # Ultrastar Wingman
 

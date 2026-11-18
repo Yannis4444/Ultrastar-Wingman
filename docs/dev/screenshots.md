@@ -265,13 +265,28 @@ Open the PNG and look for:
 
 ## The social preview card
 
-The picture a link to the repository shows, and the first image of the README, is
-`docs/social-preview/social-preview.png`: `card.html` drawn at 1280x640 by `render.py`,
-which refuses a card whose logo, name, tagline or screens leave GitHub's safe area, a line
-of text whose glyphs leave that area or are cut by their own box (the gradient on *Wingman*
-paints only inside its box, and once cut off the g's descender), or a file of 1 MB or more,
-GitHub's upload limit. Its two screens are `tv.png` and `phone.png`,
-taken by `capture_inputs.py` through `capture.py` with the character pictures of
+`render.py` draws `docs/social-preview/card.html` into two files:
+
+| File | Size | Where it goes |
+|---|---|---|
+| `social-preview.png` | 1280x640, under 1 MB | uploaded to GitHub as the picture a link to the repository shows |
+| `social-preview@2x.png` | 2560x1280, about 1.3 MB | the README's first image, shown at the column's width |
+
+Both are the same card. `render.py` draws it once at four times its size and scales that
+down to each file in Chrome's canvas. Drawn at its own size, the two screens come out
+aliased: their 3D transforms resample the captures again, so the screens' small text and
+the QR code look uneven and soft. Nothing is sharpened afterwards, because sharpening rings
+round text. The README shows the 2x file because GitHub scales the README's images in the
+browser, and on a high-density screen the 1280 file would be enlarged.
+
+`render.py` refuses a card whose logo, name, tagline or screens leave GitHub's safe area, a
+line of text whose glyphs leave that area or are cut by their own box (the gradient on
+*Wingman* paints only inside its box, and once cut off the g's descender), a file of the
+wrong size, or an upload file of 1 MB or more, GitHub's limit. It makes both files before it
+writes either.
+
+The card's two screens are `tv.png` and `phone.png`, taken by `capture_inputs.py`
+through `capture.py` with the character pictures of
 [Avatars](#avatars) and a QR code that encodes the same link as every documentation
 picture. The line under the code reads `192.0.2.10:8080`, a documentation address that
 leads nowhere. The script refuses to start unless all ten pictures are there, because a
@@ -286,8 +301,10 @@ venv\Scripts\python.exe docs\social-preview\capture_inputs.py
 venv\Scripts\python.exe docs\social-preview\render.py
 ```
 
-Render on Windows, where the app's font stack is Segoe UI. GitHub does not read the file
-from the repository: upload it by hand under **Settings → General → Social preview**.
+Render on Windows, where the app's font stack is Segoe UI. GitHub does not read the social
+preview from the repository: upload `social-preview.png` by hand under **Settings → General
+→ Social preview**. Not the 2x file: it is over the 1 MB limit, and GitHub recommends
+1280x640.
 
 ## Cleanup if the run dies
 

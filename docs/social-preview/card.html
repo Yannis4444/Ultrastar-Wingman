@@ -1,7 +1,9 @@
 <!doctype html>
 <!--
-  The repository's social preview card, 1280x640. render.py draws it with headless Chrome;
-  docs/dev/screenshots.md says how. Everything that has to survive a site's crop (the logo,
+  The repository's social preview card, 1280x640. render.py draws it with headless Chrome
+  at four times that size and scales it down to social-preview.png (1280x640) and
+  social-preview@2x.png (2560x1280); docs/dev/screenshots.md says how. Every size below is
+  CSS pixels of the 1280x640 card. Everything that has to survive a site's crop (the logo,
   the name, the tagline, both screens) carries data-measure, and render.py refuses a card
   where one of them leaves GitHub's 40pt safe area. Every line of text carries data-ink, and
   render.py also refuses a card where a line's glyphs reach outside its own box, which is
