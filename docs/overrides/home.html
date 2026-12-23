@@ -1,0 +1,263 @@
+{#-
+  The landing page: a complete document of its own, not an extension of the theme's
+  base.html. Its text stands here, the questions stand in the front matter of
+  user/index.md, its look in user/assets/landing/home.css,
+  and home.js beside it fades sections in. The page is complete without that script.
+
+  Every address goes through `url`, because the site lives under a project path. The
+  strict build does not check them. docs/tools/check_site_links.py does.
+-#}
+{%- set shots = "assets/screenshots/" -%}
+{%- set releases = config.extra.releases_url -%}
+{%- macro phone(file, alt, class="") %}<img class="phone {{ class }}" src="{{ (shots ~ file) | url }}" alt="{{ alt }}" width="780" height="1688" loading="lazy" decoding="async">{% endmacro -%}
+{%- macro tv(file, alt) %}<img class="tv" src="{{ (shots ~ file) | url }}" alt="{{ alt }}" width="1280" height="720" loading="lazy" decoding="async">{% endmacro -%}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ page.meta.title }}</title>
+<meta name="description" content="{{ page.meta.description | e }}">
+<link rel="canonical" href="{{ page.canonical_url }}">
+<meta name="theme-color" content="#021720">
+<link rel="icon" href="{{ config.theme.favicon | url }}">
+<link rel="apple-touch-icon" href="{{ 'assets/landing/logo.png' | url }}">
+<link rel="describedby" href="{{ 'llms.txt' | url }}">
+<link rel="stylesheet" href="{{ 'assets/landing/home.css' | url }}">
+<script src="{{ 'assets/landing/home.js' | url }}" defer></script>
+{% include "partials/seo.html" %}
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<header class="top">
+  <div class="wrap top__row">
+    <a class="brand" href="{{ '.' | url }}">
+      <img src="{{ 'assets/landing/logo.png' | url }}" alt="" width="40" height="40">
+      <span>Ultrastar <span>Wingman</span></span>
+    </a>
+    <nav class="top__nav" aria-label="Main">
+      <a class="top__wide" href="#features">Features</a>
+      <a class="top__wide" href="#start">Get started</a>
+      <a href="{{ 'start/' | url }}">Docs</a>
+      <a class="top__wide" href="{{ config.repo_url }}">GitHub</a>
+      <a class="button button--small" href="{{ releases }}">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero wrap">
+  <h1>One QR code. <span class="hero__line">Every phone picks the next song.</span></h1>
+  <p class="hero__lead">Ultrastar Wingman is a free, open-source companion app for the karaoke game Ultrastar Deluxe. Your guests scan the code on the TV, search your songs, add wishes, and choose who sings, all in their phone's browser.</p>
+  <div class="actions">
+    <a class="button" href="{{ releases }}">Download for Windows</a>
+    <a class="button button--quiet" href="{{ 'start/' | url }}">Quick start</a>
+  </div>
+  <p class="quiet">Free and open source. Nothing to install on a phone.</p>
+
+  <div class="stage">
+    <div class="stage__tv">
+      <img src="{{ (shots ~ 'scores/host-results.png') | url }}" alt="The host screen on the TV after a song: the scores of two singers, the QR code to join, tonight's standing, and the most wished song" width="1280" height="720" fetchpriority="high">
+    </div>
+    <img class="phone stage__phone" src="{{ (shots ~ 'songs/songs-list.png') | url }}" alt="The song list in the browser of a guest's phone" width="780" height="1688">
+  </div>
+</section>
+
+<section class="wrap section" id="features">
+  <h2>What you get for your party</h2>
+  <p class="section__lead">Wingman runs on the karaoke PC. Ultrastar Deluxe plays the song and scores the singing, and Wingman takes care of everything around it.</p>
+
+  <div class="bento">
+    <article class="card card--wide">
+      <div class="card__text">
+        <h3><a href="{{ 'songs/' | url }}">Your whole song list on every phone</a></h3>
+        <p>Guests search, sort, and filter your songs on their own phone. Nobody has to crowd around the PC.</p>
+      </div>
+      <div class="card__art card__art--pair">
+        {{ phone("songs/songs-list.png", "The song list on a phone, with search and filters", "phone--twin") }}
+        {{ phone("songs/songs-filter.png", "The filter panel with genre, language, decade, and tags", "phone--low phone--solo") }}
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="card__text">
+        <h3><a href="{{ 'party/wishlist/' | url }}">A wishlist for the whole room</a></h3>
+        <p>Everybody adds song wishes from their phone. The most wished songs show up on the TV.</p>
+      </div>
+      <div class="card__art">{{ phone("party/home.png", "The wishlist on a phone, with the number of wishes per song") }}</div>
+    </article>
+
+    <article class="card">
+      <div class="card__text">
+        <h3><a href="{{ 'party/sing/' | url }}">Start a song from the sofa</a></h3>
+        <p>Pick who sings on which microphone color and tap Play. Ultrastar Deluxe opens with that song.</p>
+      </div>
+      <div class="card__art">{{ phone("party/player-selection.png", "Two singers picked on the blue and the red microphone") }}</div>
+    </article>
+
+    <article class="card card--wide">
+      <div class="card__text">
+        <h3><a href="{{ 'party/reel/' | url }}">Nobody can decide? Spin the reel</a></h3>
+        <p>The reel lands on a random song, on a phone or on the TV. It picks from all songs, the wishlist, or a playlist.</p>
+      </div>
+      <div class="card__art card__art--mixed">
+        <div class="tv tv--close"><img src="{{ (shots ~ 'host-screen/host-reel.png') | url }}" alt="The reel on the TV, landed on a song" width="1280" height="720" loading="lazy" decoding="async"></div>
+        {{ phone("party/reel.png", "The reel on a phone, landed on a song") }}
+      </div>
+    </article>
+
+    <article class="card card--wide">
+      <div class="card__text">
+        <h3><a href="{{ 'scores/' | url }}">Scores that outlast the party</a></h3>
+        <p>Every score is kept with its singer and its party. Look at the charts the next morning, and share the podium as a picture.</p>
+      </div>
+      <div class="card__art card__art--pair">
+        {{ phone("scores/scores-party.png", "The scores of a party on a phone, with a chart of every score") }}
+        {{ phone("scores/scores-share.png", "The podium of a party as a picture to share", "phone--low") }}
+      </div>
+    </article>
+
+    <article class="card">
+      <div class="card__text">
+        <h3><a href="{{ 'songs/download/' | url }}">More songs from USDB</a></h3>
+        <p>Search the community song database and download songs into your library, with your own USDB account.</p>
+      </div>
+      <div class="card__art">{{ phone("songs/usdb-search.png", "Search results from USDB with a download button per song") }}</div>
+    </article>
+
+    <article class="card card--full">
+      <div class="card__text">
+        <h3><a href="{{ 'achievements/' | url }}">35 achievements to sing for</a></h3>
+        <p>From the first duet to 9,500 points. A badge lands on the TV in front of everybody, and you can create your own.</p>
+      </div>
+      <ul class="badges">
+        {%- for badge in [
+          ["first-duet", "Better Together"],
+          ["decade-1980s", "Back to the 80s"],
+          ["score-9500", "Untouchable"],
+          ["beatles-4", "The Fab Four"],
+          ["decade-1970s", "Back to the 70s"],
+          ["evening-hat-trick", "Hat-trick"],
+          ["soundtrack", "Roll the Credits"],
+          ["evening-250k", "Marathon"],
+          ["evening-songs-5", "Five in a Night"],
+          ["wins-50", "Undisputed"]
+        ] %}
+        <li><img src="{{ ('assets/landing/badges/' ~ badge[0] ~ '.png') | url }}" alt="{{ badge[1] }} badge" width="256" height="256" loading="lazy" decoding="async"></li>
+        {%- endfor %}
+      </ul>
+    </article>
+
+    <article class="card card--half">
+      <div class="card__text">
+        <h3><a href="{{ 'host-screen/' | url }}">A host screen for the TV</a></h3>
+        <p>The QR code to join, the song that is playing, tonight's standing, the top wishes, and the results after every song.</p>
+      </div>
+      <div class="card__art card__art--tv">{{ tv("host-screen/host-playing.png", "The host screen while a song plays, with the two singers, the QR code, and tonight's standing") }}</div>
+    </article>
+
+    <article class="card card--half">
+      <div class="card__text">
+        <h3><a href="{{ 'selector/' | url }}">Pick singers with a card</a></h3>
+        <p>Build the player selector, a DIY box with RFID readers. Lay your card on a microphone color, and the TV shows you as the singer.</p>
+      </div>
+      <div class="card__art card__art--tv">{{ tv("selector/host-picking.png", "The TV while cards pick the singers, one place per microphone color") }}</div>
+    </article>
+
+    <article class="card card--plain">
+      <div class="card__text">
+        <h3><a href="{{ 'party/music/' | url }}">Music between the songs</a></h3>
+        <p>Wingman can play songs from your library while nobody sings. The music stops when somebody starts a song and comes back after it.</p>
+      </div>
+    </article>
+
+    <article class="card card--plain">
+      <div class="card__text">
+        <h3><a href="{{ 'people/' | url }}">Accounts, only if you want them</a></h3>
+        <p>Guests sing without one. Accounts add favorites and playlists, and groups decide who may do what. Single sign-on works too.</p>
+      </div>
+    </article>
+
+    <article class="card card--plain">
+      <div class="card__text">
+        <h3><a href="{{ 'integrate/' | url }}">An open API for your own tools</a></h3>
+        <p>A REST API and live events over WebSocket. Build a bot, an overlay, or lights that follow the party.</p>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section class="wrap section guests">
+  <div class="guests__head">
+    <h2>What your guests get</h2>
+    <p class="section__lead">All a guest needs to join is a phone in your <span class="nowrap">Wi-Fi</span>.</p>
+  </div>
+  <ul class="guests__list">
+    <li><h3>No app, no account</h3><p>They scan the code and are in, right in the browser.</p></li>
+    <li><h3>The whole song list</h3><p>With search, sorting, and filters.</p></li>
+    <li><h3>Their wishes</h3><p>They put the songs they want to hear on the wishlist.</p></li>
+    <li><h3>Their turn to sing</h3><p>They start a song and pick who sings on which microphone color.</p></li>
+    <li><h3>Scores and badges</h3><p>They see the party's scores and charts, and earn badges as they sing.</p></li>
+    <li><h3>More with an account</h3><p>Favorites, playlists, and their own record of every score.</p></li>
+  </ul>
+</section>
+
+<section class="wrap section" id="start">
+  <h2>Singing in three steps</h2>
+  <ol class="steps">
+    <li><h3>Install on the karaoke PC</h3><p>One setup installs Wingman and Ultrastar Deluxe. Create your account before the guests arrive, because the first one becomes the administrator.</p></li>
+    <li><h3>Add songs</h3><p>Copy your song folders in, or download songs from USDB with a free USDB account.</p></li>
+    <li><h3>Put the code on the TV</h3><p>Show the host screen on it. Your guests scan the code and pick the first song.</p></li>
+  </ol>
+  <p class="center"><a class="more" href="{{ 'start/' | url }}">Follow the Quick start</a></p>
+</section>
+
+<section class="wrap wrap--text section" id="questions">
+  <h2>Questions people ask</h2>
+  <div class="questions">
+    {%- for item in page.meta.faq %}
+    <details{% if loop.first %} open{% endif %}>
+      <summary><h3>{{ item.question }}</h3></summary>
+      <p>{{ item.answer }}</p>
+      {%- if item.links %}
+      <p class="questions__links">
+        {%- for link in item.links %}
+        <a class="more" href="{{ link.href if link.href is startingwith('https://') else link.href | url }}">{{ link.text }}</a>
+        {%- endfor %}
+      </p>
+      {%- endif %}
+    </details>
+    {%- endfor %}
+  </div>
+  <p class="center"><a class="more" href="{{ 'help/faq/' | url }}">More questions</a></p>
+</section>
+
+<section class="wrap section final" id="download">
+  <h2>Ready when your guests are</h2>
+  <p class="section__lead">For Windows 10 and 11 (64-bit), with Ultrastar Deluxe included if you want it.</p>
+  <a class="button" href="{{ releases }}">Download Ultrastar Wingman</a>
+  <p class="quiet">Take the file that ends in <code>with-usdx-setup.exe</code> if you are unsure.</p>
+  <p class="quiet">Wingman is in beta. Back up your data folder before you update, and report what breaks in the <a href="{{ config.repo_url }}/issues">issues</a>.</p>
+  <p class="final__links">
+    <a href="{{ 'start/' | url }}">Quick start</a>
+    <a href="{{ config.repo_url }}">Source on GitHub</a>
+  </p>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot__row">
+    <p>Ultrastar Wingman is free software under the <a href="{{ config.repo_url }}/blob/main/LICENSE">GPL v3</a>.</p>
+    <nav aria-label="Footer">
+      <a href="{{ config.repo_url }}">GitHub</a>
+      <a href="{{ 'start/' | url }}">Documentation</a>
+      <a href="{{ 'help/' | url }}">Fix a problem</a>
+      <a href="{{ 'integrate/' | url }}">Developers</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>

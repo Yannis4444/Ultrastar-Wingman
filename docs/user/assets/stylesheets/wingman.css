@@ -25,6 +25,13 @@
   --wm-text-dimmer: #888888; /* --color-darker */
   --wm-radius-small: 8px; /* --border-radius-small */
 
+  /* The app's own system font stacks. `font = false` in zensical.toml keeps the
+     theme from loading web fonts, and these two name what it uses instead. */
+  --md-text-font:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu",
+    "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue";
+  --md-code-font: Menlo, Monaco, Consolas, "Courier New";
+
   /* Branded primary and accent, both schemes. */
   --md-primary-fg-color: var(--wm-blue);
   --md-primary-fg-color--light: var(--wm-blue-pale);

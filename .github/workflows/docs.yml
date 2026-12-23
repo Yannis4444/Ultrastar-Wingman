@@ -36,6 +36,9 @@ jobs:
       # working directory (docs/dev/documentation.md, section 13).
       - run: python -m zensical build --strict --clean
         working-directory: docs
+      # The strict build checks the links of Markdown pages only. The landing page and the
+      # 404 page are templates.
+      - run: python docs/tools/check_site_links.py docs/site
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs/site

@@ -1,0 +1,954 @@
+/* The landing page (docs/overrides/home.html), and nothing else.
+
+   The colors are the app's own tokens from frontend/src/index.css. Headings are
+   white, and the brand blue is for links and the primary button alone. No web
+   fonts: the page asks nobody but this site for anything. */
+
+:root {
+  --bg: #021720; /* --bg */
+  --card: #0b2433; /* between --bg and --tile-bg, so a screenshot stands out on it */
+  --line: #1b3a4d;
+  --border: #384a59; /* --input-border-color */
+  --text: #fff; /* --color */
+  --text-dim: #ccc; /* --color-dark, 11.4:1 */
+  --text-quiet: #9fb0bc; /* 8.1:1 */
+  --blue: #4b92cd; /* --highlight-blue-light */
+  --blue-pale: #8cc0ee;
+  --bezel: #06090c;
+  --radius: 16px; /* --border-radius */
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-padding-top: 88px;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  /* The app's stack. */
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu",
+    "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+  font-size: 17px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  overflow-wrap: break-word;
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+a {
+  color: var(--blue-pale);
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  color: var(--text);
+}
+
+:focus-visible {
+  outline: 3px solid var(--blue-pale);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+code {
+  font-family: Menlo, Monaco, Consolas, "Courier New", monospace;
+  font-size: 0.92em;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.wrap--text {
+  max-width: 808px;
+}
+
+.section {
+  padding-top: 112px;
+}
+
+h2 {
+  font-size: clamp(30px, 4.4vw, 46px);
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  text-align: center;
+}
+
+.section__lead {
+  max-width: 660px;
+  margin: 16px auto 0;
+  font-size: 19px;
+  color: var(--text-dim);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.center {
+  margin-top: 32px;
+  text-align: center;
+}
+
+.quiet {
+  font-size: 15px;
+  color: var(--text-quiet);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.skip {
+  position: absolute;
+  left: 16px;
+  top: -80px;
+  z-index: 3;
+  padding: 10px 16px;
+  background: var(--card);
+  border-radius: 8px;
+}
+
+.skip:focus {
+  top: 12px;
+}
+
+/* Buttons and links that lead on. */
+
+.button {
+  display: inline-block;
+  padding: 15px 28px;
+  border: 1px solid var(--blue);
+  border-radius: 12px;
+  background: var(--blue);
+  color: #021720; /* 5.5:1 on the blue */
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+}
+
+.button:hover {
+  background: var(--blue-pale);
+  border-color: var(--blue-pale);
+  color: #021720;
+}
+
+.button--quiet {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.button--quiet:hover {
+  background: var(--card);
+  border-color: var(--blue);
+  color: var(--text);
+}
+
+.button--small {
+  padding: 12px 18px;
+  border-radius: 10px;
+  font-size: 15px;
+}
+
+.more,
+.final__links a,
+.foot nav a {
+  display: inline-block;
+  padding: 11px 0; /* a finger's worth of link */
+}
+
+.more {
+  font-weight: 600;
+}
+
+.more::after {
+  content: "\00a0\2192";
+  content: "\00a0\2192" / "";
+}
+
+/* The bar at the top. */
+
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+
+.top__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 68px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--text);
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.1;
+  text-decoration: none;
+}
+
+.top__nav {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+.top__nav a:not(.button) {
+  padding: 10px 0;
+  color: var(--text-dim);
+  font-size: 16px;
+  text-decoration: none;
+}
+
+.top__nav a:not(.button):hover {
+  color: var(--text);
+}
+
+/* The first screen. */
+
+.hero {
+  padding-top: 56px;
+  text-align: center;
+}
+
+h1 {
+  font-size: clamp(38px, 6vw, 70px);
+  font-weight: 800;
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+}
+
+.hero__line {
+  display: block;
+}
+
+.hero__lead {
+  max-width: 760px;
+  margin: 22px auto 30px;
+  font-size: 20px;
+  color: var(--text-dim);
+  text-wrap: pretty;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+}
+
+.hero .quiet {
+  margin-top: 18px;
+}
+
+.stage {
+  position: relative;
+  max-width: 880px;
+  margin: 52px auto 0;
+  padding-bottom: 72px;
+}
+
+.stage__tv {
+  position: relative;
+  border: 12px solid var(--bezel);
+  border-radius: 16px;
+  background: var(--bezel);
+  box-shadow:
+    0 0 0 1px #2a3b4a,
+    0 30px 80px #0009;
+}
+
+.stage__tv img {
+  width: 100%;
+  border-radius: 4px;
+}
+
+/* The foot of the TV. */
+.stage__tv::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 13px);
+  width: 34%;
+  height: 26px;
+  background: linear-gradient(#0d1a24, #16252f);
+  clip-path: polygon(38% 0, 62% 0, 66% 70%, 100% 82%, 100% 100%, 0 100%, 0 82%, 34% 70%);
+  transform: translateX(-50%);
+}
+
+.phone {
+  width: 210px;
+  border: 7px solid var(--bezel);
+  border-radius: 30px;
+  background: var(--bezel);
+  box-shadow:
+    0 0 0 1px #2f4354,
+    0 18px 44px #0008;
+}
+
+/* Over the corner of the picture that holds the least. The QR code stays whole. */
+.stage__phone {
+  position: absolute;
+  left: -112px;
+  bottom: 0;
+  width: 190px;
+}
+
+/* The cards. */
+
+.bento {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-flow: dense;
+  gap: 20px;
+  margin-top: 48px;
+}
+
+.card {
+  position: relative;
+  grid-column: span 2;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding: 30px 30px 0;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  text-align: left;
+}
+
+.card--half {
+  grid-column: span 3;
+}
+
+.card--wide {
+  grid-column: span 4;
+}
+
+.card--full {
+  grid-column: 1 / -1;
+}
+
+.card h3 {
+  margin-bottom: 10px;
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+/* The heading's link covers the card, so the whole card leads to its page. */
+.card h3 a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.card h3 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 20px;
+}
+
+.card h3 a:focus-visible {
+  outline: none;
+}
+
+.card h3 a:focus-visible::after {
+  outline: 3px solid var(--blue-pale);
+  outline-offset: -4px;
+}
+
+.card:hover {
+  border-color: var(--blue);
+}
+
+.card p {
+  color: var(--text-dim);
+  text-wrap: pretty;
+}
+
+/* A picture runs out of its card at the foot. */
+.card__art {
+  display: flex;
+  justify-content: center;
+  height: 290px;
+  margin: auto -30px 0;
+  padding-top: 2px;
+  overflow: hidden;
+}
+
+.card__art .phone {
+  flex: none;
+  align-self: flex-start;
+}
+
+.tv {
+  border: 8px solid var(--bezel);
+  border-radius: 12px;
+  background: var(--bezel);
+  box-shadow: 0 0 0 1px #2f4354;
+}
+
+/* A piece of the TV's picture, enlarged: the cover and the title. */
+.tv--close {
+  flex: none;
+  align-self: flex-start;
+  width: 380px;
+  overflow: hidden;
+}
+
+.tv--close img {
+  transform: scale(1.7);
+  transform-origin: 50% 0;
+}
+
+.card__art--mixed .phone {
+  position: relative;
+  margin: 72px 0 0 -84px;
+}
+
+.card__art--pair .phone--low {
+  position: relative;
+  margin: 56px 0 0 -28px;
+}
+
+/* `.card` in front keeps this height over the ones the smaller screens set. */
+.card .card__art--tv {
+  height: auto;
+  aspect-ratio: 16 / 8.2;
+  padding: 2px 30px 0;
+}
+
+.card__art--tv .tv {
+  width: 100%;
+  align-self: flex-start;
+}
+
+.card--plain {
+  padding-bottom: 30px;
+  gap: 18px;
+}
+
+.badges {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: auto;
+  padding-bottom: 30px;
+}
+
+.badges img {
+  width: 100%;
+  border-radius: 20%; /* the app's own badge corner */
+}
+
+@media (min-width: 961px) {
+  /* Text beside its pictures. */
+  .card--wide,
+  .card--full {
+    flex-direction: row;
+  }
+
+  .card--wide .card__text,
+  .card--full .card__text {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-bottom: 30px;
+  }
+
+  .card--wide h3,
+  .card--full h3 {
+    font-size: 30px;
+  }
+
+  .card--wide .card__art {
+    flex: 0 0 61%;
+    justify-content: flex-start;
+    height: auto;
+    min-height: 430px;
+    margin: 0;
+    padding: 2px 2px 0;
+  }
+
+  /* As tall as the card, whatever the phones would like. */
+  .card--wide .card__art > * {
+    margin-bottom: -200px;
+  }
+
+  .card--wide .phone {
+    width: 53%;
+  }
+
+  .card--wide .phone--low {
+    margin-left: -6%;
+  }
+
+  .card--wide .tv--close {
+    width: 82%;
+    margin-top: 84px;
+  }
+
+  .card__art--mixed .phone {
+    width: 46%;
+    margin-top: 0;
+    margin-left: -28%;
+  }
+
+  .card--full {
+    align-items: center;
+    gap: 48px;
+  }
+
+  .badges {
+    flex: none;
+    width: 58%;
+    margin: 0;
+  }
+}
+
+/* The guests. */
+
+.guests__list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 32px 40px;
+  margin-top: 48px;
+}
+
+.guests__list li {
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.guests__list h3 {
+  margin-bottom: 6px;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.guests__list p {
+  color: var(--text-dim);
+}
+
+/* The steps. */
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 48px;
+  counter-reset: step;
+}
+
+.steps li {
+  padding: 28px 30px 30px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  counter-increment: step;
+}
+
+.steps li::before {
+  content: counter(step);
+  display: block;
+  margin-bottom: 14px;
+  color: var(--text-quiet);
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.steps h3 {
+  margin-bottom: 8px;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.steps p {
+  color: var(--text-dim);
+}
+
+/* The questions. */
+
+.questions {
+  margin-top: 40px;
+  border-bottom: 1px solid var(--line);
+}
+
+.questions details {
+  border-top: 1px solid var(--line);
+}
+
+.questions summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px 4px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.questions summary::-webkit-details-marker {
+  display: none;
+}
+
+.questions summary::after {
+  content: "";
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border: solid var(--blue-pale);
+  border-width: 0 2.5px 2.5px 0;
+  transform: translateY(-3px) rotate(45deg);
+}
+
+.questions details[open] summary::after {
+  transform: translateY(3px) rotate(225deg);
+}
+
+.questions summary:hover h3 {
+  color: var(--blue-pale);
+}
+
+.questions h3 {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.questions details p {
+  padding: 0 48px 22px 4px;
+  color: var(--text-dim);
+}
+
+.questions .questions__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 28px;
+  margin-top: -18px;
+  padding-bottom: 12px;
+}
+
+/* The end. */
+
+.final {
+  padding-bottom: 104px;
+  text-align: center;
+}
+
+.final .button {
+  margin: 30px 0 22px;
+}
+
+.final .quiet {
+  max-width: 620px;
+  margin: 6px auto 0;
+  text-wrap: balance;
+}
+
+.final__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 32px;
+  margin-top: 20px;
+  font-weight: 600;
+}
+
+.foot {
+  padding: 28px 0;
+  background: #0a2130;
+  border-top: 1px solid var(--line);
+  color: var(--text-quiet);
+  font-size: 15px;
+}
+
+.foot__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 32px;
+}
+
+.foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 28px;
+}
+
+/* Smaller screens. */
+
+@media (max-width: 1180px) {
+  .stage {
+    max-width: 78vw;
+  }
+
+  .stage__phone {
+    left: -10vw;
+    width: 17vw;
+  }
+
+  .card--wide h3,
+  .card--full h3 {
+    font-size: 26px;
+  }
+
+  /* The phones of a wide card get smaller here, so the row does too. */
+  .card__art {
+    height: 230px;
+  }
+
+  .card--wide .card__art {
+    min-height: 380px;
+  }
+}
+
+@media (max-width: 960px) {
+  .card__art,
+  .card--wide .card__art {
+    height: 290px;
+    min-height: 0;
+  }
+
+  .card,
+  .card--half {
+    grid-column: span 3;
+  }
+
+  .card--wide,
+  .card--plain:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .guests__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  body {
+    font-size: 16px;
+  }
+
+  .wrap {
+    padding: 0 16px;
+  }
+
+  .section {
+    padding-top: 80px;
+  }
+
+  .top__wide {
+    display: none;
+  }
+
+  .top__nav {
+    gap: 18px;
+  }
+
+  .hero {
+    padding-top: 40px;
+  }
+
+  .hero__lead,
+  .section__lead {
+    font-size: 17px;
+  }
+
+  .stage {
+    max-width: none;
+    margin-top: 40px;
+    padding-bottom: 0;
+  }
+
+  .stage__tv {
+    border-width: 7px;
+    border-radius: 11px;
+  }
+
+  .stage__tv::after {
+    display: none;
+  }
+
+  /* In the middle, over the empty foot of the picture. */
+  .stage__phone {
+    position: relative;
+    left: auto;
+    width: 46%;
+    max-width: 210px;
+    margin: -14% auto 0;
+  }
+
+  .bento,
+  .steps,
+  .guests__list {
+    margin-top: 32px;
+  }
+
+  .bento > .card {
+    grid-column: 1 / -1;
+  }
+
+  .card {
+    padding: 24px 22px 0;
+  }
+
+  .card__art {
+    margin-right: -22px;
+    margin-left: -22px;
+  }
+
+  .card .card__art--tv {
+    padding-right: 22px;
+    padding-left: 22px;
+  }
+
+  .card--plain,
+  .badges {
+    padding-bottom: 24px;
+  }
+
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .questions details p {
+    padding-right: 4px;
+  }
+
+  .final {
+    padding-bottom: 72px;
+  }
+}
+
+@media (max-width: 520px) {
+  .brand {
+    font-size: 16px;
+  }
+
+  .brand > span > span {
+    display: block;
+  }
+
+  .guests__list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .actions .button,
+  .final .button {
+    width: 100%;
+  }
+
+  /* One picture of a pair is enough on a phone. The song list already stands in the
+     first screen, so its card keeps the filters. */
+  .card__art--pair .phone--low:not(.phone--solo),
+  .card__art--pair .phone--twin,
+  .card__art--mixed .phone {
+    display: none;
+  }
+
+  .card--wide .card__art--mixed {
+    height: auto;
+    padding: 2px 22px 24px;
+  }
+
+  .card__art--pair .phone--solo {
+    margin: 0;
+  }
+
+  .tv--close {
+    width: 100%;
+  }
+}
+
+/* Movement: home.js puts `reveal` on what is still below the screen and takes it away
+   as it scrolls in, once. Without the script, or for a reader who wants no movement,
+   the class is never set and everything stands where it belongs. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  .card,
+  .button {
+    transition: border-color 0.2s ease;
+  }
+
+  .reveal {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  .revealed {
+    animation: reveal 0.45s ease-out backwards;
+    animation-delay: var(--reveal-delay, 0s);
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@media print {
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+}
