@@ -492,6 +492,8 @@ class Browser:
 class Row:
     """One manifest id: who is looking, at what, and what has to be on the screen."""
 
+    # An account's name, ``host``, ``guest`` for a browser that has done nothing yet, or
+    # ``guest:<name>`` for the browser of a guest who made wishes (``scenario.WISHES``).
     identity: str
     viewport: str
     # May carry ``{playlist}``, ``{tag}``, ``{group}`` or ``{device}``, filled from what the
@@ -665,11 +667,15 @@ ROWS: dict[str, Row] = {
         ' && qa(".player-selection-slot-button").length >= 2',
     ),
     "wishlist": Row(
-        identity="Leela",
+        # A guest's phone: no trash for everybody on the rows, and no picture on the User
+        # tab. Amy, because her wish is the second one on a song wished for twice.
+        identity="guest:Amy",
         viewport="phone",
         route="/",
         wishes=6,
-        ready='qa(".wishlist-song").length >= 6 && q(".wishlist-count") && q(".wishlist-remove")',
+        ready='qa(".wishlist-song").length >= 6 && q(".wishlist-count")'
+        " && q('.wishlist-remove[aria-label^=\"Take back your wish\"]')"
+        " && !q('.wishlist-remove[aria-label$=\"for everybody\"]')",
         scroll='show(q(".wishlist-tile"))',
     ),
     "playlists": Row(
@@ -1644,6 +1650,10 @@ def cookie_jars(state: seed.State, identities: set[str]) -> dict[str, dict[str, 
     for identity in sorted(identities):
         if identity == "guest":
             continue
+        if identity.startswith("guest:"):
+            name = identity.removeprefix("guest:")
+            jars[identity] = {seed.GUEST_COOKIE: state.data["guest_ids"][name]}
+            continue
         if identity == "host":
             jars["host"] = {seed.SESSION_COOKIE: state.data["host_cookie"]}
             continue
@@ -1729,18 +1739,18 @@ def run(arguments: argparse.Namespace) -> int:
 
 def report(manifest: dict[str, str], wanted: set[str], results: dict[str, Result]) -> None:
     print()
-    print(f"{'id':<20} {'who':<8} {'state':<7} {'size':<10} waited for")
+    print(f"{'id':<20} {'who':<9} {'state':<7} {'size':<10} waited for")
     print("-" * 100)
     for identifier in manifest:
         if identifier not in wanted:
             continue
         result = results.get(identifier)
         if result is None:
-            print(f"{identifier:<20} {'-':<8} {'MISSED':<7} {'-':<10} never ran")
+            print(f"{identifier:<20} {'-':<9} {'MISSED':<7} {'-':<10} never ran")
             continue
         waited = result.reason if not result.ok else result.waited_for
         state = "ok" if result.ok else "FAILED"
-        print(f"{identifier:<20} {result.identity:<8} {state:<7} {result.size:<10} {waited[:60]}")
+        print(f"{identifier:<20} {result.identity:<9} {state:<7} {result.size:<10} {waited[:60]}")
     good = sum(1 for result in results.values() if result.ok)
     print(f"\n{good} of {len(wanted)} captured, under {OUTPUT_ROOT}")
 

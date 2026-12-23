@@ -21,7 +21,7 @@ The song leaves the wishlist for everybody as soon as somebody starts it.
 after the artist means three people want it. :wingman-check: marks your own
 wishes. Tap a row to open the song.
 
-![The wishlist on Home holding six songs, two of them with a count after the artist and two with a check after the title](../assets/screenshots/party/wishlist.png){ width="320" loading=lazy }
+![The wishlist on Home holding six songs, two with a count after the artist, and a check and a button to take the wish back on the first](../assets/screenshots/party/wishlist.png){ width="320" loading=lazy }
 /// caption
 Two people each asked for Sandstorm and Bohemian Rhapsody.
 ///

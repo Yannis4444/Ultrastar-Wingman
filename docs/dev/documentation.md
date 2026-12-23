@@ -200,7 +200,7 @@ search the other pages for it.
 | Searching USDB, the USDB account, the download queue | `songs/download.md` |
 | A failed download, yt-dlp options | `help/downloads.md` |
 | Pointing Wingman at Ultrastar Deluxe, the song folder, loudness | `start/ultrastar-deluxe.md` |
-| The Ultrastar Deluxe build, paths that are not plain ASCII, `config.ini`, the setup banner | `help/ultrastar-deluxe.md` |
+| The Ultrastar Deluxe version Wingman needs, paths that are not plain ASCII, `config.ini`, the setup banner | `help/ultrastar-deluxe.md` |
 | Wi-Fi, port, firewall, the host link | `help/index.md` |
 | Cards and the selector's settings | `selector/cards.md` |
 | Environment variables, the data folder, backup, how song folders are read | `integrate/files.md` |
@@ -674,7 +674,7 @@ about, and the **Must be visible** column names that part alone.
 | `song-comments` | `songs/song.md` | `/songs` | Song modal, comments sub-view, three comments | 390x844 | The comment list and the composer |
 | `song-edit` | `songs/fix-or-delete.md` | `/songs` | Song modal, details editor open | 390x844 | The six labeled inputs, the save row, and **Delete song** under it |
 | `player-selection` | `party/sing.md, index.md (landing page)` | `/songs` | Song modal, player selection open | 390x844 | Two singers picked on their microphone colors |
-| `wishlist` | `party/wishlist.md` | `/` | Six wishes, two of them wished twice | 390x844 | The wishlist rows, a wish count, the take-back button |
+| `wishlist` | `party/wishlist.md` | `/` | Not signed in, on the browser of a guest who made one of the wishes. Six wishes, two of them wished twice | 390x844 | The wishlist rows, a wish count, the take-back button on the guest's own wish, no trash button, and no picture on the **User** tab |
 | `playlists` | `songs/playlists.md` | `/songs/playlists` | Three playlists, one global | 390x844 | The cover mosaics, the meta lines, the globe mark |
 | `playlist` | `songs/: unused since the 2026-12 overhaul` | `/songs/playlists/:id` | A playlist with eight songs | 390x844 | Header with the dice, the action row, song rows |
 | `playlist-manage` | `songs/playlists.md` | `/songs/playlists/:id/manage` | Same playlist, two members | 390x844 | Name, description, global checkbox, member rows |
@@ -732,7 +732,8 @@ about, and the **Must be visible** column names that part alone.
     - the repository's README, for running from source (`start/install.md`)
     - the repository's issues page, for reporting a bug (`help/index.md`)
     - the repository itself, on the landing page alone
-    - https://github.com/Yannis4444/USDX, the Ultrastar Deluxe build Wingman needs
+    - https://github.com/UltraStar-Deluxe/USDX/releases, for updating your own
+      Ultrastar Deluxe (`start/ultrastar-deluxe.md`, `help/ultrastar-deluxe.md`)
     - https://github.com/UltraStar-Deluxe/songs, the freely licensed songs
       (`guides/songs.md`)
     - usdb.animux.de, to make the USDB account (`songs/download.md`)
