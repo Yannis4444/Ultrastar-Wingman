@@ -43,8 +43,8 @@ from the [releases](https://github.com/Yannis4444/Ultrastar-Wingman/releases).
 | Download | What it is |
 |---|---|
 | `UltrastarWingman-<version>-with-usdx-setup.exe` | Wingman with Ultrastar Deluxe included. Take this one if unsure |
-| `UltrastarWingman-<version>-setup.exe` | Wingman alone. Needs [this Ultrastar Deluxe build](https://github.com/Yannis4444/USDX): a stock one cannot start songs from Wingman |
-| `UltrastarWingman.exe` | Portable, no install. Needs the same Ultrastar Deluxe build |
+| `UltrastarWingman-<version>-setup.exe` | Wingman alone, for your own Ultrastar Deluxe, version 2026.12.1 or newer |
+| `UltrastarWingman.exe` | Portable, no install. Needs the same Ultrastar Deluxe version |
 
 1. Run a setup. No administrator rights needed. It is unsigned: on **Windows
    protected your PC**, click **More info**, then **Run anyway**.

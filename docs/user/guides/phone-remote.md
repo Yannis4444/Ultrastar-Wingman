@@ -41,14 +41,14 @@ playlists, and a page with your own scores. See
 ## What does the host need?
 
 - A PC with 64-bit Windows 10 or 11 (x64), connected to a TV.
-- An Ultrastar Deluxe that can start a song from Wingman. The setup with
-  Ultrastar Deluxe included brings one. If you install Wingman alone, you need
-  [this Ultrastar Deluxe build](https://github.com/Yannis4444/USDX).
+- Ultrastar Deluxe. One setup installs it together with Wingman. To
+  [use your own](../start/ultrastar-deluxe.md), you need version 2026.12.1 or
+  newer.
 - Songs. Neither download includes any. See
   [Where to get songs for Ultrastar Deluxe](songs.md).
 
-A stock Ultrastar Deluxe does not work as the other half. It opens its menu and
-plays nothing when Wingman asks for a song. Your existing song folders do work.
+An older Ultrastar Deluxe opens its menu and plays nothing when Wingman asks for
+a song. Your existing song folders work with either choice.
 
 ## What does it not do?
 

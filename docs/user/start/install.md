@@ -16,7 +16,7 @@ All are on the
 | Download | What you get |
 |---|---|
 | `UltrastarWingman-<version>-with-usdx-setup.exe` | Wingman with Ultrastar Deluxe. **Take this one if unsure** |
-| `UltrastarWingman-<version>-setup.exe` | Wingman alone, for [your own Ultrastar Deluxe](ultrastar-deluxe.md). A stock one cannot start songs |
+| `UltrastarWingman-<version>-setup.exe` | Wingman alone, for [your own Ultrastar Deluxe](ultrastar-deluxe.md), version 2026.12.1 or newer |
 | `UltrastarWingman.exe` | Wingman alone in one file, with nothing to install. It uses the same data folder as an installed Wingman |
 
 ## Install Wingman

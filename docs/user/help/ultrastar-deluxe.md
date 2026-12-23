@@ -6,7 +6,7 @@ description: Ultrastar Deluxe opens its menu, shows the whole song list, or save
 # Ultrastar Deluxe does not start the song
 
 When Ultrastar Deluxe (USDX) does not start a song from Ultrastar Wingman, it
-is usually a stock build, a wrong path, or an Ultrastar Deluxe that is still
+is usually an old version, a wrong path, or an Ultrastar Deluxe that is still
 open.
 
 | What you see | Where to look |
@@ -20,11 +20,16 @@ open.
 
 ## It opens its menu and plays nothing
 
-You have a stock Ultrastar Deluxe. Wingman starts each song with the `-Song`
-argument, and only
-[this Ultrastar Deluxe build](https://github.com/Yannis4444/USDX) knows it. The
-setup with Ultrastar Deluxe included brings that build. See
-[Install Ultrastar Wingman on Windows](../start/install.md).
+Your Ultrastar Deluxe is too old. Wingman starts each song with the `-Song`
+argument, which Ultrastar Deluxe knows from version 2026.12.1 on.
+
+1. Start Ultrastar Deluxe and read the version at the bottom of its loading
+   screen.
+2. If it is older than 2026.12.1, close Ultrastar Deluxe and install the latest
+   version from the
+   [Ultrastar Deluxe releases](https://github.com/UltraStar-Deluxe/USDX/releases).
+3. If the new version is in another folder, change **Base path** in the **USDX**
+   settings group to it.
 
 ## Ultrastar Deluxe is not set up
 

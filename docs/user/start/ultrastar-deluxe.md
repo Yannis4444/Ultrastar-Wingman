@@ -14,9 +14,9 @@ Who can do this: administrators, and the browser that shows the host screen.
 ## Point Wingman at the installation
 
 !!! warning
-    A stock Ultrastar Deluxe opens its menu and plays nothing. Wingman needs
-    [this Ultrastar Deluxe build](https://github.com/Yannis4444/USDX), which
-    the setup with Ultrastar Deluxe brings along.
+    Wingman needs Ultrastar Deluxe 2026.12.1 or newer. An older one opens its
+    menu and plays nothing. Get the latest version from the
+    [Ultrastar Deluxe releases](https://github.com/UltraStar-Deluxe/USDX/releases).
 
 1. Open **User** > **Settings**. On the host screen, that is
    :wingman-gear: **Manage** > **Settings**.

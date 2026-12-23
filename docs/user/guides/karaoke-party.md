@@ -26,9 +26,8 @@ singing, and Ultrastar Wingman lets every guest pick songs on their own phone.
 | Ultrastar Deluxe | A karaoke game in the style of SingStar. It plays the song, shows the lyrics, listens to the microphones, and scores the singing |
 | Ultrastar Wingman | The companion app around it. It brings the song list, the wishes, and the choice of singers to every phone. It keeps the scores, awards badges, and plays background music between songs |
 
-One setup installs both. Wingman cannot start songs in a stock Ultrastar Deluxe,
-so take the setup that includes Ultrastar Deluxe, or use
-[this build](https://github.com/Yannis4444/USDX).
+One setup installs both. If you already have Ultrastar Deluxe, you can
+[use your own](../start/ultrastar-deluxe.md), from version 2026.12.1 on.
 
 ## How does the evening run?
 

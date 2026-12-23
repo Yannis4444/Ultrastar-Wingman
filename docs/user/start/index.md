@@ -57,8 +57,8 @@ The host screen between two songs. The QR code stays up for latecomers.
     there, with every right. Do not log in to an account in that browser: it
     would stop being the host.
 
-Already have Ultrastar Deluxe? See
-[Use your own Ultrastar Deluxe](ultrastar-deluxe.md).
+Already have Ultrastar Deluxe? From version 2026.12.1 on, it works with Wingman.
+See [Use your own Ultrastar Deluxe](ultrastar-deluxe.md).
 
 ## Something wrong?
 

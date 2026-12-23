@@ -42,10 +42,9 @@ wishlist, song downloads, party scores, and the host screen.
 
 ## Does it work with my existing Ultrastar Deluxe?
 
-Only if it is [this Ultrastar Deluxe build](https://github.com/Yannis4444/USDX).
-A stock Ultrastar Deluxe opens its menu and plays nothing, because it cannot
-start a single song from Wingman. The setup with Ultrastar Deluxe included
-brings the right build. See
+Yes, from version 2026.12.1 on. An older Ultrastar Deluxe opens its menu and
+plays nothing, because it cannot start a song from outside. If you have no
+Ultrastar Deluxe yet, take the setup that includes it. See
 [Use your own Ultrastar Deluxe](../start/ultrastar-deluxe.md).
 
 ## Can I keep the songs I already have?
