@@ -2,12 +2,13 @@
 
 # Ultrastar Wingman
 
-Karaoke companion for [Ultrastar Deluxe](https://usdx.eu), the free karaoke game
-for PC. Guests scan the QR code on the TV, then search songs, add wishes, and
-pick who sings, all on their own phone. Wingman starts the song in Ultrastar
-Deluxe and keeps the scores. Nothing to install on a phone, no account needed.
+Ultrastar Wingman is a free, open-source companion app for the karaoke game
+[Ultrastar Deluxe](https://usdx.eu) that lets party guests search songs, add
+wishes and start singing from their own phone's browser. They scan the QR code
+on the TV and pick who sings, with nothing to install and no account needed.
+Wingman starts the song in Ultrastar Deluxe and keeps the scores.
 
-**[Documentation](https://yannis4444.github.io/Ultrastar-Wingman/)** · **[Download](https://github.com/Yannis4444/Ultrastar-Wingman/releases)**
+**[Website](https://yannis4444.github.io/Ultrastar-Wingman/)** · **[Quick start](https://yannis4444.github.io/Ultrastar-Wingman/start/)** · **[Questions and answers](https://yannis4444.github.io/Ultrastar-Wingman/help/faq/)** · **[Download](https://github.com/Yannis4444/Ultrastar-Wingman/releases)**
 
 ![The host screen on the TV after a song: the scores of the two singers, the QR code to join, tonight's standing, and the most wished song](docs/user/assets/screenshots/scores/host-results.png)
 
@@ -31,7 +32,7 @@ Deluxe and keeps the scores. Nothing to install on a phone, no account needed.
 - **Background music** from your library between songs, at an even loudness
 - **Optional accounts**: favorites, playlists, groups, permissions, single sign-on
 - **Player selector**: a DIY box with RFID cards that picks the singers
-- **REST API** and WebSocket events for your own tools
+- **REST API** and WebSocket events for [your own tools](https://yannis4444.github.io/Ultrastar-Wingman/integrate/)
 - Free and open source
 
 ## Get it
@@ -50,14 +51,14 @@ from the [releases](https://github.com/Yannis4444/Ultrastar-Wingman/releases).
 2. Start Wingman. The host screen opens in your browser. Phones on the same
    network join through its QR code.
 3. Add your songs, and with Wingman alone, point it at Ultrastar Deluxe:
-   [Get started](https://yannis4444.github.io/Ultrastar-Wingman/start/).
+   [Quick start](https://yannis4444.github.io/Ultrastar-Wingman/start/).
 
 > [!NOTE]
 > Wingman is in beta. The host screen says when a newer version is out. Back
 > up your data folder before you update, and report
 > what breaks in the [issues](https://github.com/Yannis4444/Ultrastar-Wingman/issues).
 
-Full guide: <https://yannis4444.github.io/Ultrastar-Wingman/>
+Full guide: <https://yannis4444.github.io/Ultrastar-Wingman/start/>
 
 ## Develop it
 
