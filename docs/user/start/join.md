@@ -1,72 +1,56 @@
-# Let guests in
+---
+title: Connect phones to the karaoke party
+description: Guests scan the QR code on the TV and join Ultrastar Wingman in their phone's browser. They need the same Wi-Fi, but no app and no account.
+---
 
-Everybody at the party uses Wingman from their own phone. There is nothing to
-install, and nobody needs an account.
+# Connect phones to the karaoke party
 
-## Scan the code
+Guests join Ultrastar Wingman by scanning the QR code on the TV. It opens in
+their phone's browser, with no app and no account.
 
-1. Put the host screen on the TV. See
-   [The host screen](../host-screen/index.md).
-2. Ask the room to point a phone camera at the QR code under **Scan to join**.
-3. Anybody whose camera will not cooperate types the address printed under the
-   code into a browser instead.
+1. Put the [host screen](../host-screen/index.md) on the TV.
+2. Connect every phone to the same Wi-Fi as the karaoke PC.
+3. Scan the QR code with the phone's camera, or type the address below it into
+   a browser, port included.
 
-Guests land on the same Wingman the host is running, on **Home**.
+The first time Wingman starts, Windows asks about the firewall. Allow it, or no
+phone gets through. If a phone still cannot connect, see
+[Phones cannot open Wingman](../help/index.md#phones-cannot-open-wingman).
 
-That address is the karaoke PC's address on the local network, never
-`localhost`. Wingman works it out itself, so a guest reaches your PC and not
-their own phone.
-
-## When the address is wrong
-
-A VPN, a virtual machine adapter, or a second network card can make Wingman
-pick the wrong one of your PC's addresses. Set it yourself then.
-
-1. Open **User** > **Settings**.
-2. In the **Host** group, type the right address into **Join URL**.
-3. Read the line under the field. It names the address the QR code carries
-   right now.
-
-The QR code on the TV changes as soon as the setting is saved, with no reload.
-Empty the field to let Wingman pick again.
-
-!!! example "One address, three ways to write it"
-    Your PC is at 192.168.1.20 and Wingman listens on port 8080. Type
-    `192.168.1.20` and Wingman hands out `http://192.168.1.20:8080`, filling in
-    the scheme and its own port. `192.168.1.20:8080` and
-    `http://192.168.1.20:8080` give the same result. Write a scheme yourself,
-    as in `https://party.example`, and Wingman changes nothing. That is how you
-    point the code at a reverse proxy.
-
-## Everybody on the same network
-
-- Guests have to be on the same Wi-Fi as the karaoke PC. A phone on mobile data
-  cannot reach it.
-- Windows asks about the firewall the first time Wingman starts. Allow it, or
-  no phone gets through.
-- The address carries the port. `http://192.168.1.20:8080` works, plain
-  `192.168.1.20` does not.
-
-See [Fix a problem](../help/index.md) when a phone still cannot open Wingman.
+!!! warning
+    The first account anybody creates becomes the administrator. Create yours
+    before the guests arrive. See
+    [Accounts, guests and players](../people/index.md).
 
 ## What a guest may do
 
-A guest gets most of the app without an account. By default they may:
+| Without an account | With an account |
+|---|---|
+| Search the songs | Mark favorites |
+| Add wishes to the wishlist | Make playlists |
+| Start a song with any listed player | Stop a song, and control the background music |
+| Open shared playlists | Write comments |
+| See tonight's scores | See past parties, and a page with their own scores and badges |
 
-- browse and search the song list,
-- see the players and start a song with them,
-- read the wishlist and add a wish,
-- open a playlist somebody shared,
-- watch tonight's scores.
+A guest cannot add a name to the singer list. They create an account under
+that name, or ask the host or a helper. The host can change what each
+group may do. See [Groups and permissions](../people/groups.md).
 
-Favorites, playlists of their own, their own record of scores, and comments all
-need an account. So does opening any party but tonight's. Those are the
-defaults, and the host can change what each group may do. See
-[Groups and permissions](../people/groups.md).
+## Wishes on a guest's phone
 
-## The wishes on a guest phone
+A guest's first wish stores a cookie in their browser, which lasts a year and
+holds only an id. Registering or logging in on the same
+browser moves the wishes to the account.
 
-The first wish somebody makes hands their browser a cookie. It holds one id and
-nothing else, no name and no account, and it lasts a year. It is what keeps a
-guest's wishes theirs. Register or log in on that same browser and those wishes
-come along to the account.
+## The QR code has the wrong address
+
+A VPN or a second network adapter can make Wingman pick the wrong address of
+your PC.
+
+1. Open **User** > **Settings**, or :wingman-gear: **Manage** > **Settings** on
+   the host screen.
+2. In the **Host** group, type the right address into **Join URL**, such as
+   `192.168.1.20`. Wingman adds `http://` and the port.
+
+Behind a reverse proxy, type the whole address, such as
+`https://party.example`. Empty the field to let Wingman pick again.

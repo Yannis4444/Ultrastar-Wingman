@@ -1,155 +1,67 @@
-# Open a song
+---
+title: "Open a song: sing, wish, favorite, comment"
+description: Tap a song in Ultrastar Wingman to hear a preview, sing it, wish for it, mark it as a favorite, tag it, comment on it, or see its best scores.
+---
 
-Tapping a song anywhere in Wingman opens the same view. That works from the song
-list, from the wishlist, from a playlist, from the reel, and from the cover of
-the song playing right now.
+# Open a song: sing, wish, favorite, comment
 
-At the top stand the cover, the title, and the artist, with what the song says
-about itself on one line under them. Then comes an audio preview, so you can
-hear which version this is before the room does. A song whose folder holds no
-audio has no player.
+Tap a song anywhere in Ultrastar Wingman to open it. From there you can sing it,
+wish for it, mark it as a favorite, and see what others scored and said.
+
+Play the audio preview to hear which version it is. The line under the artist
+names the language, the genre, the year, and the edition, as far as the song file
+knows them.
 
 ![The song view for I Got You Babe, with the cover, the facts under the artist, the three buttons, and the action bar under them](../assets/screenshots/songs/song.png){ width="320" loading=lazy }
 /// caption
-The glyphs with numbers count the best score, the tags, and the comments.
+The numbers count the best score, the tags, and the comments.
 ///
 
-## What the song says
+## What each button does
 
-The line under the artist holds up to four facts, each after its own glyph:
+| Button | What it does | Needs an account? |
+|---|---|---|
+| :wingman-heart: **Favorite** | Marks the song for you alone. Tap again to undo | Yes |
+| :wingman-play: **Sing** | Lets you pick the singers and start. See [Start a song from your phone](../party/sing.md) | No |
+| :wingman-playlist-plus: **Wishlist** | Puts the song on tonight's list. Tap again to undo. See [Request a song with the wishlist](../party/wishlist.md) | No |
+| :wingman-trophy: **Best scores** | Shows the song's ten best scores of all time | Yes |
+| :wingman-tag: **Tags** | Shows the song's tags, and lets you set the ones you may | Depends on the tag |
+| :wingman-comment: **Comments** | Shows what people said about the song | Only to write |
+| :wingman-list-plus: **Add to playlist** | Puts the song on a playlist. See [Make and share a playlist](playlists.md#fill-it) | Yes |
+| :wingman-external-link: **Open in a streaming service** | Searches for the song on Spotify, Apple Music, YouTube Music, Tidal, or Deezer | No |
 
-| Glyph | Fact |
-|---|---|
-| :wingman-flag: | The language |
-| :wingman-music: | The genre |
-| :wingman-calendar: | The year |
-| :wingman-disc: | The edition |
+**Best scores** appears once somebody has a score on the song. Your favorites
+have their own chip in [the song list](index.md).
 
-A fact the file does not name is left out. A song that names none of them
-shows no facts. A very long genre or edition is cut short.
+## Tag a song
 
-For the party's helpers, the line ends in :wingman-pencil: **Edit details**. It
-corrects what the song says about itself, and **Delete song** at the foot of
-that form takes the song out of the library. See
-[Fix or delete a song](fix-or-delete.md).
+1. Tap :wingman-tag: **Tags**.
+2. Tap a tag to put it on the song. Tap it again to take it off.
 
-The small line at the very foot of the view says who built the karaoke file and
-where the song came from, such as "Made by DrFrank · usdb:24435". For a song
-from USDB the line ends in :wingman-external-link:, and tapping it opens the
-song's page on USDB in a new tab.
+A tag with :wingman-lock: is one you may see but not set. The host decides that
+for each tag. See [Tags](../tags/index.md).
 
-## The three buttons
+## Comment on a song
 
-Each of the three carries its word under its glyph.
+1. Log in on the **User** tab.
+2. Open the song and tap :wingman-comment: **Comments**.
+3. Type your comment, then tap :wingman-send: **Send**.
 
-| Button | What it does |
-|---|---|
-| :wingman-heart: **Favorite** | Marks the song for you alone |
-| :wingman-play: **Sing** | Opens the player selection |
-| :wingman-playlist-plus: **Wishlist** | Puts the song on tonight's wishlist |
-
-**Favorite** needs an account, because a favorite belongs to one. Nobody else
-can see your favorites, and there is no right for the host to grant. Tap the
-heart again to take the song back off. Your favorites have their own chip on
-[the song list](index.md).
-
-Once the song is on the list, the glyph over **Wishlist** turns into
-:wingman-playlist-check:. Tap it again to take your wish back. See
-[Wish for a song](../party/wishlist.md).
-
-:wingman-play: **Sing** is the way into the evening. See
-[Sing a song](../party/sing.md).
-
-## The action bar
-
-One row sits under the three buttons. It starts with three glyphs, each with a
-number under it, and each opens what it counts.
-
-- :wingman-trophy: **Best scores** is the highest score anybody ever got on the
-  song. It appears once somebody has sung it. It also needs the right to read
-  past parties, which an account holds and a guest phone does not.
-- :wingman-tag: **Tags** is how many tags the song wears.
-- :wingman-comment: **Comments** is how many comments people left.
-
-**Tags** and **Comments** stand at **0** as well. Putting the first tag on a
-song and being the first to say something are exactly what they lead to.
-
-Two plain buttons end the row:
-
-- :wingman-list-plus: **Add to playlist** lists the playlists you may edit. Tap
-  one to add the song, tap it again to take it out. It needs an account. See
-  [Playlists](playlists.md).
-- :wingman-external-link: **Open in a streaming service** lists five music
-  services. See [Open in a streaming service](#open-in-a-streaming-service).
-
-You only see the buttons your groups let you use.
-
-Each of them opens over the song. :wingman-close: in its corner, or the Back
-button of your phone or browser, takes you back to the song. Back once more
-closes the song, and the list under it stays where you left it.
-
-## Best scores
-
-**Best scores** opens the song's whole record. It is headed by the same
-overview the **User** tab and the **Scores** tab draw: how many sings, then
-**Best**, **Average**, and **Worst** on one line, such as "Best 9500 Alice ·
-Average 5467 · Worst 1000 Frank". There is no song count here, because every
-score in the view is this one song. **Best** and **Worst** name the singer who
-holds them.
-
-Under that line stands the ranking, best first, up to ten singers deep. From
-four scores on, a picture of every score the song ever got stands between the
-two, with the median of all of them written above it.
-
-## Open in a streaming service
-
-**Open in a streaming service** lists **Spotify**, **Apple Music**,
-**YouTube Music**, **Tidal**, and **Deezer**, each after its own mark. Tap one and
-the service opens in a new tab, searching for the artist and the title.
-
-It is a search, so a song the service spells a little differently still turns
-up. Wingman leaves out the notes a karaoke file adds to a title, such as "[DUET]".
-Everybody gets this button, a guest phone included. Listening somewhere else
-takes no permission in Wingman.
-
-## Tags
-
-**Tags** opens every tag you may see. A tag the song wears is drawn in its own
-color, and a tag it does not wear is gray. Tap a row to put the tag on the song
-or take it off.
-
-A tag you may see but not set carries :wingman-lock: and does nothing when
-tapped. Who may set which tag is decided per tag. See [Tags](../tags/index.md).
-
-## Comments
-
-**Comments** opens what everybody said about the song, oldest first: who said
-it, how long ago, and the text underneath.
+Everybody at the party can read it, guests included. A comment cannot be edited.
+To take yours back, tap :wingman-trash: **Delete** and confirm.
 
 ![The comments on I Got You Babe, with three of them from Fry, Leela, and Bender over the box that reads Say something](../assets/screenshots/songs/song-comments.png){ width="320" loading=lazy }
 /// caption
-Every comment carries the picture and the name of whoever wrote it.
+A comment is a good place to warn the room about a wrong key.
 ///
 
-Reading is open to everybody. A guest phone that can see the song list can read
-the comments too. Knowing that a song is in the wrong key is worth more shared
-than hidden.
-
-Writing takes an account, because a comment carries your name and your picture.
-Log in and a box appears at the foot of the list. Type, then tap
-:wingman-send: **Send**. Everybody in the room sees it at once. A comment holds
-up to 1000 characters, and there is no editing.
-
-!!! tip
-    ++enter++ starts a new line in the box. ++ctrl+enter++ sends, and
-    ++cmd+enter++ does the same on a Mac.
-
-Tap :wingman-trash: **Delete** on your own comment to take it back. Wingman asks
-first. Nobody has to grant you that and nobody can take it away. Deleting
-somebody else's comment is a moderator's right, which Trusted and Admin hold by
-default. See [Groups and permissions](../people/groups.md).
-
-!!! note
-    The host screen reads comments and writes none. It is an administrator, but
-    it is nobody in particular and has no name to sign a comment with. Comment
-    from your own phone instead.
+??? note "Less common cases"
+    - **The details are wrong.** Helpers (the Trusted group) and administrators
+      tap :wingman-pencil: **Edit details**. See
+      [Fix a song's details or delete it](fix-or-delete.md).
+    - **A comment has to go.** Helpers and administrators can delete anybody's.
+    - **Who made the song file?** The last line names its creator. For a song
+      from USDB, tap that line to open the song's page there.
+    - **On a computer.** ++ctrl+enter++ sends a comment, ++cmd+enter++ on a Mac.
+    - **The host screen's browser cannot comment.** It has no name to sign with.
+      Use your own phone.

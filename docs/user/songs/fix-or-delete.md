@@ -1,108 +1,59 @@
-# Fix or delete a song
+---
+title: Fix a song's details or delete it
+description: Correct the title, artist, language, genre, year, or edition of an Ultrastar Deluxe song in Ultrastar Wingman, or delete the song from the disk.
+---
 
-Downloaded songs arrive with whatever the person who built them typed. That can
-be a misspelled artist, no year, a genre in the wrong language, or a title with
-a website's name stuck to it. Both repairs live behind the same button of the
-song's own view, :wingman-pencil: **Edit details** at the end of the line under
-the artist. See [Open a song](song.md).
+# Fix a song's details or delete it
+
+Ultrastar Wingman corrects a song's title, artist, language, genre, year, and
+edition in the song's own file, so Ultrastar Deluxe shows the change too. The
+same form deletes a song from the disk.
+
+Who can do this: helpers (the Trusted group) and administrators fix details.
+Only administrators delete songs, until the host gives
+[another group](../people/groups.md) that permission.
 
 ## Fix a song's details
 
-1. Open the song and tap :wingman-pencil: **Edit details**.
+1. [Open the song](song.md) and tap :wingman-pencil: **Edit details**.
 2. Correct **Title**, **Artist**, **Language**, **Genre**, **Year**, or
-   **Edition**.
+   **Edition**. Only the title and the artist are required.
 3. Tap **Save**.
 
 ![The Edit details form on I Got You Babe, with Title, Artist, Language, Genre, Year, and Edition filled in over Save and Delete song](../assets/screenshots/songs/song-edit.png){ width="320" loading=lazy }
 /// caption
-Six values, and Wingman writes them into the song's own file.
+Wingman writes these six values into the song's file.
 ///
 
-**Title** and **Artist** have to say something. The other four may be left
-empty, which means the song has no year (or no genre, and so on). The filter
-then treats it as a song with nothing to match. **Year** takes a number from 0
-to 9999. Typing the word `None` into **Language**, **Genre**, or **Edition**
-empties it as well: song files written by USDB use that word for "nothing
-here", so Wingman reads it that way too.
-
-What Wingman writes is the song's own file, not only its own copy of the row.
-Ultrastar Deluxe shows the corrected title too, and the next library scan agrees
-with what you typed instead of putting the old value back.
-
-Only those few lines of the file change. The lyrics, the timing, the audio, the
-video, and the cover stay exactly as they were. So does everything the party did
-with the song: its tags, favorites, wishes, playlist entries, comments, and
-scores.
-
-Fixing details is a helper's job. Trusted and Admin hold the right by default.
-See [Groups and permissions](../people/groups.md).
-
-### When Wingman refuses to save
-
-Five answers are worth knowing. In every one of them nothing was written.
-
-- **The file changed while the editor was open.** Somebody downloaded the song
-  again, or edited its file by hand. Saving would put your older values over
-  theirs. Close the song, open it again, and you see what the file says now.
-- **The file is still open.** Ultrastar Deluxe is holding the song, usually
-  because it is the one on the TV. Close Ultrastar Deluxe, or wait for the song
-  to end, then save again.
-- **The file cannot spell a value.** A file written in an old encoding has no
-  way to write some letters. Wingman says so rather than rewriting the whole
-  file into another alphabet.
-- **The file's encoding cannot be reproduced.** Writing it back would garble the
-  lyrics, so Wingman leaves it alone. Convert the file to UTF-8 outside Wingman,
-  or download the song again.
-- **The file is gone.** Rescan the library to find out what happened to the
-  song.
+The lyrics, the timing, the audio, the video, and the cover stay as they were.
+So do the song's scores, tags, favorites, wishes, playlists, and comments.
 
 ## Delete a song
 
-A song nobody wants to sing again can leave the library for good: a broken
-file, a duplicate, a download that went wrong.
+!!! warning
+    Deleting a song removes its whole folder from the disk: the lyrics, the
+    audio, the video, and the cover. You cannot undo it.
 
 1. Open the song and tap :wingman-pencil: **Edit details**.
-2. Tap **Delete song** at the foot of the form.
-3. Read what the confirmation names, then tap **Delete**.
+2. Tap **Delete song**.
+3. Read the confirmation, then tap **Delete**.
 
-Only Admin holds the right by default, and the host can hand it to Trusted as
-well. See [Groups and permissions](../people/groups.md).
+Scores stay and still count for the singers. Wishes for the song are removed.
+Tags, comments, favorites, and playlist entries are hidden. They come back if
+you download the same song from USDB again.
 
-Deleting a song and correcting its details are the same errand, so they share
-one form. If you may delete a song but not correct it, the fields are
-there to read. **Delete song** is then the only thing you can tap.
+## When Wingman refuses
 
-!!! warning
-    Deleting a song removes its whole folder from the disk: the lyrics file, the
-    audio, the video, and the cover. There is no undo and there is no bin.
+When you see one of these messages, the edit or the deletion did not happen.
 
-Taking the song out of the list alone would not help. The next start would find
-the folder and read the song straight back in.
-
-### What survives a deletion
-
-Everything the party *did* with the song stays.
-
-- The **scores** and the parties they were sung at. A score of a deleted song
-  still counts toward a singer's record. It has no song left to name.
-- The **comments**, the **tags**, the **favorites** that pointed at it, and its
-  place in a **playlist**. None of them shows up anywhere while the song is
-  gone. Download the very same song again and it comes back under the same name
-  and finds all of it again.
-
-The **wishes** are the exception, and they go. A wish means "somebody should
-sing this tonight", and after the file is gone nobody can.
-
-### When Wingman refuses to delete
-
-A deletion can be stopped, always with a sentence saying why. In every case
-nothing at all is deleted.
-
-- The song is **playing right now**. Stop it first.
-- Ultrastar Deluxe still has the song's files open. Close it and try again.
-- The song's folder is, or holds, your songs folder itself. Deleting it would
-  take the whole library with it, so Wingman refuses. Fix the folder first.
-  A song file lying loose in the songs folder is such a song.
-- The song's folder **holds other songs too**: a second song file next to its
-  own, or another song's folder inside it. Deleting the folder would take them
-  along. Move them out of the folder first, or delete the files by hand.
+| Message | What to do |
+|---|---|
+| *This song's file changed while the editor was open.* | Close the song and open it again to see what the file says now |
+| *Its file is still open.* | Close Ultrastar Deluxe, or wait for the song to end, and save again |
+| *Its files are still open.* | Close Ultrastar Deluxe and delete the song again. Some of its files may already be gone |
+| *This file cannot spell one of those values* | Convert the song's `.txt` file to UTF-8, or use other letters |
+| *Wingman cannot write this file back without garbling the rest of it.* | Convert the song's `.txt` file to UTF-8, or download the song again |
+| *The song's file is not there any more.* | Tap :wingman-refresh: **Rescan** on the **Songs** tab |
+| *That song is playing right now.* | Stop the song first |
+| *This song's folder holds your whole song library* | Move the song's files into a folder of their own, then rescan |
+| *This song's folder holds other songs too* | Move the other songs out of the folder first |

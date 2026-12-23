@@ -1,147 +1,103 @@
 ---
+title: Manage achievements
+description: Arrange, hide, and switch off the karaoke achievements in Ultrastar Wingman, reset the 35 included ones, and carry your own to another party.
 icon: wingman/trophy
 ---
 
 # Manage achievements
 
-**User** > **Achievements** is where a party looks after its badges. It holds
-the three options the feature has and then every achievement in one list: the
-ones somebody here made and the thirty-five Wingman brings with it, in whatever
-order you put them. It takes the right to manage achievements, which Admin
-holds by default.
+Ultrastar Wingman comes with 35 achievements, and you can add your own. Arrange
+them, hide them, switch them off, and carry them to another party under
+**User** > **Achievements**, the row under **Manage** and not your own badges.
+
+Who can do this: administrators.
+
+- [Create an achievement](create.md): a badge with your own conditions.
+- [Make a badge picture](picture.md): a picture in the style of the included
+  ones.
 
 ![The Achievements page with the three options at the top and one list of achievements under them, two the party made and then the ones Wingman ships](../../assets/screenshots/achievements/achievements-admin.png){ width="320" loading=lazy }
 /// caption
-**Sandstorm Survivor** is drawn in gray, so nothing is being earned on it.
+*Included* marks an achievement Wingman brings along. The gray one is switched
+off.
 ///
 
-## The three options
+## The three settings
 
-They sit at the top of the page and save as you set them. They are not on the
-**Settings** page, because they belong to whoever looks after the badges rather
-than to whoever configures Wingman.
-
-| Option | What it does | Default |
+| Setting | What it does | Default |
 |---|---|---|
-| **Enabled** | Achievements for the whole app. Off means nobody earns anything and no badge is drawn | On |
+| **Enabled** | Achievements for the whole app. Off, nobody earns anything and no badge is drawn | On |
 | **How long a row of badges stays on the host screen** | Seconds, 0 to 60 | 4 |
-| **Added for each badge in the row** | Seconds added to that for every badge the row holds | 2 |
+| **Added for each badge in the row** | Extra seconds for every badge in the row, 0 to 60 | 2 |
 
-So a row of three badges stands for ten seconds out of the box. Switching the
-feature back on brings everybody's badges up to date.
-
-## The list
-
-One list holds every achievement there is, the ones your party made and the
-thirty-five Wingman ships together, in the order you arranged them. A row shows
-the badge, the name, and the description a singer reads under it. Tap a row to
-open the editor. See [Make an achievement](create.md).
-
-Beyond that a row only says what is unusual about it.
-
-- :wingman-lock: after the name means the achievement is hidden until it is
-  earned.
-- *Included* after the name means Wingman brings it with it.
-- The whole row in gray means it is switched off. Nothing is being earned on
-  it.
+By default, a row of three badges stays for ten seconds.
 
 ## Arrange the order
 
-1. Tap :wingman-drag-handle: **Arrange the order** in the page header.
-2. Drag a row by its grip, or tap :wingman-arrow-up: and
-   :wingman-arrow-down: to move it one place.
-3. Tap the same button again when you are done.
+The order applies to the host screen and to every singer's own page.
 
-Every move is saved as you make it. It is one order over all of them, so an
-achievement your party made can sit above one Wingman ships, and one Wingman
-ships can lead the list.
+1. Tap :wingman-drag-handle: **Arrange the order**.
+2. Drag a row, or tap :wingman-arrow-up: and :wingman-arrow-down:.
+3. Tap the button again when you are done.
 
-This order is what the host screen and a singer's own page follow. On a
-singer's page the badges they earned come first and the rest follow them, both
-in the order you set.
+Every move is saved as you make it.
 
-If somebody adds, imports, or deletes an achievement while you are arranging,
-Wingman says "The achievements changed somewhere else, so this order no longer
-fits". The rows go back the way they are saved, and you can arrange them again.
+## Hide or switch off an achievement
+
+1. Tap the achievement.
+2. Turn on **Hidden until earned** to keep it a surprise. Singers see a locked
+   badge until they earn it.
+3. Turn off **Enabled** to take it out of the game. Nobody can earn it, and its
+   badge is drawn nowhere.
+4. Tap **Save**.
 
 ## The ones Wingman ships
 
-An included achievement can be renamed, recolored, hidden, and switched off
-like any other. Two things are not yours to change.
+You can rename, recolor, hide, and switch off an included achievement. Its
+conditions are fixed, and it cannot be deleted. **Reset achievement** puts its
+name, description, look, conditions, and whether it is hidden back the way your
+version of Wingman ships them. A picture you uploaded is dropped. Whether the
+achievement is switched on and its place in the list stay as they are.
 
-- What it asks for. Its conditions are drawn locked, so **Golden Voice** means
-  the same thing at every party.
-- It cannot be deleted.
-
-Where **Delete achievement** would be, an included one has :wingman-refresh:
-**Reset achievement**. It asks first. Then it puts the name, the description,
-the color, the conditions, and whether it is hidden back the way Wingman ships
-them. A picture you uploaded is dropped, and the badge Wingman brings with it
-is drawn again.
-
-Two things a reset leaves alone: whether the achievement is switched on, and
-where it sits in the list. Switching one off is meant to stick, and the order
-is yours.
-
-A reset is also how a party picks up an improvement. An update never rewrites
-an achievement your party is already using, so your party keeps what it was
-given. A new version may reword an included achievement, change the number it
-asks for, or hide it until it is earned. Reset that one row and it reads the
-way the new version ships it.
+An update of Wingman never changes the achievements you already have. A reset is
+how you get an improved one.
 
 !!! warning
-    Everybody's badges are worked out again after a reset. Resetting takes a
-    badge away from whoever only met an easier version. That happens if you
-    made the achievement easier than Wingman ships it. It also happens if
-    Wingman has asked for more since your party first got it.
+    A reset works out everybody's badges again. If the shipped version asks for
+    more than yours did, singers who only met the easier one lose the badge.
 
 ## Carry achievements to another party
 
-At the foot of the page stands :wingman-archive: **Import and export**. An
-archive is one `.tar.gz` file with a folder per achievement, holding its
-settings, its conditions with whether all or any of them have to hold, and its
-picture. It is a plain file, so a set you
-invented on one machine can be handed to another or published.
+An archive is one `.tar.gz` file with the achievements you chose, their
+conditions, and their pictures.
 
-**To export:** tap :wingman-download: **Export**, select the achievements you
-want, and tap **Export · N**. **Select all** picks every row, included ones
-among them, and **Select none** clears them again. The file lands in your
-downloads under a name with today's date.
+To export:
 
-**To import:** tap :wingman-upload: **Import archive** and pick the file.
-Wingman says in words what happened, such as "Added Golden Voice and updated 14
-achievements".
+1. Under **Import and export**, tap :wingman-download: **Export**.
+2. Select the achievements.
+3. Tap **Export** again.
 
-Import matches by the achievement's id, which is the folder name in the
-archive.
+To import:
 
-- An achievement this Wingman already has is updated, and it takes the place in
-  the list the archive gives it.
-- One of the included achievements is updated too, but its conditions are left
-  alone.
-- One this Wingman does not have is added.
+1. Tap :wingman-upload: **Import archive**.
+2. Pick the file, at most 32 MB.
 
-Importing the same archive twice is not a way to get two copies. It is a way to
-put things back the way the archive has them.
+Wingman adds the achievements this party does not have and updates the ones it
+has. If anything in the file is wrong, nothing changes and Wingman names the
+problem.
 
-!!! warning
-    An entry with no picture in it clears the uploaded picture of the
-    achievement it updates. The archive is the whole description of what it
-    names. An included achievement goes back to the badge Wingman brings with
-    it, which an archive never carries because every Wingman has it.
-
-Nothing is written until the whole archive has been read and every picture
-checked, so a broken file changes nothing at all. Wingman names which
-achievement was wrong and what about it, which is usually one keystroke from a
-fix. An archive may be at most 32 MB.
-
-Exporting takes the same right as making an achievement, although it only
-reads. An archive carries what every achievement asks for, and the real names
-of the hidden ones.
-
-## Every change re-checks everybody
-
-Creating, editing, resetting, importing, and switching one on all send Wingman
-back over everybody who ever sang. An achievement that is already true of what
-somebody sang months ago is earned the moment you save it. It takes a moment,
-so give the page a second before you go looking for the badge.
+??? note "Less common cases"
+    - **How an import matches.** By the achievement's id, which is the folder
+      name in the archive, and never by its name. Importing the same archive
+      twice makes no copies.
+    - **What an update overwrites.** The name, description, look, conditions,
+      place in the list, and whether it is hidden or switched on. An included
+      achievement keeps its conditions.
+    - **Pictures.** An entry without a picture removes the one you uploaded. An
+      included achievement then shows its original badge again.
+    - **Old scores count.** After you create, change, reset, or import an
+      achievement, Wingman checks everybody who ever sang. Singers who already
+      met the conditions get the badge a moment later.
+    - **"The achievements changed somewhere else, so this order no longer
+      fits".** Somebody added or deleted one while you were arranging. Arrange
+      them again.

@@ -1,112 +1,83 @@
-# Play background music
+---
+title: Play background music between songs
+description: Let Ultrastar Wingman play songs from your karaoke library on the TV while nobody sings. It stops by itself the moment the next song starts.
+---
 
-Wingman can play songs from your library while nobody is singing, so the room is
-never silent between one song and the next. The sound comes out of the host
-screen, and Ultrastar Deluxe always wins: the music stops the moment a song
-starts.
+# Play background music between songs
+
+Ultrastar Wingman plays songs from your library on the host screen while nobody
+is singing. The music stops when somebody starts a song in Ultrastar Deluxe and
+comes back after it.
+
+Who can do this: helpers (the Trusted group) and administrators switch the music
+on and choose what it plays. Everybody with an account can pause it, skip a
+song, and change its volume.
 
 ## Turn it on
 
-1. Open the host screen on the TV and leave it open. That page is what makes the
-   sound.
-2. On a phone, open **Home** and press the gear on the player at the top.
+1. Open [the host screen](../host-screen/index.md) on the TV and leave it open.
+   The sound comes from that page.
+2. On your phone, open **Home** and tap :wingman-gear: **Background music** on
+   the player.
 3. Switch **Background music** on.
-4. If the TV shows **Turn on sound**, click it. A browser plays nothing until
-   somebody has pressed something on that page.
-
-A song starts within a second, and the player names it. The host screen names it
-too, in one quiet line along the bottom of the screen.
-
-!!! note
-    Only songs with an audio file are played. A song Wingman downloaded without
-    its music is skipped.
+4. If the TV shows **Turn on sound**, click it.
 
 ## Choose what it plays
 
-The gear holds three more options.
-
-**Pick songs from** is the pool:
+In the same panel, **Pick songs from** sets the pool:
 
 | Pool | Plays |
 |---|---|
 | All songs | Everything in the library |
-| Wishlist | The songs people wished for tonight, each one once |
-| Wishlist (weighted) | The same, but every wish adds to a song's chance. Each further wish of the same person counts a little less |
-| A playlist | One playlist you choose |
+| Wishlist | Every wished song, each with the same chance |
+| Wishlist (weighted) | More wishes mean a better chance. See [the reel](reel.md) |
+| A playlist | The one you choose under **Playlist** |
 
-**Playlist** appears when you pick a playlist, and lists the ones you can see.
-
-**Wait before the music comes back** is the quiet gap after a song is sung. Ten
-seconds by default, which is about how long the scores and any new badges take to
-read on the TV.
-
-!!! warning
-    A playlist you delete leaves the music with nothing to play. Wingman says so
-    on the player instead of falling back to your whole library.
+**Wait before the music comes back** is the pause after a song: 10 seconds by
+default.
 
 ## Control it
 
-Anyone with an account can use the row under the song: pause, skip to the next
-song, and the volume slider between the heart and the plus.
+On the player on **Home**, you can:
 
-The host screen has pause and skip too, beside the song's name at the bottom of
-the screen when the mouse moves, and keys for them. Its slider, on the other
-side of the name, is the overall volume. See
-[The controls that fade](../host-screen/index.md#the-controls-that-fade).
+- tap :wingman-pause: **Pause** or :wingman-skip: **Skip**, or move the volume
+  slider
+- tap the heart to make the song a favorite, or the plus to wish for it
+- tap the cover to open the song and sing it
 
-The heart and the plus work on the background song, not just on a song being
-sung. Press the heart to make it a favorite and the plus to wish for it. To sing
-it yourself, tap its cover: the song opens the way any song does, with its own
-play button.
+The host screen has [buttons and keys](../host-screen/index.md#controls-and-keyboard-shortcuts)
+for the music too.
 
-Skipping always starts the next song from the beginning. So does the music coming
-back after somebody sings: Wingman never resumes a song it interrupted.
+## Set the volume
 
-A [player selector](../selector/index.md) skips too. Its cancel button moves the
-music on while nobody is picking singers, unless the host turned that off on
-**User** > **Player selector**.
+An administrator sets the volumes in the **Sound** group of the
+[settings](../settings/index.md#sound).
 
-## Volume
+| Setting | What it changes | Also on |
+|---|---|---|
+| **Master volume** | Everything the host screen plays | The host screen |
+| **Music volume** | The background music | The player on **Home** |
+| **Preview volume** | The song being picked | |
+| **Effects volume** | The sounds of new badges | |
 
-The slider on the player is the background music's own volume. The overall volume
-lives in **Settings**, under **Sound**, together with a volume for the song being
-picked and one for Wingman's sound effects.
-
-The numbers multiply. An overall volume of 50 with a music volume of 50 plays at a
-quarter of full. Set the overall volume once for the room, then trim the music
-against it.
-
-On top of that, each song plays at its evened-out level, the one Ultrastar
-Deluxe evens it out to. A loud song comes down and a quiet one comes
-up, and the numbers you set stay what they are. A song Wingman has not measured
-plays as it is. See
-[Even out the volume](../start/ultrastar-deluxe.md#even-out-the-volume).
+The master volume scales the other three: 50 and 50 play at a quarter of full.
+To make all songs about equally loud, see
+[Use your own Ultrastar Deluxe](../start/ultrastar-deluxe.md#even-out-the-volume).
 
 ## The song being picked
 
-While the room picks singers for a song, the TV plays that song. It starts where
-its singing starts rather than at the intro, and the background music fades out
-for it.
+While somebody picks the singers for a song, the TV plays that song from where
+its singing starts. After a spin of the reel, it starts as the reel lands.
 
-- When somebody taps **Sing** on a phone, the song fades in at once.
-- When the reel spins on the TV, the song it picked fades in when the reel lands.
-  It keeps playing when the phone that spun it taps **Play** to pick the singers,
-  and it does not start again from the top.
-
-Moving singers between slots or putting a card down does not interrupt it. A new
-song does: spinning again, or somebody else taking over the pick. The song stops
-when it is started or the pick is given up, and the background music comes back
-where it left off. If the singers are picked while another song is being sung,
-their song comes in after the short pause that follows it. This works with the
-background music switched off too.
-
-It is on from the start. **Song preview** under **Sound** in **Settings** switches
-it off, and **Preview volume** beside it sets how loud it is.
+This works with the background music off too. To stop it, switch **Song preview**
+off in the **Sound** group of the settings.
 
 ## When there is no sound
 
-If the player says **No host screen is open**, open one on the TV. The music picks
-up where it stopped.
-
-Closing the host screen pauses the room, it does not lose the song. Opening it
-again starts the same song from where it was.
+| What you see | What to do |
+|---|---|
+| **Turn on sound** on the TV | Click it. Browsers stay silent until somebody clicks the page |
+| **No host screen is open** on the player | Open the host screen on the TV |
+| The music is on, but no song plays | Check **Pick songs from**. The wishlist may be empty, or the playlist deleted |
+| The music does not come back | Close Ultrastar Deluxe. The music waits while it is open |
+| A song never comes up | It has no audio file, or [a tag](../tags/index.md) hides it |
