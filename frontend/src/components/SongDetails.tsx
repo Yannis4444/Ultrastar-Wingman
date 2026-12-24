@@ -73,6 +73,10 @@ interface SongDetailsProps {
   onSing?: (() => void) | null;
 }
 
+/** What the modal is showing: the song itself, or one of its sub-views. */
+type View =
+  "main" | "scores" | "playlists" | "streaming" | "tags" | "comments" | "edit";
+
 /** One song's comments changed — somebody said something, or one was deleted. */
 interface CommentsChanged extends WingmanEvent {
   song_id: string;
@@ -231,14 +235,28 @@ export default function SongDetails({
   // Sub-views swap the modal content; closing them returns to the song. Always
   // from the song itself: the one caller that opened straight into the picker
   // was Currently Playing's playlist button, and that button is gone.
-  const [view, setView] = useState<
-    "main" | "scores" | "playlists" | "streaming" | "tags" | "comments" | "edit"
-  >("main");
+  const [view, setView] = useState<View>("main");
+  // The button that opened each sub-view: closing the view, by its own close,
+  // Escape or the browser's Back, gives the keyboard back to it. The buttons
+  // unmount with the song's view, so `Modal` cannot remember them itself.
+  const openers = useRef(new Map<View, HTMLButtonElement>());
+  const left = useRef<View>("main");
+  useEffect(() => {
+    if (view === "main" && left.current !== "main")
+      openers.current.get(left.current)?.focus();
+    left.current = view;
+  }, [view]);
+  const opens = (target: View) => (node: HTMLButtonElement | null) => {
+    if (node === null) openers.current.delete(target);
+    else openers.current.set(target, node);
+  };
   // The song as the editor last saved it. The song itself is a prop — a row out
   // of whatever listing opened this modal — so without this the hero would go
   // on showing the old title until that listing has fetched itself again.
   const [saved, setSaved] = useState<SongRead | null>(null);
-  // What is in the editor's fields. Filled from the song when it opens.
+  // What is in the editor's fields. Filled from the song when it first opens,
+  // and kept until it is saved or the song modal closes: like the comment's
+  // draft, half an edit survives a Back out of the sub-view.
   const [form, setForm] = useState<EditForm | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // There is no has_audio flag; the preview 404s for songs without audio and
@@ -473,6 +491,7 @@ export default function SongDetails({
       // library, the playlists, the wishlist, the reel — is asked again, since
       // each of them carries its own copy of the row.
       setSaved(updated);
+      setForm(null);
       void queryClient.invalidateQueries();
       setView("main");
     },
@@ -563,7 +582,6 @@ export default function SongDetails({
           stacked
           onClose={() => {
             setNotice(null);
-            setForm(null);
             setView("main");
           }}
         >
@@ -932,9 +950,7 @@ export default function SongDetails({
             })}
           </ul>
         ) : (
-          <p className="song-details-notice">
-            No tags on this song, and none of them is yours to set.
-          </p>
+          <p className="song-details-notice">No tags on this song.</p>
         )}
         {notice && (
           <p className="song-details-notice" role="alert">
@@ -952,7 +968,7 @@ export default function SongDetails({
     const whoMayWrite = auth.isHost
       ? "The host screen has no name to sign a comment with. Say it from your own phone."
       : auth.user === null
-        ? "Comments carry a name, so writing one takes an account. Log in to say something."
+        ? "Comments carry a name, so writing one takes an account. Log in or create one on the User tab."
         : "You may not comment. Ask the host for access.";
     return (
       <>
@@ -1084,6 +1100,20 @@ export default function SongDetails({
 
   const wished = wishlist.mine(song.id);
   const favorite = favorites.ids.has(song.id);
+  // What went wrong with the controls above the line, one sentence each: a
+  // failed heart and a failed wish are two different things to try again.
+  const problems = [
+    notice,
+    wishlist.error === null
+      ? null
+      : errorMessage(wishlist.error, "Could not change your wish. Try again."),
+    favorites.error === null
+      ? null
+      : errorMessage(
+          favorites.error,
+          "Could not change your favorites. Try again.",
+        ),
+  ].filter((problem) => problem !== null);
   const hasControls =
     favorites.available || auth.can("karaoke.sing") || auth.can("wishlist.add");
   // The one way into the editor, and with it into deleting the song: one
@@ -1100,20 +1130,6 @@ export default function SongDetails({
 
   return (
     <>
-  // What went wrong with the controls above the line, one sentence each: a
-  // failed heart and a failed wish are two different things to try again.
-  const problems = [
-    notice,
-    wishlist.error === null
-      ? null
-      : errorMessage(wishlist.error, "Could not change your wish. Try again."),
-    favorites.error === null
-      ? null
-      : errorMessage(
-          favorites.error,
-          "Could not change your favorites. Try again.",
-        ),
-  ].filter((problem) => problem !== null);
       <Modal title={shown.title} hideTitle bare onClose={onClose}>
         <div className="song-hero">
           <SongCover song={shown} className="song-hero-cover" />
@@ -1140,6 +1156,7 @@ export default function SongDetails({
               ))}
               {canOpenEditor && (
                 <button
+                  ref={opens("edit")}
                   type="button"
                   className="icon-button song-facts-edit"
                   aria-label="Edit details"
@@ -1147,8 +1164,9 @@ export default function SongDetails({
                   onClick={() => {
                     setNotice(null);
                     // Filled from what is on screen, which is what the backend
-                    // is told the edit was based on when it is saved.
-                    setForm(formOf(shown));
+                    // is told the edit was based on when it is saved — unless
+                    // an unsaved draft is still there.
+                    setForm(form ?? formOf(shown));
                     setView("edit");
                   }}
                 >
@@ -1235,7 +1253,7 @@ export default function SongDetails({
           <p key={problem} className="song-details-notice" role="alert">
             {problem}
           </p>
-        )}
+        ))}
 
         {/* The action bar (§5): one flat row under a hairline. The counts
             first, each opening what it counts, then the two errands. Two
@@ -1249,6 +1267,7 @@ export default function SongDetails({
                 never runs, so the button is absent for that reason too. */}
             {best.length > 0 && (
               <button
+                ref={opens("scores")}
                 type="button"
                 className="song-action-count song-action-scores"
                 aria-label={countLabel("Best scores", best[0].score)}
@@ -1268,6 +1287,7 @@ export default function SongDetails({
                 assignments failed, would be a claim nobody checked. */}
             {tags.tags.length > 0 && (
               <button
+                ref={opens("tags")}
                 type="button"
                 className="song-action-count"
                 aria-label={countLabel("Tags", tagCount)}
@@ -1287,6 +1307,7 @@ export default function SongDetails({
                 account, and that is said inside. Zero once the listing says
                 so and not a moment earlier. */}
             <button
+              ref={opens("comments")}
               type="button"
               className="song-action-count"
               aria-label={countLabel("Comments", commentCount)}
@@ -1309,6 +1330,7 @@ export default function SongDetails({
                 inside is for, and the listing has not been asked for yet. */}
             {canManagePlaylists && (
               <button
+                ref={opens("playlists")}
                 type="button"
                 className="icon-button"
                 aria-label="Add to playlist"
@@ -1323,6 +1345,7 @@ export default function SongDetails({
                 right in Wingman. The button opens a view inside; the links in
                 there are what leave. */}
             <button
+              ref={opens("streaming")}
               type="button"
               className="icon-button"
               aria-label="Open in a streaming service"

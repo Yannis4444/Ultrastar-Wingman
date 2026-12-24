@@ -1276,11 +1276,7 @@ test("nothing to set and nothing set is one sentence, not a list of locks", asyn
 
   fireEvent.click(await screen.findByRole("button", { name: /Tags/ }));
   const dialog = screen.getByRole("dialog", { name: "Tags" });
-  expect(
-    within(dialog).getByText(
-      "No tags on this song, and none of them is yours to set.",
-    ),
-  ).toBeInTheDocument();
+  expect(within(dialog).getByText("No tags on this song.")).toBeInTheDocument();
   expect(within(dialog).queryByText("archive")).not.toBeInTheDocument();
 });
 
@@ -1479,7 +1475,11 @@ test("a guest is told that commenting takes an account", async () => {
 
   const dialog = await openComments();
   expect(
-    within(dialog).getByText(/writing one takes an account/),
+    // True for somebody who has no account yet and for a singer who is only
+    // logged out.
+    within(dialog).getByText(
+      "Comments carry a name, so writing one takes an account. Log in or create one on the User tab.",
+    ),
   ).toBeInTheDocument();
   expect(
     within(dialog).queryByRole("button", { name: "Send" }),
