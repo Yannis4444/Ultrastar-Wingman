@@ -92,7 +92,8 @@ settings of the **Songs** group.
 - A song keeps its id when its folder moves, as long as the folder name, the
   file name, the title, and the artist stay the same.
 - A song that a scan takes off the list gets its id back when its folder is found
-  again. Scores, wishes, favorites, tags, comments, and playlist entries refer to
+  again, in the old place or, by the same rule, in another. Of several copies,
+  the one whose path fits the old one best gets the id. Scores, wishes, favorites, tags, comments, and playlist entries refer to
   that id. See [Your song folder](../start/ultrastar-deluxe.md#your-song-folder)
   for the exceptions.
 
@@ -121,5 +122,6 @@ A file header names a file inside the same folder. Anything else is ignored.
   and `#EDITION`, and leaves the rest of the file alone.
 - Evening out the loudness writes `REPLAYGAIN_TRACK_GAIN` and
   `REPLAYGAIN_TRACK_PEAK` into the audio file's tags.
-- Deleting a song deletes its folder from the disk. A song in a folder that is no
-  longer one of your song folders only leaves the list, and its files stay.
+- Deleting a song deletes its folder from the disk. A song whose folder is no
+  longer one of your song folders, or is on a drive that is not connected, only
+  leaves the list, and its files stay.

@@ -121,7 +121,7 @@ Included achievements have fixed conditions. See
 ??? note "Less common cases"
     - **matches regex** takes a regular expression, such as `queen|abba` for
       either artist. It matches anywhere in the field and ignores case.
-    - **Songs that left the library** still count under **All songs**, and never
+    - **Songs deleted from the disk** still count under **All songs**, and never
       under the other two choices.
     - **A win stays a win.** Deleting or reassigning a losing score later does
       not take it from the winner.

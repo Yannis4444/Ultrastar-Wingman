@@ -42,8 +42,8 @@ Songs on a drive that is not connected leave the list then too. Put the folder
 back, or connect the drive and rescan. The songs return with their scores, wishes,
 favorites, tags, comments, and playlist entries.
 
-A song outside Ultrastar Deluxe's own `songs` folder is copied there while it
-plays. The copy is removed when Ultrastar Deluxe closes.
+To move your library, move the files or change the setting to the new place. Do
+not list both and remove the old one later: the scores stay with the old copy.
 
 ## Start Ultrastar Deluxe on its own
 
@@ -83,16 +83,12 @@ changes nothing else. It pauses while somebody sings, and **Stop** ends it. Clic
 
 ??? note "Less common cases"
     **A song came back without its scores.** A song of your own that you deleted
-    in Wingman and copied in again is a new song. So may be a song that was
-    renamed or moved and also changed while away, or one listed twice.
+    in Wingman and copied in again is a new song. So is one whose folder was
+    renamed, or that moved and got another title or artist. Of several copies,
+    one keeps the scores.
 
-    **The installation is spread over several folders.** Each file and folder
-    of Ultrastar Deluxe has its own setting behind **Advanced** in the
-    **Ultrastar Deluxe** group.
+    **The installation is spread over several folders.** Each file and folder has
+    its own setting behind **Advanced** in the **Ultrastar Deluxe** group.
 
     **You have the setup with Ultrastar Deluxe and changed Songs folder.**
-    :wingman-refresh: **Reset** on that setting puts the included `songs` folder
-    back.
-
-    **You want your config.ini back.** See
-    [Wingman changed my config.ini](../help/ultrastar-deluxe.md#wingman-changed-my-configini).
+    :wingman-refresh: **Reset** on that setting brings the included one back.

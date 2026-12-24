@@ -124,7 +124,8 @@ you show again.
 | `sessions.changed` | A party was named, or taken off the list or put back | Fetch `GET /stats/sessions` |
 
 Starting a song drops every wish for it, so `wishlist.updated` arrives with a
-`count` of 0. It does the same when a song with wishes is taken off the list.
+`count` of 0. It does the same when a song with wishes is deleted. A scan sends
+no `wishlist.updated`, so fetch the wishlist again on `songs.scan_finished`.
 
 ### The library
 
