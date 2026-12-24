@@ -12,9 +12,11 @@ interface Props {
   title: string;
   busy: boolean;
   onReset: () => void;
-  /** Clears a stored secret, which nothing can show again: asked about first,
-   *  in these words. */
-  secret?: string;
+  /** The value goes and nothing can bring it back (a stored secret, a path
+   *  whose default is empty): asked about first, in these words. */
+  question?: string;
+  /** What the button is called: a secret is not reset to anything. */
+  verb?: "Reset" | "Clear";
   /** The question opens and closes, so a field can keep what was typed in it
    *  from being saved by the focus leaving it. */
   onAsking?: (asking: boolean) => void;
@@ -30,7 +32,8 @@ export default function SettingReset({
   title,
   busy,
   onReset,
-  secret,
+  question,
+  verb = "Reset",
   onAsking,
 }: Props) {
   const button = useRef<HTMLButtonElement>(null);
@@ -54,7 +57,6 @@ export default function SettingReset({
     };
   }, []);
 
-  const verb = secret === undefined ? "Reset" : "Clear";
   return (
     <>
       <button
@@ -69,18 +71,18 @@ export default function SettingReset({
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => {
           if (busy) return;
-          if (secret === undefined) onReset();
+          if (question === undefined) onReset();
           else ask(true);
         }}
       >
         <Icon name="refresh" />
       </button>
 
-      {asking && secret !== undefined && (
+      {asking && question !== undefined && (
         <ConfirmModal
-          title={`Clear ${label}`}
-          message={secret}
-          confirmLabel="Clear"
+          title={`${verb} ${label}`}
+          message={question}
+          confirmLabel={verb}
           danger
           onCancel={() => ask(false)}
           onConfirm={() => {

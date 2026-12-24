@@ -5,6 +5,7 @@ import { useSettingSave } from "../hooks/useSettingSave";
 import {
   choiceLabel,
   clearSecretNote,
+  emptyPathNote,
   isMultiline,
   isPath,
   labelize,
@@ -82,7 +83,7 @@ export default function SettingField({
   // from another browser still reaches an untouched field.
   const [draft, setDraft] = useState<string | null>(null);
 
-  // While a reader is asked about clearing a secret, leaving the box for that
+  // While a reader is asked about clearing a value, leaving the box for that
   // question must not save what was typed in it.
   const [asking, setAsking] = useState(false);
 
@@ -163,12 +164,12 @@ export default function SettingField({
       setCut(input.scrollWidth > input.clientWidth);
     };
     toEnd();
-    // Typing starts wherever the browser puts the caret, on the whole box.
     // The browser puts a box it leaves back to its start, after the event.
     let frame = 0;
     const left = (): void => {
       frame = requestAnimationFrame(toEnd);
     };
+    // Typing starts wherever the browser puts the caret, on the whole box.
     const whole = (): void => setCut(false);
     input.addEventListener("focus", whole);
     input.addEventListener("blur", left);
@@ -241,7 +242,14 @@ export default function SettingField({
                 : `Reset to ${defaultText}`
             }
             busy={busy}
-            secret={setting.secret ? clearSecretNote(setting.key) : undefined}
+            verb={setting.secret ? "Clear" : "Reset"}
+            question={
+              setting.secret
+                ? clearSecretNote(setting.key)
+                : setting.default === ""
+                  ? (emptyPathNote(setting.key) ?? undefined)
+                  : undefined
+            }
             onAsking={setAsking}
             onReset={() => {
               setDraft(null);

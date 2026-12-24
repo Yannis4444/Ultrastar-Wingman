@@ -15,6 +15,7 @@ Changes save as you make them. Most apply at once, and the tables name the ones
 that need a restart or a rescan. :wingman-refresh: **Reset** next to a changed
 setting brings its default back. Next to a stored password or another hidden
 value it is called **Clear**, and Wingman asks before it removes the value.
+Wingman also asks before a reset empties a folder or another path.
 
 Who can do this: administrators, and the browser that shows the host screen.
 { .who }

@@ -32,7 +32,6 @@ import {
   COOKIES_SETTING,
   movesStatus,
   readOpenFolds,
-  SONGS_FOLDER_SETTING,
   writeOpenFold,
   YTDLP_OPTIONS_SETTING,
 } from "../settings";

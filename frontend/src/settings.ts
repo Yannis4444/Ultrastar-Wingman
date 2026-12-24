@@ -177,6 +177,29 @@ export function clearSecretNote(key: string): string {
   );
 }
 
+/** What emptying a path costs, by setting. */
+const EMPTY_PATH_NOTES: Record<string, string | undefined> = {
+  [USDX_FOLDER_SETTING]:
+    "This empties the field, and no song can start until you fill it in again.",
+  [SONGS_FOLDER_SETTING]:
+    "This empties the field, and no song can start until you fill it in again.",
+  "songs.additional_directories":
+    "This empties the field, and the songs in these folders leave the library with the next rescan.",
+};
+
+/**
+ * What a reader is asked to confirm before a reset empties a path or a list
+ * of them, `null` for every other setting: nothing on the page brings a typed
+ * path back, and the arrow looks like an undo.
+ */
+export function emptyPathNote(key: string): string | null {
+  if (!isPath(key) && !isMultiline(key)) return null;
+  return (
+    EMPTY_PATH_NOTES[key] ??
+    "This empties the field. To get the path back, you have to type it again."
+  );
+}
+
 /**
  * The address of one setting on the Settings page: `/settings#<key>`, which
  * `useSettingFromHash` opens, scrolls to and focuses.

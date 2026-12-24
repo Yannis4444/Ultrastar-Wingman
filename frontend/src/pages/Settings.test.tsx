@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { LoudnessPassStatus, SettingRead } from "../api";
 import { BUNDLED_USDX_NOTE } from "../errors";
@@ -2299,6 +2305,11 @@ test("a fold a problem opened stays open once the problem is fixed in it", async
   const reset = screen.getByRole("button", { name: "Reset Program file" });
   reset.focus();
   fireEvent.click(reset);
+  fireEvent.click(
+    within(await screen.findByRole("dialog")).getByRole("button", {
+      name: "Reset",
+    }),
+  );
   FakeSocket.deliver({
     event: "setting.changed",
     key: "usdx.executable",
@@ -2525,4 +2536,85 @@ test("a help link keeps its words as its name where it may wrap", async () => {
   expect(
     await screen.findByRole("link", { name: "Help with connecting phones" }),
   ).toBeVisible();
+});
+
+test("the refusal of Open goes once a setting it may be about has changed", async () => {
+  asAdmin();
+  launchUsdx.mockRejectedValue({
+    detail: {
+      error: "usdx_not_configured",
+      problems: ["'usdx.base_path' holds no ultrastardx.exe: C:/x"],
+    },
+  });
+  await renderOpen();
+  const refused = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "There is no Ultrastar Deluxe program",
+    );
+  };
+  await refused();
+
+  // Another setting says nothing about it.
+  FakeSocket.deliver({
+    event: "setting.changed",
+    key: "downloads.parallel",
+    value: 5,
+  });
+  expect(screen.getByRole("alert")).toBeInTheDocument();
+  FakeSocket.deliver({
+    event: "setting.changed",
+    key: "usdx.base_path",
+    value: "C:/USDX",
+  });
+  await waitFor(() =>
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+  );
+});
+
+test("a reset that would empty a path asks first", async () => {
+  updateSetting.mockResolvedValue({
+    data: { ...DIRECTORY, value: "", is_set: false },
+  });
+  await renderOpen();
+  const reset = await screen.findByRole("button", {
+    name: "Reset Songs folder",
+  });
+
+  fireEvent.click(reset);
+  const dialog = await screen.findByRole("dialog", {
+    name: "Reset Songs folder",
+  });
+  expect(dialog).toHaveTextContent(
+    "This empties the field, and no song can start until you fill it in again.",
+  );
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(updateSetting).not.toHaveBeenCalled();
+  expect(screen.getByLabelText("Songs folder")).toHaveValue("C:/songs");
+
+  fireEvent.click(reset);
+  fireEvent.click(
+    within(await screen.findByRole("dialog")).getByRole("button", {
+      name: "Reset",
+    }),
+  );
+  await waitFor(() => expect(sentValues()).toEqual([null]));
+  await waitFor(() =>
+    expect(screen.getByLabelText("Songs folder")).toHaveValue(""),
+  );
+});
+
+test("a field shows what was stored, not what was typed", async () => {
+  // The backend takes the quotes of a copied path off.
+  updateSetting.mockResolvedValue({
+    data: { ...DIRECTORY, value: "D:/songs" },
+  });
+  await renderOpen();
+  const input = await screen.findByLabelText("Songs folder");
+  fireEvent.change(input, { target: { value: '"D:/songs"' } });
+  fireEvent.blur(input);
+
+  await waitFor(() => expect(input).toHaveValue("D:/songs"));
+  fireEvent.blur(input);
+  expect(updateSetting).toHaveBeenCalledTimes(1);
 });
