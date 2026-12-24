@@ -39,10 +39,24 @@
 
 /* The grip while the mode is open, lit the way the playlist page lights its
    pressed Edit (§4) — the header is where the mode is switched, so that is
-   where it has to be visible. `.icon-button` carries no border to colour. */
-.achievements-page .page-header [aria-pressed="true"] {
+   where it has to be visible. `.icon-button` carries no border to colour. The
+   fill is the mode being on, so off it never takes the icon button's hover
+   fill, which a phone keeps on the grip it just tapped (`Playlists.css`). */
+.achievements-page .page-header [aria-pressed="true"],
+.achievements-page .page-header [aria-pressed="true"]:hover:enabled {
   color: var(--highlight-blue-light);
   background-color: var(--highlight-blue-dark);
+}
+
+.achievements-page .page-header [aria-pressed="false"]:hover:enabled {
+  color: var(--color-dark);
+  background: none;
+}
+
+@media (hover: hover) {
+  .achievements-page .page-header [aria-pressed="false"]:hover:enabled {
+    color: var(--color);
+  }
 }
 
 /* ------------------------------------------------------------- the catalogue
