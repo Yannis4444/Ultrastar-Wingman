@@ -382,10 +382,16 @@ test("a visitor without an account is not shown someone else's history", async (
   renderStats();
 
   // Nothing links a guest here; typing the URL must still land on a sentence
-  // rather than on a request for a player that is not theirs.
-  expect(
-    await screen.findByText(/not linked to a player yet/),
-  ).toBeInTheDocument();
+  // rather than on a request for a player that is not theirs. They have no
+  // account at all, so nothing may say theirs is not linked to a player.
+  expect(await screen.findByText(/to see your scores\./)).toHaveTextContent(
+    "Log in to see your scores.",
+  );
+  expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute(
+    "href",
+    "/user",
+  );
+  expect(screen.queryByText(/not linked to a player/)).toBeNull();
   expect(listPlayerScores).not.toHaveBeenCalled();
 });
 

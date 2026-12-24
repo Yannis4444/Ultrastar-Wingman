@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import type { ScoreWithContext, SongRead } from "../api";
 import {
   listPlayerScoresOptions,
@@ -214,6 +215,10 @@ export default function UserStats() {
         (!auth.can("stats.view") ? (
           <p className="settings-notice">
             Statistics are not open to you. Log in or ask the host for access.
+          </p>
+        ) : auth.user === null ? (
+          <p className="scores-notice">
+            <Link to="/user">Log in</Link> to see your scores.
           </p>
         ) : playerId === null ? (
           <p className="settings-notice">
