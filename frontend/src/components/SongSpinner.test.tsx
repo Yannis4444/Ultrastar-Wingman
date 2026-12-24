@@ -2086,6 +2086,9 @@ test("somebody else picking is named, Take over replaces Play, and SPIN tries ag
 
 test("a blocked SPIN press tries again without forcing", async () => {
   openPlayerSelection.mockRejectedValueOnce({ detail: "selection_open" });
+  // Whose song it is has not been read yet: an answer of no selection would
+  // mean a free room, and the line would go again.
+  getPlayerSelection.mockReturnValue(new Promise(() => {}));
   await onHostScreen(LIBRARY, []);
   fireEvent.click(spinButton());
   expect(
