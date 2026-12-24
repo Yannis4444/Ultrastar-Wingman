@@ -18,5 +18,8 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
+    // Every stylesheet is empty in a test but the one holding the tokens,
+    // whose contrast `contrast.test.ts` works out from its text.
+    css: { include: /src\/index\.css/ },
   },
 });

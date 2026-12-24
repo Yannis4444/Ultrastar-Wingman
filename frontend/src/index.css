@@ -6,12 +6,26 @@
   --input-bg: #1c2832;
   --color: #fff;
   --color-dark: #ccc;
-  --color-darker: #888;
+  --color-darker: #9a9a9a;
   --color-darkerer: #666;
   --highlight-blue-light: #4b92cd;
   --highlight-blue-dark: #1c354a;
   --highlight-pink-light: #9e3b95;
   --highlight-pink-dark: #6d2d90;
+  /* The two accents as text, a step towards white: the podium numerals and the
+     active tab's caption, and the words of a chosen pill or a pressed row on
+     `--highlight-blue-dark`. The accents themselves are 3.07:1 on `--bg` and
+     3.80:1 on that fill, under the 4.5:1 text needs. */
+  --highlight-pink-text: color-mix(
+    in srgb,
+    var(--highlight-pink-light) 60%,
+    white
+  );
+  --highlight-blue-text: color-mix(
+    in srgb,
+    var(--highlight-blue-light) 85%,
+    white
+  );
   --highlight-red-light: #a50126;
   --highlight-red-dark: #71182c;
   --highlight-gold-light: #faa636;

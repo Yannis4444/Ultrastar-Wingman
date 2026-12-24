@@ -164,7 +164,7 @@
 /* After the hover rule at equal specificity, so a hovered chosen pill keeps the
    accent. */
 .condition-pills input:checked ~ .condition-pill-text {
-  color: var(--highlight-blue-light);
+  color: var(--highlight-blue-text);
   background-color: var(--highlight-blue-dark);
   border-color: var(--highlight-blue-light);
 }

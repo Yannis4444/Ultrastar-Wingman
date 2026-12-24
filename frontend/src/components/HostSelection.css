@@ -284,7 +284,7 @@
    and both say it quietly. `--color-dark` and not `--color-darker`, which is the
    meta line's token everywhere else: the word stands on the slot's own color,
    not on `--bg`, and the lightest USDX slots take it under the readable line. On
-   the darkened yellow `--color-darker` is 2.7:1 (§1.6's reasoning, and at
+   the darkened yellow `--color-darker` is 3.4:1 (§1.6's reasoning, and at
    1280x720 the word is 17px, where 4.5:1 is the bar); `--color-dark` is 5.9:1
    there and never under it on any of the sixteen. */
 .host-page .host-selection-empty {

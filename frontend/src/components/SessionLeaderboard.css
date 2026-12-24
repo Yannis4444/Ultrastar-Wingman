@@ -58,7 +58,7 @@
 }
 
 .host-order-option input:checked + span {
-  color: var(--highlight-blue-light);
+  color: var(--highlight-blue-text);
   background-color: var(--highlight-blue-dark);
   border-color: var(--highlight-blue-light);
 }
@@ -130,7 +130,7 @@
 
 /* The podium accent, as on the Scores page — three numerals, not a badge. */
 .host-leaderboard-podium {
-  color: var(--highlight-pink-light);
+  color: var(--highlight-pink-text);
   font-weight: 700;
 }
 

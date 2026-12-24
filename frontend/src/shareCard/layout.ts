@@ -62,7 +62,9 @@ export interface AchievementCardOptions {
   format: CardFormat;
 }
 
-/** The app's tokens (`index.css`), as the canvas needs them: literal colours. */
+/** The app's tokens (`index.css`), as the canvas needs them: literal colours.
+ *  Two of them stay where the app's text has gone a step lighter, because a
+ *  card is always on `--bg` and its smallest word is 28px. */
 export const CARD_COLORS = {
   /** --bg */
   bg: "#021720",
@@ -72,11 +74,11 @@ export const CARD_COLORS = {
   text: "#fff",
   /** --color-dark */
   textDark: "#ccc",
-  /** --color-darker */
+  /** `--color-darker` before the app lifted it for its tiles: 5.17:1 here */
   textDarker: "#888",
   /** --highlight-blue-light: the rating word */
   blue: "#4b92cd",
-  /** --highlight-pink-light: the podium numerals */
+  /** --highlight-pink-light: the podium numerals, 40px and bold at the least */
   pink: "#9e3b95",
   /** --highlight-pink-dark: the score bar's fill, as `LastSong` draws it */
   pinkDark: "#6d2d90",

@@ -50,7 +50,7 @@
 }
 
 .ranked-score-button[aria-pressed="true"] .ranked-score-name {
-  color: var(--highlight-blue-light);
+  color: var(--highlight-blue-text);
 }
 
 .ranked-score-rank {
@@ -66,7 +66,7 @@
    where a tie puts two rows on 1 and both on the podium. */
 .ranked-score-podium {
   font-weight: bold;
-  color: var(--highlight-pink-light);
+  color: var(--highlight-pink-text);
 }
 
 .ranked-score-avatar {

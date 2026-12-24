@@ -16,7 +16,7 @@ export const chartTheme = {
   /** --input-border-color */
   grid: "#384a59",
   /** --color-darker — tick labels, which are quieter than axis names */
-  axisQuiet: "#888",
+  axisQuiet: "#9a9a9a",
   /** --highlight-gold-light — the session's best score, and nothing else */
   gold: "#faa636",
   /** Raw scores as dots: neutral on purpose, the ggplot-grey of a dark theme —
