@@ -43,6 +43,13 @@ const BUILT_IN_LINE: Record<string, string> = {
     "Every account is in User, without being put there. A built-in group keeps its name.",
 };
 
+/** Their names, which nobody can change: the heading has one before the groups
+ *  are here, and for a reader who never gets them. */
+const BUILT_IN_NAME: Record<string, string> = {
+  [GUEST]: "Guest",
+  [USER]: "User",
+};
+
 function sameSet(left: ReadonlySet<string>, right: ReadonlySet<string>) {
   return left.size === right.size && [...left].every((item) => right.has(item));
 }
@@ -226,7 +233,7 @@ function Editor({ groupId }: { groupId: string | undefined }) {
   const title = creating
     ? "New group"
     : builtIn
-      ? (found?.name ?? "")
+      ? (found?.name ?? BUILT_IN_NAME[groupId])
       : "Edit group";
 
   return (

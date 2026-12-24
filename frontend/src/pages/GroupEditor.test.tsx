@@ -323,3 +323,15 @@ test("without permissions.manage the editor explains itself", async () => {
   ).toBeInTheDocument();
   expect(listGroups).not.toHaveBeenCalled();
 });
+
+test.each([
+  ["guest", "Guest"],
+  ["user", "User"],
+])("%s has its heading for a reader who gets no groups", async (id, name) => {
+  getMe.mockResolvedValue(meResponse(["songs.view"]));
+  renderEditor(`/user/groups/${id}`);
+
+  await screen.findByText(/Groups are the host's to set up/);
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(name);
+  expect(document.title).toBe(`${name} · Ultrastar Wingman`);
+});
