@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { updateSetting, type SettingRead, type SettingUpdate } from "../api";
 import {
   listSettingsQueryKey,
@@ -17,8 +17,8 @@ interface Options {
    * written then: the page promises that changes save as they are made.
    */
   unsaved?: () => Value | undefined;
-  /** What failed is still typed in a box, which sends it again when it is
-   *  left: the sentence of a failure says so. */
+  /** What failed is still typed in a box: the field offers to send it again
+   *  (`lost`) where a choice is simply made again. */
   typed?: boolean;
 }
 
@@ -33,6 +33,9 @@ export interface SettingSave {
   /** That was the backend's answer to the value itself: it is wrong, and
    *  sending it again would change nothing. */
   invalid: boolean;
+  /** A typed value never got an answer, up to the answer of the next try: the
+   *  notice and its *Try again* stay while that is under way. */
+  lost: boolean;
   /** True for the two seconds after a write: an acknowledgement, not a state. */
   saved: boolean;
   /** Why the last write was refused, in a sentence. */
@@ -75,6 +78,9 @@ export function useSettingSave(
   // is on its way or refused, only the reader sends it again.
   const attempted = useRef<Value | undefined>(undefined);
 
+  // The write under way follows one whose typed value got no answer.
+  const [again, setAgain] = useState(false);
+
   const save = useMutation({
     // `keepalive`: a write outlives the page it was made on.
     ...updateSettingMutation({ keepalive: true }),
@@ -104,6 +110,9 @@ export function useSettingSave(
     return () => clearTimeout(timer);
   }, [isSuccess, reset]);
 
+  const lost =
+    typed && (save.isError ? !isRefusal(save.error) : save.isPending && again);
+
   const request = (value: Value) => ({
     path: { key: setting.key },
     body: { value },
@@ -113,6 +122,7 @@ export function useSettingSave(
     if (writing.current > 0) waiting.current = value;
     writing.current += 1;
     attempted.current = value;
+    setAgain(lost);
     mutate(request(value));
   };
 
@@ -153,15 +163,13 @@ export function useSettingSave(
       save.isError &&
       isRefusal(save.error) &&
       missingPermission(save.error) === null,
+    lost,
     saved: isSuccess,
-    error: save.isError
-      ? settingMessage(
-          save.error,
-          typed
-            ? "Could not save the setting. To try again, go into the field and leave it."
-            : "Could not save the setting. Try again.",
-        )
-      : null,
+    error: lost
+      ? "Could not save the setting."
+      : save.isError
+        ? settingMessage(save.error, "Could not save the setting. Try again.")
+        : null,
     write: (value) => {
       if (writing.current > 0) return false;
       writeNext(value);

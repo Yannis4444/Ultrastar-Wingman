@@ -2005,7 +2005,7 @@ test("a box whose text could not be sent sends it again when it is left", async 
   fireEvent.change(box, { target: { value: "D:/x" } });
   fireEvent.blur(box);
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Could not save the setting. To try again, go into the field and leave it.",
+    "Could not save the setting.",
   );
   // The text may be fine: it was never looked at.
   expect(box).toHaveAttribute("aria-invalid", "false");
@@ -2657,4 +2657,88 @@ test("a long path shows its end again after its box was left", async () => {
 
   await waitFor(() => expect(input.scrollLeft).toBe(700));
   width.mockRestore();
+});
+
+test.each([
+  ["USDB username", USERNAME, "singer", "singer"],
+  ["Other song folders", ADDITIONAL, "D:/x", "D:/x"],
+  ["Downloads at once", PARALLEL, "3", 3],
+])(
+  "Try again sends what is typed into %s, and gives the keyboard back to it",
+  async (label, row, typed, sent) => {
+    const answers = heldSaves();
+    await renderOpen();
+    const box = await screen.findByLabelText(label);
+    fireEvent.change(box, { target: { value: typed } });
+    fireEvent.blur(box);
+    await waitFor(() => expect(sentValues()).toEqual([sent]));
+    answers[0].reject(new TypeError("Failed to fetch"));
+
+    const again = await screen.findByRole("button", { name: "Try again" });
+    // The sentence alone describes the box, not the button beside it.
+    expect(box).toHaveAccessibleDescription(/ Could not save the setting\.$/);
+    again.focus();
+    fireEvent.click(again);
+    await waitFor(() => expect(again).toHaveAttribute("aria-busy", "true"));
+    // Pressed twice it is one write, and the button stays where it is.
+    fireEvent.click(again);
+    expect(sentValues()).toEqual([sent, sent]);
+    expect(again).toHaveFocus();
+
+    // Failed once more: still there to press.
+    answers[1].reject(new TypeError("Failed to fetch"));
+    await waitFor(() => expect(again).toHaveAttribute("aria-busy", "false"));
+    expect(again).toHaveFocus();
+    fireEvent.click(again);
+    await waitFor(() => expect(answers).toHaveLength(3));
+    answers[2].resolve({ data: { ...row, value: sent, is_set: true } });
+
+    await waitFor(() => expect(box).toHaveFocus());
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(sentValues()).toEqual([sent, sent, sent]);
+  },
+);
+
+test("a format string that got no answer can be sent again", async () => {
+  const answers = heldSaves();
+  await renderOpen();
+  fireEvent.click(await screen.findByLabelText("Custom"));
+  const box = screen.getByLabelText("yt-dlp format string");
+  fireEvent.change(box, { target: { value: "worst" } });
+  fireEvent.blur(box);
+  await waitFor(() => expect(answers).toHaveLength(1));
+  answers[0].reject(new TypeError("Failed to fetch"));
+
+  const again = await screen.findByRole("button", { name: "Try again" });
+  again.focus();
+  fireEvent.click(again);
+  await waitFor(() => expect(sentValues()).toEqual(["worst", "worst"]));
+  answers[1].resolve({ data: { ...QUALITY, value: "worst", is_set: true } });
+
+  await waitFor(() => expect(box).toHaveFocus());
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("a value refused on the second try says why, with nothing to press", async () => {
+  const answers = heldSaves();
+  await renderOpen();
+  const box = await screen.findByLabelText("Downloads at once");
+  fireEvent.change(box, { target: { value: "99" } });
+  fireEvent.blur(box);
+  await waitFor(() => expect(answers).toHaveLength(1));
+  answers[0].reject(new TypeError("Failed to fetch"));
+  const again = await screen.findByRole("button", { name: "Try again" });
+  again.focus();
+  fireEvent.click(again);
+  await waitFor(() => expect(answers).toHaveLength(2));
+  answers[1].reject({ detail: "Enter a whole number from 1 to 10." });
+
+  expect(
+    await screen.findByText("Enter a whole number from 1 to 10."),
+  ).toHaveAttribute("role", "alert");
+  expect(
+    screen.queryByRole("button", { name: "Try again" }),
+  ).not.toBeInTheDocument();
+  // The box is what there is to correct.
+  await waitFor(() => expect(box).toHaveFocus());
 });

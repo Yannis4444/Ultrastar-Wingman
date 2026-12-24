@@ -6,6 +6,7 @@ import { useSettingSave } from "../hooks/useSettingSave";
 import { settingRowId } from "../settings";
 import CheckOption from "./CheckOption";
 import { SettingSaved } from "./SettingField";
+import SettingError from "./SettingError";
 import SettingReset from "./SettingReset";
 import "./SettingField.css";
 import "./VideoQualityField.css";
@@ -48,6 +49,7 @@ export default function VideoQualityField({ setting, readOnly }: Props) {
     saved,
     error,
     invalid,
+    lost,
     write,
     writeNext,
     tried,
@@ -214,9 +216,12 @@ export default function VideoQualityField({ setting, readOnly }: Props) {
       </p>
 
       {error !== null && (
-        <p className="error-notice setting-error" id={errorId} role="alert">
-          {error}
-        </p>
+        <SettingError
+          id={errorId}
+          message={error}
+          onRetry={lost ? commit : undefined}
+          busy={busy}
+        />
       )}
     </div>
   );

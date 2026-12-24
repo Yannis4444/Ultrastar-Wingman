@@ -14,6 +14,7 @@ import {
 } from "../settings";
 import ExternalLink from "./ExternalLink";
 import { Icon } from "./icons";
+import SettingError from "./SettingError";
 import SettingReset from "./SettingReset";
 import "./SettingField.css";
 
@@ -104,7 +105,7 @@ export default function SettingField({
     return parsed === setting.value ? undefined : parsed;
   };
 
-  const { busy, saving, saved, error, invalid, write, tried, dismiss } =
+  const { busy, saving, saved, error, invalid, lost, write, tried, dismiss } =
     useSettingSave(setting, {
       onSaved: () => setDraft(null),
       unsaved,
@@ -387,9 +388,12 @@ export default function SettingField({
         ))}
 
       {error !== null && (
-        <p className="error-notice setting-error" id={errorId} role="alert">
-          {error}
-        </p>
+        <SettingError
+          id={errorId}
+          message={error}
+          onRetry={lost ? commit : undefined}
+          busy={busy}
+        />
       )}
     </div>
   );
