@@ -124,7 +124,7 @@ you show again.
 | `sessions.changed` | A party was named, or taken off the list or put back | Fetch `GET /stats/sessions` |
 
 Starting a song drops every wish for it, so `wishlist.updated` arrives with a
-`count` of 0.
+`count` of 0. It does the same when a song with wishes is taken off the list.
 
 ### The library
 
