@@ -267,13 +267,11 @@ register(
         # Not the songs folder of the Songs group, which only says where Wingman looks.
         # When a song is copied: `karaoke.usdx._needs_copy`.
         description=(
-            "The folder Ultrastar Deluxe loads songs from. Wingman copies a song in here to "
-            "play it when the song lies outside this folder, or when a folder name on the way "
-            "to it has characters beyond plain letters and digits, such as an ä or an "
-            "apostrophe."
-        normalize=_path,
+            "The folder Ultrastar Deluxe loads songs from. Wingman copies a song here if it "
+            "cannot start from its own folder."
         ),
         advanced=True,
+        normalize=_path,
     )
 )
 register(
@@ -282,9 +280,9 @@ register(
         value_type=str,
         default="",
         group="Ultrastar Deluxe",
-        normalize=_path,
         description="Ultrastar.db, where Wingman reads the scores after a song.",
         advanced=True,
+        normalize=_path,
     )
 )
 
@@ -299,9 +297,9 @@ register(
         # No rescan follows a change (CLAUDE.md, `songs/`), so the sentence says to run one.
         description=(
             "Where Wingman looks for songs and saves downloads. Rescan on the Songs tab "
-        normalize=_path,
             "after a change."
         ),
+        normalize=_path,
     )
 )
 register(
@@ -313,9 +311,9 @@ register(
         description=(
             "More folders to look for songs in, one per line. Rescan on the Songs tab "
             "after a change."
-        normalize=_paths,
         ),
         advanced=True,
+        normalize=_paths,
     )
 )
 
@@ -351,9 +349,8 @@ register(
         default="",
         group="Downloads",
         description=(
-            "YouTube refuses many downloads unless it sees a signed-in browser. Choose the "
-            "browser on the karaoke PC that is signed in to YouTube. On Windows, choose "
-            "Firefox."
+            "Many videos need a browser signed in to YouTube. On Windows, sign in with Firefox "
+            "on the karaoke PC, then choose it."
         ),
         choices=COOKIE_BROWSERS,
     )
@@ -382,8 +379,8 @@ register(
         # host has to start, in a row a reader without `settings.manage` does not see. So the
         # sentence points at no row.
         description=(
-            "Evens out how loud each new download is, so downloaded songs play equally loud "
-            "in Ultrastar Deluxe. The row below does the songs already in the library."
+            "Makes new downloads play equally loud in Ultrastar Deluxe. Songs already in the "
+            "library stay as they are."
         ),
     )
 )
@@ -394,10 +391,10 @@ register(
         default=2,
         group="Downloads",
         description=(
-        bounds=(1, MAX_PARALLEL_DOWNLOADS),
             "How many songs download at the same time. Close Wingman and start it again "
             "after a change."
         ),
+        bounds=(1, MAX_PARALLEL_DOWNLOADS),
         validate=_validate_parallel,
     )
 )
@@ -419,11 +416,11 @@ register(
         default="ffmpeg",
         group="Downloads",
         description=(
-            "The ffmpeg program, which takes the audio out of the video. Left as it is, "
-        normalize=_path,
-            "Wingman uses the system's ffmpeg or, on Windows, downloads its own."
+            "Takes the audio out of a video. Left as it is, Wingman uses the system's ffmpeg "
+            "or, on Windows, downloads its own."
         ),
         advanced=True,
+        normalize=_path,
     )
 )
 register(
@@ -431,10 +428,10 @@ register(
         key="downloads.ytdlp_path",
         value_type=str,
         default="",
-        normalize=_path,
         group="Downloads",
         description="The yt-dlp program. Left empty, Wingman downloads and updates its own.",
         advanced=True,
+        normalize=_path,
     )
 )
 register(
@@ -444,10 +441,8 @@ register(
         default="",
         group="Downloads",
         description=(
-            "Extra yt-dlp options for every download, such as --proxy and its address. A "
-            "cookie option here replaces the Browser cookies setting. Quote an argument that "
-            "holds a space. A backslash stays as typed. Never shown again, because it may "
-            "hold a password."
+            "For every download, such as --proxy. Quote a value with a space. A backslash "
+            "stays as typed. Never shown again."
         ),
         # A `--password` or `--video-password` here must not reach the settings page in
         # plain text, nor — above all — the websocket every guest phone holds, which only a
@@ -495,7 +490,7 @@ register(
         # weighs one down (`karaoke.reel`).
         description=(
             "A song the reel on the host screen landed on and the room spun past comes up "
-            "less often there for half an hour. It is never left out."
+            "less often for half an hour."
         ),
     )
 )
@@ -519,7 +514,9 @@ register(
         value_type=int,
         default=100,
         group="Sound",
-        description="The background music between songs.",
+        description=(
+            "How loud the background music is. Switch that music on with the gear on Home."
+        ),
         validate=validate_volume,
     )
 )
@@ -589,8 +586,8 @@ register(
         default=True,
         group="Host screen",
         description=(
-            "Asks GitHub twice a day for a newer Wingman and says so in the corner of the "
-            "host screen. Sends nothing about you or the party."
+            "Asks GitHub twice a day for a newer Wingman and says so on the host screen. "
+            "Sends nothing about you or the party."
         ),
     )
 )
@@ -604,8 +601,8 @@ register(
         default=False,
         group="Single sign-on",
         description=(
-            "Adds a login button for your own login provider, next to Wingman's accounts. "
-            "Needs the provider address and the client ID."
+            "Adds a login button for your own login provider. Needs the provider address and "
+            "the client ID."
         ),
     )
 )
@@ -613,10 +610,10 @@ register(
     SettingDefinition(
         key="auth.oidc_issuer",
         value_type=str,
-        validate=_validate_issuer,
         default="",
         group="Single sign-on",
         description="The provider's issuer URL, such as https://login.example/realms/party.",
+        validate=_validate_issuer,
     )
 )
 register(
@@ -710,11 +707,11 @@ class SettingsService:
     async def stored_keys(self) -> set[str]:
         """Keys that have a stored value — the rest answer with their default."""
         return set(await self._session.scalars(select(Setting.key)))
-        if definition.normalize is not None and type(value) is definition.value_type:
-            value = definition.normalize(value)
 
     async def set(self, key: str, value: SettingValue) -> SettingValue:
         definition = self.definition(key)
+        if definition.normalize is not None and type(value) is definition.value_type:
+            value = definition.normalize(value)
         checked = self._check(definition, value)
         await self._store(key, checked)
         # The name only, never the value: a password and a client secret are settings too. A

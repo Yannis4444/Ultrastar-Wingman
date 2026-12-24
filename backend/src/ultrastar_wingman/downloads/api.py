@@ -156,7 +156,7 @@ async def read_loudness_pass() -> LoudnessPassStatus:
 )
 async def start_loudness_pass(request: Request) -> LoudnessPassStatus:
     """Write a ReplayGain tag into every song's audio file that has none yet, one song at a
-    time, holding still while a song is being sung. Runs whatever the Normalize loudness
+    time, holding still while a song is being sung. Runs whatever the Even out loudness
     setting says, which tags the downloads; but Ultrastar Deluxe hears the tags only while
     its own ReplayGain option is on, which that setting switches on before every song."""
     settings: BootstrapSettings = request.app.state.bootstrap_settings

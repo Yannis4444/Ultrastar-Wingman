@@ -503,7 +503,7 @@ async def test_a_failure_with_the_hosts_arguments_says_they_were_used(tmp_path: 
         await media.run_ytdlp(ytdlp, [], report, extra_args=["--cookies"])
 
     assert "more than one file" in str(raised.value)
-    assert "yt-dlp arguments from the settings" in str(raised.value)
+    assert "Extra yt-dlp options from the settings" in str(raised.value)
 
 
 async def test_yt_dlp_gets_no_console_input(
@@ -564,7 +564,7 @@ async def test_a_run_that_writes_no_video_is_a_failure(
             report,
             extra_args=extra_args,
         )
-    assert ("yt-dlp arguments from the settings" in str(raised.value)) is hint
+    assert ("Extra yt-dlp options from the settings" in str(raised.value)) is hint
 
 
 async def test_run_ytdlp_reports_a_missing_executable(tmp_path: Path) -> None:
@@ -604,7 +604,7 @@ async def test_an_unusable_arguments_setting_names_yt_dlp(
 
     monkeypatch.setattr(media, "split_ytdlp_args", refuse)
 
-    with pytest.raises(DownloadError, match="yt-dlp arguments setting"):
+    with pytest.raises(DownloadError, match="Extra yt-dlp options setting"):
         await media.ytdlp_args(session)
 
 

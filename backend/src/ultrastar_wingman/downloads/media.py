@@ -44,7 +44,7 @@ VIDEO_FORMAT_SETTING = "downloads.video_format"
 _HIDDEN_ARGUMENTS = "<downloads.ytdlp_arguments>"
 # Said with every failure of a run the host's arguments were part of: yt-dlp's own message
 # never names them, and a dangling option or a stray word reads as the video's fault.
-_ARGUMENTS_HINT = "yt-dlp ran with the yt-dlp arguments from the settings: check them too"
+_ARGUMENTS_HINT = "yt-dlp ran with the Extra yt-dlp options from the settings: check them too"
 
 # What every failure of a yt-dlp run calls the program, whatever `downloads.ytdlp_path` names
 # the file: the frontend offers the download help on a reason that says "yt-dlp"
@@ -368,7 +368,7 @@ async def ytdlp_args(session: AsyncSession) -> list[str]:
         return split_ytdlp_args(configured)
     except ValueError as error:
         raise DownloadError(
-            f"the {YTDLP_NAME} arguments setting ('{YTDLP_ARGS_SETTING}') is unusable: {error}"
+            f"the Extra {YTDLP_NAME} options setting ('{YTDLP_ARGS_SETTING}') is unusable: {error}"
         ) from error
 
 
