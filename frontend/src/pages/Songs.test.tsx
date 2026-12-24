@@ -556,10 +556,7 @@ test("a song somebody corrected shows its new title", async () => {
   // What the backend broadcasts once a `songs.edit` holder fixed the metadata.
   // The row carries the title, the artist and every facet the filter reads, so
   // the list is fetched again exactly as after a delete.
-  FakeSocket.deliver({
-    event: "songs.updated",
-    song: song({ id: "usdb:2", title: "Waterloo" }),
-  });
+  FakeSocket.deliver({ event: "songs.updated" });
 
   expect(await screen.findByText("Waterloo")).toBeInTheDocument();
   expect(screen.queryByText("Watrloo")).not.toBeInTheDocument();

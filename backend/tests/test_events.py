@@ -1,4 +1,7 @@
-from typing import cast
+import json
+import time
+from pathlib import Path
+from typing import Any, cast
 
 import pytest
 from fastapi import WebSocket
@@ -8,6 +11,7 @@ from starlette.testclient import WebSocketTestSession
 from ultrastar_wingman.app import create_app
 from ultrastar_wingman.config import BootstrapSettings
 from ultrastar_wingman.events import EventBus, SettingChanged
+from ultrastar_wingman.karaoke import selection
 
 
 class FakeSocket:
@@ -129,3 +133,119 @@ def test_no_setting_s_value_reaches_the_socket(
             "key": key,
             "value": None,
         }
+
+
+# --- what a guest's page does not show ------------------------------------------------------
+
+HIDDEN_TITLE = "Zebra Secret"
+
+
+def messages_until(websocket: WebSocketTestSession, event: str) -> list[dict[str, object]]:
+    """Everything the socket gets, up to and with the first `event`."""
+    messages = [websocket.receive_json()]
+    while messages[-1]["event"] != event:
+        messages.append(websocket.receive_json())
+    return messages
+
+
+def add_library(client: TestClient, root: Path) -> str:
+    """One song on the disk, scanned in. Its id."""
+    directory = root / "Somebody - Zebra Secret"
+    directory.mkdir(parents=True)
+    (directory / "song.txt").write_text(
+        f"#TITLE:{HIDDEN_TITLE}\n#ARTIST:Somebody\n: 0 4 0 la\nE\n", encoding="utf-8"
+    )
+    response = client.patch("/api/v1/settings/songs.directory", json={"value": str(root)})
+    assert response.status_code == 200, response.text
+    # Asked for rather than read off the socket, where the startup scan reports too, or did
+    # before the socket was there.
+    deadline = time.monotonic() + 30
+    while not (songs := client.get("/api/v1/songs").json()["songs"]):
+        assert time.monotonic() < deadline, "the folder was not scanned"
+        time.sleep(0.05)
+    return str(songs[0]["id"])
+
+
+def as_guest(client: TestClient, path: str) -> dict[str, Any]:
+    """What a phone without a cookie reads there."""
+    kept = dict(client.cookies)
+    client.cookies.clear()
+    answer: dict[str, Any] = client.get(path).json()
+    client.cookies.update(kept)
+    return answer
+
+
+def test_a_song_hidden_from_guests_does_not_reach_the_socket(
+    bootstrap_settings: BootstrapSettings, tmp_path: Path
+) -> None:
+    """Correcting its details says that something changed, and neither what nor which song:
+    a `usdb:` id names the song as well as its title does."""
+    app = create_app(bootstrap_settings)
+    with TestClient(app) as client, client.websocket_connect("/api/v1/ws") as websocket:
+        become_admin(client)
+        song_id = add_library(client, tmp_path / "library")
+        tag = client.post("/api/v1/tags", json={"name": "scratch", "color": "blue"})
+        assert tag.status_code == 201, tag.text
+        tagged = client.put(f"/api/v1/songs/{song_id}/tags/{tag.json()['id']}")
+        assert tagged.is_success, tagged.text
+        assert as_guest(client, "/api/v1/songs") == {"songs": []}
+        messages_until(websocket, "song_tags.changed")
+
+        opened_on = {
+            "title": HIDDEN_TITLE,
+            "artist": "Somebody",
+            "language": None,
+            "genre": None,
+            "year": None,
+            "edition": None,
+        }
+        edited = client.patch(
+            f"/api/v1/songs/{song_id}",
+            json={"values": {**opened_on, "genre": "Pop"}, "expected": opened_on},
+        )
+        assert edited.status_code == 200, edited.text
+
+        messages = messages_until(websocket, "songs.updated")
+        assert messages[-1] == {"event": "songs.updated"}
+        assert song_id not in json.dumps(messages)
+
+
+def test_no_playlist_and_no_card_reaches_the_socket(
+    bootstrap_settings: BootstrapSettings, tmp_path: Path
+) -> None:
+    """A selection says that a playlist was spun and that a card lies on a slot. Which
+    playlist, and which card, is on neither the socket nor the route a guest may read."""
+    app = create_app(bootstrap_settings)
+    with TestClient(app) as client, client.websocket_connect("/api/v1/ws") as websocket:
+        become_admin(client)
+        song_id = add_library(client, tmp_path / "library")
+        playlist_id = client.post("/api/v1/playlists", json={"name": "mine"}).json()["id"]
+        entry = client.post(f"/api/v1/playlists/{playlist_id}/entries", json={"song_id": song_id})
+        assert entry.status_code == 201, entry.text
+        messages_until(websocket, "playlists.changed")
+
+        opened = client.post(
+            "/api/v1/karaoke/selection",
+            json={"spin": {"scope": "playlist", "playlist_id": playlist_id}, "slots": []},
+        )
+        assert opened.status_code == 201, opened.text
+        color = opened.json()["selection"]["slots"][0]["color"]
+        assert client.portal is not None
+        client.portal.call(
+            selection.card_placed_on_slot, app.state.session_factory, color, "C0FFEE42"
+        )
+
+        sent: list[dict[str, Any]] = []
+        while not (sent and sent[-1]["selection"]["slots"][0]["has_card"]):
+            sent.append(messages_until(websocket, "selection.changed")[-1])
+        assert sent[-1]["selection"]["slots"][0] == {
+            "color": color,
+            "player": None,
+            "has_card": True,
+        }
+        assert sent[-1]["selection"]["spin"]["scope"] == "playlist"
+        read = as_guest(client, "/api/v1/karaoke/selection")
+        assert read["selection"] == sent[-1]["selection"]
+        for told in (json.dumps(sent), json.dumps(read)):
+            assert "C0FFEE42" not in told
+            assert playlist_id not in told

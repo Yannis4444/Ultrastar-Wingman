@@ -214,6 +214,13 @@ async def current_slots() -> list[dict[str, Any]]:
     return [slot.model_dump() for slot in current.slots]
 
 
+def card_uids() -> list[str | None]:
+    """Which card lies on each slot. Off the module's own state: what a client reads says
+    only that there is one."""
+    assert selection._selection is not None
+    return [slot.card_uid for slot in selection._selection.slots]
+
+
 def player_names(slots: list[dict[str, Any]]) -> list[str | None]:
     return [None if slot["player"] is None else slot["player"]["name"] for slot in slots]
 
@@ -344,7 +351,7 @@ async def test_a_card_on_a_reader_beats_the_remembered_slot(
 
     slots = await current_slots()
     assert player_names(slots) == ["Bob", None, None, None]
-    assert [slot["card_uid"] for slot in slots] == ["A1", "B2", None, None]
+    assert card_uids() == ["A1", "B2", None, None]
     # A card nobody owns still holds its slot: the TV says "unknown card" instead of empty.
     assert slots[1]["player"] is None
 
@@ -599,7 +606,8 @@ async def test_a_card_nobody_owns_holds_its_slot(
 
     slots = await current_slots()
     assert slots[0]["player"] is None
-    assert slots[0]["card_uid"] == "A1"
+    assert slots[0]["has_card"] is True
+    assert card_uids()[0] == "A1"
 
 
 async def test_a_card_takes_its_player_off_the_slot_they_stood_on(
@@ -658,7 +666,7 @@ async def test_a_slot_a_card_holds_is_not_the_phones_to_repoint(
     )
 
     assert [slot.player.name for slot in answered.slots if slot.player is not None] == ["Alice"]
-    assert answered.slots[0].card_uid == "A1"
+    assert answered.slots[0].has_card
     # And it is still the card's slot: lifting the card is what empties it.
     await selection.card_removed_from_slot("blue", "A1")
     assert player_names(await current_slots()) == [None, None]
@@ -669,7 +677,7 @@ async def test_a_slot_a_card_holds_is_not_the_phones_to_repoint(
         session, token, [service.SlotRequest(color="blue", player_id=bob)]
     )
     assert [slot.player.name for slot in given.slots if slot.player is not None] == ["Bob"]
-    assert given.slots[0].card_uid is None
+    assert not given.slots[0].has_card
 
 
 async def test_a_put_written_before_a_card_landed_does_not_take_the_singer_off(
@@ -687,7 +695,8 @@ async def test_a_put_written_before_a_card_landed_does_not_take_the_singer_off(
 
     slots = await current_slots()
     assert player_names(slots) == ["Bob", None]
-    assert slots[0]["card_uid"] == "B2"
+    assert slots[0]["has_card"] is True
+    assert card_uids()[0] == "B2"
 
 
 async def test_the_phone_cannot_put_a_cards_singer_on_a_second_microphone(
@@ -703,7 +712,8 @@ async def test_the_phone_cannot_put_a_cards_singer_on_a_second_microphone(
 
     slots = await current_slots()
     assert player_names(slots) == ["Bob", None]
-    assert slots[0]["card_uid"] == "B2"
+    assert slots[0]["has_card"] is True
+    assert card_uids()[0] == "B2"
 
 
 async def test_a_tap_elsewhere_leaves_an_unknown_card_where_it_lies(
@@ -718,11 +728,12 @@ async def test_a_tap_elsewhere_leaves_an_unknown_card_where_it_lies(
     await selection.set_slots(session, token, [service.SlotRequest(color="red", player_id=bob)])
 
     slots = await current_slots()
-    assert slots[0]["card_uid"] == "A1"
+    assert slots[0]["has_card"] is True
+    assert card_uids()[0] == "A1"
     assert player_names(slots) == [None, "Bob"]
     # And it is still that card's slot: taking the card away empties it.
     await selection.card_removed_from_slot("blue", "A1")
-    assert (await current_slots())[0]["card_uid"] is None
+    assert (await current_slots())[0]["has_card"] is False
 
 
 async def test_naming_an_unknown_card_puts_its_player_on_the_slot_it_lies_on(
@@ -742,7 +753,8 @@ async def test_naming_an_unknown_card_puts_its_player_on_the_slot_it_lies_on(
     slots = await current_slots()
     assert player_names(slots) == ["Alice", None]
     # Still her card's slot: lifting it now empties it, as it would have all along.
-    assert slots[0]["card_uid"] == "A1"
+    assert slots[0]["has_card"] is True
+    assert card_uids()[0] == "A1"
     assert player_names(selection_events(broadcast_events)[-1]["selection"]["slots"]) == [
         "Alice",
         None,
@@ -820,9 +832,10 @@ async def test_forgetting_a_card_leaves_it_lying_on_its_slot_as_an_unknown_one(
 
     slots = await current_slots()
     assert player_names(slots) == [None, None]
-    assert slots[0]["card_uid"] == "A1"
+    assert slots[0]["has_card"] is True
+    assert card_uids()[0] == "A1"
     await selection.card_removed_from_slot("blue", "A1")
-    assert (await current_slots())[0]["card_uid"] is None
+    assert (await current_slots())[0]["has_card"] is False
 
 
 async def test_forgetting_a_card_stops_the_countdown(
@@ -1233,7 +1246,7 @@ async def test_a_spin_opens_the_selection_on_a_song_the_server_picked(
     spin = opened["selection"]["spin"]
     assert spin["id"] == 1
     assert spin["scope"] == "all"
-    assert spin["playlist_id"] is None
+    assert "playlist_id" not in spin
     # Aware, and UTC: the phone times its reveal off this, and a naive stamp would be read
     # as local time by some clients and as UTC by others. Never stored, so unlike the
     # timestamps that come back off SQLite it needs no `as_utc` on the way out.
@@ -1283,7 +1296,7 @@ async def test_every_scope_picks_out_of_its_own_pool(
     assert weighted["selection"]["song"]["id"] == max(song, other)
     playlist = await open_spin(client, "playlist", playlist_id=playlist_id, force=True)
     assert playlist["selection"]["song"]["id"] == song
-    assert playlist["selection"]["spin"]["playlist_id"] == playlist_id
+    assert playlist["selection"]["spin"]["scope"] == "playlist"
 
     # The pools themselves, each song once and sorted before every draw: what a wish weighs
     # on the weighted scope is the draw's weights, which the tests below the reel's rules
@@ -2063,7 +2076,7 @@ async def test_the_start_button_seeds_the_spun_selection_with_the_cards(
 
     slots = await current_slots()
     assert player_names(slots) == ["Alice", None]
-    assert [slot["card_uid"] for slot in slots] == ["A1", "B2"]
+    assert card_uids() == ["A1", "B2"]
     # Seeded, not started: the room presses again once it likes the song.
     assert not configured.argv_file.exists()
 
@@ -2089,7 +2102,6 @@ async def test_a_random_playlist_that_is_gone_falls_back_to_every_song(
     assert spun is not None and spun.spin is not None
     assert spun.song.id == song
     assert spun.spin.scope == "all"
-    assert spun.spin.playlist_id is None
 
 
 async def test_the_start_button_at_a_quiet_room_with_nothing_to_spin_to_stays_quiet(

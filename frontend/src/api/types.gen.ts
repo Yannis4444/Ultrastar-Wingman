@@ -2290,10 +2290,12 @@ export type SelectionRead = {
  * SelectionSlotRead
  *
  * A singing position of the open player selection: its color, who stands on it, and
- * the card lying on its reader.
+ * whether a card lies on its reader.
  *
- * `card_uid` without a `player` is a card Wingman does not know — somebody put a tag on
- * the selector that belongs to nobody, and the slot says so instead of staying empty.
+ * `has_card` without a `player` is a card Wingman does not know — somebody put a tag on
+ * the selector that belongs to nobody, and the slot says so instead of staying empty. The
+ * card's own number stays here: every anonymous socket gets this, and who holds which card
+ * is for the devices admin and the card's owner (`devices.api`).
  */
 export type SelectionSlotRead = {
     /**
@@ -2302,9 +2304,9 @@ export type SelectionSlotRead = {
     color: string;
     player: PlayerRead | null;
     /**
-     * Card Uid
+     * Has Card
      */
-    card_uid: string | null;
+    has_card: boolean;
 };
 
 /**
@@ -2803,7 +2805,8 @@ export type SongSelector = {
  * `id` is 1 on opening and one more on every respin: the host screen animates a new spin
  * on a new id and nothing else, and `spun_at` is when it started — the phone reveals the
  * song when the reel on the TV lands, a fixed few seconds after that. Whose hidden tags and
- * hearts the pick was made with is not in here; that stays with the selection.
+ * hearts the pick was made with is not in here; that stays with the selection, and so does
+ * the playlist a `playlist` spin draws from, which may be a private one.
  *
  * `origin` says who spun (see `SpinOrigin`). `revealed` is set by a press that landed while
  * the reel was still running — the room did not want to wait — and both screens settle
@@ -2823,10 +2826,6 @@ export type SpinRead = {
      * Scope
      */
     scope: 'all' | 'favorites' | 'wishlist' | 'weighted' | 'playlist';
-    /**
-     * Playlist Id
-     */
-    playlist_id: string | null;
     /**
      * Origin
      */

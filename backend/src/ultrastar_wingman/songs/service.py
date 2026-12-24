@@ -54,7 +54,7 @@ from ..library import service as library
 from . import folders, scanner
 from .fingerprint import fingerprint
 from .model import Song
-from .schema import SongMetadata, read_song, song_label, song_metadata
+from .schema import SongMetadata, song_label, song_metadata
 from .txt import (
     SongTxt,
     SongTxtEncodingError,
@@ -213,7 +213,7 @@ async def edit_song(
         await session.commit()
         logger.info("Details of %s edited", song_label(current))
 
-    await event_bus.broadcast(SongUpdated(song=read_song(current)))
+    await event_bus.broadcast(SongUpdated())
     return current
 
 

@@ -11,7 +11,6 @@ from .achievements.schema import EarnedByPlayer
 from .downloads.schema import DownloadRead, LoudnessPassRead
 from .karaoke.schema import CurrentSing, ScoreRead, SelectionRead
 from .music.schema import MusicRead
-from .songs.schema import SongRead
 
 logger = logging.getLogger(__name__)
 
@@ -60,12 +59,12 @@ class SongDeleted(Event):
 
 
 class SongUpdated(Event):
-    """A song's metadata was corrected — a wrong title, a missing year. The whole song
-    rides along: every listing in the app draws it from a `SongRead`, so a listener can put
-    the new one straight where the old one was."""
+    """A song's metadata was corrected — a wrong title, a missing year. No payload: every
+    socket gets this, a guest's included, and a song a tag hides from guests must not ride
+    along, not even as its id, which names the song at its source. A listener fetches
+    `GET /songs` again, which leaves out what the caller may not see."""
 
     event: Literal["songs.updated"] = "songs.updated"
-    song: SongRead
 
 
 class DownloadUpdated(Event):
@@ -109,7 +108,8 @@ class SelectionChanged(Event):
     The whole selection rides along, because both readers of it draw the thing itself: the
     host screen shows the song and the slots filling up, and a phone that reloaded catches
     up without asking. The opener's token stays out of it — the socket is open to anonymous
-    clients, and that token is what may start the song.
+    clients, and that token is what may start the song — and so do the numbers of the cards
+    on the slots and the playlist a spin draws from (`SelectionRead`).
     """
 
     event: Literal["selection.changed"] = "selection.changed"

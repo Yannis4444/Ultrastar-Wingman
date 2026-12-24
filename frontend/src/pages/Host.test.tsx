@@ -855,7 +855,7 @@ function picks(): void {
       event: "selection.changed",
       selection: {
         song: { ...RHAPSODY, id: "usdb:3", title: "Waterloo" },
-        slots: [{ color: "blue", player: null, card_uid: null }],
+        slots: [{ color: "blue", player: null, has_card: false }],
         opened_at: "2026-08-23T20:20:00Z",
         updated_at: "2026-08-23T20:20:00Z",
         auto_start_at: null,
