@@ -996,68 +996,41 @@ code {
   padding-bottom: 10px;
 }
 
-/* Section: the download. */
+/* Section: the download. What to press, and beside it the three things to know at that
+   moment, as a list with the hairlines of the guests' list. The block comes in as one,
+   so the list is not a `.plain`, whose rows home.js fades in one by one. */
 
 .get {
   display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
-  gap: 40px 72px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px 72px;
+  align-items: center;
   padding: clamp(28px, 5vw, 56px);
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 24px;
 }
 
-.get__main .button {
+.get .actions {
+  justify-content: flex-start;
   margin-top: 28px;
 }
 
-.get__main .icon {
+.get .icon {
   width: 1.25em;
   height: 1.25em;
 }
 
-.get__phone {
-  display: none;
-  margin-top: 16px;
+.get__notes li {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
   font-size: 1rem;
   color: var(--text-dim);
+  text-wrap: balance;
 }
 
-.get__star {
-  margin-top: 28px;
-  font-size: 1rem;
-  color: var(--text-dim);
-}
-
-.star {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  font-weight: 600;
-}
-
-.star .icon {
-  color: #faa636; /* --trophy-color: the star of the app's favorites */
-}
-
-.get__notes h3 {
-  margin: 24px 0 6px;
-  font-size: 1.0625rem;
-}
-
-.get__notes h3:first-child {
-  margin-top: 0;
-}
-
-.get__notes p {
-  font-size: 1rem;
-  color: var(--text-dim);
-}
-
-.get__notes p + p {
-  margin-top: 10px;
+.get__notes li:last-child {
+  border-bottom: 1px solid var(--line);
 }
 
 /* The foot. */
@@ -1154,6 +1127,12 @@ code {
   .faq,
   .get {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Under the buttons the list ends where the card ends, so no line closes it. */
+  .get__notes li:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
   }
 
   .faq .head {
@@ -1325,34 +1304,23 @@ code {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .get__phone {
-    display: block;
-  }
-
   .questions h3 {
     font-size: 1.0625rem;
   }
 
-  .foot__row,
-  .foot nav {
+  .foot__row {
     display: block;
   }
 
   .foot nav {
-    margin-top: 12px;
-    columns: 2;
-  }
-
-  .foot nav a {
-    display: block;
+    margin-top: 4px;
   }
 }
 
 /* A phone: one column. */
 
 @media (max-width: 559px) {
-  .actions .button,
-  .get__main .button {
+  .actions .button {
     width: 100%;
   }
 

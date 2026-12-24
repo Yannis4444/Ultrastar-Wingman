@@ -50,7 +50,8 @@ The USDB account you need for downloading songs is free too.
 
 ## What are the limits?
 
-- **Windows only.** The PC needs Windows. Phones and tablets of any kind can join.
+- **A download for Windows.** macOS and Linux are not officially supported.
+  Wingman runs from source there. Phones and tablets of any kind can join.
 - **Phones are not microphones.** Singers need real ones, up to six at once.
 - **No autoplay.** The [wishlist](../party/wishlist.md) collects wishes. Somebody
   still starts each song.

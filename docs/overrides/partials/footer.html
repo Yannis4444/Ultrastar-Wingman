@@ -9,10 +9,10 @@
   in a page's front matter still takes the two links away.
 
   Under them the site's footer, the landing page's own (overrides/home.html): the license
-  line and the credit to Ultrastar Deluxe and USDB, word for word, then the five tabs, and
-  Download and GitHub, which the header has no room for on a phone. The two addresses of
-  the credit are the ones home.html names. A page outside the navigation (404.html) has no
-  `page` and gets the footer alone.
+  line and the credit to Ultrastar Deluxe and USDB, word for word, then the same two
+  links, Docs and the source on GitHub. The tabs, Download, and the way home are in the
+  bar and the drawer. The two addresses of the credit are the ones home.html names. A
+  page outside the navigation (404.html) has no `page` and gets the footer alone.
 -#}
 {% set ns = namespace(pages=[], at=-1) %}
 {% if page and page.url %}
@@ -79,13 +79,7 @@
         <p>Built on <a href="https://usdx.eu">Ultrastar Deluxe</a>. Songs from <a href="https://usdb.animux.de">USDB</a>.</p>
       </div>
       <nav class="wm-foot__nav" aria-label="Site">
-        <a href="{{ '.' | url }}">Home</a>
-        <a href="{{ 'start/' | url }}">Get started</a>
-        <a href="{{ 'party/' | url }}">Sing</a>
-        <a href="{{ 'host-screen/' | url }}">Host</a>
-        <a href="{{ 'help/' | url }}">Help</a>
-        <a href="{{ 'integrate/' | url }}">Developers</a>
-        <a href="{{ '.' | url }}#download">Download</a>
+        <a href="{{ 'start/' | url }}">Docs</a>
         <a href="{{ config.repo_url }}">Source on GitHub</a>
       </nav>
       {% if not config.extra.generator == false %}

@@ -62,6 +62,10 @@ Full guide: <https://yannis4444.github.io/Ultrastar-Wingman/start/>
 
 ## Develop it
 
+Wingman runs from source on Windows, macOS, and Linux. Only Windows is
+officially supported: the downloads are for Windows, and elsewhere you bring
+your own Ultrastar Deluxe.
+
 Setup, commands, and checks: [`backend/README.md`](backend/README.md) and
 [`frontend/README.md`](frontend/README.md). Building the exe and the installer,
 and cutting a release: [`docs/dev/building.md`](docs/dev/building.md). How we

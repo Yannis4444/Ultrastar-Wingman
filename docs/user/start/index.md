@@ -1,7 +1,7 @@
 ---
 icon: wingman/rocket
 title: "Quick start: Ultrastar Deluxe karaoke with phones"
-description: Go from download to the first song in Ultrastar Deluxe, with every guest picking songs on their own phone. Windows only, free, no app to install.
+description: Go from download to the first song in Ultrastar Deluxe, with every guest picking songs on their own phone. For Windows, free, no app to install.
 ---
 
 # Quick start: Ultrastar Deluxe karaoke with phones

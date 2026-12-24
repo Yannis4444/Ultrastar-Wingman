@@ -262,8 +262,11 @@ What it holds and what it looks like was decided with the owner:
 - **What your guests get**, a plain list, beside a share picture.
 - **Set it up**: what you need (the PC, the microphones, the Wi-Fi), then three steps.
 - **FAQ**, five to seven questions a host would ask before installing.
-- **Download** at the end: which file to take, what Windows says about the unsigned setup,
-  the beta note, and a plain link to star the repository. No star count, no widget.
+- **Download** at the end, and short: the heading, one line, the button, and beside it
+  **Star on GitHub** as a second button in the hero's quiet style. No star count, no
+  widget. Three short lines stand beside them: which file to take, that Windows asks before
+  it runs the unsigned setup, and the beta note. Everything else about a download is on
+  `start/install.md`, which owns those facts.
 - Section headings are plain words a visitor scans for.
 - Scroll reveals are subtle, and each block moves once. Without the script, or with reduced
   motion, the page is complete and still.
@@ -280,8 +283,9 @@ would be stale after every release.
 size, name, GitHub link, and Download button. Change it in `home.css` and in the
 documentation header together.
 
-**The beta note** is confident and honest: what the host screen does about updates, how to
-keep a way back, and where to report a bug. It never opens with a warning.
+**The beta note** is one calm line: Wingman is in beta, and the host screen says when an
+update is out. It is never a warning. How to keep a way back is on
+`start/install.md`, and where to report a bug on `help/index.md`.
 
 The questions are data: the `faq` list in the front matter of `docs/user/index.md`. The page
 prints them, and `partials/seo.html` turns the same list into the FAQPage structured data.
@@ -321,6 +325,9 @@ the PNGs.
       `lap` of the template's `piece` macro, in percent of the card's width).
     - A piece is a real part of a real screenshot. Nothing is redrawn, recolored, tilted,
       or put together from two states the app never shows.
+    - No picture twice. The hero shows the results screen whole, so the host screen card
+      shows its stage alone: the song and the singers' scores. The picture of a badge
+      moment and the row of badges beside it show different badges.
     - The `alt` text says what the piece shows, not which screen it was cut from.
   When a screenshot is taken anew and the screen's layout has moved, check the crop boxes:
   look at the written files before committing them.
@@ -674,8 +681,10 @@ own library, names, and scores never appear.
   needs a history before "All my scores" and a progress bar mean anything. The Scores page
   needs a second party before its party selector is worth a look. Both carry a name, so a
   picture never reads back the hour the seed happened to run at.
-- One achievement is left one song short for Bender. The sing captured for
-  `host-achievements` is the one that completes it.
+- Bender is left one song short of *Iron Lungs* and has never sung a duet. The sing captured
+  for `host-achievements` is the duet with Leela. It earns him *Iron Lungs* and *Better
+  Together*, two achievements Wingman ships with a picture. The party's own *Eighties
+  Marathon*, which has a glyph and no picture, stays one song short.
 - One player selector, called *The box by the TV*. Six reader positions, the first two
   wired with a card lying on each: one card is Leela's, the other belongs to nobody. It
   reports a firmware one version behind the bundled image, so its page offers the update
@@ -777,9 +786,9 @@ about, and the **Must be visible** column names that part alone.
 | `login` | `people/: unused since the 2026-12 overhaul` | `/user` | Signed out | 390x844 | Name, Password, **Log in**, and the **New account** switch |
 | `settings` | `settings/index.md` | `/settings` | USDX group open, its Advanced line folded | 390x844 | The group header and its icon, the Base path field, the Advanced line |
 | `host-screen` | `host-screen/index.md, start/index.md` | `/host` | A party going, four wishes, five singers scored | 1280x720 | QR card, join address, standing, most wished |
-| `host-playing` | `host-screen/: index.md (landing page)` | `/host` | **launcher**: a song playing | 1280x720 | The stage with the cover and the singers |
+| `host-playing` | `host-screen/: unused since the 2026-12 overhaul` | `/host` | **launcher**: a song playing | 1280x720 | The stage with the cover and the singers |
 | `host-results` | `scores/index.md, guides/karaoke-party.md, index.md (landing page)` | `/host` | **launcher**: the song just finished and its scores were written | 1280x720 | The results of the song that finished, the score summary beside its cover |
-| `host-achievements` | `achievements/: index.md (landing page)` | `/host` | **launcher**: the sing that completes the achievement the seed left one song short for Bender | 1280x720 | The badges landing for one singer, each with how many players hold it under its description, over the whole screen with no rail beside them, before the results appear |
+| `host-achievements` | `achievements/: index.md (landing page)` | `/host` | **launcher**: Bender's tenth song tonight and his first duet, sung with Leela, who earns nothing by it | 1280x720 | Two badges landing for Bender alone, *Iron Lungs* and *Better Together*, both with the picture Wingman ships, each with how many players hold it under its description, over the whole screen with no rail beside them, before the results appear |
 | `host-manage` | `host-screen/: unused since the 2026-12 overhaul` | `/host/manage` | Host rights on that browser | 1280x720 | The management rows the host reaches from the TV |
 | `selector-admin` | `selector/cards.md` | `/user/devices` | The seeded device online, one known card and one unknown one on its readers | 390x844 | The **On the readers now** list, a named card and an **Unknown card** row |
 | `selector-device` | `selector/setup.md` | `/user/devices/:id` | The same device, running one firmware version behind the bundled image | 390x844 | The status lines, **Update firmware** and **Update over Wi-Fi**, the reader rows |
@@ -802,11 +811,11 @@ about, and the **Must be visible** column names that part alone.
 - Outside links are few, and each has a job. These are the ones in use, and a new one needs
   the user's agreement:
     - the repository's releases page, where the downloads are
-    - the repository's README, for running from source (`start/install.md`)
-    - the repository's issues page, for reporting a bug (`help/index.md`, and the beta note of
-      the landing page)
+    - the repository's README, for running from source (`start/install.md`, and the
+      question about Mac and Linux in `help/faq.md` and on the landing page)
+    - the repository's issues page, for reporting a bug (`help/index.md`)
     - the repository itself, in the bar and the footer of every page, and its license file in
-      the footer. The link that asks for a star is on the landing page alone
+      the footer. The button that asks for a star is on the landing page alone
     - https://usdx.eu, Ultrastar Deluxe's own site: the credit in the footer of every page,
       and the landing page's text
     - https://github.com/UltraStar-Deluxe/USDX, its source: the credit under **How it works**
@@ -1051,7 +1060,7 @@ toggle, the search, the menu button of the drawer, GitHub, and **Download**.
 - **Download** leads to the Download block of the landing page, like the landing page's own
   button: that block says which file to take. It shows from 480px, GitHub from 721px. A
   phone has both at the top of the drawer (`overrides/partials/nav.html`), and the footer
-  has them at every width.
+  links to GitHub at every width.
 - The theme's repository widget is left out, in the header and in the drawer. It asks
   `api.github.com` for star counts on every page. GitHub is a plain link.
 - The script looks up `[data-md-component=header]` and throws when no element carries it.
@@ -1062,8 +1071,10 @@ toggle, the search, the menu button of the drawer, GitHub, and **Download**.
 `overrides/partials/footer.html` replaces the theme's footer and its copyright line.
 Previous and next stay inside the open tab (section 2). Under them stand the license line
 and the credit to Ultrastar Deluxe and USDB, word for word as in the landing page's footer,
-then links to Home, the five tabs, Download, and GitHub. "This site is made with Zensical"
-is a courtesy the theme's MIT license does not ask for, and it stays as a quiet last line.
+then the same two links as there: **Docs** and **Source on GitHub**. A footer holds no more
+than that. The tabs, Download, and the way home are in the bar and the drawer. "This site is
+made with Zensical" is a courtesy the theme's MIT license does not ask for, and it stays as
+a quiet last line.
 
 ### How a page reads
 

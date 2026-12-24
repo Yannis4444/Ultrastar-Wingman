@@ -103,8 +103,11 @@ PICTURES = (
     # USDB: the search results, and the downloads panel.
     piece("usdb", "songs/usdb-search.png", box(16, 580, 748, 388), MAIN),
     piece("usdb-downloads", "songs/usdb-downloads.png", box(26, 586, 728, 516), PANEL),
-    # The two wide cards: the host screen whole, and the middle of the badge moment.
-    Picture("host-screen", SHOTS / "host-screen" / "host-playing.png", (640, 1280)),
+    # The two wide cards: the stage of the TV after a song, and the middle of the badge
+    # moment. The first screen shows the same results screen whole, so this card shows
+    # the stage alone, with the page's margin (24) left and right of it and 40 above and
+    # below.
+    piece("host-results", "scores/host-results.png", box(0, 140, 934, 384), (640, 934)),
     piece("achievements", "achievements/host-achievements.png", box(180, 50, 920, 620), (640, 920)),
     # The share picture itself, cut out of the share panel that previews it.
     piece("share", "scores/scores-share.png", box(82, 352, 616, 614), (360, 616)),
@@ -112,9 +115,9 @@ PICTURES = (
     *(
         Picture(f"badge-{badge}", BADGES / f"builtin-{badge}.png", (96, 192))
         for badge in (
-            "first-duet",
             "decade-1980s",
             "score-9500",
+            "abba-5",
             "beatles-4",
             "evening-hat-trick",
             "soundtrack",

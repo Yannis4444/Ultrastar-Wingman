@@ -90,7 +90,7 @@
         <span class="device device--tv"><img src="{{ (img ~ 'hero-tv-960.webp') | url }}" srcset="{{ (img ~ 'hero-tv-640.webp') | url }} 640w, {{ (img ~ 'hero-tv-960.webp') | url }} 960w, {{ (img ~ 'hero-tv-1280.webp') | url }} 1280w" sizes="(max-width: 559px) 92vw, (max-width: 1160px) 72vw, 830px" alt="The host screen on the TV after a song: the scores of two singers, the QR code to join, tonight's standing, and the most wished song" width="1280" height="720" fetchpriority="high"></span>
       </div>
       <span class="device device--phone stage__phone"><img src="{{ (img ~ 'hero-phone-240.webp') | url }}" srcset="{{ (img ~ 'hero-phone-240.webp') | url }} 240w, {{ (img ~ 'hero-phone-480.webp') | url }} 480w" sizes="(max-width: 559px) 42vw, (max-width: 1160px) 18vw, 210px" alt="A guest's phone with the song list: a search field, filter buttons, and the songs from A to Z" width="780" height="1688"></span>
-      <figcaption>The host screen on a TV and the song list on a guest's phone. Every picture on this page is a real screen of the app.</figcaption>
+      <figcaption>The host screen on a TV and the song list on a guest's phone.</figcaption>
     </figure>
   </div>
 </section>
@@ -204,9 +204,9 @@
     <article class="card card--tv">
       <div class="card__text">
         <h3><a href="{{ 'host-screen/' | url }}">A host screen for the TV</a></h3>
-        <p>The TV shows the QR code to join, the song that is playing, tonight's standing, and the top wishes. After a song, it shows the results.</p>
+        <p>Between songs, the TV shows the QR code to join, tonight's standing, and the top wishes. After a song, it shows each singer's score next to the song's best, average, and worst.</p>
       </div>
-      <div class="card__art">{{ piece("host-screen", 640, 1280, 1280, 720, wide_sizes, "The host screen while a song plays: the song and its two singers, the QR code, tonight's standing, and the most wished song") }}</div>
+      <div class="card__art">{{ piece("host-results", 640, 934, 934, 384, wide_sizes, "The results of Walking on Sunshine on the TV: Fry scores 7,659, a new highscore, and Leela 6,490, under the song's best, average, and worst score") }}</div>
     </article>
 
     <article class="card card--phone">
@@ -246,13 +246,13 @@
       <div class="card__text">
         <h3><a href="{{ 'achievements/' | url }}">35 achievements to sing for</a></h3>
         <p>Sing a duet, score 9,500 points, or sing five songs from the 80s in one party. The badge lands on the TV in front of everybody. Create your own, too.</p>
-        <div class="badges" role="img" aria-label="Eight of the badges: Better Together, Back to the 80s, Untouchable, The Fab Four, Hat-trick, Roll the Credits, Five in a Night, and Undisputed">
-          {%- for badge in ["first-duet", "decade-1980s", "score-9500", "beatles-4", "evening-hat-trick", "soundtrack", "evening-songs-5", "wins-50"] %}
+        <div class="badges" role="img" aria-label="Eight of the badges: Back to the 80s, Untouchable, Super Trouper, The Fab Four, Hat-trick, Roll the Credits, Five in a Night, and Undisputed">
+          {%- for badge in ["decade-1980s", "score-9500", "abba-5", "beatles-4", "evening-hat-trick", "soundtrack", "evening-songs-5", "wins-50"] %}
           <img src="{{ (img ~ 'badge-' ~ badge ~ '-96.webp') | url }}" srcset="{{ (img ~ 'badge-' ~ badge ~ '-96.webp') | url }} 96w, {{ (img ~ 'badge-' ~ badge ~ '-192.webp') | url }} 192w" sizes="48px" alt="" width="96" height="96" loading="lazy" decoding="async">
           {%- endfor %}
         </div>
       </div>
-      <div class="card__art">{{ piece("achievements", 640, 920, 920, 620, wide_sizes, "The TV after a song: Bender earns two badges, Eighties Marathon and Iron Lungs") }}</div>
+      <div class="card__art">{{ piece("achievements", 640, 920, 920, 620, wide_sizes, "The TV after a song: Bender earns two badges, Iron Lungs for 10 songs in one party and Better Together for a duet") }}</div>
     </article>
 
     <article class="card card--plain">
@@ -313,7 +313,7 @@
   <div class="needs">
     <h3>What you need</h3>
     <ul>
-      <li><strong>A Windows PC</strong> with Windows 10 or 11 (64-bit), connected to your TV.</li>
+      <li><strong>A Windows PC</strong> with Windows 10 or 11 (<span class="nowrap">64-bit</span>), connected to your TV.</li>
       <li><strong>Microphones</strong> connected to the PC, one for each singer.</li>
       <li><strong>A Wi-Fi</strong> that the PC and every phone can join.</li>
     </ul>
@@ -357,21 +357,17 @@
   <div class="get">
     <div class="get__main">
       <h2>Download</h2>
-      <p class="lead">Free, for Windows 10 and 11 (64-bit). The setup needs no administrator rights.</p>
-      <a class="button" href="{{ releases }}">{{ icon("download") }}Download from GitHub</a>
-      <p class="get__phone">Reading this on your phone? Wingman installs on the Windows PC, so open this page there.</p>
-      <p class="get__star">Do you like Wingman? A star on GitHub helps other hosts find it.</p>
-      <a class="star" href="{{ repo }}">{{ icon("star") }}Star Wingman on GitHub</a>
+      <p class="lead">Free, for Windows 10 and 11 (<span class="nowrap">64-bit</span>). Ultrastar Deluxe is included if you want it.</p>
+      <div class="actions">
+        <a class="button" href="{{ releases }}">{{ icon("download") }}Download from GitHub</a>
+        <a class="button button--quiet" href="{{ repo }}">{{ icon("github") }}Star on GitHub</a>
+      </div>
     </div>
-    <div class="get__notes">
-      <h3>Which file to take</h3>
-      <p>The button opens the releases page. Under <strong>Assets</strong>, take the file that ends in <code>with-usdx-setup.exe</code>. It installs Wingman and Ultrastar Deluxe.</p>
-      <p>The file that ends in <code>-setup.exe</code> alone is Wingman for your own Ultrastar Deluxe, and <code>UltrastarWingman.exe</code> is Wingman in one file with nothing to install. <a href="{{ 'start/install/' | url }}">Pick a download</a></p>
-      <h3>Windows asks before it runs the setup</h3>
-      <p>The setup is unsigned, so Windows says <strong>Windows protected your PC</strong>. Click <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
-      <h3>Wingman is in beta</h3>
-      <p>The host screen tells you when a newer version is out. Copy your data folder before you update, and you always have a way back. Found a bug? <a href="{{ repo }}/issues">Report it on GitHub</a></p>
-    </div>
+    <ul class="get__notes">
+      <li>On the releases page, take the file that ends in <code class="nowrap">-with-usdx-setup.exe</code>. <a class="nowrap" href="{{ 'start/install/' | url }}#pick-a-download">The other downloads</a></li>
+      <li>The setup is unsigned, so Windows asks before it runs. Click <strong class="nowrap">More info</strong>, then <strong class="nowrap">Run anyway</strong>.</li>
+      <li>Wingman is in beta. The host screen says when an update is out.</li>
+    </ul>
   </div>
 </section>
 
@@ -385,9 +381,6 @@
     </div>
     <nav aria-label="Footer">
       <a href="{{ 'start/' | url }}">Docs</a>
-      <a href="{{ 'help/faq/' | url }}">All questions</a>
-      <a href="{{ 'help/' | url }}">Fix a problem</a>
-      <a href="{{ 'integrate/' | url }}">Developers</a>
       <a href="{{ repo }}">Source on GitHub</a>
     </nav>
   </div>

@@ -792,7 +792,7 @@ def set_host_seconds(api: Api, base: int, per_badge: int) -> dict[str, Any]:
 
 def wait_for_pending_achievement(api: Api, player_id: str, earned: bool = False) -> dict[str, Any]:
     """Wait until the background pass has counted the history and left the singer one song
-    short of the achievement the documentation is about.
+    short of the achievement the ``host-achievements`` sing completes.
 
     Every catalogue write starts a full recomputation in the background, and until it has
     run nobody holds anything. A capture run that started the stand-in launcher before it

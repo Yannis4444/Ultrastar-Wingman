@@ -7,11 +7,12 @@ Two rules the numbers below have to keep, because manifest rows depend on them:
 
 * **Leela has scores on exactly two songs.** The *Sung* mark on the song list is "songs
   this account's player ever scored on", and the ``songs-list`` row asks for two of them.
-* **Bender sings nine 1980s songs tonight and nothing else tonight.** That leaves him one
-  short of both *Iron Lungs* (ten songs in one party) and the *Eighties Marathon* the
-  documentation walks through, so the one sing the capture harness starts through the
-  stand-in launcher earns him two badges at once. Give him a tenth here and the
-  ``host-achievements`` row has nothing to photograph.
+* **Bender sings nine 1980s songs tonight, nothing else tonight, and never a duet.** That
+  leaves him one short of both *Iron Lungs* (ten songs in one party) and the *Eighties
+  Marathon* the documentation walks through. The one sing the capture harness starts
+  through the stand-in launcher is the duet, so it earns him two badges at once, *Iron
+  Lungs* and *Better Together*, both with a picture Wingman ships. Give him a tenth song
+  or a duet here and the ``host-achievements`` row has nothing to photograph.
 * **Only Leela holds a card.** The *My cards* block is drawn for any account that holds
   one, and three manifest rows photograph Fry and Bender on their own user page. Give
   either of them a card and a block that has nothing to do with those pictures grows into
@@ -394,11 +395,18 @@ OWN_ACHIEVEMENTS: tuple[dict[str, object], ...] = (
 # Nothing else about it changes.
 LOCKED_BUILT_IN = "builtin-brave-soul"
 
-# The achievement the seed leaves Bender one sing short of, and the song that finishes it.
-# Both are 1980s songs he has not sung tonight, so either completes the marathon.
-PENDING_ACHIEVEMENT = "eighties-marathon"
+# The achievement the seed leaves Bender one sing short of: *Iron Lungs*, ten songs in one
+# party. `seed.py` waits on his row of it to know that the achievements pass has settled,
+# after the seed and again after a rewind, which has to take the badge away again.
+PENDING_ACHIEVEMENT = "builtin-evening-songs-10"
 PENDING_SINGER = "Bender"
-FINISHING_SONG = 1210
+# The sing that finishes it: the duet, with Leela. It is Bender's first duet, so it earns
+# him *Better Together* too, and both badges on the TV are ones Wingman ships with a
+# picture. The song is from 1965, so the party's own *Eighties Marathon*, which has a glyph
+# and no picture, stays one song short. Leela has sung this duet and won a song before, so
+# she earns nothing by it, and nobody but Bender takes the stage.
+FINISHING_SONG = 1104
+FINISHING_PARTNER = "Leela"
 
 # Long enough that a badge row on the host screen holds still while a picture is taken.
 # The app's own defaults are 4 and 2 seconds.

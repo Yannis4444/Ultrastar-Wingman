@@ -75,9 +75,15 @@ you may download or perform in public depends on the rights where you live.
 
 ## Does it run on Mac or Linux?
 
-No. The download is for 64-bit Windows 10 and 11 (x64), on the PC that runs
-Ultrastar Deluxe. Phones, tablets, and other computers of any kind can join in
-their browser. See [Install Ultrastar Wingman on Windows](../start/install.md).
+Not officially. The download is for 64-bit Windows 10 and 11 (x64), on the PC
+that runs Ultrastar Deluxe. See
+[Install Ultrastar Wingman on Windows](../start/install.md).
+
+Wingman can also be run from source on macOS and Linux, with your own Ultrastar
+Deluxe. That has been tried on a Mac. To run it from source, follow the
+[repository README](https://github.com/Yannis4444/Ultrastar-Wingman#develop-it).
+
+Phones, tablets, and other computers of any kind can join in their browser.
 
 ## Why does Windows warn about the installer?
 
