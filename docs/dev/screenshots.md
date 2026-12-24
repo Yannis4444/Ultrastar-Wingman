@@ -19,6 +19,9 @@ site build root, so none of them ever ships as a site asset.
 - Chrome at `C:\Program Files (x86)\Google\Chrome\Application\chrome.exe`. Pass
   `--chrome <path>` if it is somewhere else.
 - The character pictures in `docs/screenshots/avatars/` (see [Avatars](#avatars)).
+- The bundled firmware image, which `firmware/build.py` makes ([firmware.md](firmware.md)).
+  Without its `manifest.json` no update is on offer: `selector-device` fails, and
+  `selector-admin` loses its *needs update*.
 
 ## The one command
 

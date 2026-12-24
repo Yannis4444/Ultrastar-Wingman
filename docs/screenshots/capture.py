@@ -70,6 +70,11 @@ LAUNCHER_TIMEOUT = 180.0
 # The launcher takes. Which song and which singers matters; see docs/dev/screenshots.md.
 RESULTS_SONG = 1218  # Walking on Sunshine: Fry sings it, and earns nothing by it
 RESULTS_SINGERS = ("Fry", "Leela")
+# What they score. Without it the stand-in derives the scores from the song folder's full
+# path, so another machine or another --data-dir would put other numbers on the landing
+# page, whose alt text names these two. A default of this file's own command line: the
+# social preview card builds its arguments itself and keeps the numbers of its own.
+RESULTS_SCORES = {"Fry": 7659, "Leela": 6490}
 BADGE_SONG = scenario.FINISHING_SONG
 BADGE_SINGERS = (scenario.PENDING_SINGER, scenario.FINISHING_PARTNER)
 # Under 9,000 on purpose: a higher one moves another built-in's progress and changes a
@@ -85,6 +90,20 @@ BADGE_SCORES = {scenario.PENDING_SINGER: 8421, scenario.FINISHING_PARTNER: 8790}
 SCANNED_QR_LINK = "https://youtu.be/dQw4w9WgXcQ"
 # The request the host screen asks its join address with (`GET /join`).
 JOIN_REQUEST = "*/api/v1/join"
+
+
+# The app writes a date the way the browser's locale does, and a browser takes that from the
+# region Windows is set to. The documentation is American English whatever machine takes its
+# pictures. A script in the page, because `--lang` does not reach the region and Edge
+# ignores CDP's `Emulation.setLocaleOverride`.
+AMERICAN_DATES = """
+for (const name of ["toLocaleDateString", "toLocaleTimeString"]) {
+  const original = Date.prototype[name];
+  Date.prototype[name] = function (locales, options) {
+    return original.call(this, locales?.length ? locales : "en-US", options);
+  };
+}
+"""
 
 
 class CaptureError(RuntimeError):
@@ -464,6 +483,11 @@ class Browser:
             },
             session_id=session,
         )
+        self.chrome.call(
+            "Page.addScriptToEvaluateOnNewDocument",
+            {"source": AMERICAN_DATES},
+            session_id=session,
+        )
         for name, value in self.cookies.get(identity, {}).items():
             self.chrome.call(
                 "Network.setCookie",
@@ -554,6 +578,14 @@ DEVICE_SETTINGS = "devices."
 
 # How long the selector's start press may take to put a spun selection on the room.
 SELECTION_TIMEOUT = 10.0
+
+# The USDB page opens on the whole catalogue, and that list stays up until a search has
+# answered. A search typed before it is there is lost, and a picture taken before the answer
+# shows the wrong songs: so wait for the one, and then for a list of Queen alone.
+USDB_OPEN = ("true", 'q(".usdb-results")')
+USDB_FOUND = (
+    'q(".usdb-results") && qa(".usdb-results > *").every((row) => text(row).includes("Queen"))'
+)
 
 # The Random song page's two pills, *This screen* and *Host screen*, and the check that one
 # of them is chosen. The choice is kept per device, so every reel row says where it spins.
@@ -781,8 +813,9 @@ ROWS: dict[str, Row] = {
         viewport="phone",
         route="/usdb",
         steps=(
+            USDB_OPEN,
             ('setValue(q(\'input[aria-label="Artist"]\'), "Queen")', ""),
-            ('click(byText(".usdb-search button", "Search"))', 'q(".usdb-results")'),
+            ('click(byText(".usdb-search button", "Search"))', USDB_FOUND),
         ),
         ready='qa(".usdb-item-title").length >= 5 && q(".usdb-state")',
     ),
@@ -791,11 +824,12 @@ ROWS: dict[str, Row] = {
         viewport="phone",
         route="/usdb",
         steps=(
+            USDB_OPEN,
             # The same search as the row above, so the fields agree with the results behind
             # the panel. The page restores the last search inside one browser context, and
             # results under an empty Artist field read as a bug in the picture.
             ('setValue(q(\'input[aria-label="Artist"]\'), "Queen")', ""),
-            ('click(byText(".usdb-search button", "Search"))', 'q(".usdb-results")'),
+            ('click(byText(".usdb-search button", "Search"))', USDB_FOUND),
             ('click(q(".usdb-downloads-button"))', 'q(".downloads-list")'),
         ),
         ready='qa(".downloads-list > li").length >= 2 && q(".downloads-state-queued")',
@@ -814,7 +848,10 @@ ROWS: dict[str, Row] = {
         ready='q(".tag-editor-form") && qa(".tag-groups .tag-people-row").length >= 4'
         ' && qa(".tag-people-row").length > qa(".tag-groups .tag-people-row").length'
         ' && q("#tag-permissions") && q("#tag-people")',
-        scroll='show(q(".tag-groups"))',
+        # That scrolls to the page's end, which cuts the first line of the three rights'
+        # explanations through the middle. A little way back shows it whole, and the end of
+        # the form still has the room.
+        scroll='show(q(".tag-groups")) && (window.scrollBy(0, -26), true)',
     ),
     "built-in-tags": Row(
         identity="host",
@@ -1142,7 +1179,8 @@ ROWS: dict[str, Row] = {
         # is of. `devices-list` is three lists on this page, so the cards are counted.
         ready='q(".devices-page") && qa(".devices-card").length === 2'
         ' && qa(".devices-unknown").length === 1',
-        scroll='show(qa("h2")[0])',
+        # The page's end again, and a little way back, so that no line is cut at the top.
+        scroll='show(qa("h2")[0]) && (window.scrollBy(0, -12), true)',
     ),
     "selector-device": Row(
         identity="host",
@@ -1247,9 +1285,27 @@ def write_png(identifier: str, section: str, data: bytes, viewport: str) -> str:
 def prepare(page: Page, row: Row) -> None:
     """The row's own steps, each waited for before the next one is taken."""
     for action, wait_for in row.steps:
-        page.evaluate(action)
+        take_step(page, action)
         if wait_for:
             page.await_ready(wait_for, f"'{wait_for}' after a step")
+
+
+def take_step(page: Page, action: str) -> None:
+    """One step, tried again while what it presses or fills in is not on the page yet.
+
+    A page is up before its lists are: each is a query of its own. The prelude's helpers
+    throw before they touch anything, so a second try repeats nothing.
+    """
+    deadline = time.monotonic() + READY_TIMEOUT
+    while True:
+        try:
+            page.evaluate(action)
+            return
+        except CaptureError as error:
+            missing = "nothing to click" in str(error) or "no field to fill in" in str(error)
+            if not missing or time.monotonic() > deadline:
+                raise
+        time.sleep(0.3)
 
 
 def printed(address: str) -> str:
@@ -1550,7 +1606,11 @@ def start_sing(state: seed.State, usdb_id: int, singers: tuple[str, ...]) -> Non
 
 
 def capture_launcher(
-    browser: Browser, state: seed.State, manifest: dict[str, str], wanted: set[str]
+    browser: Browser,
+    state: seed.State,
+    manifest: dict[str, str],
+    wanted: set[str],
+    results_scores: dict[str, int] | None = None,
 ) -> dict[str, Result]:
     """The rows a database cannot hold still for: a song playing, and a song just over.
 
@@ -1558,6 +1618,7 @@ def capture_launcher(
     earns nothing by it, so the results appear the moment the scores land. The second is
     the sing that completes the achievement the seed left Bender one short of, his first
     duet at that, and the two badges take the stage before the results do.
+    ``results_scores`` is what the first take scores, the stand-in's own numbers without it.
     """
     results: dict[str, Result] = {}
     take_one = wanted & {"home-playing", "host-playing", "host-results"}
@@ -1591,7 +1652,10 @@ def capture_launcher(
             while not launch.is_file() and time.monotonic() < deadline:
                 time.sleep(0.2)
             seed.command_release(
-                argparse.Namespace(data_dir=Path(state.data["data_dir"]), scores=None)
+                argparse.Namespace(
+                    data_dir=Path(state.data["data_dir"]),
+                    scores=json.dumps(results_scores) if results_scores else None,
+                )
             )
             if "host-results" in wanted:
                 row = ROWS["host-results"]
@@ -1737,7 +1801,8 @@ def run(arguments: argparse.Namespace) -> int:
             # starting a wished song would take its wish away. Neither song is wished for,
             # but the count is put back first so the instance is left as the rows found it.
             set_wishes(state, 4)
-            results.update(capture_launcher(browser, state, manifest, launcher))
+            scores = getattr(arguments, "results_scores", None)
+            results.update(capture_launcher(browser, state, manifest, launcher, scores))
             for identifier in sorted(launcher):
                 mark = "ok" if results.get(identifier, Result("", False, "", "")).ok else "FAILED"
                 print(f"{identifier:<20} {mark}")
@@ -1787,6 +1852,7 @@ def main() -> int:
         action="store_true",
         help="leave the scratch instance running afterwards, for a look",
     )
+    parser.set_defaults(results_scores=RESULTS_SCORES)
     arguments = parser.parse_args()
     try:
         return run(arguments)
