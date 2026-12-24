@@ -161,7 +161,7 @@ function Copy-UsdxStage {
     Write-UsdxSource -GameDir $GameDir -Stage $Stage
 }
 
-# Where SOURCE.txt sends a reader without one: the fork Wingman's -Song argument needs.
+# Where SOURCE.txt sends a reader without one: the fork the development machine builds.
 $UsdxSourceFallback = "https://github.com/Yannis4444/USDX"
 
 # A git remote as an address a reader can open: git@host:owner/repo.git and ssh:// become

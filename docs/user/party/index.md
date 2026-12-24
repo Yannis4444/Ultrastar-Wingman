@@ -1,35 +1,44 @@
 ---
+title: Join the party from your phone
+description: Scan the QR code on the TV to join an Ultrastar Wingman karaoke party. Find a song, wish for it, or sing it, with no app and no account needed.
 icon: wingman/mic
 ---
 
-# At the party
+# Join the party from your phone
 
-**Home** is the page everybody lands on. It shows what is playing right now, the
-wishlist for tonight, and the way into the random reel. Guests need no account
-for any of it. They scan the QR code on the host screen, open Wingman on their
-own phone, and join in.
+To join a karaoke party that runs Ultrastar Wingman, scan the QR code on the TV.
+Wingman opens in your phone's browser. You need no app and no account.
 
-![Home with the player carrying the Wingman logo, the Random song button, and a wishlist holding Sandstorm, Bohemian Rhapsody, Tequila, and Take On Me](../assets/screenshots/party/home.png){ width="320" loading=lazy }
+1. **Get in.** Connect to the same Wi-Fi as the karaoke PC and scan the code
+   under **Scan to join**. If your camera refuses, type the address below it into
+   your browser.
+2. **Find a song.** Open **Songs**, type a title or an artist, and tap the song.
+3. **Wish or sing.** Tap :wingman-playlist-plus: **Wishlist** to put the song on
+   the room's list. To sing it now, tap :wingman-play: **Sing**, tap your name,
+   and tap **Play**.
+4. **See how you did.** Open **Scores** when the song is over.
+
+![Home with the player on top, the Random song button, and a wishlist holding Sandstorm, Bohemian Rhapsody, Tequila, and Take On Me](../assets/screenshots/party/home.png){ width="320" loading=lazy }
 /// caption
-Nothing is playing, so the player at the top carries the Wingman logo.
+**Home** shows what is playing and what the room wished for.
 ///
 
-This section is the evening itself. It covers what the room wants to sing, how a
-song gets started, and how one gets picked when nobody can decide.
+## Your name is not there
 
-- [Wish for a song](wishlist.md): put a song on tonight's list, read the list,
-  and take a wish back.
-- [Sing a song](sing.md): pick the singers and their microphone colors, start
-  the song, and see what Wingman does when it ends.
-- [Let the reel pick](reel.md): the random song picker, and what it picks from.
+Ask the host or a helper to add you. Or open **User**, tap **New account**, and
+register: an account puts your name in the list. See
+[Log in or register](../people/index.md#log-in-or-register).
 
-A song's own view is where both of those start. Tap
-:wingman-playlist-plus: **Wishlist** and the whole room sees the song on the
-wishlist. Tap :wingman-heart: **Favorite** and the song is yours alone,
-party after party. A favorite carries its heart on the song's row in
-[the song list](../songs/index.md). A wish does not. A wish belongs to tonight,
-and the wishlist is where it is counted.
+## What else you can do
 
-!!! note
-    Six hours without a song ends the party. The next song starts a new party,
-    with scores of its own.
+| You want to | Read |
+|---|---|
+| Sing with friends | [Start a song from your phone](sing.md) |
+| Take a wish back | [Request a song with the wishlist](wishlist.md) |
+| Let chance decide | [Pick a random song](reel.md) |
+| Keep favorites | [Open a song](../songs/song.md) |
+| Make a playlist | [Make and share a playlist](../songs/playlists.md) |
+| See my scores | [Your own scores](../scores/your-scores.md) |
+| Send a score to friends | [Share scores as a picture](../scores/share.md) |
+| Earn a badge | [All 35 achievements](../achievements/index.md) |
+| Change the background music | [Play background music](music.md) |

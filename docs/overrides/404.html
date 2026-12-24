@@ -1,0 +1,20 @@
+{#- GitHub Pages serves this for any address that does not exist, at any depth, so every
+    link goes through `url`, which is absolute here. There is no `page` on it. -#}
+{% extends "main.html" %}
+{% block htmltitle %}<title>Page not found - {{ config.site_name }}</title>
+<meta name="robots" content="noindex">{% endblock %}
+{% block site_nav %}{% endblock %}
+{% block content %}
+<div class="wm-404">
+<h1>Page not found</h1>
+<p>There is no page at this address. It may have moved. Search with the box at the top,
+or go on from here:</p>
+<ul>
+  <li><a href="{{ 'start/' | url }}">Quick start</a>: from the download to the first song</li>
+  <li><a href="{{ 'party/' | url }}">Join the party from your phone</a>: for guests</li>
+  <li><a href="{{ 'help/' | url }}">Fix a problem</a>: phones, songs, and Ultrastar Deluxe</li>
+  <li><a href="{{ 'songs/download/' | url }}">Download songs</a>: get songs from USDB</li>
+  <li><a href="{{ '.' | url }}">Ultrastar Wingman home</a>: what it is and where to download it</li>
+</ul>
+</div>
+{% endblock %}

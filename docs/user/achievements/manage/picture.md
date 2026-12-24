@@ -1,9 +1,17 @@
+---
+title: Make a badge picture
+description: Draw a badge for your own karaoke achievement with ChatGPT or another image generator, in the style of the ones Ultrastar Wingman includes.
+---
+
 # Make a badge picture
 
-Every included achievement carries a picture drawn in one style. It is a dark
-gray square, filled edge to edge, with one bold object on it in the
-achievement's color. This page makes a picture in that style for an achievement
-of your own, with an image generator such as ChatGPT.
+An image generator such as ChatGPT can draw a badge for your own achievement in
+the style of the ones Ultrastar Wingman includes: a dark gray square with one
+bold object on it in the achievement's color. You write three lines, and the
+prompt on this page does the rest.
+
+Who can do this: administrators.
+{ .who }
 
 ![The included Golden Voice badge: a gold trophy with a red plaque on a dark gray plate](../../assets/achievements/badge-reference.png){ width="320" loading=lazy }
 /// caption
@@ -11,16 +19,10 @@ The reference badge. Save this file. Every picture you make is generated
 alongside it.
 ///
 
-The object stands alone in three tones of the achievement's color, with one
-small accent on it and one faint gray shape behind it. The prompt below says
-all of that to the generator, so you write three lines and it does the rest. A
-badge is drawn at 40 pixels in most lists, and anything you cannot make out at
-that size is not worth drawing.
-
 ## Write the three lines
 
-Decide the object, its accent, and its background before you prompt. Each is
-one sentence in a fixed shape.
+Decide the object, its accent, and its background first. Pick something you can
+still make out at 40 pixels, the size most lists draw a badge at.
 
 | Line | Shape | Golden Voice |
 |---|---|---|
@@ -34,20 +36,20 @@ them differently every time.
 
 ## Generate the picture
 
-1. Open ChatGPT and start a new chat.
+1. Start a new chat in ChatGPT.
 2. Attach the reference badge from the top of this page.
 3. Paste the prompt below. Put the achievement's color line in place of
    `{TIER LINE}`, and your three lines in place of `{MOTIF LINE}`,
    `{ACCENT LINE}`, and `{BACKGROUND LINE}`.
 4. Ask for a square 1024 by 1024 image.
 5. To correct something, say what is wrong and end the reply with "everything
-   else identical". Generators add sparkles and text unasked.
-6. Download the image. Do not screenshot it, and do not paste it through
-   another program. Both change the file.
+   else identical".
+6. Download the image. Do not take a screenshot of it, because that changes the
+   picture.
 
 The color lines:
 
-```
+```text
 NEUTRAL: motif base #d6dde3, highlight #ffffff, shadow #8c98a4.
 BLUE:    motif base #4b92cd, highlight #9cc9ef, shadow #2b5f8e.
 GOLD:    motif base #faa636, highlight #ffd88a, shadow #b8701a.
@@ -56,13 +58,13 @@ PINK:    motif base #c85bbd, highlight #e99ae0, shadow #7a2c73.
 
 The accent colors:
 
-```
+```text
 red #d9534f   teal #3fb8a8   cream #f3ead6   pink #c85bbd
 ```
 
 The prompt:
 
-```
+```text
 Match the attached badge exactly: same layout, motif size and margin, plate grays and falloff, background subtlety, outline weight, shading style and color tones. Change only the motif, its accent and its background element as stated, and the tier colors. Do not reuse any part of the trophy itself: no base, no plaque.
 
 Create a square 1024×1024 achievement badge illustration in a flat vector enamel-pin style. Follow every instruction literally.
@@ -86,9 +88,7 @@ FORBIDDEN: no text, letters, numbers, logos or signature; no scenery, no second 
 
 1. Open **User** > **Achievements** and tap the achievement.
 2. Under **Icon**, tap **Use a picture instead** and pick the downloaded file.
-   On an included achievement the button is **Replace picture**, since each of
-   them already carries one.
-3. The badge in the editor shows the new picture at once. Nothing else to save.
+   If the achievement already has a picture, tap **Replace picture**.
 
-The file is a png of about 1 MB, well under the 5 MB limit. Keep it. A picture
-that is lost cannot be generated again in exactly the same way.
+The badge shows the new picture at once, without **Save**. Keep the file. A
+generator never draws exactly the same picture twice.

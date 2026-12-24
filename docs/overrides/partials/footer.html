@@ -1,0 +1,90 @@
+{#-
+  The foot of every documentation page, in place of the theme's partials/footer.html and
+  partials/copyright.html.
+
+  Previous and next stay inside the open tab. The theme walks the whole navigation, so the
+  last page for guests led on to the first page for hosts, and the last help page to the
+  API. Here the pages of the active tab are listed in sidebar order, and a chapter's index
+  page is called by its chapter's label, the word the sidebar shows for it. `hide: [footer]`
+  in a page's front matter still takes the two links away.
+
+  Under them the site's footer, the landing page's own (overrides/home.html): the license
+  line and the credit to Ultrastar Deluxe and USDB, word for word, then the same two
+  links, Docs and the source on GitHub. The tabs, Download, and the way home are in the
+  bar and the drawer. The two addresses of the credit are the ones home.html names. A
+  page outside the navigation (404.html) has no `page` and gets the footer alone.
+-#}
+{% set ns = namespace(pages=[], at=-1) %}
+{% if page and page.url %}
+  {% for tab in nav.items %}
+    {% if tab.active %}
+      {% for chapter in tab.children %}
+        {% if chapter.children %}
+          {% for item in chapter.children %}
+            {% set label = chapter.title if item.is_index else item.title %}
+            {% set ns.pages = ns.pages + [{"title": label, "url": item.url}] %}
+          {% endfor %}
+        {% else %}
+          {% set ns.pages = ns.pages + [{"title": chapter.title, "url": chapter.url}] %}
+        {% endif %}
+      {% endfor %}
+    {% endif %}
+  {% endfor %}
+  {% for item in ns.pages %}
+    {% if item.url == page.url %}
+      {% set ns.at = loop.index0 %}
+    {% endif %}
+  {% endfor %}
+{% endif %}
+{% set previous = ns.pages[ns.at - 1] if ns.at > 0 else none %}
+{% set next = ns.pages[ns.at + 1] if ns.at >= 0 and ns.at + 1 < ns.pages | length else none %}
+<footer class="md-footer">
+  {% if "navigation.footer" in features and (previous or next) %}
+    {% if page.meta and page.meta.hide %}
+      {% set hidden = "hidden" if "footer" in page.meta.hide %}
+    {% endif %}
+    <nav class="md-footer__inner md-grid" aria-label="{{ lang.t('footer') }}" {{ hidden }}>
+      {% if previous %}
+        {% set direction = lang.t("footer.previous") %}
+        <a href="{{ previous.url | url }}" class="md-footer__link md-footer__link--prev" aria-label="{{ direction }}: {{ previous.title | e }}">
+          <div class="md-footer__button md-icon">
+            {% set icon = config.theme.icon.previous or "material/arrow-left" %}
+            {% include ".icons/" ~ icon ~ ".svg" %}
+          </div>
+          <div class="md-footer__title">
+            <span class="md-footer__direction">{{ direction }}</span>
+            <div class="md-ellipsis">{{ previous.title }}</div>
+          </div>
+        </a>
+      {% endif %}
+      {% if next %}
+        {% set direction = lang.t("footer.next") %}
+        <a href="{{ next.url | url }}" class="md-footer__link md-footer__link--next" aria-label="{{ direction }}: {{ next.title | e }}">
+          <div class="md-footer__title">
+            <span class="md-footer__direction">{{ direction }}</span>
+            <div class="md-ellipsis">{{ next.title }}</div>
+          </div>
+          <div class="md-footer__button md-icon">
+            {% set icon = config.theme.icon.next or "material/arrow-right" %}
+            {% include ".icons/" ~ icon ~ ".svg" %}
+          </div>
+        </a>
+      {% endif %}
+    </nav>
+  {% endif %}
+  <div class="md-footer-meta">
+    <div class="md-grid wm-foot">
+      <div class="wm-foot__about">
+        <p>Ultrastar Wingman is free software under the <a href="{{ config.repo_url }}/blob/main/LICENSE">GPL v3</a>.</p>
+        <p>Built on <a href="https://usdx.eu">Ultrastar Deluxe</a>. Songs from <a href="https://usdb.animux.de">USDB</a>.</p>
+      </div>
+      <nav class="wm-foot__nav" aria-label="Site">
+        <a href="{{ 'start/' | url }}">Docs</a>
+        <a href="{{ config.repo_url }}">Source on GitHub</a>
+      </nav>
+      {% if not config.extra.generator == false %}
+        <p class="wm-foot__made">This site is made with <a href="https://zensical.org/">Zensical</a>.</p>
+      {% endif %}
+    </div>
+  </div>
+</footer>

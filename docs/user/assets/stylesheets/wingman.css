@@ -1,146 +1,1312 @@
-/* Ultrastar Wingman's look, applied to the documentation site.
+/* Ultrastar Wingman's look, applied to the documentation pages.
 
-   Every color below is a design token from frontend/src/index.css. The comment
-   beside each one names the token it comes from. The light scheme keeps the
-   theme's own surfaces and takes the branded colors only. The dark scheme takes
-   the app's background, surfaces and text colors, so the reader who never
-   touches the toggle sees what the app looks like.
+   The landing page (assets/landing/home.css) and these pages are one site: the same
+   bar at the top, the same blue, the same surfaces, the same footer. The dark scheme
+   is the default and takes the app's own background. The light scheme keeps the
+   theme's surfaces and takes the branded colors only.
 
-   Contrast ratios in the comments are computed, then read back out of the
-   rendered page. */
+   The theme's root font size is 20px (22px from 1600px of window, 24px from 2000px),
+   and its own sizes are rem. The header is in px, because it has to match the landing
+   page's bar at every width.
+
+   Contrast ratios in the comments are computed, then read back out of the rendered
+   page. */
 
 :root {
-  /* The app's palette, once. */
-  --wm-blue: #4b92cd; /* --highlight-blue-light */
-  --wm-blue-ink: #2f6da3; /* --highlight-blue-light, darkened for a white page */
-  --wm-blue-pale: #6fb0e3; /* --highlight-blue-light, lightened */
-  --wm-pink: #9e3b95; /* --highlight-pink-light */
-  --wm-pink-pale: #c964bd; /* --highlight-pink-light, lightened for a dark page */
+  /* The app's palette (frontend/src/index.css) and the landing page's steps of it. */
+  --wm-blue: #4b92cd; /* --highlight-blue-light: buttons, the selected tab */
+  --wm-blue-ink: #2f6da3; /* darkened for a white page, 5.5:1 */
+  --wm-blue-deep: #1f5584; /* darker still, for hover on white, 7.8:1 */
+  --wm-blue-soft: #6fb0e3; /* lightened: a link on the dark page, 7.9:1 */
+  --wm-blue-pale: #8cc0ee; /* the landing page's hover and focus blue, 9.5:1 */
   --wm-bg: #021720; /* --bg */
-  --wm-footer: #162e42; /* --footer-bg */
-  --wm-input: #1c2832; /* --input-bg */
-  --wm-border: #384a59; /* --input-border-color */
-  --wm-text: #ffffff; /* --color */
-  --wm-text-dim: #cccccc; /* --color-dark */
-  --wm-text-dimmer: #888888; /* --color-darker */
-  --wm-radius-small: 8px; /* --border-radius-small */
+  --wm-card: #0b2433; /* the landing page's card: code, table heads, the search field */
+  --wm-foot: #0a2130; /* the landing page's footer */
+  --wm-line: #1b3a4d; /* the landing page's hairline */
+  --wm-border: #384a59; /* --input-border-color: the edge of something you can press */
+  --wm-ink: #021720; /* text on the blue button, 5.5:1 */
+  --wm-header: 56px; /* the landing page's bar: 56px on a phone, 64px from 720px */
+  --wm-radius: 10px;
 
-  /* Branded primary and accent, both schemes. */
+  /* The app's own system font stacks. `font = false` in zensical.toml keeps the
+     theme from loading web fonts, and these two name what it uses instead. */
+  --md-text-font:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu",
+    "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue";
+  --md-code-font: Menlo, Monaco, Consolas, "Courier New";
+
+  /* One accent, the blue. The theme draws hover states, focus rings and the selected
+     sidebar row from the accent variables. */
   --md-primary-fg-color: var(--wm-blue);
-  --md-primary-fg-color--light: var(--wm-blue-pale);
+  --md-primary-fg-color--light: var(--wm-blue-soft);
   --md-primary-fg-color--dark: var(--wm-blue-ink);
-  --md-primary-bg-color: var(--wm-text);
+  --md-primary-bg-color: #fff;
   --md-primary-bg-color--light: #ffffffb3;
-  --md-accent-fg-color: var(--wm-pink);
-  --md-accent-fg-color--transparent: #9e3b951a;
-  --md-accent-bg-color: var(--wm-text);
+  --md-accent-fg-color: var(--wm-blue-deep);
+  --md-accent-fg-color--transparent: #2f6da31a;
+  --md-accent-bg-color: #fff;
   --md-accent-bg-color--light: #ffffffb3;
 }
 
-/* Light scheme: the theme's own surfaces, branded text.
-   The brand blue reaches only 3.3:1 on white, so a link takes the darkened blue
-   at 5.5:1. The accent pink is 6.0:1 on white and stays as it is. */
+@media screen and (min-width: 721px) {
+  :root {
+    --wm-header: 64px;
+  }
+}
+
+/* One scale and one width with the landing page. The theme raises its root size to 22px
+   from 1600px of window and to 24px from 2000px, and its grid is 61rem. The landing page
+   does neither: its column is 1200px less 24px of padding a side at every width. So the
+   root stays at 20px, and the grid is 1192px, which puts the sidebar's text (20px inside
+   the grid) under the logo, on a window of any width. */
+@media screen and (min-width: 100em) {
+  html {
+    font-size: 125%;
+  }
+}
+
+.md-grid {
+  max-width: 1192px;
+}
+
+/* Between a phone and the sidebars (681px to 1219px) the article starts under the logo
+   too, 24px from the edge. The theme leaves it at 16px. */
+@media screen and (min-width: 681px) and (max-width: 76.234375em) {
+  .md-content__inner,
+  .md-path {
+    margin-right: 24px;
+    margin-left: 24px;
+  }
+}
+
+/* Light scheme: the theme's own surfaces. The brand blue reaches only 3.3:1 on white,
+   so a link takes the darkened blue (5.5:1) and its hover the deeper one (7.8:1). The
+   quiet text step is raised from the theme's 4.5:1 to 5.5:1, and the step below it,
+   which draws the heading anchors and the breadcrumb chevrons, to 3.5:1. */
 [data-md-color-scheme="default"] {
   --md-typeset-a-color: var(--wm-blue-ink);
+  --md-default-fg-color--light: #5f6b75;
+  --md-default-fg-color--lighter: #86929c;
+  --wm-quiet: #5f6b75;
+  --wm-rule: #0000001f;
+  --wm-surface: #f4f6f8;
+  --wm-strong: #000000de;
 }
 
-/* Dark scheme: the app's own surfaces. */
+/* Dark scheme: the app's own surfaces. Body text is a step under white (14.1:1), so a
+   bold label and a heading, which stay white, stand out of a paragraph. The quiet
+   step is 9.0:1, the one under it 5.6:1, and the last one is the hairline that the
+   theme draws dividers, table rules and hover fills in. */
 [data-md-color-scheme="slate"] {
   --md-default-bg-color: var(--wm-bg);
-  --md-default-bg-color--light: #0217208a;
+  --md-default-bg-color--light: #021720d9;
   --md-default-bg-color--lighter: #02172042;
   --md-default-bg-color--lightest: #02172012;
+  --md-default-fg-color: #dbe3e9;
+  --md-default-fg-color--light: #a9b8c3;
+  --md-default-fg-color--lighter: #7f909d;
+  --md-default-fg-color--lightest: var(--wm-line);
+  --wm-quiet: #a9b8c3;
+  --wm-rule: var(--wm-line);
+  --wm-surface: var(--wm-card);
+  --wm-strong: #fff;
 
-  /* Body text 18.3:1, the quieter steps 11.4:1 and 5.2:1 on that background.
-     The lightest step is the app's input border, which is what the theme draws
-     dividers, table rules and the footer bar in. */
-  --md-default-fg-color: var(--wm-text);
-  --md-default-fg-color--light: var(--wm-text-dim);
-  --md-default-fg-color--lighter: var(--wm-text-dimmer);
-  --md-default-fg-color--lightest: var(--wm-border);
+  --md-typeset-a-color: var(--wm-blue-soft);
+  --md-accent-fg-color: var(--wm-blue-pale);
+  --md-accent-fg-color--transparent: #4b92cd24;
 
-  /* 5.5:1 for a link, 5.3:1 for its hover. The unlightened pink would be
-     3.1:1 here, thinner than the link it replaces on hover. */
-  --md-typeset-a-color: var(--wm-blue);
-  --md-accent-fg-color: var(--wm-pink-pale);
-  --md-accent-fg-color--transparent: #c964bd1f;
-
-  /* Code and keyboard keys sit on the app's input surface, 9.4:1 for code. */
-  --md-code-fg-color: var(--wm-text-dim);
-  --md-code-bg-color: var(--wm-input);
-  --md-code-bg-color--light: #1c2832e6;
-  --md-code-bg-color--lighter: #1c28328a;
-  --md-typeset-kbd-color: var(--wm-input);
+  /* Code sits on the card surface: 11.7:1 for its text. */
+  --md-code-fg-color: #d5dee5;
+  --md-code-bg-color: var(--wm-card);
+  --md-code-bg-color--light: #0b2433e6;
+  --md-code-bg-color--lighter: #0b24338a;
+  --md-typeset-kbd-color: var(--wm-card);
   --md-typeset-kbd-accent-color: var(--wm-border);
-  --md-typeset-kbd-border-color: var(--wm-bg);
+  --md-typeset-kbd-border-color: var(--wm-border);
 
-  --md-typeset-table-color: var(--wm-border);
-  --md-typeset-table-color--light: #384a5959;
+  --md-typeset-table-color: var(--wm-line);
+  --md-typeset-table-color--light: #0b243380;
 
-  /* A search hit is marked in the brand blue instead of the theme's own. */
+  /* A search hit is marked in the brand blue. */
   --md-typeset-mark-color: #4b92cd59;
+
+  /* The search dialog, which reads its surfaces as bare RGB triplets. */
+  --color-background: 11 36 51;
+  --color-background-subtle: 27 58 77;
+  --color-backdrop: 2 23 32;
 }
 
-/* The bar at the top and the bar at the foot carry the app's deeper surface, so
-   the page sits between them the way an app screen sits between its own bars.
-   White on it is 14.0:1. Dark scheme only: in the light scheme the theme paints
-   both bars, and its header text is near-black. */
-[data-md-color-scheme="slate"] .md-header,
-[data-md-color-scheme="slate"] .md-footer-meta {
-  background-color: var(--wm-footer);
+[data-md-color-scheme="slate"] {
+  scrollbar-color: #2b4a5f var(--wm-bg);
 }
 
-/* Navigation selects in the brand blue. The theme paints the selected sidebar row and
-   its pill from the accent variables, so inside the sidebar the accent is the blue the
-   app selects things in, not the pink the rest of the site uses for emphasis. On white
-   the blue takes its darkened step (5.5:1); on the app background the brand blue itself
-   (5.5:1). The selected tab gets the same color and its underline. */
-.md-sidebar--primary {
-  --md-accent-fg-color: var(--wm-blue-ink);
-  --md-accent-fg-color--transparent: #2f6da31a;
-}
-[data-md-color-scheme="slate"] .md-sidebar--primary {
-  --md-accent-fg-color: var(--wm-blue);
-  --md-accent-fg-color--transparent: #4b92cd1f;
-}
-.md-tabs__item--active {
-  border-bottom-color: var(--wm-blue-ink);
-}
-.md-tabs__item--active .md-tabs__link {
-  color: var(--wm-blue-ink);
-}
-[data-md-color-scheme="slate"] .md-tabs__item--active {
-  border-bottom-color: var(--wm-blue);
-}
-[data-md-color-scheme="slate"] .md-tabs__item--active .md-tabs__link {
-  color: var(--wm-blue);
+::selection {
+  background: #4b92cd59;
 }
 
-/* A chapter's glyph in the sidebar: the app's icon at text size, in the row's own
-   color, a little air before the label. */
-.md-sidebar--primary .md-nav__link svg {
-  width: 1.1em;
-  height: 1.1em;
+/* One focus ring for everything a keyboard reaches: 2px in the accent blue (9.5:1 on
+   the dark page, 7.8:1 on white). The theme draws 1px rings, and only on some elements.
+   The palette toggle is a hidden radio button, so its label wears the ring. */
+:is(a, button, summary, label, [tabindex]):focus-visible,
+.md-option:focus-visible + label {
+  outline: 2px solid var(--md-accent-fg-color);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------ The header --- */
+
+/* The landing page's bar: the page's own color, a hairline under it, no shadow and no
+   blur. In the light scheme it is the same bar on white. */
+.md-header {
+  background-color: var(--md-default-bg-color);
+  border-bottom: 1px solid var(--wm-rule);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+[data-md-color-scheme="slate"] .md-header {
+  background-color: var(--wm-bg);
+  color: #c8d3da; /* the bar's links, 11.9:1 */
+}
+
+/* The bar's row is the landing page's `.wrap`: 1200px at the most, 24px of padding at the
+   sides, 16px up to 680px. The logo and the Download button stand at the same pixel on
+   both, so nothing jumps on the way from one to the other. */
+.md-header__inner {
+  height: var(--wm-header);
+  max-width: 1200px;
+  padding: 0 16px;
+}
+
+@media screen and (min-width: 681px) {
+  .md-header__inner {
+    padding: 0 24px;
+  }
+}
+
+.md-header__button {
+  margin: 0 0 0 4px;
+  padding: 8px;
+}
+
+/* The menu button stands with the other two symbols, after the search: the logo keeps
+   the left edge, as on the landing page, which has no menu. Up to 480px it is the last
+   thing in the bar, and its three lines end where the Download button would. */
+.md-header__button[for="__drawer"] {
+  order: 1;
+  margin-right: -8px;
+}
+
+.md-header :is(.wm-header__link, .wm-download) {
+  order: 2;
+}
+
+.md-header .md-icon svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+/* The logo and the name, one link home. */
+.wm-brand {
+  display: flex;
   flex: none;
-  margin-right: 0.45em;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--wm-strong);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.wm-brand img {
+  display: block;
+  width: 32px;
+  height: 32px;
+}
+
+.wm-header__space {
+  flex: 1;
+}
+
+/* The tabs stand in the bar itself, where the landing page has its links. The theme
+   shows them from 1220px; below that the drawer holds them. */
+.md-header .md-tabs {
+  flex: none;
+  width: auto;
+  margin: 0 0 0 20px;
+  overflow: visible;
+  color: inherit;
+  background: none;
+  box-shadow: none;
+}
+
+.md-header .md-tabs .md-grid {
+  max-width: none;
+  margin: 0;
+}
+
+.md-header .md-tabs__list {
+  margin: 0;
+  overflow: visible;
+  contain: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.md-header .md-tabs__item {
+  display: flex;
+  align-items: center;
+  height: var(--wm-header);
+  padding: 0 12px;
+  border-bottom: 0;
+}
+
+.md-header .md-tabs__link {
+  margin: 0;
+  padding: 12px 0;
+  color: var(--md-default-fg-color--light);
+  font-size: 15px;
+  font-weight: 500;
+  opacity: 1;
+  transition: color 125ms;
+}
+
+[data-md-color-scheme="slate"] .md-header .md-tabs__link {
+  color: #c8d3da;
+}
+
+.md-header .md-tabs__link:is(:hover, :focus) {
+  color: var(--wm-strong);
+}
+
+/* The open tab: the text at full strength (18.3:1 on the dark bar) and a blue line
+   on the bar's lower edge. */
+.md-header .md-tabs__item--active {
+  box-shadow: inset 0 -2px 0 var(--wm-blue);
+}
+
+.md-header .md-tabs__item--active .md-tabs__link {
+  color: var(--wm-strong);
+}
+
+/* The search field: a pressable surface with an edge, as wide as its two words. */
+@media screen and (min-width: 60em) {
+  .md-header .md-search__button {
+    width: 170px;
+    height: 36px;
+    padding-left: 38px;
+    border: 1px solid var(--wm-rule);
+    border-radius: var(--wm-radius);
+    background-color: var(--wm-surface);
+    color: var(--wm-quiet);
+    font-size: 14px;
+  }
+
+  [data-md-color-scheme="slate"] .md-header .md-search__button {
+    border-color: var(--wm-border);
+  }
+
+  .md-header .md-search__button:is(:hover, :focus) {
+    border-color: var(--wm-blue);
+    background-color: var(--wm-surface);
+    color: var(--wm-strong);
+  }
+
+  .md-header .md-search__button::before {
+    top: 8px;
+    left: 11px;
+    width: 18px;
+    height: 18px;
+    background-color: currentcolor;
+  }
+
+  .md-header .md-search__button::after {
+    top: 7px;
+    right: 8px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: var(--md-default-bg-color);
+    color: var(--wm-quiet);
+    font-size: 11px;
+    line-height: 16px;
+  }
+}
+
+/* GitHub: the mark and the word, no star count. Shown in the bar from 720px, and in
+   the drawer below that. */
+.wm-header__link {
+  display: none;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  margin-left: 28px;
+  padding: 0 4px;
+  color: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  transition: color 125ms;
+}
+
+[data-md-color-scheme="default"] .wm-header__link {
+  color: var(--md-default-fg-color--light);
+}
+
+.wm-header__link:hover {
+  color: var(--wm-strong);
+}
+
+.wm-header__link svg {
+  width: 16px;
+  height: 16px;
   fill: currentcolor;
 }
 
-/* The app rounds its cards and inputs. The same small radius on the blocks that
-   read as cards here, and nowhere else. */
-.md-typeset .admonition,
-.md-typeset details,
-.md-typeset pre > code,
-.md-typeset figure img {
-  border-radius: var(--wm-radius-small);
+/* Download: the landing page's button. Dark text on the blue is 5.5:1, on the hover
+   blue 9.5:1. Shown in the bar from 480px; a phone has it in the drawer and the
+   footer. */
+.wm-download {
+  display: none;
+  flex: none;
+  align-items: center;
+  min-height: 40px;
+  margin-left: 28px;
+  padding: 8px 16px;
+  border: 1px solid var(--wm-blue); /* an edge that forced-colors mode keeps */
+  border-radius: var(--wm-radius);
+  background: var(--wm-blue);
+  color: var(--wm-ink);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+  transition:
+    background-color 125ms,
+    border-color 125ms;
 }
 
-/* The frame section 13 asks a screenshot to carry. Every picture on the site is
-   the app on its own background, which is the dark scheme's page background as
-   well, so the edge of a screenshot falls exactly on the page behind it and its
-   buttons read as buttons of this page. A hairline in the color the theme draws
-   its dividers in says where the picture stops. It is a ring rather than a
-   border, so it costs the image no width and the figure still fits its column. */
+.wm-download:hover {
+  border-color: var(--wm-blue-pale);
+  background: var(--wm-blue-pale);
+  color: var(--wm-ink);
+}
+
+@media screen and (min-width: 30em) {
+  .md-header .wm-download {
+    display: inline-flex;
+  }
+
+  .md-header__button[for="__drawer"] {
+    margin-right: 0;
+  }
+}
+
+/* The landing page's phone button, up to 720px. */
+@media screen and (max-width: 720px) {
+  .md-header .wm-download {
+    min-height: 44px;
+    margin-left: 16px;
+    padding: 8px 14px;
+    font-size: 14px;
+  }
+}
+
+@media screen and (min-width: 721px) {
+  .wm-brand {
+    font-size: 17px;
+  }
+
+  .md-header .wm-header__link {
+    display: flex;
+  }
+}
+
+/* Everything that sticks under the bar, or scrolls to just under it. */
+@media screen and (min-width: 60em) {
+  .md-sidebar--secondary {
+    top: var(--wm-header);
+  }
+}
+
+@media screen and (min-width: 76.25em) {
+  .md-sidebar--primary {
+    top: var(--wm-header);
+  }
+}
+
+.md-typeset :target {
+  --md-scroll-margin: calc(var(--wm-header) + 16px);
+}
+
+/* ------------------------------------------------------------ The two sidebars --- */
+
+/* The selected row in the brand blue: 7.3:1 on its own tint in the dark scheme, 5.0:1
+   in the light one. */
+[data-md-color-scheme="slate"] .md-nav--primary .md-nav__item .md-nav__link--active {
+  color: var(--wm-blue-soft);
+}
+
+[data-md-color-scheme="default"] .md-nav--primary .md-nav__item .md-nav__link--active {
+  color: var(--wm-blue-ink);
+}
+
+/* A chapter's glyph: the app's icon at text size, in the row's own color. */
+.md-sidebar--primary .md-nav__link svg {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+  margin: 0.1em 0 0;
+  fill: currentcolor;
+  opacity: 0.8;
+}
+
+/* A page that stands in its tab without a chapter (the FAQ) reads as a chapter of one
+   page: the weight and the air of a chapter row. */
+@media screen and (min-width: 76.25em) {
+  .md-nav--lifted > .md-nav__list > .md-nav__item > .md-nav > .md-nav__list > .md-nav__item:not(.md-nav__item--section) {
+    margin-top: 0.4rem;
+  }
+
+  .md-nav--lifted > .md-nav__list > .md-nav__item > .md-nav > .md-nav__list > .md-nav__item:not(.md-nav__item--section) > .md-nav__link {
+    font-weight: 700;
+  }
+}
+
+/* The contents list: quiet rows, the one being read in blue. */
+.md-nav--secondary .md-nav__title {
+  color: var(--wm-strong);
+}
+
+.md-nav--secondary .md-nav__link {
+  color: var(--md-default-fg-color--light);
+}
+
+.md-nav--secondary .md-nav__link--active {
+  color: var(--md-typeset-a-color);
+}
+
+/* The drawer on a phone: Download and GitHub under its title. */
+.wm-drawer-links {
+  display: none;
+}
+
+@media screen and (max-width: 76.234375em) {
+  .wm-drawer-links {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 16px 12px;
+  }
+
+  .wm-drawer-links .wm-download,
+  .wm-drawer-links .wm-header__link {
+    display: flex;
+    margin-left: 0;
+    font-size: 14px;
+  }
+
+  .wm-drawer-links .wm-header__link {
+    margin-left: 12px;
+    color: var(--md-default-fg-color--light);
+  }
+}
+
+@media screen and (min-width: 45em) and (max-width: 76.234375em) {
+  .wm-drawer-links {
+    display: none;
+  }
+}
+
+/* -------------------------------------------------------------------- Reading --- */
+
+/* The theme's type is tuned for Inter: 15px, tracked in by 0.15px. Segoe UI, San
+   Francisco and Roboto want no tracking and a size up: 16px on 26px. */
+.md-typeset {
+  font-size: 0.8rem;
+  line-height: 1.65;
+  letter-spacing: 0;
+}
+
+.md-typeset h1,
+.md-typeset h2,
+.md-typeset h3,
+.md-typeset h4,
+.md-typeset strong,
+.md-typeset th {
+  color: var(--wm-strong);
+}
+
+.md-typeset h1 {
+  margin: 0 0 0.7em;
+  font-size: 1.55em;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+@media screen and (min-width: 45em) {
+  .md-typeset h1 {
+    font-size: 1.8em;
+  }
+}
+
+.md-typeset h2 {
+  margin: 2em 0 0.6em;
+  font-size: 1.375em;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.md-typeset h3 {
+  margin: 1.6em 0 0.5em;
+  font-size: 1.125em;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+
+.md-typeset strong {
+  font-weight: 600;
+}
+
+/* A link: underlined, the line a little under the text and thinner than the theme's.
+   Hover takes the text color, so the blue is what says "link" and the change is what
+   says "under the pointer". */
+.md-typeset a {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.md-typeset a:is(:hover, :focus) {
+  color: var(--md-accent-fg-color);
+}
+
+/* A link that leaves the site carries the app's external-link glyph after it, as a
+   link out of the app does. An internal link is relative, so `http` is the test. */
+.md-typeset a[href^="http"]:not(.wm-zoom)::after {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-left: 0.25em;
+  background-color: currentcolor;
+  content: "";
+  -webkit-mask: var(--wm-external) center / contain no-repeat;
+  mask: var(--wm-external) center / contain no-repeat;
+}
+
+:root {
+  /* `external-link` and `chevron-down` out of frontend/src/components/icons.tsx. */
+  --wm-chevron: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41Z"/></svg>');
+  --wm-external: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5h-2v5H6V6h5V4ZM14 2h8v8h-2V5.41l-8.59 8.59L10 12.59 18.59 4H14V2Z"/></svg>');
+}
+
+/* The heading's own link sign takes no room in the line. With the theme's width it
+   wrapped onto a line by itself whenever a heading filled its last line, and the heading
+   grew by an empty line: two headings of the FAQ on a phone. It is drawn past the end of
+   the text instead, and `.md-main` cuts what would leave the window. With the keyboard
+   on it, it takes its width back, so the focus ring goes around the sign. */
+[dir] .md-typeset .headerlink {
+  position: relative;
+  left: 0.35em;
+  width: 0;
+  margin: 0; /* the theme sets its margin per text direction */
+  color: var(--md-default-fg-color--lighter);
+  white-space: nowrap;
+}
+
+.md-typeset .headerlink:focus-visible {
+  width: auto;
+}
+
+.md-main {
+  overflow-x: clip; /* not `hidden`, which would stop the sidebars from sticking */
+}
+
+/* The "Who can do this:" line (documentation.md section 3): a quiet line with a rule
+   before it, so a reader who may do it skips it and one who may not finds it. */
+.md-typeset .who {
+  padding-left: 0.8em;
+  border-left: 2px solid var(--wm-rule);
+  color: var(--wm-quiet);
+  font-size: 0.9em;
+}
+
+[data-md-color-scheme="slate"] .md-typeset .who {
+  border-left-color: var(--wm-border);
+}
+
+/* The breadcrumbs. */
+.md-path {
+  font-size: 0.68rem;
+}
+
+/* ------------------------------------------------------------ Code and keys --- */
+
+/* An identifier never breaks inside a word while it still fits on a line of its own.
+   The theme's `word-break: break-word` shrank a table column until `selection.changed`
+   stood on two lines. */
+.md-typeset code {
+  padding: 0.15em 0.4em;
+  border-radius: 5px;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+/* From 720px a command, a path or an option in a sentence stays on one line, so
+   `--password` never reads as `--` and `password`. The longest one on the site is 378px
+   and the narrowest line it can stand in is 590px. A phone lets them wrap. */
+@media screen and (min-width: 45em) {
+  .md-typeset :is(p, li) > code,
+  .md-typeset :is(p, li) > :is(a, strong, em) > code {
+    white-space: nowrap;
+  }
+}
+
+.md-typeset pre > code {
+  padding: 0.9em 1.1em;
+  border: 1px solid var(--wm-rule);
+  border-radius: var(--wm-radius);
+  font-size: 0.82em;
+  line-height: 1.6;
+}
+
+/* On a phone the theme runs a code block from edge to edge of the screen. It stays in
+   the column here, a framed block like every other. */
+@media screen and (max-width: 44.984375em) {
+  .md-content__inner > pre,
+  .md-content__inner > .highlight {
+    margin: 1em 0;
+  }
+
+  .md-content__inner > pre code,
+  .md-content__inner > .highlight > pre > code {
+    border-radius: var(--wm-radius);
+  }
+}
+
+/* The copy button: visible before the pointer finds it (5.6:1 in the dark scheme). */
+.md-code__button {
+  color: var(--md-default-fg-color--lighter);
+}
+
+/* A long line runs under the button. The theme's see-through plate let it show. */
+.md-code__nav,
+:hover > .md-code__nav {
+  border-radius: 6px;
+  background-color: var(--md-code-bg-color);
+}
+
+.md-typeset kbd {
+  border-radius: 5px;
+}
+
+/* ---------------------------------------------------------------------- Tables --- */
+
+/* A table is 14.4px beside 16px body text, with a head on the card surface. The
+   theme's 12.8px rows were hard to read beside the paragraphs. */
+.md-typeset table:not([class]) {
+  border-color: var(--wm-rule);
+  border-radius: var(--wm-radius);
+  font-size: 0.72rem;
+  line-height: 1.55;
+}
+
+.md-typeset table:not([class]) :is(th, td) {
+  padding: 0.7em 1em;
+}
+
+.md-typeset table:not([class]) th {
+  min-width: 0;
+  background: var(--wm-surface);
+  font-weight: 600;
+}
+
+/* A table is as wide as its column, like a code block or a note, however little it
+   holds. The theme shrinks each one to its content, so no two tables on a page ended
+   on the same line. */
+.md-typeset__table {
+  min-width: 100%;
+}
+
+/* What a reader looks a row up by stays whole: the first column's code never wraps.
+   On a phone a wide table then scrolls inside its own frame, and the page does not. */
+.md-typeset table:not([class]) td:first-child code {
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------ Notes and collapsible blocks --- */
+
+.md-typeset .admonition,
+.md-typeset details {
+  padding: 0 1rem;
+  border-radius: var(--wm-radius);
+  font-size: 0.74rem;
+  line-height: 1.6;
+}
+
+.md-typeset .admonition-title,
+.md-typeset summary {
+  margin-top: 0.7rem;
+  color: var(--wm-strong);
+}
+
+/* A collapsible block ("Less common cases") is a quiet frame, not a tinted note: it
+   holds what most readers skip. */
+.md-typeset details.note {
+  border: 1px solid var(--wm-rule);
+  background: none;
+}
+
+.md-typeset details.note > summary::before {
+  display: none;
+}
+
+.md-typeset details.note > summary {
+  padding-left: 0;
+}
+
+/* ----------------------------------------------------------------- Pictures --- */
+
+/* Every picture is the app on its own background, which is the dark page's background
+   too. A hairline says where the picture stops. It is a ring, not a border, so it
+   costs the picture no width. A phone's picture takes the phone's corner, and is never
+   taller than the window it is read in. */
+.md-typeset figure {
+  margin: 1.6em auto;
+}
+
 .md-typeset figure img {
-  box-shadow: 0 0 0 1px var(--md-default-fg-color--lightest);
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--wm-rule);
+}
+
+[data-md-color-scheme="slate"] .md-typeset figure img {
+  box-shadow: 0 0 0 1px var(--wm-border);
+}
+
+.md-typeset figure img[width="320"] {
+  width: auto;
+  max-height: min(693px, 76vh);
+  border-radius: 18px;
+}
+
+.md-typeset figcaption {
+  max-width: 30rem;
+  margin: 0.8em auto 0;
+  color: var(--wm-quiet);
+  font-size: 0.88em;
+  font-style: normal;
+  line-height: 1.5;
+}
+
+.md-typeset figcaption p {
+  margin: 0;
+}
+
+/* The lightbox of partials/lightbox.html. */
+.md-typeset .wm-zoom {
+  display: block;
+  width: fit-content;
+  margin: 0 auto;
+  border-radius: 8px;
+  cursor: zoom-in;
+}
+
+.wm-lightbox {
+  box-sizing: border-box;
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 24px 16px 16px;
+  border: 0;
+  background: #021720f2;
+  color: #dbe3e9;
+  cursor: zoom-out;
+}
+
+.wm-lightbox[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.wm-lightbox::backdrop {
+  background: #021720;
+}
+
+.wm-lightbox img {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px var(--wm-border);
+  cursor: default;
+}
+
+.wm-lightbox p {
+  flex: none;
+  max-width: 44em;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.wm-lightbox__close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--wm-card);
+  color: #fff;
+  cursor: pointer;
+}
+
+.wm-lightbox__close svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentcolor;
+}
+
+/* --------------------------------------------------------- The foot of a page --- */
+
+/* Previous and next: two framed links, each naming where it leads. */
+.md-footer {
+  border-top: 0;
+}
+
+.md-footer__inner {
+  gap: 16px;
+  padding: 24px 16px 32px;
+  overflow: visible;
+}
+
+@media screen and (min-width: 681px) {
+  .md-footer__inner {
+    padding: 24px 24px 32px;
+  }
+}
+
+/* Where the sidebars stand, the two links stay under the column that was read. */
+@media screen and (min-width: 60em) {
+  .md-footer__inner {
+    padding-right: calc(12.1rem + 24px);
+  }
+}
+
+@media screen and (min-width: 76.25em) {
+  .md-footer__inner {
+    padding: 32px calc(12.1rem + 1.2rem) 48px;
+  }
+}
+
+.md-footer__link {
+  flex: 0 1 48%;
+  align-items: center;
+  margin: 0;
+  padding: 12px 8px;
+  border: 1px solid var(--wm-rule);
+  border-radius: 12px;
+  opacity: 1;
+  transition: border-color 125ms;
+}
+
+.md-footer__link:is(:hover, :focus) {
+  border-color: var(--wm-blue);
+  opacity: 1;
+}
+
+.md-footer__link--next {
+  justify-content: flex-end;
+}
+
+.md-footer__title {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0 8px;
+  color: var(--wm-strong);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.md-footer__direction {
+  display: block;
+  color: var(--wm-quiet);
+  font-size: 0.65rem;
+  font-weight: 400;
+  opacity: 1;
+}
+
+.md-footer__button {
+  flex: none;
+  margin: 0;
+  color: var(--wm-quiet);
+}
+
+/* On a phone the theme drops the title of "previous" and leaves a bare arrow. Both
+   links keep their words and stack. */
+@media screen and (max-width: 44.984375em) {
+  .md-footer__inner:not([hidden]) {
+    flex-direction: column-reverse;
+  }
+
+  .md-footer__link,
+  [dir="ltr"] .md-footer__link--next {
+    flex: none;
+    margin-left: 0;
+  }
+
+  .md-footer__link--prev .md-footer__title {
+    display: block;
+  }
+}
+
+/* The site's footer, the landing page's own: the page's surface, a hairline over it,
+   quiet text (8.2:1 on the dark page, 5.5:1 on white), and its links underlined in the
+   sentences and plain in the row. */
+.md-footer-meta {
+  border-top: 1px solid var(--wm-rule);
+  background-color: var(--md-default-bg-color);
+  color: var(--wm-quiet);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+[data-md-color-scheme="slate"] .md-footer-meta {
+  color: #9fb0bc;
+}
+
+.wm-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 40px;
+  padding: 28px 16px;
+}
+
+/* Its text starts under the logo and ends under the Download button. */
+@media screen and (min-width: 681px) {
+  .wm-foot {
+    padding: 28px 24px;
+  }
+}
+
+@media screen and (min-width: 76.25em) {
+  .wm-foot {
+    padding: 28px 20px;
+  }
+}
+
+.wm-foot p {
+  margin: 0;
+}
+
+.wm-foot p a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.wm-foot__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+
+.wm-foot__nav a {
+  padding: 11px 0; /* a finger's worth of link */
+  color: inherit;
+}
+
+.wm-foot a {
+  transition: color 125ms;
+}
+
+.wm-foot a:hover {
+  color: var(--wm-strong);
+}
+
+.wm-foot__made {
+  flex: 1 0 100%;
+  font-size: 13px;
+}
+
+/* ---------------------------------------------- Contents and "Back to top" --- */
+
+/* Nothing floats over the text. The theme puts a round contents button over the lower
+   right corner below 960px, where it covers the ends of the lines, and a "Back to top"
+   pill over the middle of the article at every width. */
+
+/* From 960px "Back to top" stands at the foot of the contents column, which holds no
+   text of the article. It is the card surface with an edge, not a blurred glass pill. */
+@media screen and (min-width: 60em) {
+  [dir] .md-top {
+    right: max(24px, calc(50vw - 576px));
+    margin-left: 0;
+    border: 1px solid var(--wm-rule);
+    background-color: var(--md-default-bg-color);
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    transform: none;
+  }
+
+  [dir] .md-top[hidden] {
+    transform: translateY(4px);
+  }
+
+  [data-md-color-scheme="slate"] .md-top {
+    border-color: var(--wm-border);
+    background-color: var(--wm-card);
+  }
+
+  .md-top:is(:hover, :focus) {
+    border-color: var(--wm-blue);
+    background-color: var(--wm-blue);
+    color: var(--wm-ink);
+  }
+}
+
+/* Below 960px the contents are a bar that sticks under the header: "On this page" opens
+   the list under it, and "Back to top" shows at its other end while the reader scrolls
+   up. The bar is part of the page's frame, like the header, so the text runs under
+   neither. A page without headings has no bar. */
+@media screen and (max-width: 59.984375em) {
+  .md-main__inner {
+    flex-wrap: wrap;
+    margin-top: 0;
+  }
+
+  .md-sidebar--secondary {
+    position: sticky;
+    top: calc(var(--wm-header) + 1px); /* under the header's hairline */
+    right: auto;
+    bottom: auto;
+    order: -1;
+    width: 100%;
+  }
+
+  .md-sidebar--secondary .md-sidebar__scrollwrap {
+    flex-direction: column;
+    margin: 0;
+  }
+
+  .md-sidebar--secondary .md-sidebar-button__wrapper {
+    border-bottom: 1px solid var(--wm-rule);
+    background-color: var(--md-default-bg-color);
+  }
+
+  .md-sidebar--secondary .md-sidebar-button,
+  .md-sidebar--secondary .md-sidebar-button:is(:hover, :focus) {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    height: 44px;
+    padding: 0 16px;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--wm-quiet);
+    font-size: 14px;
+    font-weight: 500;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .md-sidebar--secondary .md-sidebar-button::before {
+    content: "On this page";
+  }
+
+  .md-sidebar--secondary .md-sidebar-button::after {
+    width: 16px;
+    height: 16px;
+    -webkit-mask-image: var(--wm-chevron);
+    mask-image: var(--wm-chevron);
+  }
+
+  .md-sidebar--secondary [type="checkbox"]:checked ~ .md-sidebar-button__wrapper .md-sidebar-button {
+    color: var(--wm-strong);
+  }
+
+  .md-sidebar--secondary [type="checkbox"]:checked ~ .md-sidebar-button__wrapper .md-sidebar-button::after {
+    transform: rotate(180deg);
+  }
+
+  /* The bar is a label of a checkbox the theme hides from the keyboard too. Here the
+     checkbox takes the focus, and the bar wears its ring. */
+  .md-sidebar--secondary .md-toggle {
+    position: absolute;
+    display: block;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+  }
+
+  .md-sidebar--secondary .md-toggle:focus-visible ~ .md-sidebar-button__wrapper .md-sidebar-button {
+    outline: 2px solid var(--md-accent-fg-color);
+    outline-offset: -2px;
+  }
+
+  /* The list drops down from the bar: a card as wide as the column. While it is closed
+     it is hidden from the keyboard as well, which the theme's faded list was not. */
+  .md-sidebar--secondary .md-sidebar__inner {
+    top: calc(100% + 8px);
+    right: 16px;
+    bottom: auto;
+    left: 16px;
+    width: auto;
+    max-height: min(70vh, 30rem);
+    padding: 6px 0;
+    border: 1px solid var(--wm-rule);
+    border-radius: var(--wm-radius);
+    visibility: hidden;
+    transition:
+      opacity 150ms,
+      transform 150ms,
+      visibility 0s 150ms;
+    transform: translateY(-6px);
+  }
+
+  .md-sidebar--secondary [type="checkbox"]:checked ~ .md-sidebar__inner {
+    visibility: visible;
+    transition:
+      opacity 150ms,
+      transform 150ms;
+  }
+
+  [data-md-color-scheme="slate"] .md-sidebar--secondary .md-sidebar__inner {
+    border-color: var(--wm-border);
+    background-color: var(--wm-card);
+  }
+
+  /* The bar already says "On this page". */
+  .md-sidebar--secondary .md-nav__title {
+    display: none;
+  }
+
+  .md-sidebar--secondary .md-nav--secondary .md-nav__link {
+    padding: 8px 14px;
+    font-size: 14px;
+  }
+
+  /* "Back to top" is the other end of that bar. Without a bar (a page without
+     headings, or a browser that does not know `:has`) there is none on a phone. */
+  .md-top {
+    display: none;
+  }
+
+  [dir] .md-main:has(.md-sidebar-button) .md-top {
+    top: calc(var(--wm-header) + 1px) !important;
+    right: 4px;
+    bottom: auto;
+    display: flex;
+    align-items: center;
+    height: 44px;
+    margin-left: 0;
+    padding: 0 12px;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--wm-quiet);
+    font-size: 14px;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    transform: none;
+  }
+
+  [dir] .md-main:has(.md-sidebar-button) .md-top:is(:hover, :focus) {
+    color: var(--wm-strong);
+  }
+
+  /* A heading that was jumped to lands under the bar, not behind it. */
+  .md-typeset :target {
+    --md-scroll-margin: calc(var(--wm-header) + 44px + 16px);
+  }
+}
+
+@media screen and (min-width: 681px) and (max-width: 59.984375em) {
+  .md-sidebar--secondary .md-sidebar-button,
+  .md-sidebar--secondary .md-sidebar-button:is(:hover, :focus) {
+    padding: 0 24px;
+  }
+
+  .md-sidebar--secondary .md-sidebar__inner {
+    right: auto;
+    left: 24px;
+    width: 20rem;
+  }
+
+  [dir] .md-main:has(.md-sidebar-button) .md-top {
+    right: 12px;
+  }
+}
+
+/* The page that is not there. */
+.wm-404 {
+  max-width: 34rem;
+  margin: 2rem auto 4rem;
+}
+
+/* ----------------------------------------------------------------------- Print --- */
+
+/* Printed from the dark scheme, the page still came out with white headings on white
+   paper and code in dark boxes, because the variables above outlive the theme's own
+   print rules. On paper both schemes are the light one. */
+@media print {
+  [data-md-color-scheme="slate"] {
+    --md-default-fg-color: #000000de;
+    --md-default-fg-color--light: #0000008a;
+    --md-default-fg-color--lighter: #00000052;
+    --md-default-fg-color--lightest: #00000012;
+    --md-default-bg-color: #fff;
+    --md-code-fg-color: #36464e;
+    --md-code-bg-color: #f5f5f5;
+    --md-typeset-a-color: var(--wm-blue-ink);
+    --md-typeset-table-color: #0000001f;
+    --md-typeset-kbd-color: #fafafa;
+    --md-typeset-kbd-accent-color: #fff;
+    --md-typeset-kbd-border-color: #b8b8b8;
+    --wm-quiet: #5f6b75;
+    --wm-rule: #0000001f;
+    --wm-surface: #f4f6f8;
+    --wm-strong: #000;
+  }
+
+  .md-path,
+  .md-top,
+  .md-code__nav,
+  .wm-lightbox,
+  .md-typeset .headerlink {
+    display: none !important;
+  }
+
+  .md-typeset figure img[width="320"] {
+    max-height: 120mm;
+  }
+
+  .md-typeset figure,
+  .md-typeset table,
+  .md-typeset pre {
+    break-inside: avoid;
+  }
 }

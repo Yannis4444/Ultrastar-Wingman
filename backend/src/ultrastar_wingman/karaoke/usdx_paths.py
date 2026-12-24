@@ -149,7 +149,7 @@ def _resolve(values: dict[str, str], bundled: Path | None = None) -> UsdxPaths:
     songs_dir = resolved[SONGS_DIR]
     if not songs_dir.is_dir():
         # Not fatal — the launcher creates it when it copies a song in — but a typo here
-        # means USDX loads its whole library next to the song Wingman started.
+        # means every song is copied, into a folder USDX's own menu never lists.
         logger.warning("the USDX songs directory does not exist: %s", songs_dir)
 
     return UsdxPaths(

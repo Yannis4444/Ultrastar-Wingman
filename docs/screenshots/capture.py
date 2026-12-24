@@ -71,10 +71,11 @@ LAUNCHER_TIMEOUT = 180.0
 RESULTS_SONG = 1218  # Walking on Sunshine: Fry sings it, and earns nothing by it
 RESULTS_SINGERS = ("Fry", "Leela")
 BADGE_SONG = scenario.FINISHING_SONG
-BADGE_SINGER = scenario.PENDING_SINGER
+BADGE_SINGERS = (scenario.PENDING_SINGER, scenario.FINISHING_PARTNER)
 # Under 9,000 on purpose: a higher one moves another built-in's progress and changes a
-# number the picture is not about.
-BADGE_SCORE = 8421
+# number the picture is not about. The partner is ahead on purpose too: a win against
+# another singer would be a third badge for Bender, *First Place*.
+BADGE_SCORES = {scenario.PENDING_SINGER: 8421, scenario.FINISHING_PARTNER: 8790}
 
 # What somebody who scans the QR code in a picture of the TV opens: every screenshot of the
 # host screen, the documentation's and the social preview card's alike. Only the code
@@ -492,6 +493,8 @@ class Browser:
 class Row:
     """One manifest id: who is looking, at what, and what has to be on the screen."""
 
+    # An account's name, ``host``, ``guest`` for a browser that has done nothing yet, or
+    # ``guest:<name>`` for the browser of a guest who made wishes (``scenario.WISHES``).
     identity: str
     viewport: str
     # May carry ``{playlist}``, ``{tag}``, ``{group}`` or ``{device}``, filled from what the
@@ -665,11 +668,15 @@ ROWS: dict[str, Row] = {
         ' && qa(".player-selection-slot-button").length >= 2',
     ),
     "wishlist": Row(
-        identity="Leela",
+        # A guest's phone: no trash for everybody on the rows, and no picture on the User
+        # tab. Amy, because her wish is the second one on a song wished for twice.
+        identity="guest:Amy",
         viewport="phone",
         route="/",
         wishes=6,
-        ready='qa(".wishlist-song").length >= 6 && q(".wishlist-count") && q(".wishlist-remove")',
+        ready='qa(".wishlist-song").length >= 6 && q(".wishlist-count")'
+        " && q('.wishlist-remove[aria-label^=\"Take back your wish\"]')"
+        " && !q('.wishlist-remove[aria-label$=\"for everybody\"]')",
         scroll='show(q(".wishlist-tile"))',
     ),
     "playlists": Row(
@@ -1092,9 +1099,14 @@ ROWS: dict[str, Row] = {
         route="/host",
         launcher=True,
         # The badges take the whole screen, so the rail being *gone* is half of what this
-        # picture is of (ui-guidelines §7, *Host*).
+        # picture is of (ui-guidelines §7, *Host*). Exactly two badges, and both with a
+        # picture: the sing earns two of the achievements Wingman ships, and a third badge
+        # or one drawn as a glyph means the scenario no longer says what the picture needs.
         ready=HOST_IDLE + ' && q(".host-achievements") && !q(".host-rail")'
-        ' && qa(".host-achievement-badge").length >= 2 && q(".host-achievement-player-name")'
+        ' && qa(".host-achievement-badge").length === 2 && q(".host-achievement-player-name")'
+        ' && qa(".host-achievement-badge .achievement-badge-image").length === 2'
+        ' && qa(".host-achievement-badge .achievement-badge-image")'
+        ".every((i) => i.complete && i.naturalWidth > 0)"
         ' && q(".host-achievement-holders")',
         # The badges are thrown in one by one, and the row holds for the two `host_seconds`
         # settings the seed raised. Long enough that they have all landed, far short of the
@@ -1534,8 +1546,8 @@ def capture_launcher(
 
     Two takes, because they need two different songs. The first is sung by somebody who
     earns nothing by it, so the results appear the moment the scores land. The second is
-    the sing that completes the achievement the seed left Bender one short of, and the
-    badges take the stage before the results do.
+    the sing that completes the achievement the seed left Bender one short of, his first
+    duet at that, and the two badges take the stage before the results do.
     """
     results: dict[str, Result] = {}
     take_one = wanted & {"home-playing", "host-playing", "host-results"}
@@ -1587,7 +1599,7 @@ def capture_launcher(
         seed.command_rewind(argparse.Namespace(data_dir=Path(state.data["data_dir"])))
 
     if take_two:
-        start_sing(state, BADGE_SONG, (BADGE_SINGER,))
+        start_sing(state, BADGE_SONG, BADGE_SINGERS)
         tv = browser.open("host", "host")
         row = ROWS["host-achievements"]
         try:
@@ -1596,7 +1608,7 @@ def capture_launcher(
             seed.command_release(
                 argparse.Namespace(
                     data_dir=Path(state.data["data_dir"]),
-                    scores=json.dumps({BADGE_SINGER: BADGE_SCORE}),
+                    scores=json.dumps(BADGE_SCORES),
                 )
             )
             tv.await_ready(row.ready, row.ready, timeout=LAUNCHER_TIMEOUT)
@@ -1643,6 +1655,10 @@ def cookie_jars(state: seed.State, identities: set[str]) -> dict[str, dict[str, 
     jars: dict[str, dict[str, str]] = {"guest": {}}
     for identity in sorted(identities):
         if identity == "guest":
+            continue
+        if identity.startswith("guest:"):
+            name = identity.removeprefix("guest:")
+            jars[identity] = {seed.GUEST_COOKIE: state.data["guest_ids"][name]}
             continue
         if identity == "host":
             jars["host"] = {seed.SESSION_COOKIE: state.data["host_cookie"]}
@@ -1729,18 +1745,18 @@ def run(arguments: argparse.Namespace) -> int:
 
 def report(manifest: dict[str, str], wanted: set[str], results: dict[str, Result]) -> None:
     print()
-    print(f"{'id':<20} {'who':<8} {'state':<7} {'size':<10} waited for")
+    print(f"{'id':<20} {'who':<9} {'state':<7} {'size':<10} waited for")
     print("-" * 100)
     for identifier in manifest:
         if identifier not in wanted:
             continue
         result = results.get(identifier)
         if result is None:
-            print(f"{identifier:<20} {'-':<8} {'MISSED':<7} {'-':<10} never ran")
+            print(f"{identifier:<20} {'-':<9} {'MISSED':<7} {'-':<10} never ran")
             continue
         waited = result.reason if not result.ok else result.waited_for
         state = "ok" if result.ok else "FAILED"
-        print(f"{identifier:<20} {result.identity:<8} {state:<7} {result.size:<10} {waited[:60]}")
+        print(f"{identifier:<20} {result.identity:<9} {state:<7} {result.size:<10} {waited[:60]}")
     good = sum(1 for result in results.values() if result.ok)
     print(f"\n{good} of {len(wanted)} captured, under {OUTPUT_ROOT}")
 

@@ -1,0 +1,1457 @@
+/* The landing page (docs/overrides/home.html), and nothing else.
+
+   The colors are the app's own tokens from frontend/src/index.css. Headings are
+   white, and the brand blue is for links and the primary button alone. No web
+   fonts: the page asks nobody but this site for anything.
+
+   Three widths decide the layout: up to 559px is a phone (one column), up to 1040px
+   a tablet (two columns), and everything above is the desktop. Text and padding get
+   smaller at 680px already. The bar at the top has its own steps, which the
+   documentation pages share. */
+
+:root {
+  --bg: #021720; /* --bg */
+  --card: #0b2433; /* between --bg and --tile-bg, so a screenshot stands out on it */
+  --line: #1b3a4d;
+  --line-strong: #5b7183; /* 3.6:1 on --bg: the edge of a control */
+  --text: #fff; /* --color */
+  --text-dim: #c8d3da; /* 11.9:1 */
+  --text-quiet: #9fb0bc; /* 8.1:1, and 6.9:1 on a card */
+  --blue: #4b92cd; /* --highlight-blue-light */
+  --blue-pale: #8cc0ee;
+  --bezel: #05090d;
+  --ring: #3f566a; /* the hairline around a device, so its edge shows on a dark picture */
+  --edge: #2c4a5f; /* the hairline around a piece of a screen on a card */
+  --radius: 20px;
+  --gap: clamp(72px, 9vw, 128px); /* between two sections */
+  --bar: 64px; /* the height of the bar at the top */
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+  scroll-padding-top: calc(var(--bar) + 16px);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  /* The app's stack. */
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu",
+    "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  overflow-wrap: break-word;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul,
+ol,
+figure {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+/* 700 and 600 are faces that Segoe UI and San Francisco both have. Anything heavier
+   falls to Segoe UI Black on Windows. */
+h1,
+h2 {
+  font-weight: 700;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+h3,
+h4 {
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+h1 {
+  font-size: clamp(2rem, 1.1rem + 3.6vw, 3.5rem);
+  letter-spacing: -0.022em;
+}
+
+h2 {
+  font-size: clamp(1.75rem, 1.3rem + 1.7vw, 2.5rem);
+  letter-spacing: -0.018em;
+}
+
+h3 {
+  font-size: 1.25rem;
+  letter-spacing: -0.005em;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+img,
+svg {
+  display: block;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+}
+
+a {
+  color: var(--blue-pale);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--blue-pale);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+::selection {
+  background: var(--blue);
+  color: var(--bg);
+}
+
+strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+code {
+  font-family: Menlo, Monaco, Consolas, "Courier New", monospace;
+  font-size: 0.9em;
+  color: var(--text);
+}
+
+.wrap {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding-inline: 24px;
+}
+
+.section {
+  padding-top: var(--gap);
+  /* A link to a section lands with its heading a little under the bar. */
+  scroll-margin-top: calc(16px - var(--gap));
+}
+
+.head {
+  max-width: 720px;
+  margin-bottom: 40px;
+}
+
+.lead {
+  margin-top: 14px;
+  font-size: 1.1875rem;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.icon {
+  display: inline-block;
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.icon svg {
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+}
+
+.skip {
+  position: absolute;
+  left: 16px;
+  top: -80px;
+  z-index: 3;
+  padding: 10px 16px;
+  background: var(--card);
+  border-radius: 8px;
+}
+
+.skip:focus {
+  top: 12px;
+}
+
+/* Buttons and links that lead on. */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 12px 26px;
+  border: 1px solid var(--blue);
+  border-radius: 12px;
+  background: var(--blue);
+  color: #021720; /* 5.5:1 on the blue */
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+}
+
+.button--quiet {
+  background: transparent;
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.button--small {
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.more {
+  display: inline-block;
+  padding: 10px 0; /* a finger's worth of link */
+  font-weight: 600;
+}
+
+.more::after {
+  content: "\00a0\2192";
+  content: "\00a0\2192" / "";
+}
+
+/* A link that leaves the site. */
+.out::after {
+  content: "\00a0\2197";
+  content: "\00a0\2197" / "";
+}
+
+/* Hover is for a pointer that hovers: after a tap, nothing stays lit. */
+@media (hover: hover) {
+  a:hover {
+    color: var(--text);
+  }
+
+  .button:hover {
+    background: var(--blue-pale);
+    border-color: var(--blue-pale);
+    color: #021720;
+  }
+
+  .button--quiet:hover {
+    background: var(--card);
+    border-color: var(--blue-pale);
+    color: var(--text);
+  }
+
+  .card:hover {
+    border-color: var(--blue);
+  }
+
+  .questions summary:hover h3 {
+    color: var(--blue-pale);
+  }
+
+  .top__nav a:not(.button):hover {
+    color: var(--text);
+  }
+}
+
+/* The bar at the top. Its numbers are the header contract with the documentation
+   pages: change them in both places. */
+
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+
+.top__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: var(--bar);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 44px;
+  color: var(--text);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.brand img {
+  flex: none;
+}
+
+.top__nav {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 28px;
+}
+
+.top__nav a:not(.button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  padding: 0 4px;
+  color: var(--text-dim);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+@media (max-width: 899px) {
+  .top__nav a.top__far {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  :root {
+    --bar: 56px;
+  }
+
+  .top__nav a.top__mid {
+    display: none;
+  }
+
+  .top__nav {
+    gap: 16px;
+  }
+
+  .brand {
+    font-size: 1rem;
+  }
+
+  .button--small {
+    min-height: 44px;
+    padding: 8px 14px;
+    font-size: 0.875rem;
+  }
+}
+
+@media (max-width: 379px) {
+  .top__nav a.top__docs {
+    display: none;
+  }
+}
+
+/* A phone or a TV around a screenshot, in the first screen alone. The frame is the picture's own border, in
+   units of the device's width, so the bezel and the corner are right at every size
+   and the browser clips the screenshot to the inner corner by itself. The pixel
+   values are for a browser without container units. */
+
+.device {
+  display: block;
+  container-type: inline-size;
+}
+
+.device > img {
+  width: 100%;
+  background: var(--bezel);
+  border: 6px solid var(--bezel);
+  border-radius: 30px;
+  box-shadow:
+    0 0 0 1px var(--ring),
+    0 28px 56px -24px #000c;
+}
+
+.device--tv > img {
+  border-width: 7px;
+  border-radius: 10px;
+}
+
+@supports (width: 1cqw) {
+  .device--phone > img {
+    border-width: 2.9cqw;
+    border-radius: 12.5cqw;
+  }
+
+  .device--tv > img {
+    border-width: 1.15cqw;
+    border-radius: 1.7cqw;
+  }
+}
+
+/* The first screen. */
+
+.hero {
+  padding-top: clamp(32px, 4.4vw, 56px);
+  text-align: center;
+  overflow: hidden; /* the shadows of the stage */
+}
+
+.hero h1 {
+  max-width: 17em;
+  margin: 0 auto;
+}
+
+.hero__lead {
+  max-width: 43em;
+  margin: 20px auto 28px;
+  font-size: clamp(1.0625rem, 0.95rem + 0.5vw, 1.25rem);
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.hero__note {
+  margin-top: 18px;
+  font-size: 0.9375rem;
+  color: var(--text-quiet);
+}
+
+/* The TV on its foot and the phone beside it, standing on one line. Everything is a
+   share of the stage's width, so the pair keeps the page's margins at every width. */
+.stage {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3.4%;
+  flex-wrap: wrap;
+  max-width: 1100px;
+  margin: clamp(32px, 4vw, 48px) auto 0;
+}
+
+.stage figcaption {
+  flex: 0 0 100%;
+  margin-top: 28px;
+  font-size: 0.875rem;
+  color: var(--text-quiet);
+  text-wrap: balance;
+}
+
+.stage__tv {
+  flex: 0 1 75.5%;
+  min-width: 0;
+}
+
+/* The foot of the TV. */
+.stage__tv::after {
+  content: "";
+  display: block;
+  width: 30%;
+  aspect-ratio: 11 / 1;
+  margin: 0 auto;
+  background: linear-gradient(#0c1820, #1c2c38);
+  clip-path: polygon(40% 0, 60% 0, 63% 62%, 100% 78%, 100% 100%, 0 100%, 0 78%, 37% 62%);
+}
+
+.stage__phone {
+  flex: 0 1 19%;
+  min-width: 0;
+}
+
+/* Section: how it works. Three stations and the two connections between them. */
+
+.flow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 48px;
+}
+
+.flow__node {
+  position: relative;
+}
+
+.flow__art {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 100px;
+  margin-bottom: 16px;
+}
+
+.flow__art svg {
+  fill: none;
+  stroke: var(--blue-pale);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The line to the next station, and its arrowhead. */
+.flow__node:not(:last-child) .flow__art::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: -30px;
+  left: 174px;
+  border-top: 2px solid var(--line-strong);
+}
+
+.flow__node:not(:first-child) .flow__art::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -23px;
+  width: 9px;
+  height: 9px;
+  border: solid var(--line-strong);
+  border-width: 2px 2px 0 0;
+  transform: translate(-50%, calc(-50% + 1px)) rotate(45deg);
+}
+
+/* What a connection is, written on its line. */
+.flow__via {
+  position: absolute;
+  z-index: 1;
+  top: 50px;
+  left: calc((100% - 108px) / -2);
+  padding: 0 12px;
+  background: var(--bg);
+  color: var(--text-quiet);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  transform: translate(-50%, -50%);
+}
+
+.flow__text h3 {
+  margin-bottom: 8px;
+}
+
+.flow__text p {
+  max-width: 36em;
+  color: var(--text-dim);
+}
+
+/* The two projects Wingman builds on. */
+.credit {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1fr;
+  gap: 24px 48px;
+  margin-top: 64px;
+  padding: 32px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.credit h4 {
+  margin-bottom: 6px;
+  font-size: 1.125rem;
+}
+
+.credit h3 {
+  margin-bottom: 8px;
+}
+
+.credit p {
+  font-size: 1rem;
+  color: var(--text-dim);
+}
+
+.credit .credit__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  margin-top: 4px;
+  font-weight: 600;
+}
+
+.credit__links a {
+  padding: 10px 0;
+}
+
+.credit__item {
+  padding-left: 24px;
+  border-left: 1px solid var(--line);
+}
+
+/* Section: the cards. */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.card {
+  position: relative;
+  grid-column: span 4;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+/* A TV card takes the row: its text beside the TV, and every second one turned. */
+.card--tv {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+}
+
+.card--flip {
+  flex-direction: row-reverse;
+}
+
+.card--plain {
+  grid-column: span 3;
+}
+
+.card__text {
+  padding: 28px 28px 0;
+}
+
+.card--plain .card__text {
+  padding: 24px;
+}
+
+.card h3 {
+  margin-bottom: 8px;
+  font-size: 1.3125rem;
+}
+
+.card--plain h3 {
+  font-size: 1.125rem;
+}
+
+.card p {
+  font-size: 1rem;
+  color: var(--text-dim);
+}
+
+/* The heading's link covers the card, so the whole card leads to its page. */
+.card h3 a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.card h3 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: var(--radius);
+}
+
+.card h3 a:focus-visible {
+  outline: none;
+}
+
+.card h3 a:focus-visible::after {
+  outline: 3px solid var(--blue-pale);
+  outline-offset: -4px;
+}
+
+/* A second link inside a card stands above the one that covers it. */
+.card__link {
+  position: relative;
+  z-index: 2;
+}
+
+.card__art {
+  margin-top: auto;
+  padding: 26px 28px 28px;
+}
+
+/* The pictures of a card are pieces of the app's screens, close to their real size:
+   no device around them, a hairline and a corner as the app's own panels have, and
+   every piece whole. Nothing is cut by the card and nothing fades out. The first piece
+   is as wide as the card. A second one stands in front of its lower right corner and
+   covers `--lap` of it, which each card sets so that the edge falls between two rows.
+   Every measure is a share of the card's width, so a card looks the same at any size. */
+.pieces {
+  display: flex;
+  flex-direction: column;
+  max-width: 400px;
+  margin: 0 auto;
+}
+
+.piece {
+  display: block;
+  width: 100%;
+  background: var(--bg);
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 20px 40px -18px #000d;
+}
+
+.piece--narrow {
+  width: 78%;
+}
+
+.piece--front {
+  position: relative;
+  align-self: flex-end;
+  width: 88%;
+  margin: calc(var(--lap, 12%) * -1) -3.5% 0 0;
+  border-radius: 16px;
+  box-shadow:
+    0 0 0 1px var(--ring),
+    0 24px 48px -14px #000;
+}
+
+/* A narrower panel, where the piece behind it is tall. */
+.piece--slim {
+  width: 78%;
+}
+
+/* A part of the TV in front of a piece of the phone. */
+.piece--mid {
+  width: 82%;
+  border-radius: 10px;
+}
+
+.piece--small {
+  width: 66%;
+  border-radius: 10px;
+}
+
+/* Its left edge falls in the gap between the reel's two buttons, so Spin is whole. */
+.piece--tiny {
+  width: 47%;
+  border-radius: 10px;
+}
+
+.card--tv .card__text {
+  flex: 1 1 0;
+  padding: 40px 8px 40px 44px;
+}
+
+.card--flip .card__text {
+  padding: 40px 44px 40px 8px;
+}
+
+.card--tv h3 {
+  font-size: 1.625rem;
+}
+
+.card--tv p {
+  max-width: 30em;
+  font-size: 1.0625rem;
+}
+
+.card--tv .card__art {
+  flex: 0 0 56%;
+  margin: 0;
+  padding: 32px;
+}
+
+.card--tv .piece {
+  border-radius: 12px;
+}
+
+/* A few of the badges, in the app's own corner. */
+.badges {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 440px;
+  margin-top: 24px;
+}
+
+.badges img {
+  width: 100%;
+  border-radius: 20%;
+}
+
+/* Section: the guests. */
+
+.guests {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+  gap: 40px 72px;
+  align-items: center;
+}
+
+.guests .head {
+  margin-bottom: 28px;
+}
+
+.plain li {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.plain li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.plain h3 {
+  margin-bottom: 2px;
+  font-size: 1.0625rem;
+}
+
+.plain p {
+  font-size: 1rem;
+  color: var(--text-dim);
+}
+
+.guests__picture img {
+  width: 100%;
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 1px var(--ring),
+    0 28px 56px -24px #000c;
+}
+
+.guests__picture figcaption {
+  margin-top: 14px;
+  font-size: 0.875rem;
+  color: var(--text-quiet);
+}
+
+/* Section: set it up. */
+
+.needs {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 12px 40px;
+  padding: 22px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.needs h3 {
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+.needs ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 32px;
+}
+
+.needs li {
+  font-size: 1rem;
+  color: var(--text-dim);
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  margin-top: 32px;
+  counter-reset: step;
+}
+
+.steps li {
+  padding: 24px 28px 28px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  counter-increment: step;
+}
+
+.steps li::before {
+  content: counter(step);
+  display: block;
+  margin-bottom: 12px;
+  color: var(--blue-pale);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.steps h3 {
+  margin-bottom: 8px;
+}
+
+.steps p {
+  font-size: 1rem;
+  color: var(--text-dim);
+}
+
+.after {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 40px;
+  margin-top: 28px;
+}
+
+.after p {
+  max-width: 44em;
+  font-size: 1rem;
+  color: var(--text-dim);
+}
+
+.after .more {
+  flex: none;
+}
+
+/* Section: the questions. */
+
+.faq {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 16px 72px;
+  align-items: start;
+}
+
+.faq .head {
+  margin: 0;
+}
+
+.faq .head .more {
+  margin-top: 8px;
+}
+
+.questions {
+  border-bottom: 1px solid var(--line);
+}
+
+.questions details {
+  border-top: 1px solid var(--line);
+}
+
+.questions summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 60px;
+  padding: 14px 4px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.questions summary::-webkit-details-marker {
+  display: none;
+}
+
+.questions summary::after {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border: solid var(--blue-pale);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-3px) rotate(45deg);
+}
+
+.questions details[open] summary::after {
+  transform: translateY(2px) rotate(225deg);
+}
+
+.questions h3 {
+  font-size: 1.125rem;
+}
+
+.questions details p {
+  max-width: 40em;
+  padding: 0 4px 18px;
+  color: var(--text-dim);
+}
+
+.questions .questions__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 28px;
+  margin-top: -14px;
+  padding-bottom: 10px;
+}
+
+/* Section: the download. What to press, and beside it the three things to know at that
+   moment, as a list with the hairlines of the guests' list. The block comes in as one,
+   so the list is not a `.plain`, whose rows home.js fades in one by one. */
+
+.get {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px 72px;
+  align-items: center;
+  padding: clamp(28px, 5vw, 56px);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+}
+
+.get .actions {
+  justify-content: flex-start;
+  margin-top: 28px;
+}
+
+.get .icon {
+  width: 1.25em;
+  height: 1.25em;
+}
+
+.get__notes li {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+  font-size: 1rem;
+  color: var(--text-dim);
+  text-wrap: balance;
+}
+
+.get__notes li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+/* The foot. */
+
+.foot {
+  margin-top: var(--gap);
+  padding: 28px 0;
+  border-top: 1px solid var(--line);
+  color: var(--text-quiet);
+  font-size: 0.9375rem;
+}
+
+.foot__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 40px;
+}
+
+.foot nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 28px;
+}
+
+.foot nav a {
+  display: inline-block;
+  padding: 11px 0;
+}
+
+/* A tablet: two columns. */
+
+@media (max-width: 1040px) {
+  .card--phone,
+  .card--plain {
+    grid-column: span 6;
+  }
+
+  /* The fourth phone moves up beside the third, so no card stands alone. */
+  .grid {
+    grid-auto-flow: dense;
+  }
+
+  .card--tv .card__text,
+  .card--flip .card__text {
+    padding: 28px 0 28px 28px;
+  }
+
+  .card--flip {
+    flex-direction: row;
+  }
+
+  .card--tv h3 {
+    font-size: 1.3125rem;
+  }
+
+  .card--tv p {
+    font-size: 1rem;
+  }
+
+  .card--tv .card__art {
+    flex-basis: 55%;
+    padding: 28px;
+  }
+
+  .badges {
+    gap: 8px;
+    margin-top: 18px;
+  }
+
+  .credit {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .credit__lead {
+    grid-column: 1 / -1;
+  }
+
+  .credit__lead + .credit__item {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .guests {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
+    gap: 40px;
+  }
+
+  .needs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .faq,
+  .get {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Under the buttons the list ends where the card ends, so no line closes it. */
+  .get__notes li:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .faq .head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 24px;
+  }
+
+  .faq .head .more {
+    margin: 0;
+  }
+}
+
+@media (max-width: 860px) {
+  .flow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The stations stand under each other, the drawing beside its text, and the line
+     runs down from one drawing to the next. */
+  .flow__node {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 24px;
+    padding-bottom: 48px;
+  }
+
+  .flow__node:last-child {
+    padding-bottom: 0;
+  }
+
+  .flow__art {
+    align-items: flex-start;
+    height: auto;
+    margin: 0;
+  }
+
+  .flow__art svg {
+    width: 96px;
+    height: 58px;
+  }
+
+  .flow__node:not(:last-child) .flow__art::after {
+    top: 70px;
+    right: auto;
+    bottom: -36px;
+    left: 47px;
+    border-top: 0;
+    border-left: 2px solid var(--line-strong);
+  }
+
+  .flow__node:not(:first-child) .flow__art::before {
+    top: -12px;
+    left: 48px;
+    transform: translate(-50%, -100%) rotate(135deg);
+  }
+
+  .flow__via {
+    top: -30px;
+    left: 48px;
+    padding: 2px 0;
+  }
+
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .steps li {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    padding: 20px 24px 22px;
+  }
+
+  .steps li::before {
+    grid-row: 1 / span 2;
+    margin: 0;
+    line-height: 1.25rem;
+    padding-top: 3px;
+  }
+
+  .steps h3,
+  .steps p {
+    grid-column: 2;
+  }
+
+  .after {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* Smaller text and tighter boxes, still in two columns. */
+
+@media (max-width: 680px) {
+  body {
+    font-size: 1rem;
+  }
+
+  .wrap {
+    padding-inline: 16px;
+  }
+
+  .head {
+    margin-bottom: 28px;
+  }
+
+  .lead {
+    font-size: 1.0625rem;
+  }
+
+  .hero__note {
+    text-wrap: balance;
+  }
+
+  .grid {
+    gap: 12px;
+  }
+
+  /* A TV card puts its text over the TV. */
+  .grid > .card--tv {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .card__text,
+  .card--tv .card__text,
+  .card--flip .card__text {
+    flex: none;
+    padding: 22px 20px 0;
+  }
+
+  .card--plain .card__text {
+    padding: 20px;
+  }
+
+  .card__art,
+  .card--tv .card__art {
+    flex: none;
+    padding: 20px 20px 22px;
+  }
+
+  .card--tv .piece {
+    border-radius: 8px;
+  }
+
+  .credit {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 48px;
+    padding: 22px 20px;
+  }
+
+  .credit__item {
+    padding: 20px 0 0;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+
+  .guests {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .guests__picture {
+    max-width: 420px;
+  }
+
+  .needs ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .questions h3 {
+    font-size: 1.0625rem;
+  }
+
+  .foot__row {
+    display: block;
+  }
+
+  .foot nav {
+    margin-top: 4px;
+  }
+}
+
+/* A phone: one column. */
+
+@media (max-width: 559px) {
+  .actions .button {
+    width: 100%;
+  }
+
+  /* The TV fills the row, and the phone stands in front of the empty foot of its
+     picture. */
+  .stage {
+    display: block;
+  }
+
+  .stage__tv::after {
+    display: none;
+  }
+
+  .stage__phone {
+    position: relative;
+    width: 42%;
+    margin: -15% auto 0;
+  }
+
+  .stage figcaption {
+    margin-top: 20px;
+  }
+
+  .grid > .card {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Movement: home.js puts `reveal` on what is still below the screen and takes it away
+   as it scrolls in, once. Without the script, or for a reader who wants no movement,
+   the class is never set and everything stands where it belongs. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  .card,
+  .button {
+    transition:
+      border-color 0.2s ease,
+      background-color 0.2s ease;
+  }
+
+  .reveal {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+
+  .revealed {
+    animation: reveal 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+    animation-delay: var(--reveal-delay, 0s);
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* Forced colors drop backgrounds and shadows: every edge that matters is a border. */
+@media (forced-colors: active) {
+  .device > img {
+    border-color: CanvasText;
+  }
+
+  .piece {
+    outline: 1px solid CanvasText;
+  }
+
+  .stage__tv::after {
+    background: CanvasText;
+  }
+
+  .flow__art svg {
+    stroke: CanvasText;
+  }
+}
+
+/* On paper: dark text on white, nothing sticky, nothing hidden. */
+@media print {
+  :root {
+    --bg: #fff;
+    --card: #fff;
+    --line: #bbb;
+    --line-strong: #777;
+    --text: #000;
+    --text-dim: #222;
+    --text-quiet: #444;
+    --blue-pale: #1a5a94;
+    --ring: #999;
+    --edge: #999;
+  }
+
+  * {
+    transition: none !important;
+  }
+
+  .top {
+    position: static;
+  }
+
+  .top__nav,
+  .skip {
+    display: none;
+  }
+
+  .reveal {
+    opacity: 1;
+    transform: none;
+  }
+
+  .device > img,
+  .piece,
+  .guests__picture img {
+    box-shadow: 0 0 0 1px var(--ring);
+  }
+
+  .card,
+  .steps li,
+  .questions details,
+  .credit,
+  .guests,
+  .needs {
+    break-inside: avoid;
+  }
+
+  .button {
+    background: none;
+    color: #000;
+    border-color: #000;
+  }
+}

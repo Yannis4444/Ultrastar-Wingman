@@ -1,6 +1,6 @@
 [project]
 site_name = "Ultrastar Wingman"
-site_description = "Karaoke companion for Ultrastar Deluxe: songs, players, wishes and scores."
+site_description = "Free companion app for the karaoke game Ultrastar Deluxe. Guests scan a QR code, pick songs, add wishes, and start singing from their phone. For Windows."
 # Where .github/workflows/docs.yml publishes the site.
 site_url = "https://yannis4444.github.io/Ultrastar-Wingman/"
 repo_url = "https://github.com/Yannis4444/Ultrastar-Wingman"
@@ -17,30 +17,50 @@ extra_css = ["assets/stylesheets/wingman.css"]
 # Sections are folders. The first entry of a section is its index page, which
 # `navigation.indexes` turns into the section's own landing page. Only files that
 # exist are listed here.
-# Five tabs, named by what the reader is doing (documentation.md section 2). Inside a
+# `index.md` is the landing page (`overrides/home.html`) and stays out of the list: the
+# logo leads to it, and a tab for it would show no chapters.
+# Five tabs, named by what the reader came for (documentation.md section 2). Inside a
 # tab the sidebar shows only that tab's chapters; a chapter's glyph comes from the
-# `icon` in its index page's front matter.
+# `icon` in its index page's front matter. A page's address follows its folder, not its
+# tab, so a page may sit in a tab its folder does not suggest (`songs/download.md` is a
+# setup step, `party/music.md` a host's job).
+# Every tab holds chapters, never bare pages beside an index: the sidebar leaves a tab's
+# own index page out, so an index that stood directly in its tab was missing from its own
+# sidebar. A chapter is never named like its tab (the breadcrumb would say it twice).
+# `help/faq.md` is the one page that stands in a tab without a chapter, and carries its
+# own `icon` for it.
 nav = [
-  { "Overview" = "index.md" },
+  { "Get started" = [
+    { "Quick start" = [
+      "start/index.md",
+      { "Install Wingman" = "start/install.md" },
+      { "Use your own Ultrastar Deluxe" = "start/ultrastar-deluxe.md" },
+      { "Download songs" = "songs/download.md" },
+      { "Connect phones" = "start/join.md" },
+    ] },
+    { "Guides" = [
+      "guides/index.md",
+      { "Control it from your phone" = "guides/phone-remote.md" },
+      { "Where to get songs" = "guides/songs.md" },
+      { "A karaoke party at home" = "guides/karaoke-party.md" },
+    ] },
+  ] },
   { "Sing" = [
     { "At the party" = [
       "party/index.md",
       { "Wish for a song" = "party/wishlist.md" },
-      { "Sing a song" = "party/sing.md" },
-      { "Let the reel pick" = "party/reel.md" },
-      { "Play background music" = "party/music.md" },
+      { "Start a song" = "party/sing.md" },
+      { "Pick a random song" = "party/reel.md" },
     ] },
     { "The song list" = [
       "songs/index.md",
-      { "Filter the list" = "songs/filter.md" },
       { "Open a song" = "songs/song.md" },
       { "Playlists" = "songs/playlists.md" },
-      { "Download songs" = "songs/download.md" },
-      { "Fix or delete a song" = "songs/fix-or-delete.md" },
     ] },
     { "Scores" = [
       "scores/index.md",
       { "A party's scores" = "scores/party.md" },
+      { "Share a picture" = "scores/share.md" },
       { "Your own scores" = "scores/your-scores.md" },
     ] },
     { "Achievements" = [
@@ -48,56 +68,53 @@ nav = [
     ] },
   ] },
   { "Host" = [
-    { "Get started" = [
-      "start/index.md",
-      { "Install and run" = "start/install.md" },
-      { "Connect Ultrastar Deluxe" = "start/ultrastar-deluxe.md" },
-      { "Let guests in" = "start/join.md" },
-    ] },
     { "The host screen" = [
       "host-screen/index.md",
-      { "Manage from the TV" = "host-screen/manage.md" },
+      { "Background music" = "party/music.md" },
     ] },
-    { "Player selector" = [
-      "selector/index.md",
-      { "Build the device" = "selector/build.md" },
-      { "Set up the device" = "selector/setup.md" },
-      { "Cards and players" = "selector/cards.md" },
-    ] },
-    { "Fix a problem" = [
-      "help/index.md",
-      { "Ultrastar Deluxe problems" = "help/ultrastar-deluxe.md" },
-      { "Download problems" = "help/downloads.md" },
-    ] },
-  ] },
-  { "Manage" = [
     { "People" = [
       "people/index.md",
       { "Players and avatars" = "people/players.md" },
       { "Groups and permissions" = "people/groups.md" },
       { "Single sign-on" = "people/single-sign-on.md" },
     ] },
-    { "Settings" = [
-      "settings/index.md",
-      { "All settings" = "settings/reference.md" },
-    ] },
     { "Tags" = [
       "tags/index.md",
-      { "Built-in marks and facets" = "tags/built-in.md" },
+      { "Fix or delete a song" = "songs/fix-or-delete.md" },
     ] },
     { "Achievements" = [
       "achievements/manage/index.md",
       { "Make an achievement" = "achievements/manage/create.md" },
       { "Make a badge picture" = "achievements/manage/picture.md" },
     ] },
+    { "Player selector" = [
+      "selector/index.md",
+      { "Build the box" = "selector/build.md" },
+      { "Set up the box" = "selector/setup.md" },
+      { "Cards and settings" = "selector/cards.md" },
+    ] },
+    { "Settings" = [
+      "settings/index.md",
+    ] },
   ] },
-  { "Integrate" = [
-    "integrate/index.md",
-    { "The REST API" = "integrate/rest-api.md" },
-    { "Authenticate a script" = "integrate/authentication.md" },
-    { "Live events" = "integrate/events.md" },
-    { "Player selector devices" = "integrate/devices.md" },
-    { "Files and configuration" = "integrate/files.md" },
+  { "Help" = [
+    { "Fix a problem" = [
+      "help/index.md",
+      { "Ultrastar Deluxe problems" = "help/ultrastar-deluxe.md" },
+      { "Download problems" = "help/downloads.md" },
+    ] },
+    { "Questions and answers" = "help/faq.md" },
+  ] },
+  { "Developers" = [
+    { "API quick start" = [
+      "integrate/index.md",
+      { "Recipes" = "integrate/recipes.md" },
+      { "The REST API" = "integrate/rest-api.md" },
+      { "Authenticate a script" = "integrate/authentication.md" },
+      { "Live events" = "integrate/events.md" },
+      { "Player selector devices" = "integrate/devices.md" },
+      { "Files and configuration" = "integrate/files.md" },
+    ] },
   ] },
 ]
 
@@ -106,10 +123,13 @@ language = "en"
 # Template overrides and the Wingman icon set (`overrides/.icons/wingman/`). Relative to
 # this file. The sidebar reads a chapter's `icon` front matter through it.
 custom_dir = "overrides"
-# Both files are relative to `docs_dir`. The logo is the app's own, the favicon
-# the app's own 32x32 icon.
-logo = "assets/logo.png"
+# Both files are relative to `docs_dir`. The logo is the landing page's own file (180 px,
+# drawn at 32), so both headers show one picture; the favicon is the app's 32x32 icon.
+logo = "assets/landing/logo.png"
 favicon = "assets/favicon.png"
+# No web fonts: `wingman.css` sets the app's own system font stack, so no page loads
+# anything from Google.
+font = false
 features = [
   "content.code.copy",
   "content.tabs.link",
@@ -163,6 +183,38 @@ md_in_html = {}
 "pymdownx.tabbed" = { alternate_style = true }
 toc = { permalink = true }
 
-# The lightbox every screenshot opens in.
-[project.plugins]
-glightbox = {}
+# No lightbox plugin: the theme's glightbox fetches its script and stylesheet from
+# unpkg.com. `overrides/partials/lightbox.html` opens the screenshots instead.
+
+# Pages that were merged into another one leave their address behind as a stub that
+# sends the reader on and keeps the `#heading` of the link they followed.
+[project.plugins.redirects.redirect_maps]
+"songs/filter.md" = "songs/index.md"
+"host-screen/manage.md" = "host-screen/index.md"
+"settings/reference.md" = "settings/index.md"
+"tags/built-in.md" = "tags/index.md"
+
+# llms.txt and llms-full.txt, the guide as plain text for assistants. The sections follow
+# the reader, not the tabs, and a pattern picks up a page that is added to its folder.
+[project.plugins.llmstxt]
+full_output = "llms-full.txt"
+markdown_description = "Ultrastar Wingman is a free, open-source (GPLv3) companion app for Ultrastar Deluxe (USDX), the karaoke game for PC. It runs on the Windows 10 or 11 PC that runs the game. Guests scan a QR code on the TV and use their phone's browser to search the song list, add wishes, pick singers, and start songs, with no app and no account. Ultrastar Deluxe plays the song and scores the singing; Wingman keeps the scores, awards achievements, downloads songs from USDB with your own USDB account, and plays background music between songs. Wingman works with a stock Ultrastar Deluxe from version 2026.12.1 on, and a setup that includes Ultrastar Deluxe is available."
+
+[project.plugins.llmstxt.sections]
+"Get started" = ["start/*.md", "songs/download.md"]
+"Guides" = ["guides/*.md"]
+"Sing" = ["party/index.md", "party/wishlist.md", "party/sing.md", "party/reel.md", "songs/index.md", "songs/song.md", "songs/playlists.md", "scores/*.md", "achievements/index.md"]
+"Host" = ["host-screen/*.md", "party/music.md", "people/*.md", "tags/*.md", "songs/fix-or-delete.md", "achievements/manage/*.md", "selector/*.md", "settings/*.md"]
+"Help" = ["help/*.md"]
+"Developers" = ["integrate/*.md"]
+
+# What the templates in `overrides/` read as `config.extra.<name>`.
+[project.extra]
+# The list, never `/releases/latest`: that address is a 404 while every release is a
+# pre-release.
+releases_url = "https://github.com/Yannis4444/Ultrastar-Wingman/releases"
+# The picture of a shared link, a copy of `docs/social-preview/social-preview.png`.
+og_image = "assets/social-preview.png"
+og_image_alt = "Ultrastar Wingman: the host screen on a TV with a song's results and the QR code to join, and the song list on a phone beside it"
+# What Wingman is, in one sentence. The structured data says it word for word.
+canonical_sentence = "Ultrastar Wingman is a free, open-source companion app for the karaoke game Ultrastar Deluxe that lets party guests search songs, add wishes, and start singing from their own phone's browser."

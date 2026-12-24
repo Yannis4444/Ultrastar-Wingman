@@ -1,134 +1,68 @@
-# Single sign-on
+---
+title: Single sign-on with OpenID Connect (Keycloak)
+description: Let singers log in to Ultrastar Wingman through Keycloak or another OpenID Connect provider. Set the redirect address, issuer, and client ID.
+---
 
-Wingman can put a sign-in button under the login form and let a login provider
-answer for it. Local accounts keep working next to it. This is a second way in,
-never a replacement.
+# Single sign-on with OpenID Connect (Keycloak)
 
-Setting it up needs the right to change the settings, which Admin holds. It
-takes a provider that speaks OpenID Connect and offers PKCE. Keycloak is one.
+Ultrastar Wingman can log singers in through any OpenID Connect provider that
+supports PKCE, such as Keycloak. The login form gets a second button, and
+accounts with a Wingman password keep working beside it.
+
+Who can do this: administrators.
+{ .who }
+
+!!! warning
+    The first account ever created becomes the administrator, and a single
+    sign-on login counts. Create your own account before you turn this on.
 
 ## Register Wingman at the provider
 
 1. Create a client for the authorization code flow with PKCE.
-2. Register one redirect address: the address your singers use, plus
-   `/api/v1/auth/oidc/callback`.
-3. Leave the client public, or note its secret for the next step.
-
-Register that one address and no wildcard. Wingman builds the redirect from the
-address the browser asked it under. The exact list at the provider is what keeps
-a login code from going anywhere else.
+2. Register one redirect address, without a wildcard: the address your singers
+   open, plus `/api/v1/auth/oidc/callback`.
+3. Leave the client public, or note its secret.
 
 !!! example "The redirect address"
     Your guests open Wingman at `http://192.168.1.50:8080`. Then the redirect
-    address is `http://192.168.1.50:8080/api/v1/auth/oidc/callback`, and that
-    exact string is what the provider has to hold.
+    address is `http://192.168.1.50:8080/api/v1/auth/oidc/callback`.
 
-### Behind a reverse proxy
-
-When a proxy serves Wingman over https, the redirect address starts with
-`https://` and names the proxy's address, for example
-`https://karaoke.example.org/api/v1/auth/oidc/callback`. Wingman reads both from
-the headers the proxy passes on, so the proxy has to send them. For nginx:
-
-```nginx
-proxy_set_header Host $host;
-proxy_set_header X-Forwarded-Proto $scheme;
-```
-
-Without `X-Forwarded-Proto`, Wingman builds an `http://` redirect address and the
-provider refuses it. Wingman believes these headers from any address. To believe
-them from your proxy alone, set the environment variable `FORWARDED_ALLOW_IPS` to
-its address before starting Wingman.
+If Wingman runs behind a reverse proxy, read the block at the end of this page
+first.
 
 ## Fill in the settings
 
-Open **User** > **Settings** and the **Auth** group.
+1. Open **User** > **Settings** and the **Auth** group.
+2. Fill in the settings below.
+3. Turn **OIDC enabled** on.
 
-1. Type the issuer URL into **OIDC issuer**. Wingman reads everything else from
-   `<issuer>/.well-known/openid-configuration`.
-2. Type the client id into **OIDC client ID**.
-3. Type the client secret into **OIDC client secret**, or leave it empty for a
-   public client. Wingman always sends PKCE.
-4. Name the button in **OIDC display name**. It reads *Sign in with* and this
-   value, and starts at *SSO*.
-5. Turn **OIDC enabled** on.
+| Setting | What it does | Default |
+|---|---|---|
+| **OIDC issuer** | The provider's issuer URL, such as `https://keycloak.example/realms/party`. Wingman reads the rest from its `/.well-known/openid-configuration` | empty |
+| **OIDC client ID** | The client you registered | empty |
+| **OIDC client secret** | The client's secret. Leave it empty for a public client | empty |
+| **OIDC display name** | The name on the button, after *Sign in with* | `SSO` |
+| **OIDC scopes** (behind **Advanced**) | What Wingman asks the provider for. Add `email` if your provider sends neither a username nor a name | `openid profile` |
 
-**OIDC scopes** sits behind **Advanced** and holds `openid profile`. Add `email`
-so the address can stand in when the provider sends no username and no name.
+The button appears under the login form once the switch is on and the issuer and
+the client ID are filled in.
 
-The button appears under the login form as soon as it can work, which takes the
-switch, an issuer, and a client id. Until then the room only sees the normal
-form. See [All settings](../settings/reference.md).
+## What a singer sees
 
-## What a singer gets
+1. They open the **User** tab, tap the button, and log in at the provider.
+2. The first time, they pick the name they sing under and tap **Create
+   account**. Wingman proposes one.
+3. From then on the button logs them straight in.
 
-They tap the button and log in at the provider. The first time, they land back
-on the **User** tab and pick the name they sing under. Every login after that
-lands them on the **User** tab logged in, with nothing to fill in.
+Picking the name of a guest player takes over that player with every score, the
+same as [registering](index.md#keep-the-scores-you-sang-as-a-guest) does. The
+name then stays, even when somebody is renamed at the provider.
 
-### The first login
-
-Wingman proposes a name and the singer types over it if they want another one.
-
-- The proposal is the provider's username, or the full name, or the part of the
-  email address before the `@`. A name Wingman already has becomes *name-2*.
-- A name somebody else holds is refused, and the form asks for another one.
-  Wingman never quietly renames what a singer typed.
-- **Cancel** drops the sign-in and brings the login form back.
-- The form stands for 10 minutes. After that the sign-in starts again from the
-  button.
-
-Wingman creates nothing until the name is in. While the form is on screen there
-is no account yet, and nobody is logged in.
-
-### From then on
-
-- A player of that name is created, or an existing guest player of that name
-  becomes theirs. That is the same takeover registering does.
-- The name stays. It is picked once, at that first login, and nothing renames
-  the account afterwards. Renaming somebody at the provider changes nothing
-  here either, so their scores, playlists, and wishes stay theirs.
-- Wishes made on that browser as a guest come along.
-- The account has no password. The login form lets nobody in under that name,
-  and there is nothing to reset.
-- **Players & accounts** says *Signs in with* and the button's name under the
-  account's name. See [Players and avatars](players.md).
-
-Everything else is normal. It lands in **User** alone, like an account somebody
-registered, and the host puts it in more groups by hand. Nothing the provider
-says about groups reaches Wingman. It can be deleted like any account. See
-[Groups and permissions](groups.md).
-
-### The picture
-
-A provider that has a picture of the singer hands it over at every login.
-Wingman makes it the player's picture, so a new picture at the provider shows up
-here at the next login. The very first login brings it too, once the name is
-in.
-
-- A picture somebody uploaded in Wingman wins. From then on no login replaces
-  it, whoever uploaded it. The same goes for a guest player's picture that the
-  new account takes over.
-- An unchanged picture is not downloaded again when the provider can say so.
-- A picture that cannot be used leaves the old one in place, and the login goes
-  through anyway. The download gets 5 seconds at most, and so does asking the
-  userinfo endpoint. The console names the account and says why, as a warning.
-- Wingman takes jpeg, png, and webp pictures of at most 5 MB, the same rules as
-  an upload. It only follows `http` and `https` addresses.
-
-The picture comes with the `profile` scope, which **OIDC scopes** already holds.
-Some providers put it into the login token. For the others Wingman asks the
-provider's userinfo endpoint once per login.
-
-!!! warning
-    The first account ever created is the administrator, and a single sign-on
-    login counts. If the provider lets a whole company in, create your own
-    account before you turn the switch on.
+The account is in **User** alone. Groups from the provider do not reach Wingman,
+so [put the account in a group](groups.md#put-somebody-in-a-group) by hand. The
+password lives at the provider, and Wingman has none to forget.
 
 ## When a login does not work
-
-Nobody is logged in, and Wingman says which of these happened. The last two rows
-come from the name form, the rest from the login form.
 
 | What you read | What to do |
 |---|---|
@@ -138,8 +72,30 @@ come from the name form, the rest from the login form.
 | *That sign-in took too long or was already used. Try again.* | Finish within 10 minutes, in the browser that started |
 | *Wingman could not reach the login provider. Ask the host to check the SSO settings.* | Check **OIDC issuer** and the network |
 | *The login provider did not finish the sign-in. Try again.* | Check **OIDC client ID** and the secret |
-| *The login provider's answer could not be trusted, so nobody was logged in.* | Check that the client id matches the one the token is for |
+| *The login provider's answer could not be trusted, so nobody was logged in.* | Check that the client ID matches the one the token is for |
 | *The sign-in did not work. Try again.* | Read the Wingman console for the reason |
 | *That sign-in took too long or was already finished. Try again.* | Pick the name within 10 minutes, in the browser that started |
 | *That name is taken. Pick another one.* | Type a name nobody in Wingman holds |
 | *Could not finish the sign-in.* | Tap **Create account** again. Read the Wingman console if it keeps happening |
+
+??? note "Behind a reverse proxy, and pictures from the provider"
+    **Reverse proxy with https.** The redirect address starts with `https://`
+    and names the proxy, such as
+    `https://karaoke.example.org/api/v1/auth/oidc/callback`. The proxy has to
+    pass two headers on, or the provider refuses the redirect address. For
+    nginx:
+
+    ```nginx
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    ```
+
+    Wingman believes these headers from any address. To believe your proxy
+    alone, set the environment variable `FORWARDED_ALLOW_IPS` to its address
+    before you start Wingman.
+
+    **Pictures.** If the provider has a picture of the singer, every login makes
+    it the player's picture. A picture uploaded in Wingman wins, and no later
+    login replaces it. The provider's picture has to be a jpeg, png, or webp of
+    at most 5 MB. A picture that fails never stops the login, and the console
+    says why.

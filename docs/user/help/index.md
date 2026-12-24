@@ -1,126 +1,108 @@
 ---
 icon: wingman/alert
+title: Fix a problem with Ultrastar Wingman
+description: Phones cannot connect, the song list is empty, the host link is dead, or a song will not start? Find the symptom and fix Ultrastar Wingman fast.
 ---
 
-# Fix a problem
+# Fix a problem with Ultrastar Wingman
 
-The things that actually go wrong at a party, and what fixes them. Find your
-symptom, read the cause, do the fix.
+Find what Ultrastar Wingman does wrong, then follow the link to the fix.
 
-Two kinds of problem have a page of their own:
+| What you see | Where to look |
+|---|---|
+| A phone cannot open Wingman | [Phones cannot open Wingman](#phones-cannot-open-wingman) |
+| Wingman closes or complains when it starts | [Wingman does not start](#wingman-does-not-start) |
+| *That host link does not work any more* | [The host link does not work](#the-host-link-does-not-work) |
+| The song list is empty, or a song is missing | [Songs are missing](#songs-are-missing) |
+| A song does not start, or its scores are missing | [Ultrastar Deluxe does not start the song](ultrastar-deluxe.md) |
+| A download or the USDB login fails | [USDB and YouTube download problems](downloads.md) |
+| A name is missing from the singer list | [A singer is missing](#a-singer-is-missing) |
+| Somebody else became the administrator | [You are not the administrator](#you-are-not-the-administrator) |
+| A button is missing for somebody | [Somebody may not do something](#somebody-may-not-do-something) |
+| The background music is silent | [Play background music](../party/music.md) |
 
-- [Ultrastar Deluxe problems](ultrastar-deluxe.md): starting a song and getting
-  its scores back.
-- [Download problems](downloads.md): the USDB login, a failed download, and
-  YouTube asking you to sign in.
+Settings are under **User** > **Settings** on a phone, and under
+:wingman-gear: **Manage** > **Settings** on the host screen.
+
+## Phones cannot open Wingman
+
+1. **Same Wi-Fi.** The phone and the karaoke PC have to be on the same network.
+2. **No guest Wi-Fi.** Many routers keep devices on a guest network apart. Put
+   the phones and the PC on the main one.
+3. **The port.** A typed address needs it: `http://192.168.1.20:8080`, not
+   `192.168.1.20`.
+4. **The firewall.** Windows asks the first time Wingman starts. If somebody
+   refused, open **Windows Security** > **Firewall & network protection**, then
+   **Allow an app through firewall**. Click **Change settings**, which needs
+   Windows administrator rights, and allow Ultrastar Wingman for the kind of
+   network you are on, private or public.
+5. **The address.** A VPN can put the wrong address into the QR code. See
+   [The QR code has the wrong address](../start/join.md#the-qr-code-has-the-wrong-address).
 
 ## Wingman does not start
 
-When Wingman cannot start, its console window stays open with the reason in
-it. Press ++enter++ to close it.
+The console window stays open and says why.
 
-- **A complaint about the port**, *Wingman is already running, or port 8080 is
-  taken*, usually means you started Wingman twice. The second stops before it
-  does anything, even while the first is still starting. Use the first one's
-  console window on the taskbar. If no Wingman is running, another program has
-  the port. Give Wingman a different one with `WINGMAN_PORT`.
-- **A complaint about the database**, such as *Can't locate revision*, means an
-  older Wingman met a database a newer one has updated. Install the newer
-  version again, or put back the copy of the data folder you made before.
+| The console says | What to do |
+|---|---|
+| *Wingman is already running, or port 8080 is taken* | Use the Wingman window on the taskbar. If there is none, another program has the port. Set a different `WINGMAN_PORT`, see [Environment variables](../integrate/files.md#environment-variables) |
+| *Can't locate revision* | An older Wingman met the database of a newer one. Install the newer version again, or put back your copy of the data folder |
 
-Wingman can take a while to start, for example when it updates its database
-after you install a newer version. A browser you open in that time waits, then
-shows the page.
+## The host link does not work
 
-See [Install and run](../start/install.md).
+The host link works once. A browser that used it stays the host until somebody
+logs in to an account there. To make a browser the host again:
+
+1. Close Wingman and start it again.
+2. Copy the new link from the `Host UI:` line in the console window.
+3. Open it in the browser for the host screen.
+
+## Songs are missing
+
+- **The list is empty.** Check **Directory** in the **Songs** group of the
+  settings. The setup with Ultrastar Deluxe starts with an empty folder. Open
+  it with **Ultrastar Wingman songs** in the Start menu and copy songs in.
+- **You copied songs in by hand.** Tap :wingman-refresh: **Rescan** on the
+  **Songs** tab.
+- **One song never appears.** Its folder needs a song text file with a title
+  and an artist. Give each song a folder of its own.
+- **Others see the song and you do not.** A tag hides it. See
+  [Songs you do not see](../songs/index.md#songs-you-do-not-see).
+
+## A singer is missing
+
+- **They are new.** Guests cannot add names. The host or a helper types the
+  name into **New player** while picking singers, or the guest creates an
+  account.
+- **They are hidden.** Show them again under **Players & accounts**, or let
+  them log in. See
+  [Take somebody out of the picker](../people/players.md#take-somebody-out-of-the-picker).
+
+## You are not the administrator
+
+The first account created is. The host screen can change that:
+
+1. On the host screen, click :wingman-gear: **Manage** > **Players &
+   accounts**.
+2. Click the groups beside your account and pick **Admin**.
+3. Take the other account out of **Admin** the same way.
+
+## Somebody may not do something
+
+Put their account in a group that has the right, such as **Trusted**, under
+**Players & accounts**. See [Groups and permissions](../people/groups.md).
 
 ## Read the console
 
-The console window follows the evening: songs and their scores, badges,
-downloads, logins, changed settings, and player selectors. Every line starts
-with the time, and a problem says so right after it:
+In the console window, look for lines marked **WARNING** or **ERROR**:
 
 ```text
 21:20:11  Queen - Bohemian Rhapsody is over: Anna 8,940, Ben 7,120
-21:22:40  WARNING  Download of USDB song 12345 failed: the video is private
+21:22:40  WARNING  Download of USDB song 12345 failed: yt-dlp failed with exit code 1: …
 ```
 
-When something goes wrong, read the lines marked **WARNING** or **ERROR**, and
-copy the details under an **ERROR** along when you report it. To see more, add
-the line `WINGMAN_LOG_LEVEL=debug` to the `.env` file. See
-[Install and run](../start/install.md#change-the-port-the-address-or-the-folder).
-
-## A song will not start
-
-**Home** says so in a banner before anybody presses **Play**. See
-[Ultrastar Deluxe problems](ultrastar-deluxe.md).
-
-## The song list is empty
-
-- Fill in **Directory** in the **Songs** group of the settings, then click
-  :wingman-refresh: **Rescan** on the **Songs** tab.
-- With the setup that comes with Ultrastar Deluxe, **Directory** starts out as
-  the empty `usdx\songs` in the program folder. Copy song folders in through
-  the Start menu entry **Ultrastar Wingman songs**, or download songs. Press
-  ++win+r++ and enter `%LOCALAPPDATA%\Programs\Ultrastar Wingman` to open the
-  program folder, unless you installed Wingman somewhere else.
-- Wingman looks through every folder below **Directory** at any depth, so
-  `Songs\Artist\Title\song.txt` is found too. It skips only the folders Windows
-  keeps for itself and `ULTRASTAR_WINGMAN_SONG_COPY`, its copy of the song
-  playing. A folder it cannot open is named in the console window.
-- A song folder needs a song text file. A folder holding only audio and a cover
-  is not a song.
-- Wingman lists only the first song text file of a folder, in alphabetical
-  order, while Ultrastar Deluxe shows each. Give each song a folder of its own.
-- A song on disk that never shows up usually has a broken song text.
-- A song everybody else sees and you do not is not missing. A tag is holding it
-  back. See
-  [Songs you do not see](../songs/index.md#songs-you-do-not-see).
-- New downloads appear on their own. Only songs you copied in by hand need a
-  rescan.
-
-The library is also scanned once in the background every time Wingman starts.
-
-## Guests cannot open Wingman
-
-- Everybody has to be on the same Wi-Fi. A guest phone on mobile data cannot
-  see your PC.
-- Windows Firewall blocks the port the first time. Allow the app when Windows
-  asks, or open port 8080 by hand.
-- Guests have to type the port too: `http://192.168.1.20:8080`, not the address
-  on its own.
-- The QR code carries the address Wingman worked out for itself, and the
-  console names it on the line `Guests join at`. When that is the wrong one of
-  your PC's addresses, set it. See [Let guests in](../start/join.md).
-
-## The host link does not work any more
-
-It works once. Restart Wingman and use the new line from the console window.
-Browsers that already hold host rights keep them. The link is only needed to
-make a new browser the host. See [The host screen](../host-screen/index.md).
-
-A second start of Wingman leaves the link alone, because it stops before it
-opens a browser. See [Wingman does not start](#wingman-does-not-start).
-
-## Somebody is missing from the player selection
-
-They are hidden, or they are gone. Their row under **User** >
-**Players & accounts** carries :wingman-eye: **Hide from player selection**. It
-takes a player out of the selection for the evening, and puts them back. Their
-name goes quiet in that list while it lasts, and logging in unhides them. See
-[Players and avatars](../people/players.md#take-somebody-out-of-the-picker).
-
-If the row is not on that page at all, the player was deleted. Add the name
-again, or let them register it.
-
-## Nothing on the page updates
-
-Wingman pushes changes live. A page that has gone quiet has lost that
-connection. It reconnects on its own after a moment. Reload if it does not.
-
-## Somebody cannot do something they should
-
-Check the groups, not the button. **User** > **Players & accounts** shows who
-has an account, and whoever may manage accounts sees each one's groups there.
-**Permissions** decides what each group may do. A change reaches the person's phone
-at once, with no reload. See [Groups and permissions](../people/groups.md).
+For more detail, set `WINGMAN_LOG_LEVEL=debug`. See
+[Environment variables](../integrate/files.md#environment-variables). To
+report a problem, open the
+[issues on GitHub](https://github.com/Yannis4444/Ultrastar-Wingman/issues), with
+those lines and the version from the foot of the **User** tab.

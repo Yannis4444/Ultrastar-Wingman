@@ -1,0 +1,38 @@
+{#-
+  The theme's navigation (the sidebar on a wide screen, the drawer on a narrow one) with one
+  change: where the theme puts its repository widget at the top of the drawer, this puts
+  Download and GitHub as two plain links. The header has no room for them on a phone, and
+  the widget asks api.github.com for star counts. Compare with the theme's own file after
+  an update of zensical.
+-#}
+{% import "partials/nav-item.html" as item with context %}
+{% set class = "md-nav md-nav--primary" %}
+{% if "navigation.tabs" in features %}
+  {% set class = class ~ " md-nav--lifted" %}
+{% endif %}
+{% if "toc.integrate" in features %}
+  {% set class = class ~ " md-nav--integrated" %}
+{% endif %}
+<nav class="{{ class }}" aria-label="{{ lang.t('nav') }}" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="{{ '.' | url }}" title="{{ config.site_name | e }}: home" class="md-nav__button md-logo" aria-label="{{ config.site_name }}: home" data-md-component="logo">
+      {% include "partials/logo.html" %}
+    </a>
+    {{ config.site_name }}
+  </label>
+  <div class="wm-drawer-links">
+    <a class="wm-download" href="{{ '.' | url }}#download">Download</a>
+    {% if config.repo_url %}
+      <a class="wm-header__link" href="{{ config.repo_url }}">
+        {% include ".icons/wingman/github.svg" %}
+        GitHub
+      </a>
+    {% endif %}
+  </div>
+  <ul class="md-nav__list" data-md-scrollfix>
+    {% for nav_item in nav.items %}
+      {% set path = "__nav_" ~ loop.index %}
+      {{ item.render(nav_item, path, 1) }}
+    {% endfor %}
+  </ul>
+</nav>

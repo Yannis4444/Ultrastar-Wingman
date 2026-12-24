@@ -1,134 +1,98 @@
-# Players and avatars
+---
+title: Manage players, avatars and passwords
+description: Add singers to Ultrastar Wingman, change their pictures, hide who went home, delete players or accounts, and help with a forgotten password.
+---
 
-A player is the name a score is filed under. Everybody who sings is one, with an
-account or without one. **User** > **Players & accounts** is where the host
-looks after them.
+# Manage players, avatars and passwords
 
-The page opens for anybody holding one of the four rights behind it: adding
-players, changing pictures, reading the accounts, or managing them. It shows
-only what your rights cover. Trusted holds the first three by default, and
-managing accounts is Admin's. See [Groups and permissions](groups.md).
+Ultrastar Wingman keeps everybody who sings under **User** > **Players &
+accounts**. Add a singer there, give them a picture, hide them when they go home,
+or help them back in after a forgotten password.
 
-## Accounts and guests
-
-The page lists everybody in two sections.
-
-- **Accounts** holds the people who log in. Their groups and their picture are
-  here. An account that logs in through single sign-on says *Signs in with*
-  and the sign-in button's name under its name. See
-  [Single sign-on](single-sign-on.md).
-- **Guests** holds the people who only sing. A guest is taken over by whoever
-  registers that name, and the scores come along.
+Who can do this: helpers (the Trusted group) and administrators. Deleting an
+account takes an administrator.
+{ .who }
 
 ![The Players and accounts page with Bender, Fry, and Leela under Accounts, each with their groups beside the name, the guests under that, and Scruffy's row grayed out](../assets/screenshots/people/people-admin.png){ width="320" loading=lazy }
 /// caption
-Leela is the administrator here, and Bender is in Trusted and DJs.
+**Accounts** log in. **Guests** only sing, until somebody registers that name.
 ///
+
+To change what an account may do, see
+[Put somebody in a group](groups.md#put-somebody-in-a-group).
 
 ## Add a player
 
-Type the name into **New player** and tap **Add**. The name may be up to 64
-characters and has to be free. Two players cannot share a name, capitals aside.
+1. Open **User** > **Players & accounts**.
+2. Type the name into **New player**.
+3. Tap **Add**.
 
-The singer picker carries the same **New player** box, so a missing singer is
-added without leaving the song. See [Sing a song](../party/sing.md).
+Two players cannot share a name, capitals aside. During the party, the same box
+in the singer picker adds a player without leaving the song. See
+[Start a song from your phone](../party/sing.md).
 
-## Pictures
+## Change a picture
 
-A player's picture stands next to their name here, in the singer picker, and in
-Ultrastar Deluxe while they sing.
+The picture shows up in the singer picker and in Ultrastar Deluxe while the
+player sings.
 
-1. Tap the picture on the row. It carries :wingman-image: and opens the file
-   picker.
+1. Tap the picture on the player's row.
 2. Choose a jpeg, png, or webp file of at most 5 MB.
 
-The new picture replaces the old one at once. There is one picture per player,
-and Wingman keeps no history of them.
-
-Changing somebody else's picture takes the right to do it. Changing your own
-never does. Tap your picture on the **User** tab instead.
-
-An account that logs in through single sign-on gets the provider's picture at
-every login, until somebody uploads one here. An uploaded picture is never
-replaced by a login after that. See [Single sign-on](single-sign-on.md#the-picture).
-
-A file Wingman refuses says why under the row:
-
-- *That image is larger than 5 MB.*
-- *That picture has far too many pixels. Scale it down and try again.*
-- *Only jpeg, png, and webp images work, and the file has to really be one.*
-
-The last one also catches a file renamed to look like an image. Wingman reads
-the bytes, not the extension.
+The new picture replaces the old one at once. Everybody can change their own
+picture on the **User** tab.
 
 ## Take somebody out of the picker
 
-Somebody who went home should not clutter the singer picker for the rest of the
-evening.
+Hide a singer who went home, so the singer picker stays short.
 
 1. Find their row.
 2. Tap :wingman-eye: **Hide from player selection**.
 
-Their name goes quiet and the eye grows a bar through it. Tap it again to bring
-them back.
+Tap it again to bring them back. They also come back by themselves the next time
+they log in.
 
-Hiding reaches the singer picker and the wishlist. The wishes they made with
-their account leave the wishlist and the reel, and come back when they are shown
-again. Wishes made on a phone without an account belong to no player and stay.
-The scoreboard, the statistics, and every past party still name them, and their
-scores are untouched. A slot somebody set earlier does not bring them back
-either.
+Hiding also takes the wishes of their account off the wishlist and out of the
+reel until they return. Their scores stay where they are.
 
-!!! note
-    Logging in unhides you, and your wishes are back on the list. A singer who
-    comes back after all does not have to ask anybody.
+## Forgot a password
 
-## Groups
+Wingman has no password reset. Delete the account and register the same name
+again. The scores and badges survive, because they belong to the player.
 
-Every account row names the account's groups beside it: **Admin** for an
-administrator, otherwise the groups it is in, or **User** when it is in none.
-The button is there for whoever may manage accounts, which is Admin by default.
+1. On the account's row, tap :wingman-trash: **Delete account**.
+2. Confirm with **Delete**.
+3. Let the singer register the same name on their own phone. See
+   [Log in or register](index.md#log-in-or-register).
+4. [Put the account in its groups](groups.md#put-somebody-in-a-group) again.
 
-1. Tap the groups on the account's row. **Groups of** and the name opens.
-2. Tap a group to put the account in it. :wingman-list-check: marks the groups
-   it is in.
-3. Tap a marked group to take the account out again.
+!!! warning
+    Deleting an account deletes its wishes, favorites, comments, and playlists.
+    A playlist somebody else has admin access to goes to that person instead.
+    The account also loses its groups, the playlists shared with it, and the tag
+    rights given to it alone.
 
-Every tap applies at once, on the account's own phone too. Each row says how
-many rights the group adds to what every account holds.
+An account that logs in through [single sign-on](single-sign-on.md) has no
+password in Wingman. Reset it at the provider.
 
-Some rows cannot be tapped, and the row says why:
+## Delete a player
 
-- *Only an administrator can change this* stands on **Admin** for anybody who is
-  not an administrator.
-- *Carries a right you do not hold* stands on a group that gives something you
-  do not hold yourself. Taking somebody out of it is still allowed.
+A player with an account is deleted in two steps, because deleting the account
+keeps the player as a guest.
 
-Nobody is put in **Guest** or **User**: every account is in User already. The
-last administrator cannot leave **Admin** either. Wingman answers *There has to
-be one administrator left.* See [Groups and permissions](groups.md).
+1. If the player has an account, tap :wingman-trash: **Delete account** on the
+   row and confirm. The player moves to **Guests**.
+2. Tap :wingman-trash: **Delete** on the guest's row and confirm.
 
-## Delete somebody
+You cannot undo this. Recorded scores keep the name and belong to nobody, and
+the player's badges and cards are gone. Adding or registering the same name later
+starts with an empty player.
 
-An account and its player are deleted separately, and the account goes first.
-
-- :wingman-trash: **Delete** on an account row keeps its player, as a guest.
-  Every score it ever sang stays under that name. Deleting an account is
-  Admin's. An administrator's account carries the button for administrators
-  alone.
-- :wingman-trash: **Delete** on a guest row removes the player. Recorded scores
-  keep the name and belong to nobody. Trusted may do this.
-
-Deleting an account takes its wishes, favorites, comments, and playlists with
-it. A playlist that somebody else has admin access to is handed to that person
-instead. See [Playlists](../songs/playlists.md).
-
-The last administrator cannot be deleted. Make somebody else an administrator
-first.
-
-!!! note
-    There is no password reset. Delete the account and register the same name
-    again. The player row survives the deletion and is picked up by the new
-    account, scores and all. A single sign-on account has no password in
-    Wingman: its password is the provider's. Deleting one locks nobody out. The
-    next sign-in asks for a name again.
+??? note "Less common cases"
+    - **The last administrator** cannot be deleted. Put another account in
+      **Admin** first. If the only administrator forgot their password, do that
+      in the host screen's browser, which holds every right.
+    - **A picture is refused** although it ends in `.png` or `.jpg`. The file
+      has to really be a jpeg, png, or webp image.
+    - **A picture from single sign-on** is replaced by one you upload, and later
+      logins leave yours alone.

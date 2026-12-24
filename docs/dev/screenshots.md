@@ -84,7 +84,7 @@ fixed, because each step needs the one before it:
     mapping written. A slot color on a reader that never answered is refused, so the
     report has to come first.
 12. The run waits until the achievements pass has counted the history and left Bender
-    one song short of the *Eighties Marathon*.
+    one song short of *Iron Lungs*.
 
 Everything the seed learns is written to `<data dir>\screenshots.json`. `capture.py`
 reads playlist, tag, group, song and player ids from there and hardcodes none of them.
@@ -113,9 +113,11 @@ be taken of a song that is playing. `capture.py` runs two takes:
 1. Fry and Leela sing "Walking on Sunshine", which earns nobody anything. `home-playing` and
    `host-playing` are taken while it holds. Then the song is released, and the results
    appear at once, which is `host-results`.
-2. The history is rewound, and Bender sings a song from the eighties on his own. That
-   completes two achievements, and the badges take the stage before the results do,
-   which is `host-achievements`.
+2. The history is rewound, and Bender sings the duet with Leela. It is his tenth song
+   tonight and his first duet, so it earns him *Iron Lungs* and *Better Together*, two
+   achievements Wingman ships with a picture. Leela earns nothing and scores higher, so
+   no third badge lands. The badges take the stage before the results do, which is
+   `host-achievements`.
 
 Release, never kill: a killed stand-in is still waiting for its sentinel. Both takes are
 rewound afterwards, so the instance ends where it started.

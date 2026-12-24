@@ -168,7 +168,7 @@ const USDX_EXPLANATIONS: [RegExp, string][] = [
   ],
   [
     /^'usdx\.songs_dir' is not set/,
-    "Wingman does not know USDX's own songs folder. It has to start a song from inside it, otherwise Ultrastar Deluxe opens with the whole library instead.",
+    "Wingman does not know USDX's own songs folder, and some songs have to be copied in there to start.",
   ],
   [
     /^'songs\.directory' is not set/,

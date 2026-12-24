@@ -1,0 +1,63 @@
+{#-
+  The header of every documentation page: the landing page's bar (docs/overrides/home.html)
+  with the theme's own controls in it. One row: the logo and the name as one link to the
+  landing page, the tabs, the palette toggle, the search, the menu button of the drawer,
+  GitHub, and Download. The menu button stands first here, as in the theme, and
+  wingman.css moves it behind the search with `order`, so the logo keeps the left edge
+  it has on the landing page.
+
+  Written from the theme's partials/header.html. What it keeps, because the theme's script
+  looks these up: `data-md-component="header"` on the element, the `__drawer` and `__search`
+  labels, the palette form with its script, and partials/search.html. What it leaves out:
+  `data-md-component="header-title"`, which swaps the name for the page title on scroll, and
+  the repository widget of partials/source.html, which asks api.github.com for star counts
+  on every page. Both are optional to the script. Compare with the theme's own file after
+  an update of zensical.
+
+  Download leads to the Download block of the landing page, as the landing page's own
+  button does: that block says which file to take. docs/tools/check_site_links.py checks
+  the address through 404.html, which includes this header.
+-#}
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="{{ lang.t('header') }}">
+    <label class="md-header__button md-icon" for="__drawer">
+      {% set icon = config.theme.icon.menu or "material/menu" %}
+      {% include ".icons/" ~ icon ~ ".svg" %}
+      <span class="md-visually-hidden">{{ lang.t('nav') }}</span>
+    </label>
+    <a class="wm-brand" href="{{ '.' | url }}" title="{{ config.site_name | e }}: home">
+      <img src="{{ config.theme.logo | url }}" alt="" width="32" height="32">
+      <span>{{ config.site_name }}</span>
+    </a>
+    {% if "navigation.tabs" in features %}
+      {% include "partials/tabs.html" %}
+    {% endif %}
+    <div class="wm-header__space"></div>
+    {% if config.theme.palette %}
+      {% if not config.theme.palette is mapping %}
+        {% include "partials/palette.html" %}
+      {% endif %}
+    {% endif %}
+    {% if not config.theme.palette is mapping %}
+      {% include "partials/javascripts/palette.html" %}
+    {% endif %}
+    {% if "search" in config.plugins %}
+      {% set search = config.plugins["search"] | attr("config") %}
+      {% if search.enabled %}
+        <label class="md-header__button md-icon" for="__search">
+          {% set icon = config.theme.icon.search or "material/magnify" %}
+          {% include ".icons/" ~ icon ~ ".svg" %}
+          <span class="md-visually-hidden">{{ lang.t('search') }}</span>
+        </label>
+        {% include "partials/search.html" %}
+      {% endif %}
+    {% endif %}
+    {% if config.repo_url %}
+      <a class="wm-header__link" href="{{ config.repo_url }}">
+        {% include ".icons/wingman/github.svg" %}
+        GitHub
+      </a>
+    {% endif %}
+    <a class="wm-download" href="{{ '.' | url }}#download">Download</a>
+  </nav>
+</header>

@@ -1,120 +1,118 @@
-# Ultrastar Deluxe problems
+---
+title: Ultrastar Deluxe does not start the song
+description: Ultrastar Deluxe opens its menu, shows the whole song list, or saves no scores? Causes and fixes for songs started from Ultrastar Wingman.
+---
 
-Wingman starts every song in Ultrastar Deluxe and reads the scores back out of
-it. When that goes wrong, it is almost always one of the seven below. Setting it
-up in the first place is
-[Connect Ultrastar Deluxe](../start/ultrastar-deluxe.md).
+# Ultrastar Deluxe does not start the song
 
-## Nobody can start a song
+When Ultrastar Deluxe (USDX) does not start a song from Ultrastar Wingman, it
+is usually an old version, a wrong path, or an Ultrastar Deluxe that is still
+open.
 
-**Home** carries a banner while no song can be started: *Ultrastar Deluxe is
-not set up yet, so no song can be started*. Click **Fix it** and Wingman lists
-what is missing, in plain words, with a button into the settings. Pressing
-**Play** opens the same list.
-
-Everything in this table has to be true. The first three rows are for the
-setup that comes with Ultrastar Deluxe. The next two rows are for a Wingman
-pointed at your own installation.
-
-| What has to be true | If it is not |
+| What you see | Where to look |
 |---|---|
-| With the setup that comes with Ultrastar Deluxe: `usdx\ultrastardx.exe` is still in the install folder | The list says the Ultrastar Deluxe that comes with this installation is missing: it was moved or deleted. Once Wingman restarts, the **USDX** group shows its paths again instead. Run that setup again to put it back. |
-| With that setup: the install folder's path has no letters beyond A to Z, such as ä, é, or ß | Ultrastar Deluxe cannot start songs from there. The setup warns about such a folder, except when it runs silently. Uninstall Wingman and install it again into a plain folder, such as `C:\Karaoke\Ultrastar Wingman`. Uninstalling leaves the old `usdx\songs` where it is, and **Directory** in the **Songs** group still points at it. Move your song folders into the new `usdx\songs` and set **Directory** to that folder. |
-| With that setup: Wingman may write to `usdx\songs` | Some songs have to be copied in there before they can start. Give your Windows account the right to change that folder, under **Security** in the folder's **Properties**. |
-| **Base path** in the **USDX** group is filled in | Fill it in. It is the folder that holds `ultrastardx.exe`. |
-| `ultrastardx.exe` is really in that folder | The base path is wrong, or the program has another name. Set **Executable** in the same group, behind **Advanced**. |
-| **Directory** in the **Songs** group is filled in | Fill it in. Wingman has to know where the songs are. |
-| That folder exists | The path is misspelled, or the drive it sits on is not connected. |
-| Windows starts the program | The paths are right and the start failed anyway. Start Ultrastar Deluxe by hand once, then try again. |
+| Ultrastar Deluxe opens its menu | [It opens its menu and plays nothing](#it-opens-its-menu-and-plays-nothing) |
+| *Ultrastar Deluxe is not set up* | [Ultrastar Deluxe is not set up](#ultrastar-deluxe-is-not-set-up) |
+| *Another song is playing*, but none is | [Another song is playing, and none is](#another-song-is-playing-and-none-is) |
+| Ultrastar Deluxe shows your whole library | [It opens the whole song list](#it-opens-the-whole-song-list) |
+| The browser covers Ultrastar Deluxe | [It opens behind the browser](#it-opens-behind-the-browser) |
+| No scores after a song | [The scores did not arrive](#the-scores-did-not-arrive) |
 
-Press **Play** again afterwards. The banner goes away by itself on every open
-page, with no reload.
+## It opens its menu and plays nothing
 
-A plain notice that the song could not be started, with no list behind it,
-means the failure was none of these. Read the console window.
+Your Ultrastar Deluxe is too old. Wingman starts each song with the `-Song`
+argument, which Ultrastar Deluxe knows from version 2026.12.1 on.
 
-## Ultrastar Deluxe opens the whole song list
+1. Start Ultrastar Deluxe and read the version at the bottom of its loading
+   screen.
+2. If it is older than 2026.12.1, close Ultrastar Deluxe and install the latest
+   version from the
+   [Ultrastar Deluxe releases](https://github.com/UltraStar-Deluxe/USDX/releases).
+3. If the new version is in another folder, change **Base path** in the **USDX**
+   settings group to it.
 
-The song starts, and Ultrastar Deluxe comes up with your whole library instead
-of the song that was picked. Wingman starts every song from inside Ultrastar
-Deluxe's own songs folder, which is what keeps the rest of the library out.
-Three things get in the way.
+## Ultrastar Deluxe is not set up
 
-- **Wingman is pointed at the wrong folder.** It works that folder out from
-  **Base path**. An installation that keeps its songs elsewhere needs **Songs
-  directory** in the **USDX** group, behind **Advanced**. That field is
-  Ultrastar Deluxe's own folder, not the one Wingman scans.
-- **Ultrastar Deluxe has a song folder of its own on top.** Its `config.ini`
-  can carry a `SongDir1` line pointing outside its songs folder. That folder is
-  loaded every time. Wingman never touches that part of the file, so take the
-  line out yourself while Ultrastar Deluxe is closed.
-- **The path carries unusual characters.** A song folder called `Björk - Jóga`
-  is copied to a plain name automatically, and so is a song inside a folder
-  such as `Chansons françaises`. The folders above Ultrastar Deluxe's songs
-  folder are not. Move Ultrastar Deluxe if one of them has letters beyond A to
-  Z in its name, such as ä, é, or ß.
+**Home** shows a banner while no song can be started. Click **Fix it** there to
+see what is missing. The banner goes away once it is fixed.
 
-## Ultrastar Deluxe opens its menu and plays nothing
+With **your own Ultrastar Deluxe**, check these settings:
 
-The song starts, and Ultrastar Deluxe comes up in its own menu with no song
-playing. Wingman starts every song with the `-Song` argument, and that
-Ultrastar Deluxe does not know it. Only
-[the Ultrastar Deluxe build on GitHub](https://github.com/Yannis4444/USDX)
-does. Take the setup that comes with Ultrastar Deluxe, which brings that build.
-See [Install and run](../start/install.md).
+| Check | Fix |
+|---|---|
+| **Base path** in the **USDX** group | The folder that holds `ultrastardx.exe`. If the program has another name, set **Executable** behind **Advanced** |
+| **Directory** in the **Songs** group | A folder that exists, on a drive that is connected |
+| Windows starts the program | Start Ultrastar Deluxe by hand once, then try again |
 
-## Ultrastar Deluxe opens behind the browser
+With the **setup that includes Ultrastar Deluxe**:
 
-Wingman brings the Ultrastar Deluxe window to the front as soon as it opens.
-Windows decides whether a program may do that, and it can still refuse. Then
-the window stays behind and its button on the taskbar flashes. The console
-window says *Ultrastar Deluxe is behind another window*.
+| What is wrong | Fix |
+|---|---|
+| Ultrastar Deluxe is missing | `usdx\ultrastardx.exe` was moved or deleted. Run the setup again |
+| The path has letters beyond A to Z, such as ä, é, or ß | Reinstall into a plain folder, see below |
+| Wingman may not write to `usdx\songs` | Give your Windows account the right to change that folder, under **Security** in its **Properties** |
 
-- Click the flashing button on the taskbar.
-- For the Ultrastar Deluxe that **Launch** opened, press **Launch** again, or
-  click **Open Ultrastar Deluxe** on the host screen.
+To move to a plain folder:
+
+1. Uninstall Wingman. Your songs stay in the old `usdx\songs`.
+2. Install it again into a folder such as `C:\Karaoke\Ultrastar Wingman`.
+3. Move your song folders into the new `usdx\songs`.
+4. Set **Directory** in the **Songs** group to that new folder.
+
+If a song does not start and Wingman lists no problem,
+[read the console](index.md#read-the-console).
 
 ## Another song is playing, and none is
 
-Starting a song says another one is playing while the TV shows nothing. That
-means an Ultrastar Deluxe that Wingman started is still open. Wingman counts
-that as busy, whatever it has on screen.
+An Ultrastar Deluxe that Wingman started is still open, on its result screen or
+in its menu. Close it.
 
-- The last song finished and Ultrastar Deluxe is sitting on its own result
-  screen or back in its menu. Close it.
-- **Launch** in the **USDX** settings, or **Open Ultrastar Deluxe** on the
-  host screen, started it for its own menus. Close it.
+An account may also pick **Replace**, which closes Ultrastar Deluxe and starts
+the new song.
 
-Whoever may stop a song is offered **Replace** instead. That closes Ultrastar
-Deluxe and starts the new song.
+## It opens the whole song list
+
+Ultrastar Deluxe loads your library instead of the one song. There are three
+causes:
+
+- **Its songs are not in the base path.** Type Ultrastar Deluxe's own songs
+  folder into **Songs directory** in the **USDX** group, behind **Advanced**.
+- **It has an extra song folder.** Close Ultrastar Deluxe and remove the
+  `SongDir1` line from its `config.ini`.
+- **Its path has letters beyond A to Z.** Move Ultrastar Deluxe into a plain
+  folder. Song folders such as `Björk - Jóga` are fine, because Wingman copies
+  those songs under a plain name.
+
+## It opens behind the browser
+
+Windows sometimes keeps a new window in the background. Click the flashing
+Ultrastar Deluxe button on the taskbar. If you opened it with **Open Ultrastar
+Deluxe** on the host screen, click that again.
 
 ## The scores did not arrive
 
-Wingman reads the scores when Ultrastar Deluxe closes, and not before. Three
-things end with nothing on the **Scores** tab.
-
-- **Ultrastar Deluxe is still open.** Close it and the scores land.
+- **Ultrastar Deluxe is still open.** Wingman reads the scores when it closes.
 - **The song was stopped.** Ultrastar Deluxe writes a score only for a song
   sung to the end.
-- **The name does not match.** Wingman writes the singers into Ultrastar
-  Deluxe's `config.ini` before the song. It then files each score under the
-  name it wrote there. A name typed inside Ultrastar Deluxe instead matches
-  nobody. That score keeps the name and belongs to no player, so it ranks
-  nobody and earns nothing.
-
-Pick the singers in Wingman and the third one never happens. See
-[Sing a song](../party/sing.md).
+- **The name was typed in Ultrastar Deluxe.** Such a score belongs to no
+  player. Pick the singers in Wingman instead. See
+  [Start a song from your phone](../party/sing.md).
 
 ## Wingman changed my config.ini
 
-It does, before every song. It writes how many people sing, their names, their
-colors, their pictures, and full screen. Nothing else in the file is touched.
+Wingman rewrites Ultrastar Deluxe's `config.ini` before every song. It sets:
 
-Your own version is kept next to it as `config.ini.wingman-backup`. Wingman
-writes that backup once and never over an existing one. To go back to it, close
-Ultrastar Deluxe and Wingman, then rename the backup over the original.
+- how many people sing, with their names, colors, and pictures,
+- full screen,
+- the **ReplayGain** sound option, while **Normalize loudness** in the
+  **Downloads** group is on. See
+  [Even out the volume](../start/ultrastar-deluxe.md#even-out-the-volume).
 
-!!! note
-    `config.ini`, `Ultrastar.db`, and Ultrastar Deluxe's own songs folder do
-    not have to exist before you start. Each one appears when it is first
-    needed.
+Your other settings keep their values. Wingman saves your original once, as
+`config.ini.wingman-backup` in the same folder. To restore it:
+
+1. Close Ultrastar Deluxe and Wingman.
+2. Delete `config.ini`.
+3. Rename the backup to `config.ini`.
+
+The next song you start from Wingman writes the file again.

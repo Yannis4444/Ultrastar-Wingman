@@ -218,10 +218,12 @@ The decisions inside it, each commented where it is made:
 ```
 
 `-UsdxDir` is the game directory of a built Ultrastar Deluxe, the folder holding
-`ultrastardx.exe`; the example is the development machine's build of the fork
-<https://github.com/Yannis4444/USDX>. It has no default, so no user's path is written into
-the repo. Given, the installer stage builds the plain setup first and then
-`UltrastarWingman-<version>-with-usdx-setup.exe` beside it, one build for both editions.
+`ultrastardx.exe`. Any Ultrastar Deluxe from version 2026.12.1 on works: that is the first
+with the `-song` argument Wingman starts a song by. The example is the development
+machine's build of the fork <https://github.com/Yannis4444/USDX>. The parameter has no
+default, so no user's path is written into the repo. Given, the installer stage builds the
+plain setup first and then `UltrastarWingman-<version>-with-usdx-setup.exe` beside it, one
+build for both editions.
 
 **Prebuilt, never compiled here.** USDX builds with Free Pascal, MSYS2 and its own DLL
 pipeline, in a separate repo with its own CI; Wingman's build takes a finished game
@@ -253,9 +255,10 @@ commit, so the two always belong to one repository: its `origin` (`git -C <UsdxD
 get-url origin`, an SSH remote turned into its `https://` address and any user name or
 token in the URL dropped) and `git -C <UsdxDir> rev-parse HEAD`. With no checkout, no
 `origin`, or an `origin` no reader can open (a folder on disk), it writes the fork's URL
-<https://github.com/Yannis4444/USDX> and no commit line, with a warning saying which. A
-checkout with uncommitted changes to tracked files warns too. Last comes the first line of
-`<UsdxDir>\..\VERSION` when that file exists.
+<https://github.com/Yannis4444/USDX> and no commit line, with a warning saying which. For
+a build of any other repository that address is wrong, so build from a checkout with an
+`origin`. A checkout with uncommitted changes to tracked files warns too. Last comes the
+first line of `<UsdxDir>\..\VERSION` when that file exists.
 
 **The stage** is `installer\build\usdx`, wiped and refilled on every run, so a file an
 earlier USDX build had never ships by accident. `ISCC` gets it as `/DUsdxStage` and the
@@ -377,8 +380,8 @@ Version numbers are semantic versions ([Versions](#versions)): `2.0.0-beta.1`,
 
 4. Run `.\installer\build.ps1 -UsdxDir <USDX game directory>` on a clean checkout of the
    tag, outside any folder a running Wingman uses. The USDX game directory is a build of a
-   commit that is pushed to the fork: `usdx\SOURCE.txt` names it, and the build warns when
-   the checkout has uncommitted changes.
+   commit that is pushed to its `origin`: `usdx\SOURCE.txt` names both, and the build warns
+   when the checkout has uncommitted changes.
 5. Install the setup with Ultrastar Deluxe by hand once (the wizard, not a silent run),
    start Wingman, and sing one song.
 6. Draft a GitHub release on the tag, titled `Ultrastar Wingman <version>`. Attach the three

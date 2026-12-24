@@ -96,7 +96,7 @@ changed `input`. The output is identical to `npm run generate-api`.
    (`KaraokeSlotsField`, `VideoQualityField`) when the value needs structure
    a text/number/toggle cannot give — and register it in the page's field map.
 4. Test the validator in `tests/test_settings_service.py`; add the setting to
-   the table of its group in `docs/user/settings/reference.md`.
+   the table of its group in `docs/user/settings/index.md`.
 
 ## Add a WebSocket event
 

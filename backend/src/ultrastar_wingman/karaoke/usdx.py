@@ -2,12 +2,12 @@
 
 Load-bearing workarounds — do not "clean up":
 
-- `-Song <path to the song's .txt>`, one process per song, killed to stop. `-Song`
-  is a parameter of the USDX build Wingman is run against, not of USDX `master`
-  (which knows `-SongPath <dir>`, a directory *added* to the library — see below
-  for what that cost). The build is handed the one file the scanner recorded as
-  the song, so a directory holding several `.txt` files starts the same one the
-  library lists.
+- `-Song <path to the song's .txt>`, one process per song, killed to stop. USDX has
+  `-Song` since 2026.12.1 (UltraStar-Deluxe/USDX pull request 1444): it loads that one
+  file, sings it and exits. An older USDX does not know it and opens its menu (it only
+  has `-SongPath <dir>`, a directory *added* to the library — see below for what that
+  cost). USDX is handed the one file the scanner recorded as the song, so a directory
+  holding several `.txt` files starts the same one the library lists.
 - `CREATE_NO_WINDOW` on Windows: without it the process never reports its exit,
   so score import would never run.
 - The window is put in front once, right after every launch (`usdx_window`): Windows
@@ -29,11 +29,12 @@ Load-bearing workarounds — do not "clean up":
   all.
 
 The two copy rules were established for `-SongPath` and are kept unchanged under
-`-Song`: nothing here has shown that the `-Song` build does without them, and a
-copy that turns out to be unnecessary costs a few files, while a missing one
-costs the song. Where they came from, for whoever gets to check the `-Song`
-build — USDX's own source, `master` branch (`UPathUtils.pas`,
-`UCommandLine.pas`, `UPlatformWindows.pas` — read, not run):
+`-Song`. The ASCII one still has its reason: `-Song` is read through `ParamStr` as well.
+The songs directory one should not: `-Song` skips the scan of the song folders and takes
+a file from anywhere (`TSongs.CollectSongFiles`, read, not run). It stays until a run has
+shown that, because a copy that turns out to be unnecessary costs a few files, while a
+missing one costs the song. Where it came from — USDX's own source before `-Song`
+(`UPathUtils.pas`, `UCommandLine.pas`, `UPlatformWindows.pas` — read, not run):
 
 - `-SongPath` does not *replace* the library, it *adds* one more song path.
   `InitializePaths` calls, in this order, `AddSongPath(Params.SongPath)`,
@@ -54,7 +55,8 @@ build — USDX's own source, `master` branch (`UPathUtils.pas`,
   `UserPath/songs` and `SharedPath/songs` the same `<base path>/songs`, and both
   are dropped again for containing the directory this launcher copied into.
 
-Residual limitations, all of them the old app's as well:
+Residual limitations, all of them the old app's as well, the first two only under
+`-SongPath`:
 
 - A `SongDir<n>` in USDX's `config.ini` pointing at a library *outside* the songs
   directory may still be loaded next to the song. Wingman does not touch

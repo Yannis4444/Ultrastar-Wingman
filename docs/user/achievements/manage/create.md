@@ -1,112 +1,102 @@
-# Make an achievement
+---
+title: Create a karaoke achievement
+description: Build your own karaoke achievement in Ultrastar Wingman. A worked example, plus every condition for scores, songs, artists, years, and wins.
+---
 
-An achievement of your own is a badge plus the conditions that earn it. Making
-one takes the right to manage achievements, which Admin holds by default.
+# Create a karaoke achievement
 
-## Fill in the form
+An achievement in Ultrastar Wingman is a badge plus the conditions that earn it.
+You pick the conditions from lists, and Wingman checks them after every song.
 
-1. Open **User** > **Achievements**.
-2. Tap :wingman-plus: **New achievement**.
-3. Type a **Name**.
-4. Type a **Description**. That is the line a singer reads under the badge, so
-   say what they have to do, not how it is measured.
-5. Pick a glyph under **Icon**, or tap :wingman-close: **No icon**.
-6. Pick one of the four colors under **Color**: **Neutral**, **Blue**,
-   **Pink**, or **Gold**.
-7. Decide **Hidden until earned** and **Enabled**.
-8. Add the conditions, below.
-9. Tap **Save**.
+Who can do this: administrators.
+{ .who }
 
-**Save** and the editor's other action sit in one row at the bottom of the
-screen, wherever you have scrolled to.
+!!! example "Sing 10 songs from the 80s in one evening"
+    1. Open **User** > **Achievements** and tap :wingman-plus: **New
+       achievement**.
+    2. Type a **Name**, such as `Eighties Marathon`.
+    3. Type a **Description** that tells singers what to do, such as `Sing 10
+       songs from the 80s in one evening`.
+    4. Pick a glyph under **Icon** and a **Color**.
+    5. Tap **Add condition**, then **One party**.
+    6. Set **What is measured** to **Number of sings**. Singing one 80s song
+       twice counts twice. **Different songs** would count it once.
+    7. Leave **Has to be** on *at least* and type `10`.
+    8. Set **Songs that count** to **Songs matching**.
+    9. Tap **Add song rule**. Set the field to **Year**, the test to
+       *at least*, and the value to `1980`.
+    10. Tap **Add song rule** again. Set the field to **Year**, the test to
+        *at most*, and the value to `1989`.
+    11. Read the sentence over the condition: *"In one party, at least 10 sings,
+        on songs where the year is 1980 or later and the year is 1989 or
+        earlier."*
+    12. Tap **Save**.
 
-**Hidden until earned** keeps the name, the description, and the glyph back
-from everybody who has not earned it. They see a locked badge instead. Earning
-one announces it to the party. **Enabled** off means the achievement is not
-worked out and not drawn anywhere.
-
-### Use a picture instead of a glyph
-
-A picture needs an achievement to belong to, so save the new one first. Then
-tap **Use a picture instead** and pick a jpeg, png, or webp file of at most
-5 MB. The picture replaces the glyph, and **Color** has nothing left to set.
-**Replace picture** swaps it, and **Use a glyph instead** drops it again.
-
-Every included achievement comes with a picture, drawn in one style. To make a
-picture that matches them, see [Make a badge picture](picture.md). You can
-upload your own over any of them, and **Back to the included picture** brings
-Wingman's back.
-
-## What a condition says
-
-An achievement is a list of conditions. Once there are two or more,
-**Conditions that have to hold** above them says **All of them** (each one has
-to come true) or **Any of them** (one is enough, and every condition after the
-first then reads *"Or, …"*). With **Any of them**, the bar on a singer's own
-page follows the condition they are closest to. Tap **Add condition** and one
-block appears, numbered, with
-:wingman-close: **Remove condition** at its corner. A fresh block reads
-*"Over all time, some score of 9000 or more."*, so most achievements change two
-or three boxes.
-
-Under that number stands the sentence the block means. If the sentence says
-what you meant, the condition does too.
+    The badge lands on the host screen the night somebody gets there.
 
 ![Condition 1 of the 80s achievement, headed by its plain sentence, over One party, Number of sings, at least, and 10](../../assets/screenshots/achievements/achievement-editor.png){ width="320" loading=lazy }
 /// caption
-The block below builds the sentence at the top of it, box by box.
+If the sentence says what you meant, the condition is right.
 ///
 
-**All time** or **One party**. The first looks at everything the singer ever
-did. The second has to come true inside a single evening. If several conditions
-say **One party** and all of them have to hold, they all have to come true in
-the same one.
+Old scores count too. Singers who already met the conditions get the badge
+shortly after you save.
 
-A **One party** condition also counts differently on a singer's own page: its
-bar is about the evening being sung, so it starts again at zero between
-parties. See [Achievements](../index.md#your-badges-on-your-own-page).
+## Name, look, and visibility
 
-**What is measured**, over the scores that survive the two filters below.
+| Field | What it does |
+|---|---|
+| **Name** and **Description** | What singers read on the badge |
+| **Icon** and **Color** | A glyph in **Neutral**, **Blue**, **Pink**, or **Gold** |
+| **Use a picture instead** | A jpeg, png, or webp of at most 5 MB in place of the glyph. Save a new achievement first |
+| **Hidden until earned** | Singers see a locked badge without a name until they earn it |
+| **Enabled** | Off, nobody can earn it and it is drawn nowhere |
+
+To draw the picture, see [Make a badge picture](picture.md).
+
+## Conditions
+
+With two or more conditions, **Conditions that have to hold** says whether a
+singer needs **All of them** or **Any of them**.
+
+### When it counts
+
+| Scope | What it looks at |
+|---|---|
+| **All time** | Everything the singer ever sang |
+| **One party** | A single evening. If all conditions have to hold, every **One party** condition has to come true in the same evening |
+
+### What is measured
 
 | Measure | What it counts |
 |---|---|
-| **Any score** | One single score. With *at least* or *more than* that is the singer's best. With *at most* or *less than* it is their worst |
+| **Any score** | One single score: the singer's best with *at least* or *more than*, their worst with *at most* or *less than* |
 | **Sum of scores** | Every score added up |
-| **Number of sings** | How many songs were sung, once per run. A duet scored twice is one |
+| **Number of sings** | Songs sung, repeats included. A duet scored twice is one |
 | **Number of scores** | How many scores there are |
-| **Different songs** | How many different songs |
-| **Different artists** | How many different artists |
-| **Different genres** | How many different genres. A song whose file names no genre counts for nothing |
-| **Different decades** | How many different decades the songs are from. A song whose file names no year counts for nothing |
-| **Sings of one song** | How often the same song was sung. The song sung most often is the one counted, and other songs in between do not matter |
-| **Number of wins** | How many times the singer had the best score of a song. A song nobody else sang is not a win. A tie for the top counts for both singers |
-| **Average score** | The mean, rounded down. Nobody with no scores has one |
+| **Different songs** | Each song once |
+| **Different artists** | Each artist once |
+| **Different genres** | Each genre once. Songs without a genre do not count |
+| **Different decades** | Each decade once. Songs without a year do not count |
+| **Sings of one song** | How often the singer sang the song they sang most |
+| **Number of wins** | How often the singer had the best score of a song. Singing alone is not a win, and a tie for the top counts for both |
+| **Average score** | The mean, rounded down |
 
-Wingman writes down who won a song the moment Ultrastar Deluxe scores it, and
-never works it out again. The win stays with the winning score. Take a losing
-score off the record, or put it on somebody else, and the winner still won.
+### Has to be
 
-**Has to be** and the **Number** next to it: *at least*, *more than*,
-*exactly*, *at most*, or *less than*.
+Pick *at least*, *more than*, *exactly*, *at most*, or *less than*. Only *at least* and *more than* give singers a progress bar.
 
-**Only count scores** throws scores outside its range away before the measure
-is worked out. That is how "ten scores above 9,000" is built: **Number of
-scores**, *at least*, `10`, with **At least** set to `9000`. Leave both boxes
-empty and every score counts.
+### Only count scores
 
-## Which songs count
+**At least** and **At most** leave out every score outside that range. For "ten
+scores of 9,000 or more", measure **Number of scores**, *at least* `10`, and set
+**At least** here to `9000`.
 
-**Songs that count** narrows the scores further.
+### Songs that count
 
-- **All songs** is no restriction.
-- **Chosen songs** opens **Search songs**. Type a title or an artist and pick
-  songs one by one.
-- **Songs matching** tests what the song files say.
-
-Under **Songs matching**, **Songs have to match** takes **All of them** or
-**Any of them**. **Add song rule** adds one rule. A rule is a field, a test,
-and a value, under its own number and its own
-:wingman-close: **Remove song rule**.
+Count **All songs**, **Chosen songs** you pick one by one, or **Songs matching**
+your rules. **Songs have to match** says whether a song needs **All of them** or
+**Any of them**.
 
 | Field | Tests | Value |
 |---|---|---|
@@ -114,59 +104,26 @@ and a value, under its own number and its own
 | **Year** | *is*, *at least*, *at most* | A number |
 | **Duet**, **Video** | *is* | **Yes** or **No** |
 
-*matches regex* is for the rule the other three cannot say, such as "either
-Queen or ABBA". A pattern matches anywhere in the field and ignores case.
-Wingman refuses one it cannot read, and one whose repetitions would take too
-long to try.
+A song with an empty field never matches a rule about that field.
 
-A song whose file says nothing about a field never matches a rule about it. A
-song that has left the library counts under **All songs**, because it was a
-score somebody got. It counts for nothing under the other two, because the file
-that said what it was is gone.
+## Change or delete an achievement
 
-!!! example "Sing 10 songs from the 80s in one evening"
-    1. Tap **Add condition**.
-    2. Tap **One party** at the top of the block.
-    3. Set **What is measured** to **Number of sings**. It counts songs sung,
-       so singing one 80s song twice counts twice. **Different songs** would
-       count it once.
-    4. Leave **Has to be** on *at least* and type `10` in **Number**.
-    5. Leave both boxes under **Only count scores** empty. Any score counts,
-       however badly it went.
-    6. Set **Songs that count** to **Songs matching**.
-    7. Leave **Songs have to match** on **All of them**.
-    8. Tap **Add song rule**. Set the field to **Year** first, because the
-       tests on offer depend on the field. Then set the test to *at least* and
-       the value to `1980`.
-    9. Tap **Add song rule** again. Set the field to **Year**, then the test
-       to *at most* and the value to `1989`.
+Tap it on **User** > **Achievements** to edit it. **Delete achievement** removes
+it together with everybody's badge for it. The scores stay.
 
-    The sentence over the block now reads: *"In one party, at least 10 sings,
-    on songs where the year is 1980 or later and the year is 1989 or earlier."*
+!!! warning
+    Changing the conditions works out everybody's badges again. Make an
+    achievement harder, and singers who no longer meet it lose the badge.
 
-    Give it a name such as `Eighties Marathon` and tap **Save**. The badge
-    lands on the host screen the night somebody gets there.
+Included achievements have fixed conditions. See
+[The ones Wingman ships](index.md#the-ones-wingman-ships).
 
-## Why Save is gray
-
-The line above **Save** says why it is off.
-
-| The line | What to do |
-|---|---|
-| "It needs a name before it can be saved." | Type a name |
-| "A condition above needs putting right before this can be saved." | Fix the condition that carries a message in red |
-| "It did not go through. The message at the top of the page says why." | Read that message |
-| "Nothing has changed yet." | Nothing. It is already saved |
-
-An achievement with no conditions at all saves, and the form warns you. Nobody
-can ever earn it.
-
-## Change or delete one
-
-Tap a row on **User** > **Achievements** to open it again. Everything about an
-achievement your party made is editable. **Delete achievement**, beside
-**Save**, removes it and everybody's badge for it. Their scores stay exactly as
-they are.
-
-The ones Wingman ships behave differently. See
-[Manage achievements](index.md).
+??? note "Less common cases"
+    - **matches regex** takes a regular expression, such as `queen|abba` for
+      either artist. It matches anywhere in the field and ignores case.
+    - **Songs that left the library** still count under **All songs**, and never
+      under the other two choices.
+    - **A win stays a win.** Deleting or reassigning a losing score later does
+      not take it from the winner.
+    - **Progress for One party** starts again at zero with the next party. With
+      **Any of them**, the bar follows the condition the singer is closest to.

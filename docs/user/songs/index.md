@@ -1,137 +1,107 @@
 ---
+title: "Find a song: search, sort, and filter"
+description: Search your Ultrastar Deluxe library by title or artist from any phone, sort it, and filter by genre, language, decade, duet, video, or your own tags.
 icon: wingman/music
 ---
 
-# The song list
+# Find a song: search, sort, and filter
 
-The **Songs** tab holds every song Wingman found in your song folders. It is
-where you search, narrow the list down, and open the song you want to sing.
+To find a song in Ultrastar Wingman, open the **Songs** tab and type a title or
+an artist. The tab lists every Ultrastar Deluxe song in your song folders.
 
 ![The Songs tab with the search box, the chip row, the song count beside the order select, and song rows carrying a gold tag mark](../assets/screenshots/songs/songs-list.png){ width="320" loading=lazy }
 /// caption
-The chips under the search box switch what the list holds.
+The chips under the search box switch between lists.
 ///
 
-## Find a song
+## Search
 
-1. Type in **Search songs**. It matches the title and the artist while you
-   type, and a song id works too.
-2. Tap :wingman-close: **Clear search** to empty the box again.
-3. Tap a row to open the song.
+1. Open **Songs**.
+2. Type part of a title or an artist into **Search songs**.
+3. Tap a song to open it. See [Open a song](song.md).
 
-The line above the list counts the songs the current filter holds. Two buttons
-sit beside that count, for whoever may use them.
-
-- :wingman-refresh: **Rescan** reads the song folders again, for songs you
-  copied in or moved by hand. A moved song keeps its scores if you renamed
-  nothing. A finished download needs no rescan.
-- :wingman-plus: **Add songs** opens the online sources Wingman can download
-  from. See [Download songs](download.md).
-
-## Put the list in order
-
-The select next to the song count picks the order of the list. Your choice stays
-on this phone or computer until you pick another one.
-
-| Order | What comes first |
-|---|---|
-| **Artist A to Z** | Artists by name, each artist's songs by title. Every phone starts with this one |
-| **Title A to Z** | Titles by name |
-| **Year, newest first** | The newest songs. Songs without a year come last |
-| **Year, oldest first** | The oldest songs. Songs without a year come last here too |
-| **Recently added** | The songs Wingman found last in your song folders. Songs found in the same second count as added together. A rescan does not change this |
-| **Random** | A shuffled list |
-
-Songs that tie fall back to the artist, then the title. **Recently added** is
-not **Recent**: one is when a song arrived, the other is when it was sung.
-
-**Random** shuffles once and keeps that order while you search, filter, or put
-songs on the wishlist. Tap :wingman-shuffle: **Shuffle again** next to it for a
-new order. Coming back to the page shuffles again too.
-
-**Recent** has no order to pick. It always lists the songs in the order they were
-sung.
-
-## The chips under the search box
-
-The chips switch the list. The chip you are standing on spells its name out, and
-the others shrink to their glyph, so the row keeps fitting a phone. **All** has
-no glyph, so it keeps its name either way.
+The chips under the search box narrow the list first:
 
 | Chip | What the list holds |
 |---|---|
 | **All** | Every song |
-| :wingman-heart: **Favorites** | The songs you marked for yourself |
-| :wingman-clock: **Recent** | The songs of the party going on now |
-| :wingman-mic: **Sung** | The songs you got a score on |
-| :wingman-filter: **Filter** | Everything the other chips cannot say |
+| :wingman-heart: **Favorites** | The songs you gave a heart. Needs an account |
+| :wingman-clock: **Recent** | The songs started at this party, the last one first |
+| :wingman-mic: **Sung** | The songs you have a score on. Needs an account |
+| :wingman-filter: **Filter** | Your own mix. See [Filter](#filter) |
+| :wingman-list: **Playlists** | Opens the playlists. See [Make and share a playlist](playlists.md) |
 
-**Favorites** and **Sung** need an account, so a guest phone gets neither.
-**Sung** also needs a player behind that account. **Recent** appears once
-somebody has sung something tonight.
+## Sort
 
-**Filter** opens a panel instead of switching the list. It counts what it is
-narrowing on, so a pressed **Filter · 2** means two chips in the panel are set. See
-[Filter the list](filter.md).
+Pick the order from the list beside the song count. Your phone remembers it.
 
-:wingman-list: **Playlists** sits at the end of the row and leaves the filters
-behind. See [Playlists](playlists.md).
+| Order | What comes first |
+|---|---|
+| **Artist A to Z** | Artists by name. Every phone starts with this one |
+| **Title A to Z** | Titles by name |
+| **Year, newest first** | The newest songs |
+| **Year, oldest first** | The oldest songs |
+| **Recently added** | The songs Wingman found last in your folders |
+| **Random** | A shuffled list. Tap :wingman-shuffle: **Shuffle again** for a new one |
 
-## The marks next to a title
+Songs without a year come last in both year orders. **Recent** always keeps the
+order the songs were started in.
 
-A row can carry small glyphs after the song's title. They are marks, not
-buttons: tapping one opens the song, the same as tapping anywhere else on the
-row. The song's own view is where each state is changed.
+## Filter
 
-- :wingman-mic: You sang this song before, in this party or in any party
-  Wingman ever recorded.
-- :wingman-heart: The song is one of your favorites.
-- :wingman-users: The file is written as a duet.
-- :wingman-video: The song has a video.
-- One glyph per tag the song wears that the party put on the rows.
+1. Tap :wingman-filter: **Filter**.
+2. Tap the chips you care about. Each one narrows the list further.
+3. Tap **Done**.
 
-The duet and video marks are off until the party turns them on. Most libraries
-hold so many of each that the glyphs would say nothing. The colors and the
-on-off switches are the party's, and so is which tags reach a row. See
+![The Filter panel with Video on Yes, Decade on 1980s, and two tags struck through on No](../assets/screenshots/songs/songs-filter.png){ width="320" loading=lazy }
+/// caption
+**Video** and **Decade** are set, so only 80s songs with a video are left.
+///
+
+**Favorites**, **Sung**, **Duet**, **Video**, and the tags step through three
+states, one tap at a time:
+
+| State | How the chip looks | What the list keeps |
+|---|---|---|
+| **Any** | Plain | Everything |
+| **Yes** | Blue | Only the songs that have it |
+| **No** | Struck through | Only the songs that do not |
+
+**Genre**, **Language**, **Edition**, and **Decade** open a list of the values in
+your library instead. Pick one, or the first entry to stop filtering.
+
+!!! example "Rock duets only"
+    Set **Genre** to *Rock* and tap **Duet** once, to **Yes**. The list keeps the
+    songs that are both, and the chip reads **Filter · 2**.
+
+**Reset** puts every chip back to where it started. Tapping **All** also clears
+the filter. The host decides which of these chips the panel offers. See
 [Tags](../tags/index.md).
-
-Genre, language, edition, and year are never marks. They live on the line under
-the artist in the song's own view, and in the filter.
-
-## What has already been sung
-
-**Recent** lists the songs of the party going on now, the one played last at
-the top, with the time it started beside it. A song sung twice appears once, at
-the later time.
-
-The list holds every song that was *started*. A song somebody stopped after one
-verse is in it even though Ultrastar Deluxe never scored it. The search box
-works inside the chip, which helps when the room wants the same song again.
-
-The **Sung** chip is a different question: it holds the songs you got a score
-on. A song nobody scored belongs to no player in particular, so it stays out.
 
 ## Songs you do not see
 
-Some songs are deliberately kept out of the list.
+A tag can keep its songs out of the list. There are two kinds:
 
-- A tag can be set to hide its songs. They are out of every chip and out of the
-  reel's **All songs** until you put that tag's chip on **Any** or **Yes** in
-  **Filter**. They are still there. A playlist that holds one still shows it,
-  and a wished one can still win the reel.
-- A tag can also take seeing its songs away from a group. Those songs do not
-  exist for that person at all. They are not in the list, not in the search, not
-  in the reel, and not on a playlist or the wishlist either.
+- **Hidden until you ask.** The songs are out of the list and out of the reel's
+  **All songs**. Open **Filter** and tap the struck-through tag once, to **Any**,
+  to bring them back. Playlists and the wishlist still show them.
+- **Not for your group.** You cannot find the songs anywhere in Wingman. Ask the
+  host.
 
-If a filter comes up empty because of the first kind, the page says so instead
-of claiming you have no favorites. See [Tags](../tags/index.md) for the whole picture.
+See [Tags](../tags/index.md) for how a host sets either one.
 
-## The rest of this section
-
-- [Filter the list](filter.md): the Filter panel, the facets, and tags.
-- [Open a song](song.md): the song view, best scores, and comments.
-- [Playlists](playlists.md): make one, fill it, share it, and spin it.
-- [Download songs](download.md): get new songs from USDB.
-- [Tags](../tags/index.md): label songs, and decide who may see which.
-- [Fix or delete a song](fix-or-delete.md): correct the details, or take a song
-  off the disk.
+??? note "Less common cases"
+    - **The glyphs after a title.** :wingman-mic: you sang it before,
+      :wingman-heart: a favorite, :wingman-users: a duet, :wingman-video: has a
+      video. Other glyphs are the party's tags. Duet and video marks start
+      switched off.
+    - **You copied songs in by hand.** Helpers (the Trusted group) and
+      administrators tap :wingman-refresh: **Rescan** beside the count. A moved
+      song keeps its scores if its folder and files keep their names.
+    - **The song is missing altogether.** Helpers and administrators tap
+      :wingman-plus: **Add songs** to download it. See
+      [Download songs](download.md).
+    - **A song without a genre or a year.** It drops out as soon as you filter by
+      that value.
+    - **A detail is wrong.** See
+      [Fix a song's details or delete it](fix-or-delete.md).

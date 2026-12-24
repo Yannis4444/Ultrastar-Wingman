@@ -1,125 +1,97 @@
 ---
+title: Tag and hide karaoke songs
+description: Label songs in Ultrastar Wingman for the whole party. Hide broken files from guests, keep Christmas songs out until December, and choose filters.
 icon: wingman/tag
 ---
 
-# Tags
+# Tag and hide karaoke songs
 
-A tag is a label the whole party shares. A wish or a favorite belongs to one
-person. A tag belongs to the song. Put **broken** on the file that never plays,
-or **christmas** on the ones nobody wants in July.
+A tag in Ultrastar Wingman is a label on a song that the whole party shares, and
+it can hide the songs that carry it. Two examples:
 
-The point of a tag is that you decide, per tag, who may know it exists and who
-may see the songs under it.
+- **Broken songs.** Put **broken** on a file that does not play. Only helpers and
+  administrators can still find it, through the filter. Wingman brings this tag
+  along.
+- **Seasonal songs.** Put a *Christmas* tag on the songs nobody wants in July.
+  They stay out of the song list until somebody asks for them.
 
-Making tags takes the right to manage tags, which Trusted and Admin hold by
-default. Everybody else sees the result. See
-[Groups and permissions](../people/groups.md).
-
-## The tags page
-
-**User** > **Tags** lists every tag. Under each name stands a line saying how
-many songs carry it and which of its two options are on. Tap a row to open it.
-
-![The Tags page with rows for broken, Crowd pleaser, Late night, and Needs fixing over the Built-in heading and its own rows](../assets/screenshots/tags/tags-admin.png){ width="320" loading=lazy }
-/// caption
-Each tag keeps its own glyph and color wherever Wingman draws it.
-///
-
-Under **Built-in** stand eight more rows. They look like tags and are not. See
-[Built-in marks and facets](built-in.md).
-
-Wingman starts with one real tag, **broken**, for a song that does not work.
-Only Trusted and Admin may see it, so a song marked broken is invisible to
-everybody else. It also hides its songs by default, so even a helper meets them
-through the filter. It is an ordinary tag, so rename it, recolor it, or delete
-it.
+Who can do this: helpers (the Trusted group) and administrators.
+{ .who }
 
 ## Make a tag
 
 1. Open **User** > **Tags** and tap :wingman-plus: **New tag**.
 2. Type a **Name** of up to 32 characters.
-3. Pick an **Icon**, or leave it on **No icon**.
-4. Pick a **Color**: **Neutral**, **Blue**, **Pink**, or **Gold**.
-5. Decide the two options below the color.
-6. Tick who the tag is for under **Permissions**.
-7. Tap **Save**.
+3. Pick an **Icon** and a **Color**.
+4. Turn on the options you want:
+    - **Show in song list** puts the icon on every song with the tag.
+    - **Hide songs by default** keeps the songs out of the song list and the
+      reel until somebody turns the tag on in the filter.
+5. Under **Permissions**, tick who the tag is for.
+6. Tap **Save**.
 
-A new tag starts open. Everybody sees it and its songs, and Trusted accounts may
-put it on a song. Change the ticks before you save when the tag is meant to be
-private.
+A new tag starts open: everybody sees it and its songs, and Trusted may put it on
+a song.
 
-## The two options
+## Who sees a tag and its songs
 
-**Show in song list** puts the tag's icon on every song carrying it, next to the
-favorite heart. Leave it off for a tag half the library would end up with, or
-the rows fill with glyphs.
+Each group has three boxes under **Permissions**.
 
-**Hide songs by default** keeps those songs out of the song list and out of the
-reel until somebody asks for them in the filter. It is a default and not a lock.
-Everybody who may see the tag can bring the songs back. See
-[Filter the list](../songs/filter.md).
-
-## Who sees what
-
-Every tag carries three separate rights, one column each in the editor.
-
-| Right | What it means |
+| Right | What it allows |
 |---|---|
-| **See tag** | The tag exists for that person. They can filter on it and see it on a song |
-| **See songs** | They may see the songs carrying the tag at all |
-| **Tag songs** | They may put the tag on a song and take it off again |
-
-**See songs** is the one with teeth. Take it away and every song wearing that
-tag disappears for that person. It goes out of the list, out of the search, out
-of the reel, and off any playlist. That is how **broken** works.
-
-**Tag songs** only works alongside **See tag**. Nobody sets a label they are not
-allowed to know about.
-
-Under **Permissions** every group is a row, Guest and User first, with the
-three rights as its columns. Administrators have no row. They see every tag and
-every song, so no combination of ticks hides anything from the host.
-
-A group of your own adds to User. Where User holds a right on the tag, the
-group's box is ticked and grayed out: every account holds that right already,
-the group's members included. See [Groups and permissions](../people/groups.md).
-
-**Specific people** under the groups gives one account more than its groups
-hold. Type into **Add people** to search by username, then tick the rights for
-that person.
+| **See tag** | Know that the tag exists, filter on it, and see it on a song |
+| **See songs** | See the songs that carry the tag. Without it, they are gone from the list, the search, the reel, and every playlist |
+| **Tag songs** | Put the tag on a song and take it off. Needs **See tag** too |
 
 ![The tag editor's Permissions rows for Guest, User, DJs, and Trusted with the three rights as columns, and a Specific people row giving Fry all three rights](../assets/screenshots/tags/tag-editor.png){ width="320" loading=lazy }
 /// caption
 Fry may tag songs here, although no group of his may.
 ///
 
-Two sentences may appear under the table while you tick. They are warnings, not
-refusals, and Wingman saves either way:
+A right you tick for **User** holds for every account, whatever other groups it
+is in. To give a right to one account alone, search for it under **Specific
+people**. Administrators always see every tag and every song.
 
-- Somebody who may tag songs without seeing them would watch a song vanish the
-  moment they tag it.
-- Somebody who may see the tag but none of its songs gets a filter that is
-  always empty.
+!!! example "Hide a tag's songs, softly or for good"
+    For *Christmas*, turn on **Hide songs by default** and leave the boxes as
+    they are. Everybody can bring the songs back with the filter.
 
-!!! note
-    Taking **See tag** away from yourself is safe. **User** > **Tags** lists
-    every tag to everybody who may manage tags, so you can always tick it back
-    on.
+    To hide songs for good, untick **See songs** for **Guest** and **User**.
+    Then tick it for **Trusted**, so your helpers still find them.
 
 ## Put a tag on a song
 
-Tags are set up here and used on the song itself. Open a song, tap
-:wingman-tag: **Tags**, and tap a row to put the tag on or take it off. A tag
-you may see but not set carries :wingman-lock: and does nothing. See
-[Open a song](../songs/song.md).
+1. Open a song and tap :wingman-tag: **Tags**.
+2. Tap a tag to put it on. Tap it again to take it off.
+
+You can set a tag here when you hold its **Tag songs** right. See
+[the song's page](../songs/song.md).
 
 ## Change or delete a tag
 
-Tap a tag on **User** > **Tags** to open it again. Everything is editable, the
-permissions included. **Save** and **Delete tag** sit in one row at the foot of
-the screen, wherever you have scrolled to. When **Save** is off, the line above
-it says why.
+Tap a tag on **User** > **Tags** to edit it. **Delete tag** takes it off every
+song. The songs stay in the library. The ones it hid are visible to everybody
+again, unless another tag hides them.
 
-**Delete tag** asks first and names how many songs it comes off. It removes the
-tag from every song carrying it and from everybody it was granted to. The songs
-themselves stay in the library. Only the label goes.
+## Built-in marks and filters
+
+Under **Built-in** on the same page are eight labels Wingman sets by itself, from
+your own activity and from what the song files say.
+
+| Built-in | Which songs | What you can set |
+|---|---|---|
+| :wingman-heart: **Favorites** | The songs you marked as favorites | Color, Show in song list |
+| :wingman-mic: **Sung** | The songs you have a score on | Color, Show in song list |
+| :wingman-users: **Duet** | Written for two singers | Color, Show in song list, Show in filter |
+| :wingman-video: **Video** | The song folder holds a video | Color, Show in song list, Show in filter |
+| :wingman-music: **Genre** | By the genre in the song file | Show in filter |
+| :wingman-flag: **Language** | By the language in the song file | Show in filter |
+| :wingman-disc: **Edition** | By the edition, such as a SingStar set | Show in filter |
+| :wingman-calendar: **Decade** | By the year. 1985 is the **1980s** | Show in filter |
+
+**Color** and **Show in song list** decide how the mark looks on a song and
+whether it is there at all. **Show in filter** decides whether the **Filter**
+panel offers it. Tap a row to change its options, and the change applies to
+everybody.
+
+To use them, see [Filter the song list](../songs/index.md#filter).

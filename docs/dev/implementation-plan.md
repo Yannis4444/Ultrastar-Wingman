@@ -49,13 +49,14 @@ session. No header-based trust anywhere.
 
 ### Known-load-bearing USDX workarounds (keep, don't "clean up")
 
-- `-Song <path to the song's .txt>` per song (the parameter of the USDX build
-  Wingman runs against; `master` only knows `-SongPath <dir>`), one process
-  per song, kill to stop.
+- `-Song <path to the song's .txt>` per song (in stock USDX since
+  2026.12.1; older versions only know `-SongPath <dir>`), one process per song,
+  kill to stop.
 - Songs outside the USDX songs dir (or with unsanitized directory or `.txt`
   names) are copied into it before launch — a rule established under
   `-SongPath`, which otherwise still loaded the default dir, and kept under
-  `-Song` until that build is shown not to need it.
+  `-Song`, which by its source loads only the given file, until a run has shown
+  that the songs dir part is not needed.
 - `CREATE_NO_WINDOW` creationflag on Windows — process exit detection breaks
   without it.
 - Player names/colors/avatars are set by rewriting USDX's `config.ini` before

@@ -1,90 +1,156 @@
-# Live events
+---
+title: WebSocket events of Ultrastar Wingman
+description: Follow a karaoke party live. Ultrastar Wingman sends an event when a song starts, a score is recorded, or a wish is added, over one WebSocket.
+---
 
-Wingman pushes what happens at the party to every connected client over one
-WebSocket. An overlay listens instead of polling.
+# WebSocket events of Ultrastar Wingman
 
-## The socket
+Ultrastar Wingman pushes everything that happens at the party over one
+WebSocket: the song that starts, the scores, the wishes. Connect here:
 
 ```text
 ws://localhost:8080/api/v1/ws
 ```
 
-The socket is open to anonymous clients, because a guest phone has to stay live
-too. It takes no capability and needs no cookie. Nothing secret goes over it. A
-secret setting arrives with its value as `null`.
+It needs no login, and it checks no origin. Traffic goes one way, from Wingman
+to you, and anything you send is ignored.
 
-The first message after the socket opens is `server.ready`, and only your own
-client gets it. Everything after that is a broadcast.
-
-Traffic goes one way, from the server to the client. Whatever a client sends is
-dropped, and there is no reply to it.
-
-Nothing is replayed. A client that reconnects has missed whatever went past
-while it was away, so fetch the lists it draws again once `server.ready`
-arrives.
-
-## The message
-
-Every message is one JSON object. The `event` field names the event, and the
-other fields are its payload.
-
-```json
-{"event": "wishlist.updated", "song_id": "local:10ffd97ea6024b4caf6af5c907cd42c1", "count": 2, "latest": "2026-09-03T03:00:25.724880Z"}
-```
-
-Where a payload field carries a whole object, that object is the one the REST
-API answers with. The OpenAPI document at
-`http://localhost:8080/api/v1/openapi.json` spells out every field of it.
-
-## Every event
-
-| Event | When it fires | Payload |
-|---|---|---|
-| `server.ready` | Your own socket opened | `version`, the version of the running app |
-| `setting.changed` | A setting was changed or reset | `key`, and `value` as text, a number, or true or false. `null` for a secret |
-| `songs.scan_started` | A library scan started | None |
-| `songs.scan_finished` | The scan ended, and also when it failed | `added`, `removed`, `updated`, `total`, all whole numbers |
-| `songs.deleted` | A song was deleted, its folder included | `song_id` |
-| `songs.updated` | A song's metadata was corrected | `song`, the whole song as `GET /songs` returns one |
-| `download.updated` | A download changed state, and while it runs, its progress | `download`, the whole download as `GET /downloads` returns one |
-| `loudness.changed` | Evening out the songs already in the library started, moved on to the next song, began or stopped waiting for a song being sung, was asked to stop, or ended | `loudness`: `state` (`idle`, `running`, or `stopping`), `waiting`, `total`, `done`, `counts` (one whole number per outcome), `ended` (`finished`, `stopped`, `failed`, or `null`), and `error`. Never the song in hand: `GET /downloads/loudness` adds it, with `settings.manage` |
-| `selection.changed` | Somebody started picking singers for a song, moved one, spun the reel on the host screen again or showed its result early, moved on from the reel to the singers, or finished picking | `selection`, the song with its colored slots and who stands on them, plus `spin` when the reel on the host screen picked the song: its number, when it started, what it picked from, `origin` (`phone` or `device`, who spun it), and `revealed` (true once a press showed the result before the reel landed). `null` when nobody is picking |
-| `karaoke.started` | A song started playing | `sing`: its id, the song, the time it started, and the singers in their microphone slots |
-| `karaoke.ended` | The running song stopped | `sing_id`, `song_id` |
-| `scores.recorded` | Right after `karaoke.ended`, and only when Ultrastar Deluxe scored something | `sing_id`, and `scores`, one entry per singer with the number and the player |
-| `music.changed` | The background music moved to another song, was paused or played again, lost or gained the screen that makes the sound, was blocked by Ultrastar Deluxe, or had one of its options or a **Sound** setting changed. Also when the song being picked starts or stops playing on the host screen: a new selection, a respin, or the result shown early, but never a singer moved | `music`, the whole state as `GET /music` returns it. A plain progress report from the playing screen is never broadcast |
-| `scores.changed` | A recorded score was put on another player, or taken off the record | `sing_id` |
-| `sessions.changed` | A party was named, taken off the list on the Scores tab, or put back | None. Fetch `GET /stats/sessions` again |
-| `players.changed` | A player was added, hidden or put back, deleted, or given a new picture, or an account that sings as one was created or deleted | None. Fetch `GET /players` again |
-| `achievements.earned` | A finished sing earned somebody a badge | `sing_id`, and `players`, one entry per player with the badges they earned. Each badge carries `holder_count`, how many players hold it after this song, the singer included |
-| `achievements.changed` | The catalog of achievements itself changed | None. Fetch `GET /achievements` again |
-| `wishlist.updated` | A song's wish count changed. Starting a song, taking it off the wishlist for everybody, or deleting it drops every wish for it, so `count` is 0. Hiding a player or showing them again sends one for every song their account wished for | `song_id`, `count` (the wishes of hidden players left out), and `latest`, the time of the newest wish or `null` |
-| `playlists.changed` | A playlist was created, changed, shared, followed, copied, or deleted | `playlist_id`, or `null` when several changed at once |
-| `tags.changed` | A tag was created, edited, deleted, or had its permissions replaced | None. Fetch `GET /tags` again |
-| `groups.changed` | A group was created, renamed, given a right or had one taken away, or deleted, or somebody was put in a group or taken out of one. Registering or deleting an account does not send it | None. Fetch `GET /groups` again, and `GET /auth/me` for your own rights |
-| `song_tags.changed` | A tag was put on a song, or taken off one | `song_id`, `tag_id` |
-| `comments.changed` | Somebody commented on a song, took a comment back, or a moderator removed one | `song_id`, `count` |
-| `devices.changed` | A player selector was added, mapped, or forgotten, a card was given to somebody, a selector option changed, or a device came online, went quiet, or moved a card | None. Fetch `GET /devices` again |
-| `updates.changed` | The update check found a newer Wingman, or forgot the one it found because **Check for updates** was switched off | None. Fetch `GET /updates` again, which takes `settings.manage` |
-
-An event with no payload, and one that carries ids only, is deliberate. What a
-client may see of the tags, the groups, the playlists, and the achievements
-depends on who that client is, and the socket does not know. Fetch the list
-again and Wingman answers for whoever asks.
-
-!!! example "A bot that posts every new wish"
-    A few lines in a browser are enough to follow the party live.
+!!! example "Print every song that starts"
+    Run it with Node 22 or later, or paste it into a browser console.
 
     ```javascript
     const socket = new WebSocket("ws://localhost:8080/api/v1/ws");
 
-    socket.onmessage = (message) => {
-      const event = JSON.parse(message.data);
-      if (event.event === "wishlist.updated") {
-        console.log(`${event.song_id} now has ${event.count} wishes`);
+    socket.onmessage = ({ data }) => {
+      const message = JSON.parse(data);
+      if (message.event === "karaoke.started") {
+        const { song, slots } = message.sing;
+        console.log(`${song.artist}: ${song.title}, ${slots.length} microphones`);
       }
     };
     ```
 
-    The song id is all the event carries. Ask `GET /api/v1/songs/{song_id}` for
-    the title and the artist to put in the message.
+## Connect and catch up
+
+1. Open the socket. The first message is `server.ready`, with the `version` of
+   the app, and only you get it.
+2. Fetch what you show. `GET /api/v1/karaoke/current` answers the running song,
+   or `{"sing": null}` when nobody is singing.
+3. Follow the events from there.
+
+Nothing is replayed. After a lost connection, connect again and fetch again when
+`server.ready` arrives.
+
+## The message
+
+Every message is one JSON object. `event` names it, and the other fields are its
+payload. This is a song that starts:
+
+```json
+{
+  "event": "karaoke.started",
+  "sing": {
+    "sing_id": "022a13ad3b56479a95e54f13c78f5fb6",
+    "song": {
+      "id": "usdb:1101", "source": "usdb",
+      "title": "Sandstorm", "artist": "Darude",
+      "duration_seconds": 233, "has_video": true, "is_duet": false,
+      "language": "English", "genre": "Dance", "year": 1999,
+      "edition": "Party Classics", "creator": "Wingman documentation",
+      "created_at": "2026-12-23T22:16:19.733056Z"
+    },
+    "started_at": "2026-12-23T22:18:04.119793Z",
+    "slots": [
+      {
+        "color": "blue",
+        "player": {
+          "id": "df11aea258c749b1b96679f6c11f85e9", "name": "Fry",
+          "registered": true, "hidden": false,
+          "has_avatar": false, "avatar_version": null
+        }
+      }
+    ]
+  }
+}
+```
+
+`player` is `null` on a slot nobody sings on. The scores follow when the song is
+over:
+
+```json
+{
+  "event": "scores.recorded",
+  "sing_id": "022a13ad3b56479a95e54f13c78f5fb6",
+  "scores": [
+    {
+      "id": 40, "sing_id": "022a13ad3b56479a95e54f13c78f5fb6",
+      "player_id": "df11aea258c749b1b96679f6c11f85e9", "player_name": "Fry",
+      "score": 7421, "difficulty": 1, "placement": 1, "field_size": 1,
+      "recorded_at": "2026-12-23T22:18:14Z"
+    }
+  ]
+}
+```
+
+`placement` is the rank within that song, and `field_size` is how many scores it
+got. `player_id` can be `null`, so show `player_name`.
+
+An event marked "Fetch" carries no payload, because the answer depends on who
+asks. Call the endpoint again.
+
+### The song
+
+| Event | When | Payload |
+|---|---|---|
+| `karaoke.started` | A song started | `sing`, as above |
+| `karaoke.ended` | The song is over or was stopped | `sing_id`, `song_id` |
+| `scores.recorded` | Right after `karaoke.ended`, if there are scores | `sing_id`, `scores` |
+| `achievements.earned` | The song earned somebody an achievement | `sing_id`, `players`: a list of `player` and their `achievements` |
+| `scores.changed` | A recorded score moved to another player or was deleted | `sing_id` |
+
+### The room
+
+| Event | When | Payload |
+|---|---|---|
+| `selection.changed` | Somebody picks singers, moves one, spins the reel on the TV, or is done | `selection` as in `GET /karaoke/selection`, `null` when done |
+| `wishlist.updated` | The wishes for a song changed | `song_id`, `count`, `latest` (time of the newest wish or `null`) |
+| `music.changed` | The background music changed: another song, a pause, a volume | `music` as in `GET /music` |
+| `players.changed` | A player was added, changed, hidden, or deleted | Fetch `GET /players` |
+| `sessions.changed` | A party was named, or taken off the list or put back | Fetch `GET /stats/sessions` |
+
+Starting a song drops every wish for it, so `wishlist.updated` arrives with a
+`count` of 0.
+
+### The library
+
+| Event | When | Payload |
+|---|---|---|
+| `songs.scan_started` | A library scan started | None |
+| `songs.scan_finished` | The scan ended, failed ones included | `added`, `removed`, `updated`, `total` |
+| `songs.updated` | A song's details were edited | `song`, the whole song |
+| `songs.deleted` | A song was deleted | `song_id` |
+| `download.updated` | A download changed state or made progress | `download`, as in `GET /downloads` |
+| `loudness.changed` | Evening out the library started, moved on, waits, or ended | `loudness`: `state`, `waiting`, `total`, `done`, `counts`, `ended`, `error` |
+| `playlists.changed` | A playlist was created, changed, shared, or deleted | `playlist_id`, `null` when several changed |
+| `tags.changed` | A tag was created, edited, or deleted | Fetch `GET /tags` |
+| `song_tags.changed` | A tag was put on a song or taken off | `song_id`, `tag_id` |
+| `comments.changed` | A comment was added or deleted | `song_id`, `count` |
+
+### Administration
+
+| Event | When | Payload |
+|---|---|---|
+| `server.ready` | Your socket opened | `version` |
+| `setting.changed` | A setting was changed or reset | `key`, `value` (`null` for a secret) |
+| `groups.changed` | A group or its members changed | Fetch `GET /groups`, and `GET /auth/me` for yourself |
+| `achievements.changed` | The catalog of achievements changed | Fetch `GET /achievements` |
+| `devices.changed` | A player selector, a card, or a selector option changed | Fetch `GET /devices` |
+| `updates.changed` | The update check found a newer Wingman, or was switched off | Fetch `GET /updates` |
+
+## Where the fields are described
+
+The [OpenAPI document](rest-api.md#the-schema-and-the-swagger-page) covers the
+REST API and not the socket. It still describes the objects both share: the
+song, the player, the score, the download, the selection, and the music. The
+wrapper around each event, the `players` of `achievements.earned`, and the
+`loudness` object without its song are only on this page.

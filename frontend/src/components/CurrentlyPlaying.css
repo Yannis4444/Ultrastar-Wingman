@@ -86,7 +86,13 @@
 .host-page .currently-playing-title {
   font-size: clamp(32px, 5.2vh, 84px);
   font-weight: 700;
-  line-height: 1.05;
+  /* 1.3 under a clamp, not 1.05: the box clips, and a tighter line cut the
+     descenders off the last line. The 2px hold the row of pixels hinting adds
+     at some sizes (56px, a 1080p TV). The margins take both back, so the gaps
+     around the title are those of the tight line. */
+  line-height: 1.3;
+  margin-block: -0.125em calc(-0.125em - 2px);
+  padding-bottom: 2px;
   text-align: left;
 }
 

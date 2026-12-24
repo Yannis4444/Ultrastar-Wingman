@@ -346,8 +346,8 @@ register(
         group="USDX",
         description=(
             "Overrides the derived <base path>/songs, Ultrastar Deluxe's own songs "
-            "directory. A song Wingman starts has to be launched from inside it. Otherwise "
-            "Ultrastar Deluxe loads the whole library next to it. This is not "
+            "directory. Before it starts a song from another folder, or one with special "
+            "characters in its path, Wingman copies the song in here. This is not "
             "'songs.directory': that one only says where Wingman looks for songs."
         ),
         advanced=True,

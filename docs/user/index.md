@@ -1,61 +1,41 @@
 ---
-title: Overview
+template: home.html
+title: "Ultrastar Wingman: Ultrastar Deluxe karaoke from any phone"
+description: "Free companion app for the karaoke game Ultrastar Deluxe. Guests scan a QR code, pick songs, add wishes, and start singing from their phone. For Windows."
+schema: home
+search:
+  exclude: true
+# The questions of the landing page. home.html prints them and partials/seo.html
+# turns the same text into the FAQPage data, so the two cannot drift. `answer` is
+# plain text. `links` follow it on the page only.
+faq:
+  - question: Do I need Ultrastar Deluxe already?
+    answer: No. The setup with Ultrastar Deluxe included installs both. If you want to use your own Ultrastar Deluxe, it has to be version 2026.12.1 or newer, because an older one cannot start songs from Wingman.
+    links:
+      - text: Use your own Ultrastar Deluxe
+        href: start/ultrastar-deluxe/
+  - question: Do I need microphones?
+    answer: Yes. Ultrastar Deluxe listens to microphones that are connected to the PC, and each singer needs one. Up to six people can sing at once. The phones pick the songs, and they are not microphones.
+  - question: Does it come with songs?
+    answer: No. The song list is empty after the installation. Copy in the song folders you have, or download songs from USDB, the community database of Ultrastar songs. A USDB account is free.
+    links:
+      - text: Where to get songs
+        href: guides/songs/
+  - question: Do my guests have to install anything?
+    answer: No. They scan the QR code on the TV, and Wingman opens in their phone's browser. They need no account either. Their phone has to be in the same Wi-Fi as the PC.
+    links:
+      - text: Connect phones
+        href: start/join/
+  - question: Why does Windows warn about the setup?
+    answer: Because the setup is unsigned, and Windows warns about programs it does not know. Download it only from the releases page on GitHub. Then click More info and Run anyway.
+    links:
+      - text: Install Wingman
+        href: start/install/
+  - question: Does it run on Mac or Linux?
+    answer: Not officially. The download is for 64-bit Windows 10 and 11. Wingman can also be run from source on macOS and Linux, with your own Ultrastar Deluxe. That has been tried on a Mac. Phones, tablets, and other computers of any kind can join in their browser.
+    links:
+      - text: Run Wingman from source
+        href: https://github.com/Yannis4444/Ultrastar-Wingman#develop-it
+  - question: Does it work without internet?
+    answer: Yes, once it is installed and has songs. Singing, wishes, and scores run on the karaoke PC and your own network. Downloading songs and the update check need the internet.
 ---
-
-# Ultrastar Wingman
-
-Wingman is the karaoke helper that sits next to Ultrastar Deluxe. Ultrastar
-Deluxe plays the song and scores the singing. Wingman does everything around it.
-It holds the song list and collects what the room wants to sing. It sets up the
-singers, starts the song, and keeps the scores of the evening.
-
-Everybody uses it from a browser. There is nothing to install on a phone.
-
-## How an evening runs
-
-1. One person runs Wingman on the karaoke PC. The Wingman setup that comes with
-   Ultrastar Deluxe brings the game along. Otherwise they point Wingman at the
-   Ultrastar Deluxe installed there, once.
-2. They open the host screen on that PC. It carries the QR code with Wingman's
-   address, the standing of the party so far, and what the room wished for.
-3. Everybody else scans that QR code, or types the address into a browser. They
-   land on the same Wingman, on their own phone.
-4. Anyone can browse the songs, put a song on the wishlist, and start one. Pick
-   who sings on which microphone color and tap **Play**. Ultrastar Deluxe opens
-   with that song on the TV.
-5. When the song ends, Wingman reads the scores Ultrastar Deluxe gave out and
-   files them under the people who sang.
-
-Six hours without a song ends the party. The next song starts a new one, with
-scores of its own.
-
-## Who is who
-
-| Word | Who it means |
-|---|---|
-| **host** | The person running Wingman on the karaoke PC |
-| **guest** | Somebody at the party without an account |
-| **singer** | Whoever is singing a song right now |
-| **administrator** | Somebody in the Admin group, who sets the party up |
-
-A guest needs no account. Their phone gets a cookie, which is enough to browse,
-wish, and start a song. An account is only for personal things: favorites, your
-own playlists, your own record of scores, and the rights the host hands out.
-
-Rights are handed out in groups, and the host can change what each one may do.
-See [Groups and permissions](people/groups.md).
-
-## Which tab is yours
-
-The tabs at the top sort the guide by what you are doing.
-
-- **Sing**: for everybody at the party. The wishlist, the song list and new
-  songs for it, starting a song, the scores, and your badges. Start at
-  [At the party](party/index.md).
-- **Host**: for whoever runs the PC. Install Wingman, connect Ultrastar Deluxe,
-  let guests in, put the host screen on the TV, and fix what goes wrong. Start at
-  [Get started](start/index.md).
-- **Manage**: for the administrator. People and their groups, settings, tags, and
-  the achievements the party makes. Start at [People](people/index.md).
-- **Integrate**: for somebody building a bot or an overlay on top of Wingman.
-  Start at [Integrate](integrate/index.md).

@@ -1,85 +1,132 @@
 ---
 icon: wingman/gear
+title: All Ultrastar Wingman settings
+description: Every Ultrastar Wingman setting with its default, from microphone colors and volumes to song folders, video quality, yt-dlp options, and single sign-on.
 ---
 
-# Settings
+# All Ultrastar Wingman settings
 
-**User** > **Settings** holds everything Wingman is configured with. Two fields
-are all it really needs before the first song: the Ultrastar Deluxe base path
-and the songs directory. A Wingman that comes with its own Ultrastar Deluxe
-asks for neither. The rest has sensible defaults. See
-[Connect Ultrastar Deluxe](../start/ultrastar-deluxe.md).
+You change every Ultrastar Wingman setting under **User** > **Settings**, and each
+one saves when you leave its field. Most apply at once, and the tables name the
+ones that need a restart or a rescan. :wingman-refresh: **Reset** next to a
+changed setting brings its default back.
 
-Changing a setting takes the right to manage settings, which Admin holds by
-default. The host screen's browser holds it too.
-
-Somebody who may look but not change sees every box grayed out. The page says so
-in one line: *You can see the settings but not change them.*
-
-## How the page is laid out
-
-The settings stand in groups, each one behind its own icon and heading:
-**Karaoke**, **Host**, **Sound**, **Songs**, **USDX**, **USDB**,
-**Downloads**, and **Auth**. Every group is open when the page opens. Click a
-heading to fold one away.
-
-A group that carries settings a normal setup never touches ends in an
-**Advanced** line. Those are overrides of things Wingman works out on its own.
-Click the line to fold them out.
-
-Each setting shows its name, its box, and one line saying what it does. Where
-the help or the account a setting needs lives outside Wingman, the line ends
-in a link that opens in a new tab, such as **Open usdb.animux.de** under
-**Username** in the **USDB** group.
+Who can do this: administrators, and the browser that shows the host screen.
+{ .who }
 
 ![The Settings page with the Karaoke, Host, Sound, Songs, and USDX group headings, the Base path field, and the Advanced line under it](../assets/screenshots/settings/settings.png){ width="320" loading=lazy }
 /// caption
-The **USDX** group is open, and every other group is folded away.
+Click **Advanced** at the end of a group for the settings few people need.
 ///
 
-## Change a setting
+Some options live with their feature instead: [background music](../party/music.md),
+[achievements](../achievements/manage/index.md), [tags](../tags/index.md), and the
+[player selector](../selector/cards.md).
 
-1. Type into the box.
-2. Leave the field, or press ++enter++.
+## Karaoke
 
-*Saved* appears next to the name, and every open browser has the new value at
-once. A checkbox or a list saves the moment you pick. A box that holds several
-lines saves when you leave it, because ++enter++ starts a line there.
+| Setting | What it does | Default |
+|---|---|---|
+| **Players** | How many people can sing at once: 1, 2, 3, 4, or 6 | 4 |
+| **Slot 1** to **Slot n** | The microphone color of each singer. Picking a color another slot has swaps the two | blue, red, green, yellow |
+| **Fair wishes** | On **Wishlist (weighted)**, each further wish of the same person counts a little less. See [the reel](../party/reel.md) | on |
+| **Rest skipped songs** | A song the reel landed on, and the room spun past, comes up less often for half an hour | on |
 
-A setting that no longer holds its default grows :wingman-refresh: **Reset**
-next to its name. It puts the default back and says what that default is when
-you point at it. The default is what a fresh install starts out with. For
-**Directory** in a Wingman that comes with its own Ultrastar Deluxe, that is
-[that Ultrastar Deluxe's `songs` folder](reference.md#songs).
+## Host
 
-Most settings take hold at once. These do not:
+| Setting | What it does | Default |
+|---|---|---|
+| **Join URL** | The address in the QR code on the host screen. Empty, Wingman uses the karaoke PC's address on your network. See [Connect phones](../start/join.md) | empty |
+| **Check for updates** | Asks GitHub twice a day whether a newer Wingman is out, and says so on the host screen. Sends nothing about you or your party. See [Update Wingman](../start/install.md#update-wingman) | on |
 
-- **Parallel** in the **Downloads** group is read when Wingman starts, so a new
-  number applies after a restart.
-- **Directory** and **Additional directories** in the **Songs** group say where
-  Wingman looks. The song list catches up on the next scan, so click
-  :wingman-refresh: **Rescan** on the **Songs** tab once you have changed one.
+## Sound
 
-## Passwords and secrets
+| Setting | What it does | Default |
+|---|---|---|
+| **Master volume** | Scales everything the host screen plays | 100 |
+| **Music volume** | The [background music](../party/music.md) | 100 |
+| **Preview volume** | The song being picked | 100 |
+| **Effects volume** | The [sound effects](../host-screen/index.md#sound-effects) | 100 |
+| **Song preview** | Plays [the song being picked](../party/music.md#the-song-being-picked) on the host screen while somebody picks the singers | on |
+| **Sound effects** | Plays a whoosh and a thud on the host screen for each new badge | on |
 
-**Password** in the **USDB** group, **yt-dlp arguments** in the **Downloads**
-group, and **OIDC client secret** in the **Auth** group are stored and never
-shown again. Once one is set, its box reads
-*(unchanged)* and typing nothing keeps it. :wingman-refresh: **Clear** next to
-the name empties it.
+Volumes are percentages. None of them changes how loud Ultrastar Deluxe is.
 
-## Two things that live elsewhere
+## Songs
 
-Not everything a host configures is on this page. Two features keep their
-options next to the feature itself.
+| Setting | What it does | Default |
+|---|---|---|
+| **Directory** | The folder Wingman scans for songs and downloads into. After a change, tap :wingman-refresh: **Rescan** on the **Songs** tab | empty, or the `songs` folder of the Ultrastar Deluxe that came with Wingman |
 
-- Whether badges exist at all, and how long the host screen holds a row of them,
-  sit at the top of **User** > **Achievements**. See
-  [Manage achievements](../achievements/manage/index.md).
-- The built-in marks and facets, such as the heart and the decade filter, sit
-  under **Built-in** on **User** > **Tags**. See
-  [Built-in marks and facets](../tags/built-in.md).
+### Advanced
 
-## The pages in this section
+| Setting | What it does | Default |
+|---|---|---|
+| **Additional directories** | More folders to scan, one path per line. Rescan after a change | empty |
 
-- [All settings](reference.md): every setting Wingman has, one table per group.
+## USDX
+
+These settings are missing when Ultrastar Deluxe came with your Wingman, because
+Wingman knows the paths. Otherwise, see
+[Use your own Ultrastar Deluxe](../start/ultrastar-deluxe.md).
+
+| Setting | What it does | Default |
+|---|---|---|
+| **Base path** | The folder that contains `ultrastardx.exe`. Wingman works out the five paths below from it | empty |
+
+### Advanced
+
+| Setting | What it does | Default |
+|---|---|---|
+| **Executable** | Replaces `<base path>\ultrastardx.exe` | empty |
+| **Config file** | Replaces `<base path>\config.ini`, where Wingman writes the singers, their colors, and their pictures | empty |
+| **Avatars directory** | Replaces `<base path>\avatars`, where Ultrastar Deluxe reads pictures from | empty |
+| **Songs directory** | Replaces `<base path>\songs`, the folder Ultrastar Deluxe loads songs from | empty |
+| **Ultrastar DB** | Replaces `<base path>\Ultrastar.db`, where Wingman reads the scores | empty |
+
+## USDB
+
+| Setting | What it does | Default |
+|---|---|---|
+| **Username** | Your account at usdb.animux.de, for [searching and downloading songs](../songs/download.md) | empty |
+| **Password** | The password of that account. Never shown again once saved | empty |
+
+### Advanced
+
+| Setting | What it does | Default |
+|---|---|---|
+| **Base URL** | The address of the USDB site | `https://usdb.animux.de` |
+
+## Downloads
+
+| Setting | What it does | Default |
+|---|---|---|
+| **Parallel** | How many songs download at the same time. Restart Wingman after a change | 2 |
+| **Normalize loudness** | Makes downloaded songs play at about the same volume. **Even out** below it does the same for songs you already have. See [Even out the volume](../start/ultrastar-deluxe.md#even-out-the-volume) | on |
+| **Video quality** | *Best available*, *High (1080p)*, *Medium (720p)*, *Small (480p)*, or *Custom* with a yt-dlp format string of your own | High (1080p) |
+
+### Advanced
+
+| Setting | What it does | Default |
+|---|---|---|
+| **ffmpeg** | The ffmpeg program. The default uses the one on your system or, on Windows, a copy Wingman downloads | `ffmpeg` |
+| **yt-dlp path** | The yt-dlp program. Empty, Wingman downloads and updates its own copy | empty |
+| **yt-dlp arguments** | Extra yt-dlp options for every download. Never shown again once saved. See [Pass your own options to yt-dlp](../help/downloads.md#pass-your-own-options-to-yt-dlp) | empty |
+
+## Auth
+
+See [Single sign-on](../people/single-sign-on.md) for the whole setup.
+
+| Setting | What it does | Default |
+|---|---|---|
+| **OIDC enabled** | Offers a login through your own login provider, next to Wingman's accounts | off |
+| **OIDC issuer** | The provider's issuer URL | empty |
+| **OIDC client ID** | The client ID of Wingman at the provider | empty |
+| **OIDC client secret** | The client secret. Leave it empty for a public client. Never shown again once saved | empty |
+| **OIDC display name** | The name on the login button | `SSO` |
+
+### Advanced
+
+| Setting | What it does | Default |
+|---|---|---|
+| **OIDC scopes** | The scopes requested at login, separated by spaces. `openid` is required | `openid profile` |
