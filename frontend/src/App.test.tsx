@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import App from "./App";
+import { meResponse } from "./test/auth";
 import { FakeSocket } from "./test/fakeSocket";
 
 // Home asks for the running song, the library, the wishlist and the version;
@@ -188,6 +189,21 @@ test("the TV keeps its stage while nobody knows who is reading", async () => {
 
   expect(screen.getByText("Scan to join")).toBeInTheDocument();
   expect(screen.queryByText(/Wingman does not answer/)).toBeNull();
+  vi.mocked(getMe).mockImplementation(answer!);
+});
+
+test("a page open through a restart catches up when the connection is back", async () => {
+  const { getMe, listPlaylists } = await import("./api/sdk.gen");
+  const answer = vi.mocked(getMe).getMockImplementation();
+  vi.mocked(getMe).mockResolvedValue(meResponse(["playlists.view"]) as never);
+  vi.mocked(listPlaylists).mockClear();
+  renderApp("/songs/playlists");
+  await waitFor(() => expect(listPlaylists).toHaveBeenCalledTimes(1));
+
+  FakeSocket.deliver({ event: "server.ready", version: "1" });
+  FakeSocket.deliver({ event: "server.ready", version: "1" });
+
+  await waitFor(() => expect(listPlaylists).toHaveBeenCalledTimes(2));
   vi.mocked(getMe).mockImplementation(answer!);
 });
 

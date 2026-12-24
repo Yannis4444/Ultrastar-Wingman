@@ -41,6 +41,7 @@ import Tags from "./pages/Tags";
 import Usdb from "./pages/Usdb";
 import User from "./pages/User";
 import UserAccounts from "./pages/UserAccounts";
+import { useCatchUp } from "./hooks/useCatchUp";
 import { useWingmanEvent } from "./hooks/useWingmanEvents";
 
 // Split out: the two stats pages carry the chart drawing nothing else needs.
@@ -102,6 +103,7 @@ function useGroupsChanged(): void {
 
 export default function App() {
   useGroupsChanged();
+  useCatchUp();
   const auth = useAuth();
   const location = useLocation();
   // The host screen is a TV view, not a phone: no tab bar on it — and none on

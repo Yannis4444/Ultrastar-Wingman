@@ -1100,36 +1100,33 @@ function aliceInTheStanding(): string | null {
   return row?.querySelector("img")?.getAttribute("src") ?? null;
 }
 
-test.each(["players.changed", "server.ready"])(
-  "a picture set after the TV came on reaches the standing on %s",
-  async (event) => {
-    // The TV is open all evening and nothing remounts it: the roster it read
-    // when it came on must not be the one it draws from at midnight.
-    withScores();
-    getMe.mockResolvedValue(
-      meResponse(["stats.view", "players.view"], {
-        is_host: true,
-        ...AS.host,
-      }),
-    );
-    const party = [{ ...PARTY[0], player_id: "player-alice" }, PARTY[1]];
-    listSessionScores.mockResolvedValue({ data: { scores: party } });
-    listPlayers.mockResolvedValue({ data: { players: [alice(null)] } });
-    renderHost("/host");
-    await screen.findByLabelText("Party leaderboard");
-    await waitFor(() => expect(listPlayers).toHaveBeenCalled());
-    expect(aliceInTheStanding()).toBeNull();
+test("a picture set after the TV came on reaches the standing", async () => {
+  // The TV is open all evening and nothing remounts it: the roster it read
+  // when it came on must not be the one it draws from at midnight.
+  withScores();
+  getMe.mockResolvedValue(
+    meResponse(["stats.view", "players.view"], {
+      is_host: true,
+      ...AS.host,
+    }),
+  );
+  const party = [{ ...PARTY[0], player_id: "player-alice" }, PARTY[1]];
+  listSessionScores.mockResolvedValue({ data: { scores: party } });
+  listPlayers.mockResolvedValue({ data: { players: [alice(null)] } });
+  renderHost("/host");
+  await screen.findByLabelText("Party leaderboard");
+  await waitFor(() => expect(listPlayers).toHaveBeenCalled());
+  expect(aliceInTheStanding()).toBeNull();
 
-    listPlayers.mockResolvedValue({ data: { players: [alice(1234)] } });
-    act(() => FakeSocket.deliver({ event, version: "1" }));
+  listPlayers.mockResolvedValue({ data: { players: [alice(1234)] } });
+  act(() => FakeSocket.deliver({ event: "players.changed" }));
 
-    await waitFor(() =>
-      expect(aliceInTheStanding()).toBe(
-        "/api/v1/players/player-alice/avatar?v=1234",
-      ),
-    );
-  },
-);
+  await waitFor(() =>
+    expect(aliceInTheStanding()).toBe(
+      "/api/v1/players/player-alice/avatar?v=1234",
+    ),
+  );
+});
 
 test("a changed join URL reaches the TV without a reload", async () => {
   renderHost("/host");
@@ -1492,15 +1489,6 @@ test("the line appears when the server's check finds a release after the page op
   expect(
     await screen.findByRole("link", { name: "Download Wingman 2.0.0-beta.2" }),
   ).toBeInTheDocument();
-
-  // And a Wingman that came back, the update installed, is asked again.
-  getUpdateStatus.mockResolvedValue({ data: upToDate() });
-  act(() =>
-    FakeSocket.deliver({ event: "server.ready", version: "2.0.0-beta.2" }),
-  );
-  await waitFor(() =>
-    expect(document.querySelector(".host-update")).toBeNull(),
-  );
 });
 
 test("a refused launch says why in the overlay, and goes once the mouse rests", async () => {

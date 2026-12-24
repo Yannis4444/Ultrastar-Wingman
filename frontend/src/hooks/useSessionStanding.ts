@@ -99,12 +99,9 @@ export function useSessionStanding(order: LeaderboardOrder): SessionStanding {
   // draws from at midnight: somebody who joined, or set a picture, after that
   // stayed an initial in the standing and the results while the selection and
   // the badges — which carry their own player — showed the picture.
-  // `server.ready` because a socket that came back (a restarted Wingman) has
-  // missed whatever went past while it was away.
   const refreshPlayers = () =>
     void queryClient.invalidateQueries({ queryKey: listPlayersQueryKey() });
   useWingmanEvent("players.changed", refreshPlayers);
-  useWingmanEvent("server.ready", refreshPlayers);
 
   const scores = sessionScores.data?.scores ?? NO_SCORES;
   const roster = playerList.data?.players;

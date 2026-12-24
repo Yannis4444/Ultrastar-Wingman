@@ -435,8 +435,8 @@ function HostLegend({ entries }: { entries: LegendEntry[] }) {
  * also what it says while its check is switched off or has had no answer.
  *
  * The backend checks a few seconds after it starts, and this page is usually
- * open by then, so the answer is asked again when it changes, and when the
- * socket comes back (a restarted Wingman may be the update itself).
+ * open by then, so the answer is asked again when it changes. A restarted
+ * Wingman may be the update itself, and `useCatchUp` asks again after one.
  */
 function HostUpdate() {
   const queryClient = useQueryClient();
@@ -446,7 +446,6 @@ function HostUpdate() {
   const refresh = () =>
     void queryClient.invalidateQueries({ queryKey: getUpdateStatusQueryKey() });
   useWingmanEvent("updates.changed", refresh);
-  useWingmanEvent("server.ready", refresh);
 
   const available = allowed ? (status.data?.available ?? null) : null;
   if (available === null) return null;
