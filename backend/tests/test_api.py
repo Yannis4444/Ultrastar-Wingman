@@ -46,6 +46,7 @@ async def test_list_settings_returns_definitions_with_defaults(client: AsyncClie
         "description": "Account used to search and download songs from usdb.animux.de.",
         "secret": False,
         "advanced": False,
+        "choices": None,
         "is_set": False,
     }
     assert by_key["usdb.password"]["secret"] is True

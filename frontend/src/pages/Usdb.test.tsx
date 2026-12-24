@@ -592,6 +592,90 @@ test("a yt-dlp failure's dialog links to the download help", async () => {
   ).toHaveAttribute("href", HELP_URL);
 });
 
+const COOKIES_LINK = { name: "Open the Browser cookies setting" };
+
+/** Opens the panel and the row's dialog in turn, both over one failure. */
+async function failureSurfaces(error: string, capabilities: string[]) {
+  listDownloads.mockResolvedValue({
+    data: {
+      downloads: [
+        download({ status: "failed", progress: null, step: null, error }),
+      ],
+    },
+  });
+  renderUsdb(capabilities);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Downloads: 1 failed" }),
+  );
+  fireEvent.click(
+    await screen.findByRole("button", {
+      name: "Download of ABBA – Dancing Queen failed, show the error",
+    }),
+  );
+  return [
+    await screen.findByRole("dialog", { name: "Downloads" }),
+    await screen.findByRole("dialog", { name: "Download failed" }),
+  ];
+}
+
+test("a video that wants a login leads to the Browser cookies setting", async () => {
+  for (const dialog of await failureSurfaces(YTDLP_FAILURE, TRUSTED)) {
+    const note = within(dialog).getByText(
+      "This video needs a login, and a browser's cookies usually provide it.",
+    );
+    expect(note.closest("summary")).toBeNull();
+    expect(within(dialog).getByRole("link", COOKIES_LINK)).toHaveAttribute(
+      "href",
+      "/settings#downloads.cookies_from_browser",
+    );
+    // The help stays, beside it.
+    expect(
+      within(dialog).getByRole("link", { name: "Help with failed downloads" }),
+    ).toHaveAttribute("href", HELP_URL);
+  }
+});
+
+test("without the right to change settings the line sends to the host", async () => {
+  for (const dialog of await failureSurfaces(
+    YTDLP_FAILURE,
+    TRUSTED.filter((capability) => capability !== "settings.manage"),
+  )) {
+    expect(
+      within(dialog).getByText(
+        "This video needs a login, and a browser's cookies usually provide it. Ask the host.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByRole("link", COOKIES_LINK)).toBeNull();
+  }
+});
+
+test("a browser yt-dlp cannot read says what works instead", async () => {
+  for (const dialog of await failureSurfaces(
+    "yt-dlp failed with exit code 1: ERROR: Could not copy Chrome cookie database. See https://github.com/yt-dlp/yt-dlp/issues/7271 for more info",
+    TRUSTED,
+  )) {
+    expect(
+      within(dialog).getByText(
+        "yt-dlp could not read the browser's cookies. On Windows, close the browser and try again, or use Firefox.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", COOKIES_LINK)).toBeInTheDocument();
+  }
+});
+
+test("a yt-dlp failure without cookies in it gets the help alone", async () => {
+  for (const dialog of await failureSurfaces(
+    "yt-dlp failed with exit code 1: ERROR: [youtube] abc: Video unavailable",
+    TRUSTED,
+  )) {
+    expect(within(dialog).queryByRole("link", COOKIES_LINK)).toBeNull();
+    expect(within(dialog).queryByText(/cookies/)).toBeNull();
+    expect(
+      within(dialog).getByRole("link", { name: "Help with failed downloads" }),
+    ).toBeInTheDocument();
+  }
+});
+
 test("the downloads live behind the header button, not on the page", async () => {
   listDownloads.mockResolvedValue({ data: { downloads: [download()] } });
   renderUsdb();

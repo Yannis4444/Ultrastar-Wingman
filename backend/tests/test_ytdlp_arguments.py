@@ -7,8 +7,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ultrastar_wingman.downloads import media
 from ultrastar_wingman.downloads.ytdlp_arguments import (
+    COOKIE_BROWSERS,
     MAX_LENGTH,
     REDACTED,
+    browser_cookie_args,
     redactor,
     split_ytdlp_args,
     validate_ytdlp_args,
@@ -268,3 +270,100 @@ def test_a_value_containing_another_is_hidden_whole() -> None:
 def test_without_arguments_nothing_is_touched() -> None:
     assert redactor([])("anything at all") == "anything at all"
     assert redactor(["--no-mtime", "--password="])("--password=") == "--password="
+
+
+# --- the browser whose cookies yt-dlp borrows -------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("browser", "host_args", "expected"),
+    [
+        pytest.param("", "", [], id="neither"),
+        pytest.param("firefox", "", ["--cookies-from-browser", "firefox"], id="browser-alone"),
+        pytest.param("", "--cookies-from-browser edge", [], id="host-alone"),
+        pytest.param("firefox", "--cookies-from-browser edge", [], id="both"),
+        pytest.param("firefox", "--cookies-from-browser=edge", [], id="both-with-equals"),
+        pytest.param("firefox", r"--cookies C:\c.txt", [], id="file"),
+        pytest.param("firefox", "--cookies=c.txt", [], id="file-with-equals"),
+        pytest.param("firefox", "--cookies-f edge", [], id="prefix"),
+        pytest.param("firefox", "--no-cookies-from-browser", [], id="refused"),
+        pytest.param("firefox", "--no-cookies", [], id="no-file"),
+        pytest.param(
+            "firefox",
+            "--proxy http://cookies --user-agent=--cookies cookies.txt",
+            ["--cookies-from-browser", "firefox"],
+            id="only-values-say-cookies",
+        ),
+    ],
+)
+def test_the_hosts_own_cookie_source_wins_over_the_browser(
+    browser: str, host_args: str, expected: list[str]
+) -> None:
+    assert browser_cookie_args(browser, split_ytdlp_args(host_args)) == expected
+
+
+async def test_the_page_is_told_the_browsers_to_offer(client: AsyncClient) -> None:
+    listing = (await client.get("/api/v1/settings")).json()
+    row = next(setting for setting in listing if setting["key"] == media.COOKIES_SETTING)
+    assert row["choices"] == list(COOKIE_BROWSERS)
+    assert row["value"] == ""
+
+    url = f"/api/v1/settings/{media.COOKIES_SETTING}"
+    chosen = await client.patch(url, json={"value": "firefox"})
+    assert chosen.json()["value"] == "firefox"
+
+    refused = await client.patch(url, json={"value": "netscape"})
+    assert refused.status_code == 422
+    assert "choose one of: empty, firefox" in refused.json()["detail"]
+
+
+HOME = r"C:\Users\me"
+
+
+@pytest.mark.parametrize(
+    ("line", "shown"),
+    [
+        pytest.param(
+            r"could not find firefox cookies database in "
+            r"'C:\\Users\\me\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles'",
+            r"could not find firefox cookies database in "
+            r"'***\\AppData\\Roaming\\Mozilla\\Firefox\\Profiles'",
+            id="doubled",
+        ),
+        pytest.param(
+            r"PermissionError: [Errno 13] Permission denied: "
+            r"'C:\Users\me\AppData\Local\Google\Chrome\User Data\Default\Network\Cookies'",
+            r"PermissionError: [Errno 13] Permission denied: "
+            r"'***\AppData\Local\Google\Chrome\User Data\Default\Network\Cookies'",
+            id="plain",
+        ),
+        pytest.param("file:///C:/Users/me/AppData/x", "file:///***/AppData/x", id="slashes"),
+        pytest.param(r"c:\users\ME\x and C:\Users\me", r"***\x and ***", id="case-and-twice"),
+        # Another account, whose name only starts the same.
+        pytest.param(r"C:\Users\menace\x", r"C:\Users\menace\x", id="another-account"),
+        pytest.param("[youtube] abc: me and Users", "[youtube] abc: me and Users", id="words"),
+    ],
+)
+def test_the_home_directory_is_hidden_and_what_is_in_it_stays(line: str, shown: str) -> None:
+    assert redactor([], places=[HOME])(line) == shown
+
+
+@pytest.mark.parametrize("written", ["Jürgen", "J\ufffdrgen", r"J\xfcrgen", r"J\u00fcrgen"])
+def test_a_home_directory_with_an_umlaut_is_hidden_in_every_spelling(written: str) -> None:
+    """yt-dlp writes to a pipe in the system's code page, which reads as a replacement
+    character here, and Python escapes what that page does not have."""
+    redact = redactor([], places=["C:\\Users\\Jürgen"])
+    assert redact(rf"in 'C:\Users\{written}\AppData'") == r"in '***\AppData'"
+
+
+def test_a_home_directory_on_linux_is_hidden_and_a_bare_root_is_not() -> None:
+    assert redactor([], places=["/home/me/"])("in '/home/me/.mozilla'") == "in '***/.mozilla'"
+    for root in ("/", "C:\\"):
+        assert redactor([], places=[root])(r"C:\x and /x") == r"C:\x and /x"
+
+
+def test_the_hosts_values_are_still_hidden_beside_the_home_directory() -> None:
+    redact = redactor(["--password", "Users", "--netrc-location", r"C:\Users\me\n"], places=[HOME])
+    # The longer value whole, and a value that is one of the path's names does not
+    # leave the rest of the path standing.
+    assert redact(r"C:\Users\me\n, C:\Users\me\x, Users") == r"***, ***\x, ***"

@@ -280,6 +280,109 @@ async def test_the_hosts_arguments_come_before_wingmans_own(tmp_path: Path) -> N
     ]
 
 
+@pytest.mark.parametrize(
+    ("extra_args", "expected"),
+    [
+        pytest.param(
+            ["--no-mtime"], ["--cookies-from-browser", "firefox", "--no-mtime"], id="in-front"
+        ),
+        pytest.param(["--cookies", "c.txt"], ["--cookies", "c.txt"], id="the-hosts-own-wins"),
+    ],
+)
+async def test_the_browser_s_cookies_come_before_the_hosts_arguments(
+    tmp_path: Path, extra_args: list[str], expected: list[str]
+) -> None:
+    ytdlp = fake_executable(
+        tmp_path,
+        "yt-dlp",
+        "import sys\nopen(sys.argv[-1], 'w').write(chr(10).join(sys.argv[1:-1]))\n",
+    )
+
+    async def report(percent: float | None, step: str) -> None:
+        return None
+
+    await media.run_ytdlp(
+        ytdlp, [str(tmp_path / "argv.txt")], report, extra_args=extra_args, browser="firefox"
+    )
+
+    arguments = (tmp_path / "argv.txt").read_text(encoding="utf-8").splitlines()
+    assert arguments[: arguments.index("--progress-template")] == expected
+
+
+@pytest.mark.parametrize(
+    ("browser", "extra_args"),
+    [
+        pytest.param("firefox", [], id="wingmans-browser"),
+        pytest.param("", ["--cookies-from-browser", "firefox"], id="the-hosts-own-browser"),
+        # An output path, say: no option of anybody's has to do with it.
+        pytest.param("", [], id="no-cookie-option"),
+    ],
+)
+async def test_a_path_in_the_home_directory_does_not_name_the_hosts_account(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    browser: str,
+    extra_args: list[str],
+) -> None:
+    """yt-dlp quotes the paths it fails on, and the error is the download's message, which
+    every guest phone receives."""
+    monkeypatch.setattr(media, "_home_directory", lambda: r"C:\Users\somebody")
+    ytdlp = fake_executable(
+        tmp_path,
+        "yt-dlp",
+        "import sys\n"
+        "place = 'C:' + chr(92) + 'Users' + chr(92) + 'somebody' + chr(92) + 'AppData'\n"
+        "print('Reading ' + place)\n"
+        "print('ERROR: could not open ' + repr(place),"
+        " file=sys.stderr)\n"
+        "sys.exit(1)\n",
+    )
+
+    async def report(percent: float | None, step: str) -> None:
+        return None
+
+    with (
+        caplog.at_level(logging.DEBUG, logger=media.__name__),
+        pytest.raises(DownloadError) as raised,
+    ):
+        await media.run_ytdlp(ytdlp, [], report, extra_args=extra_args, browser=browser)
+
+    assert r"could not open '***\\AppData'" in str(raised.value)
+    assert r"Reading ***\AppData" in caplog.text
+    # The browser's name is no secret, and only the host's own arguments are to be checked.
+    assert ("'--cookies-from-browser', 'firefox'" in caplog.text) is bool(browser)
+    assert ("settings" in str(raised.value)) is bool(extra_args)
+    assert "somebody" not in caplog.text + str(raised.value)
+
+
+async def test_the_version_probe_gets_neither_the_browser_nor_the_hosts_arguments(
+    session: AsyncSession, tmp_path: Path, requests: list[str]
+) -> None:
+    """A probe that fails is taken for a broken binary, and yt-dlp downloaded again."""
+    service = SettingsService(session)
+    await service.set(media.COOKIES_SETTING, "firefox")
+    await service.set(media.YTDLP_ARGS_SETTING, "--no-mtime")
+    probed: list[tuple[str, ...]] = []
+    real = asyncio.create_subprocess_exec
+
+    async def spy(*command: str, **options: Any) -> asyncio.subprocess.Process:
+        probed.append(command[1:])
+        return await real(sys.executable, "-c", "print('2030.01.01')", **options)
+
+    binary = media.managed_ytdlp_path(tmp_path)
+    binary.parent.mkdir(parents=True)
+    binary.write_bytes(b"current")
+    write_state(binary, timedelta(days=3))
+    with pytest.MonkeyPatch.context() as patched:
+        patched.setattr(asyncio, "create_subprocess_exec", spy)
+        async with github("2030.01.01", requests) as client:
+            await media.ensure_ytdlp(session, tmp_path, client)
+
+    assert probed == [("--version",)]
+    assert binary.read_bytes() == b"current"
+
+
 async def test_the_hosts_arguments_never_reach_the_log_or_the_error(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -328,9 +431,10 @@ async def test_download_video_builds_the_standard_arguments(
         report: media.ProgressReport,
         *,
         extra_args: list[str],
+        browser: str,
     ) -> None:
         recorded.extend(args)
-        extras.extend(extra_args)
+        extras.extend([*extra_args, browser])
         (tmp_path / "video.mp4").write_bytes(b"video")
 
     monkeypatch.setattr(media, "run_ytdlp", fake_run)
@@ -345,12 +449,13 @@ async def test_download_video_builds_the_standard_arguments(
         report,
         "ffmpeg",
         format_string="best[height<=720]",
-        extra_args=["--cookies-from-browser", "firefox"],
+        extra_args=["--proxy", "socks5://127.0.0.1:1080"],
+        browser="firefox",
     )
 
     assert destination == tmp_path / "video.mp4"
     # Handed on as they are: where they go in the command is `run_ytdlp`'s business.
-    assert extras == ["--cookies-from-browser", "firefox"]
+    assert extras == ["--proxy", "socks5://127.0.0.1:1080", "firefox"]
     assert recorded == [
         "--format",
         "best[height<=720]",
@@ -442,6 +547,7 @@ async def test_a_run_that_writes_no_video_is_a_failure(
         report: media.ProgressReport,
         *,
         extra_args: list[str],
+        browser: str,
     ) -> None:
         return None
 

@@ -15,6 +15,10 @@ const WORD_OVERRIDES: Record<string, string> = {
   ffmpeg: "ffmpeg",
 };
 
+/** The browser whose cookies yt-dlp borrows. Named here because a failed
+ *  download links straight to it. */
+export const COOKIES_SETTING = "downloads.cookies_from_browser";
+
 /**
  * Settings whose key does not say what they do. A key is stored in every
  * database that ever wrote it, so it keeps its name and the label moves on:
@@ -26,7 +30,45 @@ const WORD_OVERRIDES: Record<string, string> = {
 const KEY_LABELS: Record<string, string> = {
   "sound.reel_preview": "Song preview",
   "sound.effects": "Sound effects",
+  [COOKIES_SETTING]: "Browser cookies",
 };
+
+/**
+ * What the options of a setting with `choices` are called. The backend sends
+ * the values it stores; a value without a name here is shown as it is.
+ */
+const CHOICE_LABELS: Record<string, Record<string, string> | undefined> = {
+  [COOKIES_SETTING]: {
+    "": "Not selected",
+    firefox: "Firefox",
+    brave: "Brave",
+    chrome: "Chrome",
+    chromium: "Chromium",
+    edge: "Edge",
+    opera: "Opera",
+    safari: "Safari",
+    vivaldi: "Vivaldi",
+    whale: "Whale",
+  },
+};
+
+export function choiceLabel(key: string, value: string): string {
+  return CHOICE_LABELS[key]?.[value] ?? value;
+}
+
+/**
+ * The address of one setting on the Settings page: `/settings#<key>`, which
+ * `useSettingFromHash` opens, scrolls to and focuses.
+ */
+export function settingPath(key: string): string {
+  return `/settings#${key}`;
+}
+
+/** The DOM id of a setting's row, dots and all: what `settingPath` leads to.
+ *  Not `setting-<key>`, which is the id of the control inside it. */
+export function settingRowId(key: string): string {
+  return `setting-row-${key}`;
+}
 
 /** A link a setting's row offers after its description. */
 export interface SettingLink {
@@ -42,6 +84,10 @@ export interface SettingLink {
  * its link, a reader who may not change the setting included.
  */
 export const SETTING_LINKS: Record<string, SettingLink | undefined> = {
+  [COOKIES_SETTING]: {
+    label: "Help with browser cookies",
+    href: docsUrl(DOCS_LINKS.browserCookies),
+  },
   "downloads.ytdlp_arguments": {
     label: "Help with yt-dlp options",
     href: docsUrl(DOCS_LINKS.ytdlpOptions),

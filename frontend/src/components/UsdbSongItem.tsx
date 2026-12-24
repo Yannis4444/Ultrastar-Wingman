@@ -1,14 +1,9 @@
 import { useState, type CSSProperties } from "react";
 import type { DownloadRead, UsdbSong } from "../api";
-import {
-  DOWNLOAD_HELP_LABEL,
-  DOWNLOAD_HELP_URL,
-  isYtdlpFailure,
-  shortError,
-} from "../downloads";
+import { shortError } from "../downloads";
 import ConfirmModal from "./ConfirmModal";
 import CoverImage from "./CoverImage";
-import ExternalLink from "./ExternalLink";
+import DownloadHelp from "./DownloadHelp";
 import { Icon } from "./icons";
 import "./SongListItem.css";
 import "./UsdbSongItem.css";
@@ -206,13 +201,7 @@ export default function UsdbSongItem({
           }}
           onCancel={() => setShowError(false)}
         >
-          {isYtdlpFailure(download?.error) && (
-            <p className="usdb-error-help">
-              <ExternalLink href={DOWNLOAD_HELP_URL}>
-                {DOWNLOAD_HELP_LABEL}
-              </ExternalLink>
-            </p>
-          )}
+          <DownloadHelp error={download?.error} className="usdb-error-help" />
         </ConfirmModal>
       )}
     </div>

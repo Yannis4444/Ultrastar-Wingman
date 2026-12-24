@@ -120,6 +120,8 @@ class SettingRead(BaseModel):
     secret: bool
     # Shown folded away inside its group: a normal setup never touches it.
     advanced: bool
+    # The only values it takes, in the order to offer them. Null: anything of its type.
+    choices: list[str] | None
     # The only thing a client learns about a secret's value: that there is one.
     is_set: bool
 
@@ -144,6 +146,7 @@ def _read(
         description=definition.description,
         secret=definition.secret,
         advanced=definition.advanced,
+        choices=None if definition.choices is None else list(definition.choices),
         is_set=is_set,
     )
 

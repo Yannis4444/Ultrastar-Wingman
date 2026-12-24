@@ -16,6 +16,46 @@ export function isYtdlpFailure(error: string | null | undefined): boolean {
   return error != null && /yt-dlp/i.test(error);
 }
 
+/** What a browser's cookies have to do with a yt-dlp failure. */
+export type CookieTrouble =
+  /** The video wants a login, which a browser's cookies can lend yt-dlp. */
+  | "needed"
+  /** The browser's cookies could not be read at all. */
+  | "unreadable";
+
+/** yt-dlp's words for a cookie store it cannot open or decrypt. The denied
+ *  file has to be the browser's `Cookies`, not a folder Wingman writes to. */
+const COOKIES_UNREADABLE =
+  /could not copy .*cookie database|could not find .*cookies database|failed to decrypt with DPAPI|permission denied:?\s*["'][^"']*cookies/i;
+
+/** yt-dlp's words, and the site's, for a video that wants a login. */
+const COOKIES_NEEDED =
+  /sign in to confirm (?:you.re not a bot|your age)|age[- ]restricted|--cookies-from-browser or --cookies|members[- ]only|private video/i;
+
+/**
+ * Which cookie trouble a failed download's reason tells of, `null` for none.
+ * An unreadable browser comes first: yt-dlp may go on without its cookies and
+ * end on the site's sign-in, and then the browser is what has to change.
+ */
+export function cookieTrouble(
+  error: string | null | undefined,
+): CookieTrouble | null {
+  if (error == null || !isYtdlpFailure(error)) return null;
+  if (COOKIES_UNREADABLE.test(error)) return "unreadable";
+  return COOKIES_NEEDED.test(error) ? "needed" : null;
+}
+
+/** What a reader is told about it, ahead of the way to the setting. */
+export const COOKIE_TROUBLE_NOTES: Record<CookieTrouble, string> = {
+  needed:
+    "This video needs a login, and a browser's cookies usually provide it.",
+  unreadable:
+    "yt-dlp could not read the browser's cookies. On Windows, close the browser and try again, or use Firefox.",
+};
+
+/** The words of the link to the Browser cookies setting. */
+export const COOKIES_SETTING_LABEL = "Open the Browser cookies setting";
+
 /** How long a reason may be on its one line before it ends in an ellipsis. */
 const SHORT_ERROR_LENGTH = 100;
 

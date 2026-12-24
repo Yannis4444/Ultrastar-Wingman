@@ -28,12 +28,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..settings import SettingsService
 from ..sources.base import DownloadError, ProgressReport
 from .video_quality import DEFAULT_VIDEO_FORMAT
-from .ytdlp_arguments import redactor, split_ytdlp_args
+from .ytdlp_arguments import browser_cookie_args, redactor, split_ytdlp_args
 
 logger = logging.getLogger(__name__)
 
 YTDLP_PATH_SETTING = "downloads.ytdlp_path"
 YTDLP_ARGS_SETTING = "downloads.ytdlp_arguments"
+COOKIES_SETTING = "downloads.cookies_from_browser"
 FFMPEG_SETTING = "downloads.ffmpeg"
 VIDEO_FORMAT_SETTING = "downloads.video_format"
 
@@ -370,6 +371,21 @@ async def ytdlp_args(session: AsyncSession) -> list[str]:
         ) from error
 
 
+async def cookies_from_browser(session: AsyncSession) -> str:
+    """The browser whose cookies yt-dlp borrows (`downloads.cookies_from_browser`), empty for
+    none. One of `ytdlp_arguments.COOKIE_BROWSERS`: a stored value that is not reads as the
+    default."""
+    return str(await SettingsService(session).get(COOKIES_SETTING))
+
+
+def _home_directory() -> str | None:
+    """`None` on an account that has none, which then has no name to hide either."""
+    try:
+        return str(Path.home())
+    except RuntimeError:
+        return None
+
+
 async def download_video(
     executable: Path,
     url: str,
@@ -379,15 +395,17 @@ async def download_video(
     *,
     format_string: str = DEFAULT_VIDEO_FORMAT,
     extra_args: Sequence[str] = (),
+    browser: str = "",
 ) -> Path:
     """Download `url` to exactly `destination`. `ffmpeg` is where yt-dlp finds the muxer
     it needs to join the separate video and audio streams; `format_string` is what the
     host configured (`downloads.video_format`), `extra_args` the host's own arguments
-    (`downloads.ytdlp_arguments`)."""
+    (`downloads.ytdlp_arguments`), `browser` whose cookies to borrow
+    (`downloads.cookies_from_browser`)."""
     args = ["--format", format_string, "--output", str(destination)]
     if ffmpeg:
         args += ["--ffmpeg-location", ffmpeg]
-    await run_ytdlp(executable, [*args, "--", url], report, extra_args=extra_args)
+    await run_ytdlp(executable, [*args, "--", url], report, extra_args=extra_args, browser=browser)
     # A successful run that left no file is the host's arguments at work — `--simulate`,
     # `--extract-audio` or `--recode-video` end without error and without this file — and
     # left to the next step it would read as ffmpeg not finding its input.
@@ -405,6 +423,7 @@ async def run_ytdlp(
     report: ProgressReport,
     *,
     extra_args: Sequence[str] = (),
+    browser: str = "",
 ) -> None:
     """Run yt-dlp, forwarding its download percentage to `report`. Raises `DownloadError`
     on a non-zero exit, with the tail of stderr as the message.
@@ -423,10 +442,18 @@ async def run_ytdlp(
     for a broken binary and replaced, so one bad argument would download yt-dlp again on
     every check, and a cookie or login option has nothing to do with a version.
 
+    `browser` is whose cookies yt-dlp borrows, in front of `extra_args` and only where those
+    name no cookie source of their own (`ytdlp_arguments.browser_cookie_args`). The probe
+    never gets it either, and its name is no secret.
+
     None of `extra_args` reaches the console or the download's message: the command is
     logged with a placeholder in their place, and every value among them is hidden in
-    yt-dlp's own output (`ytdlp_arguments.redactor` says why that is needed)."""
-    redact = redactor(extra_args)
+    yt-dlp's own output (`ytdlp_arguments.redactor` says why that is needed). The home
+    directory is hidden there on every run, whatever the options: a browser's profile, a
+    cookies file or the output file is quoted by its path, which names the host's account."""
+    cookies = browser_cookie_args(browser, extra_args)
+    home = _home_directory()
+    redact = redactor(extra_args, places=[] if home is None else [home])
 
     async def on_line(line: str) -> None:
         match = _PROGRESS_LINE.search(line)
@@ -443,8 +470,8 @@ async def run_ytdlp(
         "--progress",
         *args,
     ]
-    command = [str(executable), *extra_args, *own]
-    shown = [str(executable), *([_HIDDEN_ARGUMENTS] if extra_args else []), *own]
+    command = [str(executable), *cookies, *extra_args, *own]
+    shown = [str(executable), *cookies, *([_HIDDEN_ARGUMENTS] if extra_args else []), *own]
     await _run(
         command,
         on_line,

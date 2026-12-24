@@ -1,5 +1,7 @@
 """The host's own yt-dlp arguments (`downloads.ytdlp_arguments`): one line of text, split into
-the argument list every download run gets ahead of Wingman's own.
+the argument list every download run gets ahead of Wingman's own. And the browser whose
+cookies yt-dlp borrows (`downloads.cookies_from_browser`), which is one more argument in
+front of those.
 
 A leaf like `video_quality`: `settings.py` imports it for the validator, so it must never
 import the registry back.
@@ -24,6 +26,26 @@ MAX_LENGTH = 4000
 # Ends yt-dlp's options: everything Wingman adds behind the host's arguments — the progress
 # template, the format, the output file — would be read as URLs to download.
 END_OF_OPTIONS = "--"
+
+# What `downloads.cookies_from_browser` may hold: nothing chosen, or a browser yt-dlp can read.
+# Firefox leads because it is the one that works on Windows. A keyring, a profile or a
+# container is not offered here: that is what the host's own arguments are for.
+COOKIE_BROWSERS = (
+    "",
+    "firefox",
+    "brave",
+    "chrome",
+    "chromium",
+    "edge",
+    "opera",
+    "safari",
+    "vivaldi",
+    "whale",
+)
+
+# How every option of yt-dlp's that names a cookie source starts, or refuses one: `--cookies`,
+# `--cookies-from-browser` and their `--no-` forms, any prefix yt-dlp accepts included.
+_COOKIE_OPTIONS = ("--cook", "--no-cook")
 
 # What a value of the host's arguments reads as in anything Wingman shows or logs.
 REDACTED = "***"
@@ -51,7 +73,18 @@ def split_ytdlp_args(value: str) -> list[str]:
         ) from error
 
 
-def redactor(args: Sequence[str]) -> Callable[[str], str]:
+def browser_cookie_args(browser: str, host_args: Sequence[str]) -> list[str]:
+    """The arguments that make yt-dlp borrow the cookies of `browser`, to go in front of
+    `host_args`. None without a browser, and none where the host's own arguments already say
+    where cookies come from: yt-dlp would load both sources, and the host's word wins."""
+    if not browser:
+        return []
+    if any(arg.partition("=")[0].startswith(_COOKIE_OPTIONS) for arg in host_args):
+        return []
+    return ["--cookies-from-browser", browser]
+
+
+def redactor(args: Sequence[str], places: Sequence[str] = ()) -> Callable[[str], str]:
     """What turns a line of yt-dlp's output into one that may be shown: every value among
     `args` — an argument that is not an option, what follows the `=` of a long one, or a
     short one with its value attached — replaced by `REDACTED` wherever it stands as a word
@@ -75,7 +108,12 @@ def redactor(args: Sequence[str]) -> Callable[[str], str]:
     fails with `could not find firefox cookies database in 'C:\\\\...\\\\profile'`, a folder
     that names the host's Windows account. The name stays: it is yt-dlp's word (`firefox`,
     `node`, or `youtube` in `--extractor-args youtube:...`, which every YouTube message
-    carries), never the host's."""
+    carries), never the host's.
+
+    `places` are folders hidden with everything they contain left readable. yt-dlp quotes
+    paths Wingman or the host never typed out, such as the profile of a browser whose
+    cookies it cannot read, and `C:\\Users\\me\\AppData` names the host's Windows account
+    where `***\\AppData` does not (`_place_pattern`)."""
     plain = {value for arg in args for value in _values_of(arg) if value}
     plain |= {place for value in plain for place in _places_of(value) if place}
     values = sorted(
@@ -86,12 +124,39 @@ def redactor(args: Sequence[str]) -> Callable[[str], str]:
         key=len,
         reverse=True,
     )
-    if not values:
+    # One pattern for both, so that a value found inside a place (`Users`) cannot break the
+    # place up before it is recognised.
+    patterns = []
+    if values:
+        patterns.append(r"(?<!\w)(?:" + "|".join(re.escape(value) for value in values) + r")(?!\w)")
+    patterns += [found for place in places if (found := _place_pattern(place)) is not None]
+    if not patterns:
         return lambda line: line
-    pattern = re.compile(
-        r"(?<!\w)(?:" + "|".join(re.escape(value) for value in values) + r")(?!\w)"
-    )
+    pattern = re.compile("|".join(patterns))
     return lambda line: pattern.sub(REDACTED, line)
+
+
+# A character outside ASCII in every form yt-dlp's output may give it: itself, the
+# replacement character of a line that was not UTF-8, or an escape (`\xfc`, `\u0142`).
+_NON_ASCII = r"(?:[^\x00-\x7f]|\\+[xuU][0-9a-fA-F]{2,8})+"
+
+
+def _place_pattern(place: str) -> str | None:
+    """A folder at the start of a longer path, however it is written: any run of slashes or
+    backslashes separates two names, which covers a `repr`'s doubled backslashes and a URL's
+    forward slashes, and the case does not count, as on Windows. `None` for a bare root or
+    drive, which names nobody and would hide the start of every path."""
+    names = re.split(r"[\\/]+", place.rstrip("\\/"))
+    if not any(name for name in names if not name.endswith(":")):
+        return None
+    written = [
+        "".join(
+            re.escape(run) if run.isascii() else _NON_ASCII
+            for run in re.findall(r"[\x00-\x7f]+|[^\x00-\x7f]+", name)
+        )
+        for name in names
+    ]
+    return r"(?i:" + r"[\\/]+".join(written) + r")(?!\w)"
 
 
 def _values_of(arg: str) -> tuple[str, ...]:

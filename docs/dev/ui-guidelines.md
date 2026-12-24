@@ -293,7 +293,11 @@ exception). Tests identify glyphs with `iconNames()` from `src/test/icons.ts`.
   outside the reason's `<summary>`, as a 40px tall box that starts under the summary, never
   over it, and gives the air under its words back: the
   downloads panel's row and the result row's *Download failed* dialog, for a yt-dlp failure
-  alone (`downloads.ts`), never for one the page cannot help with.
+  alone (`downloads.ts`), never for one the page cannot help with. Both draw it through
+  `DownloadHelp`, which for a failure over cookies puts one line above the links and, for
+  `settings.manage`, a link to the *Browser cookies* setting before the help: a router
+  `Link` in `.external-link`'s look **without** the glyph, because it stays in Wingman.
+  Everybody else reads *Ask the host.* at the end of the line.
 - **`Loading`** (`components/Loading.tsx`) is the only loading indicator — every `Suspense`
   fallback and `isPending` branch uses it. `SongSpinner` is the reel, not a loader.
 
@@ -904,7 +908,10 @@ saved) where a jump to the top would throw away the place they were working in.
   nested *Advanced* summary is not sticky). Fields are flat `.setting-field` rows of two lines:
   label, *Saved* and the reset `.icon-button-bordered` on the first, the quiet input alone on
   the second, which makes every input on the page one width. A `bool` is the exception — its
-  checkbox ends the label's line and there is no second. Every field keeps its 0.85em
+  checkbox ends the label's line and there is no second. A setting that takes one of a fixed
+  list (`choices`) is a quiet `<select>` in the input's place, saved on the change.
+  `/settings#<key>` unfolds the groups around that setting, scrolls its row below the sticky
+  summary and focuses its control, without an animation. Every field keeps its 0.85em
   description, ending in the setting's `ExternalLink` where it has one (§4); complex settings get their own sub-page, not an inline block. A group's
   `advanced=True` settings follow its ordinary ones in a nested
   `<details class="settings-advanced">` labelled *Advanced*, closed by default — never a section

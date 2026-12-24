@@ -37,6 +37,7 @@ const SETTING: SettingRead = {
   description: "The singing slots, as Ultrastar Deluxe color names.",
   secret: false,
   advanced: false,
+  choices: null,
   is_set: true,
 };
 

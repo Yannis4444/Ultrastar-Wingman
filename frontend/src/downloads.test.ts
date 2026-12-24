@@ -1,4 +1,9 @@
-import { DOWNLOAD_HELP_URL, isYtdlpFailure, shortError } from "./downloads";
+import {
+  cookieTrouble,
+  DOWNLOAD_HELP_URL,
+  isYtdlpFailure,
+  shortError,
+} from "./downloads";
 
 /** The note `downloads/media.py` adds while the host's own arguments ran. */
 const ARGUMENTS_HINT =
@@ -147,4 +152,44 @@ test("a failure the yt-dlp help cannot help with gets no link", () => {
   ]) {
     expect(isYtdlpFailure(reason)).toBe(false);
   }
+});
+
+test.each([
+  "ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication.",
+  "ERROR: [youtube] abc: Sign in to confirm you're not a bot",
+  "ERROR: [youtube] abc: Sign in to confirm your age. This video may be inappropriate for some users.",
+  "ERROR: [youtube] abc: This video is age-restricted",
+  "ERROR: [site] abc: Login required. Use --cookies-from-browser or --cookies for the authentication",
+  "ERROR: [youtube] abc: Join this channel to get access to members-only content like this video",
+  "ERROR: [youtube] abc: Private video. Sign in if you've been granted access to this video",
+])("a video that wants a login needs cookies: %s", (said) => {
+  expect(cookieTrouble(`yt-dlp failed with exit code 1: ${said}`)).toBe(
+    "needed",
+  );
+});
+
+test.each([
+  "ERROR: Could not copy Chrome cookie database. See https://github.com/yt-dlp/yt-dlp/issues/7271 for more info",
+  "ERROR: could not find firefox cookies database in '***\\\\AppData\\\\Roaming\\\\Mozilla'",
+  "WARNING: failed to decrypt with DPAPI ERROR: 'NoneType' object has no attribute 'decode'",
+  "PermissionError: [Errno 13] Permission denied: '***\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Network\\Cookies'",
+  // Read nothing and went on without: the browser is what has to change.
+  "WARNING: failed to decrypt with DPAPI ERROR: [youtube] abc: Sign in to confirm you’re not a bot",
+])("a browser that cannot be read is its own trouble: %s", (said) => {
+  expect(cookieTrouble(`yt-dlp failed with exit code 1: ${said}`)).toBe(
+    "unreadable",
+  );
+});
+
+test.each([
+  null,
+  undefined,
+  "",
+  "yt-dlp failed with exit code 1: ERROR: [youtube] abc: Video unavailable",
+  "yt-dlp failed with exit code 1: ERROR: unable to open for writing: [Errno 13] Permission denied: 'D:\\Songs\\video.mp4.part'",
+  "yt-dlp finished but wrote no video.mp4",
+  // Not yt-dlp's words at all.
+  "directory_exists — D:\\Songs\\Private Video (1234)",
+])("any other failure has nothing to do with cookies: %s", (reason) => {
+  expect(cookieTrouble(reason)).toBeNull();
 });

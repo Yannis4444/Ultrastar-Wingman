@@ -10,6 +10,7 @@ import {
 } from "../api/@tanstack/react-query.gen";
 import { errorDetail, errorMessage, missingPermission } from "../errors";
 import { parseSlots, recolored, resized } from "../karaokeSlots";
+import { settingRowId } from "../settings";
 import { Icon } from "./icons";
 import { SettingSaved } from "./SettingField";
 import "./SettingField.css";
@@ -82,7 +83,7 @@ export default function KaraokeSlotsField({ setting, readOnly }: Props) {
   const describedBy = `setting-${setting.key}-description`;
 
   return (
-    <div className="karaoke-slots">
+    <div className="karaoke-slots" id={settingRowId(setting.key)}>
       <div className="setting-field">
         <div className="setting-row">
           <label className="setting-label" htmlFor={countId}>

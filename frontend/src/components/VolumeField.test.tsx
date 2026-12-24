@@ -20,6 +20,7 @@ function setting(overrides: Partial<SettingRead> = {}): SettingRead {
     description: "How loud the background music is.",
     secret: false,
     advanced: false,
+    choices: null,
     is_set: false,
     ...overrides,
   };

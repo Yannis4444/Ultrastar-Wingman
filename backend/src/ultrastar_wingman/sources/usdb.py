@@ -307,7 +307,7 @@ async def _download(
 
     # Before yt-dlp starts, not on its first percentage: a run that fails before it prints
     # one — a sign-in, a bot check, the host's own arguments refused — would otherwise
-    # leave the row reading the images step. Above the two settings it reads for the same
+    # leave the row reading the images step. Above the three settings it reads for the same
     # reason.
     await report(None, media.VIDEO_STEP)
     await media.download_video(
@@ -318,6 +318,7 @@ async def _download(
         ffmpeg,
         format_string=await media.video_format(session),
         extra_args=await media.ytdlp_args(session),
+        browser=await media.cookies_from_browser(session),
     )
     await report(None, AUDIO_STEP)
     await media.extract_audio(ffmpeg, work_dir / "video.mp4", work_dir / "song.mp3")

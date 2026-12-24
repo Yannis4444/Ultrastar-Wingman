@@ -20,7 +20,7 @@ from .db import Base
 # `downloads.ytdlp_arguments` and `updates.versions` are leaves on purpose — they must never
 # import this module back, or the services that do close the circle.
 from .downloads.video_quality import DEFAULT_VIDEO_FORMAT, validate_video_format
-from .downloads.ytdlp_arguments import validate_ytdlp_args
+from .downloads.ytdlp_arguments import COOKIE_BROWSERS, validate_ytdlp_args
 from .join_url import validate_join_url
 from .karaoke.slots import DEFAULT_SLOT_COLORS_SETTING, validate_slot_colors
 from .karaoke.weighting import FAIR_WISHES, REST_SKIPPED
@@ -68,6 +68,9 @@ class SettingDefinition:
     # these away inside their group instead of putting them in a group of their own: what
     # they belong to does not change, only how loudly they are shown.
     advanced: bool = False
+    # The only values a `str` setting takes, in the order the UI offers them: it draws a
+    # select instead of a text box. Checked before `validate`, which then need not.
+    choices: tuple[str, ...] | None = None
     validate: Validator | None = None
 
 
@@ -454,6 +457,22 @@ register(
         advanced=True,
     )
 )
+# First in its group: the option most hosts need before their downloads work at all.
+register(
+    SettingDefinition(
+        key="downloads.cookies_from_browser",
+        value_type=str,
+        default="",
+        group="Downloads",
+        description=(
+            "Many video downloads fail unless yt-dlp can use the cookies of a browser that is "
+            "signed in to YouTube. Choose the browser on the karaoke PC that is signed in "
+            "there. On Windows, choose Firefox: yt-dlp usually cannot read the cookies of "
+            "Chrome, Edge, and other Chromium browsers."
+        ),
+        choices=COOKIE_BROWSERS,
+    )
+)
 register(
     SettingDefinition(
         key="downloads.parallel",
@@ -524,9 +543,10 @@ register(
         default="",
         group="Downloads",
         description=(
-            "Extra yt-dlp options for every download, such as --cookies-from-browser "
-            "firefox for age-restricted videos. Quote an argument that holds a space. A "
-            "backslash stays as typed. Never shown again, because it may hold a password."
+            "Extra yt-dlp options for every download, such as --proxy and its address. A "
+            "cookie option here replaces the Browser cookies setting. Quote an argument that "
+            "holds a space. A backslash stays as typed. Never shown again, because it may "
+            "hold a password."
         ),
         # A `--password` or `--video-password` here must not reach the settings page in
         # plain text, nor — above all — the websocket every guest phone holds, which only a
@@ -635,6 +655,9 @@ class SettingsService:
             checked = float(value)
         else:
             raise SettingTypeError(definition.key, definition.value_type, type(value))
+        if definition.choices is not None and checked not in definition.choices:
+            offered = ", ".join(choice or "empty" for choice in definition.choices)
+            raise SettingValueError(definition.key, f"choose one of: {offered}")
         if definition.validate is not None:
             try:
                 definition.validate(checked)

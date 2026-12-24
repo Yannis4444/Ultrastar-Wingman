@@ -42,6 +42,11 @@ export const DOCS_LINKS = {
     page: "help/downloads.md",
     anchor: "pass-your-own-options-to-yt-dlp",
   },
+  /** What a browser's cookies are for, and how to choose the browser. */
+  browserCookies: {
+    page: "help/downloads.md",
+    anchor: "use-a-browsers-cookies",
+  },
   /** What a failed download's reason means, and what to do about it. */
   downloadFails: { page: "help/downloads.md", anchor: "a-download-fails" },
 } as const satisfies Record<string, DocsLink>;

@@ -127,12 +127,6 @@
   color: var(--color-dark);
 }
 
-.downloads-help .external-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 40px;
-}
-
 .downloads-error pre {
   max-height: 10em;
   margin: 6px 0 0 0;

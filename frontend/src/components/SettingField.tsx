@@ -6,7 +6,12 @@ import {
   updateSettingMutation,
 } from "../api/@tanstack/react-query.gen";
 import { errorDetail, errorMessage, missingPermission } from "../errors";
-import { labelize, SETTING_LINKS } from "../settings";
+import {
+  choiceLabel,
+  labelize,
+  SETTING_LINKS,
+  settingRowId,
+} from "../settings";
 import ExternalLink from "./ExternalLink";
 import { Icon } from "./icons";
 import "./SettingField.css";
@@ -59,7 +64,10 @@ function saveError(error: unknown): string {
     : errorMessage(error, "Could not save the setting.");
 }
 
-/** One typed setting row: input by value type, saved on blur or Enter. */
+/**
+ * One typed setting row: input by value type, saved on blur or Enter, or a
+ * select where the setting takes one of a list, saved on the change.
+ */
 export default function SettingField({ setting, readOnly }: Props) {
   const queryClient = useQueryClient();
   // Non-null only while the user is editing, so a `setting.changed` broadcast
@@ -90,6 +98,10 @@ export default function SettingField({ setting, readOnly }: Props) {
   // A secret always reads back as null, which is exactly the empty box it needs.
   const stored = setting.value === null ? "" : String(setting.value);
   const text = draft ?? stored;
+  // What a select shows: the choice being saved, so it does not jump back to
+  // the stored one for the length of the request. A refused one does go back.
+  const saving = save.isPending ? save.variables.body.value : null;
+  const chosen = saving === null ? stored : String(saving);
 
   const commit = (): void => {
     if (draft === null) return;
@@ -127,10 +139,14 @@ export default function SettingField({ setting, readOnly }: Props) {
     ? setting.is_set
     : setting.value !== setting.default;
   const defaultText =
-    setting.default === "" ? "empty" : String(setting.default);
+    setting.choices !== null
+      ? choiceLabel(setting.key, String(setting.default))
+      : setting.default === ""
+        ? "empty"
+        : String(setting.default);
 
   return (
-    <div className="setting-field">
+    <div className="setting-field" id={settingRowId(setting.key)}>
       {/* The label's line: what the setting is called, whether it was just
           saved, and the way back to the default. */}
       <div className="setting-row">
@@ -179,7 +195,22 @@ export default function SettingField({ setting, readOnly }: Props) {
       {/* The input's line: the box alone, the width of the field. */}
       {!toggle && (
         <div className="setting-control">
-          {multiline ? (
+          {setting.choices !== null ? (
+            <select
+              className="text-input text-input-quiet setting-input"
+              id={inputId}
+              aria-describedby={describedBy}
+              value={chosen}
+              disabled={disabled}
+              onChange={(event) => patch(event.target.value)}
+            >
+              {setting.choices.map((choice) => (
+                <option key={choice} value={choice}>
+                  {choiceLabel(setting.key, choice)}
+                </option>
+              ))}
+            </select>
+          ) : multiline ? (
             // Blur only: Enter has to insert a line here.
             <textarea
               className="text-input text-input-quiet setting-textarea"

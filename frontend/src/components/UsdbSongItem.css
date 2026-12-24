@@ -55,10 +55,9 @@ button.usdb-item-open {
   color: var(--color-dark);
 }
 
-.usdb-error-help .external-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 40px;
+/* The line about cookies is text, with no air of its own to pull up into. */
+.usdb-error-help .download-help-note {
+  margin-top: 20px;
 }
 
 /* The slot look comes from .icon-button; only the non-interactive states and

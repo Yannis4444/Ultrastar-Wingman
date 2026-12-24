@@ -2485,6 +2485,10 @@ export type SettingRead = {
      */
     advanced: boolean;
     /**
+     * Choices
+     */
+    choices: Array<string> | null;
+    /**
      * Is Set
      */
     is_set: boolean;

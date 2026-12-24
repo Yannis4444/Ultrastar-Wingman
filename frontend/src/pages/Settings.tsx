@@ -17,6 +17,7 @@ import SettingField from "../components/SettingField";
 import VideoQualityField from "../components/VideoQualityField";
 import VolumeField from "../components/VolumeField";
 import { BUNDLED_USDX_NOTE } from "../errors";
+import { useSettingFromHash } from "../hooks/useSettingFromHash";
 import { useWingmanEvent, type WingmanEvent } from "../hooks/useWingmanEvents";
 import "./Settings.css";
 
@@ -121,6 +122,8 @@ export default function Settings() {
   });
   const bundled = status.data?.bundled === true;
   const usdxDir = status.data?.usdx_dir ?? null;
+
+  useSettingFromHash(settings.data !== undefined);
 
   useWingmanEvent<SettingChanged>("setting.changed", ({ key, value }) => {
     // A secret arrives masked as null: refetch instead of writing that mask

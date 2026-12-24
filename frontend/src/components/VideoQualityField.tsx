@@ -7,6 +7,7 @@ import {
   updateSettingMutation,
 } from "../api/@tanstack/react-query.gen";
 import { errorDetail, errorMessage, missingPermission } from "../errors";
+import { settingRowId } from "../settings";
 import CheckOption from "./CheckOption";
 import { Icon } from "./icons";
 import { SettingSaved } from "./SettingField";
@@ -87,7 +88,7 @@ export default function VideoQualityField({ setting, readOnly }: Props) {
   };
 
   return (
-    <div className="setting-field">
+    <div className="setting-field" id={settingRowId(setting.key)}>
       <div className="setting-row">
         <span className="setting-label" id={labelId}>
           Video quality

@@ -540,6 +540,20 @@ async def test_download_hands_yt_dlp_the_hosts_own_arguments(
     assert arguments.index("--format") > 1
 
 
+async def test_download_hands_yt_dlp_the_browser_whose_cookies_to_use(
+    site: FakeUsdb, environment: Environment, queue: None, session: AsyncSession
+) -> None:
+    service = SettingsService(session)
+    await service.set(media.COOKIES_SETTING, "firefox")
+    await service.set(media.YTDLP_ARGS_SETTING, "--no-mtime")
+
+    row = await download(session)
+
+    assert row.status == "finished"
+    arguments = (environment.tools / "ytdlp-argv.txt").read_text(encoding="utf-8").splitlines()
+    assert arguments[:3] == ["--cookies-from-browser", "firefox", "--no-mtime"]
+
+
 async def test_a_yt_dlp_run_that_fails_before_its_first_percentage_is_the_video_step(
     site: FakeUsdb, environment: Environment, queue: None, session: AsyncSession
 ) -> None:

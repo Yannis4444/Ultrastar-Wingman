@@ -60,6 +60,7 @@ function setting(overrides: Partial<SettingRead>): SettingRead {
     description: "Where the songs live.",
     secret: false,
     advanced: false,
+    choices: null,
     is_set: false,
     ...overrides,
   };
@@ -157,13 +158,13 @@ const PRESETS = {
   ],
 };
 
-function renderSettings() {
+function renderSettings(address = "/settings") {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/settings"]}>
+      <MemoryRouter initialEntries={[address]}>
         <Settings />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -286,6 +287,137 @@ test("a reader who may not change the settings still gets the links", async () =
   expect(
     screen.getByRole("link", { name: "Open usdb.animux.de" }),
   ).toBeInTheDocument();
+});
+
+const COOKIES = setting({
+  key: "downloads.cookies_from_browser",
+  group: "Downloads",
+  description: "Whose cookies yt-dlp borrows.",
+  choices: ["", "firefox", "chrome", "netscape"],
+});
+
+test("a setting that takes one of a list is a select, saved on the change", async () => {
+  listSettings.mockResolvedValue({ data: [COOKIES] });
+  let answer: (value: unknown) => void = () => {};
+  updateSetting.mockReturnValue(
+    new Promise((resolve) => {
+      answer = resolve;
+    }),
+  );
+  renderSettings();
+
+  const select = await screen.findByLabelText("Browser cookies");
+  expect(select.tagName).toBe("SELECT");
+  expect(select).toHaveClass("text-input-quiet");
+  expect(select).toHaveDisplayValue("Not selected");
+  // The names of the frontend, and the raw value where it has none.
+  expect(
+    [...select.querySelectorAll("option")].map((option) => option.textContent),
+  ).toEqual(["Not selected", "Firefox", "Chrome", "netscape"]);
+  expect(
+    screen.queryByRole("button", { name: "Reset Browser cookies" }),
+  ).not.toBeInTheDocument();
+
+  fireEvent.change(select, { target: { value: "firefox" } });
+
+  await waitFor(() =>
+    expect(updateSetting.mock.calls[0][0]).toMatchObject({
+      path: { key: "downloads.cookies_from_browser" },
+      body: { value: "firefox" },
+    }),
+  );
+  // The choice stands while it is being saved.
+  await waitFor(() => expect(select).toBeDisabled());
+  expect(select).toHaveDisplayValue("Firefox");
+
+  answer({ data: { ...COOKIES, value: "firefox", is_set: true } });
+  expect(await screen.findByRole("status")).toHaveTextContent("Saved");
+  expect(select).toHaveDisplayValue("Firefox");
+  expect(
+    screen.getByRole("button", { name: "Reset Browser cookies" }),
+  ).toHaveAttribute("title", "Reset to Not selected");
+});
+
+test("a refused choice goes back to the stored one and says why", async () => {
+  listSettings.mockResolvedValue({ data: [COOKIES] });
+  updateSetting.mockRejectedValue({
+    detail:
+      "setting 'downloads.cookies_from_browser': choose one of: empty, firefox",
+  });
+  renderSettings();
+
+  const select = await screen.findByLabelText("Browser cookies");
+  fireEvent.change(select, { target: { value: "netscape" } });
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("choose one of");
+  expect(select).toHaveDisplayValue("Not selected");
+});
+
+test("a reader who may not change the settings sees the choice, disabled", async () => {
+  listSettings.mockResolvedValue({ data: [{ ...COOKIES, value: "firefox" }] });
+  getMe.mockResolvedValue(meResponse(["settings.view"]));
+  renderSettings();
+
+  const select = await screen.findByLabelText("Browser cookies");
+  expect(select).toBeDisabled();
+  expect(select).toHaveDisplayValue("Firefox");
+});
+
+describe("a link to one setting", () => {
+  const scrolled: Element[] = [];
+
+  beforeEach(() => {
+    scrolled.length = 0;
+    // jsdom has no layout and no `scrollIntoView`.
+    Element.prototype.scrollIntoView = function () {
+      scrolled.push(this);
+    };
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+  });
+
+  test("scrolls to its row and focuses its control, not its reset", async () => {
+    renderSettings("/settings#downloads.parallel");
+
+    const input = await screen.findByLabelText("Parallel");
+    await waitFor(() => expect(input).toHaveFocus());
+    expect(scrolled).toEqual([input.closest(".setting-field")]);
+  });
+
+  test("unfolds the Advanced half it is in", async () => {
+    renderSettings("/settings#songs.additional_directories");
+
+    const input = await screen.findByLabelText("Additional directories");
+    await waitFor(() => expect(input).toHaveFocus());
+    expect(input).toBeVisible();
+    expect(input.closest("details")).toHaveClass("settings-advanced");
+  });
+
+  test("reaches a setting with a field of its own", async () => {
+    renderSettings("/settings#downloads.video_format");
+
+    await screen.findByText("Video quality");
+    await waitFor(() => expect(scrolled).toHaveLength(1));
+    expect(scrolled[0]).toContainElement(screen.getByText("Video quality"));
+  });
+
+  test("focuses the row where the control is disabled", async () => {
+    getMe.mockResolvedValue(meResponse(["settings.view"]));
+    renderSettings("/settings#downloads.parallel");
+
+    const input = await screen.findByLabelText("Parallel");
+    await waitFor(() => expect(input.closest(".setting-field")).toHaveFocus());
+  });
+
+  test("does nothing for a setting there is not", async () => {
+    renderSettings("/settings#no.such_setting");
+
+    await screen.findByLabelText("Parallel");
+    expect(scrolled).toEqual([]);
+    expect(document.body).toHaveFocus();
+  });
 });
 
 test("a text setting is saved on blur", async () => {

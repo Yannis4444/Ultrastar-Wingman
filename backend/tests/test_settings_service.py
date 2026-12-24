@@ -1,6 +1,7 @@
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from ultrastar_wingman.downloads.media import COOKIES_SETTING
 from ultrastar_wingman.karaoke import usdx_paths  # noqa: F401 - gives songs.directory its default
 from ultrastar_wingman.karaoke.weighting import FAIR_WISHES, REST_SKIPPED
 from ultrastar_wingman.settings import (
@@ -50,6 +51,14 @@ TEST_DEFINITIONS = {
             description="An int with a rule of its own.",
             validate=_even,
         ),
+        SettingDefinition(
+            key="test.choice",
+            value_type=str,
+            default="",
+            group="Test",
+            description="One of a list.",
+            choices=("", "red", "blue"),
+        ),
     ]
 }
 
@@ -75,6 +84,7 @@ async def test_all_merges_stored_values_with_defaults(session: AsyncSession) -> 
         "test.enabled": False,
         "test.ratio": 0.5,
         "test.pairs": 2,
+        "test.choice": "",
     }
 
 
@@ -240,6 +250,47 @@ async def test_unknown_key_raises(session: AsyncSession) -> None:
         await service.set("test.nope", "x")
     with pytest.raises(UnknownSettingError):
         await service.reset("test.nope")
+
+
+async def test_a_setting_with_choices_takes_those_and_nothing_else(session: AsyncSession) -> None:
+    service = make_service(session)
+    for choice in ("red", "", "blue"):
+        assert await service.set("test.choice", choice) == choice
+
+    with pytest.raises(SettingValueError, match="choose one of: empty, red, blue"):
+        await service.set("test.choice", "Red")
+    with pytest.raises(SettingTypeError):
+        await service.set("test.choice", 1)
+    assert await service.get("test.choice") == "blue"
+
+
+async def test_a_stored_value_that_is_no_choice_any_more_reads_as_the_default(
+    session: AsyncSession,
+) -> None:
+    session.add(Setting(key="test.choice", value='"green"'))
+    await session.commit()
+    assert await make_service(session).get("test.choice") == ""
+
+
+def test_the_cookies_browser_leads_the_downloads_and_is_no_secret() -> None:
+    downloads = [one.key for one in DEFINITIONS.values() if one.group == "Downloads"]
+    assert downloads[0] == COOKIES_SETTING
+    definition = DEFINITIONS[COOKIES_SETTING]
+    assert definition.default == ""
+    assert definition.choices is not None and definition.choices[:2] == ("", "firefox")
+    assert not definition.advanced
+    assert not definition.secret
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["Firefox", "firefox:Work", "firefox::Personal", "chrome+gnomekeyring", " ", "netscape"],
+)
+async def test_the_cookies_browser_is_a_plain_name_off_the_list(
+    session: AsyncSession, value: str
+) -> None:
+    with pytest.raises(SettingValueError):
+        await SettingsService(session).set(COOKIES_SETTING, value)
 
 
 async def test_value_survives_a_new_session(

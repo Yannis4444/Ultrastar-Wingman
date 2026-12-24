@@ -101,6 +101,7 @@ Wingman knows the paths. Otherwise, see
 
 | Setting | What it does | Default |
 |---|---|---|
+| **Browser cookies** | The browser whose cookies yt-dlp uses, for videos YouTube shows only to a signed-in account. On Windows, choose **Firefox**. See [Use a browser's cookies](../help/downloads.md#use-a-browsers-cookies) | Not selected |
 | **Parallel** | How many songs download at the same time. Restart Wingman after a change | 2 |
 | **Normalize loudness** | Makes downloaded songs play at about the same volume. **Even out** below it does the same for songs you already have. See [Even out the volume](../start/ultrastar-deluxe.md#even-out-the-volume) | on |
 | **Video quality** | *Best available*, *High (1080p)*, *Medium (720p)*, *Small (480p)*, or *Custom* with a yt-dlp format string of your own | High (1080p) |

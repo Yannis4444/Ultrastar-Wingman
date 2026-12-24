@@ -59,8 +59,10 @@
    margin clears the header's own height (44px plus its hairline) and the last
    few pixels a header that has not started sticking yet still reaches down to,
    and it has to sit on the focusable itself — the scroll is computed from that
-   element, not from the `.setting-field` around it. */
-.settings-page :is(input, select, textarea, button, summary) {
+   element, not from the `.setting-field` around it. The rows carry it as well,
+   for a link that leads to one (`useSettingFromHash`). */
+.settings-page
+  :is(input, select, textarea, button, summary, [id^="setting-row-"]) {
   scroll-margin-top: 56px;
 }
 

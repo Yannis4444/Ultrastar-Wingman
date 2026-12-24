@@ -1,13 +1,13 @@
 ---
 title: USDB and YouTube download problems
-description: Fix failed song downloads in Ultrastar Wingman. YouTube asks you to sign in, the USDB login fails, or yt-dlp needs your own options.
+description: Fix failed song downloads in Ultrastar Wingman. YouTube asks you to sign in, the USDB login fails, or yt-dlp needs a browser's cookies.
 ---
 
 # USDB and YouTube download problems
 
 Most failed song downloads in Ultrastar Wingman come from YouTube, which holds
-the videos for USDB songs. YouTube often wants a login first. See
-[YouTube asks you to sign in](#youtube-asks-you-to-sign-in).
+the videos for USDB songs. YouTube often wants a login first. To give yt-dlp
+one, [use a browser's cookies](#use-a-browsers-cookies).
 
 Who can do this: helpers (the Trusted group) retry downloads. Only
 administrators change the settings on this page.
@@ -18,9 +18,14 @@ administrators change the settings on this page.
 Open :wingman-download: **Downloads** on the **USDB** page and tap the reason to
 read all of it. yt-dlp is the program that fetches the video.
 
+If the reason mentions signing in, a bot, or cookies, set **Browser cookies**
+first. That usually fixes it.
+
 | The reason says | What to do |
 |---|---|
-| *Sign in to confirm you're not a bot*, or it names `--cookies` | [Lend yt-dlp a YouTube login](#youtube-asks-you-to-sign-in) |
+| *Sign in to confirm you're not a bot*, *Sign in to confirm your age*, or it names `--cookies` | [Use a browser's cookies](#use-a-browsers-cookies) |
+| *Could not copy Chrome cookie database*, *failed to decrypt with DPAPI*, or *could not find firefox cookies database* | yt-dlp cannot read the browser you chose. [Use Firefox](#use-a-browsers-cookies) and sign in to YouTube there |
+| The video is for members only | Pick another version of the song, or [use the cookies](#use-a-browsers-cookies) of an account that is a member |
 | *This content isn't available, try again later* | YouTube limits how many videos you fetch in an hour. Wait, then retry |
 | The video is private, gone, or blocked in your country | Pick another version of the song |
 | *the USDB entry names no YouTube video* | Pick another version of the song |
@@ -34,34 +39,36 @@ read all of it. yt-dlp is the program that fetches the video.
 **yt-dlp path** and **ffmpeg** are in the **Downloads** group of the settings,
 behind **Advanced**.
 
-## YouTube asks you to sign in
+## Use a browser's cookies
 
-YouTube shows some videos only to a signed-in account. yt-dlp can borrow the
-login of a browser on the karaoke PC. Firefox works best on Windows.
+YouTube shows some videos only to somebody who is signed in, and it often takes
+yt-dlp for a bot. yt-dlp gets past both with the cookies of a browser that is
+signed in to YouTube. Cookies are how a browser stays signed in to a site.
 
 1. On the karaoke PC, sign in to YouTube in Firefox.
 2. In Wingman, open **User** > **Settings**. On the host screen, that is
    **Manage** > **Settings**.
-3. In the **Downloads** group, unfold **Advanced**.
-4. Type `--cookies-from-browser firefox` into **yt-dlp arguments**, and press
-   ++enter++.
-5. Retry the download.
+3. In the **Downloads** group, set **Browser cookies** to **Firefox**.
+4. Retry the download.
 
-!!! example "Borrow the login of another Firefox profile"
-    yt-dlp reads the profile you used last. For another one, add its name or
-    folder after a colon. Use quotes if the path holds a space:
+On Windows, choose Firefox. The other browsers in the list, except Safari, are
+built on Chromium, and yt-dlp usually cannot read their cookies there:
 
-    ```text
-    --cookies-from-browser "firefox:C:\Users\you\AppData\Roaming\Mozilla\Firefox\Profiles\abcd1234.default-release"
-    ```
+- [The browser locks its cookies](https://github.com/yt-dlp/yt-dlp/issues/7271)
+  while it runs. The reason says *Could not copy Chrome cookie database*.
+- [Chrome encrypts them](https://github.com/yt-dlp/yt-dlp/issues/10927) for
+  itself alone. The reason says *failed to decrypt with DPAPI*.
 
-yt-dlp also reads chrome, edge, brave, opera, and others. On Windows, it
-[often cannot read Chrome's cookies](https://github.com/yt-dlp/yt-dlp/issues/10927).
+Safari works on a Mac only.
 
-A cookies file works too: `--cookies` followed by its path. YouTube replaces
-the cookies of an open tab now and then, so follow yt-dlp's steps for
-[exporting YouTube cookies](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies)
-to get a file that lasts.
+!!! warning
+    YouTube can ban an account that is used with yt-dlp, for a while or for
+    good. Choose a browser only if downloads fail without one, and consider a
+    second account for it.
+
+Wingman uses the browser profile you used last. For another profile or a cookies
+file, [pass your own options](#pass-your-own-options-to-yt-dlp). If those name a
+cookie source, Wingman ignores **Browser cookies**.
 
 ## The USDB login fails
 
@@ -93,13 +100,26 @@ line.
 
 | Option | What it does |
 |---|---|
-| `--cookies-from-browser firefox` | Borrows Firefox's logins |
-| `--cookies <file>` | Reads the logins from a cookies file |
+| `--cookies <file>` | Reads the cookies from a file |
+| `--cookies-from-browser <browser>:<profile>` | Reads them from another profile of a browser |
 | `--proxy <address>` | Fetches through an HTTP, HTTPS, or SOCKS proxy |
 | `--js-runtimes node` | Uses Node.js as the JavaScript runtime |
 
 yt-dlp's README lists them all under
 [Usage and options](https://github.com/yt-dlp/yt-dlp#usage-and-options).
+
+An option for cookies here replaces the **Browser cookies** setting. YouTube
+replaces the cookies of an open tab now and then, so follow yt-dlp's steps for
+[exporting YouTube cookies](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies)
+to get a file that lasts.
+
+!!! example "Use another Firefox profile"
+    Type the profile's name or folder after the colon. Use quotes if the path
+    holds a space:
+
+    ```text
+    --cookies-from-browser "firefox:C:\Users\you\AppData\Roaming\Mozilla\Firefox\Profiles\abcd1234.default-release"
+    ```
 
 How Wingman reads the field:
 

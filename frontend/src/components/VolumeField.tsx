@@ -6,7 +6,7 @@ import {
   updateSettingMutation,
 } from "../api/@tanstack/react-query.gen";
 import { errorDetail, errorMessage, missingPermission } from "../errors";
-import { labelize } from "../settings";
+import { labelize, settingRowId } from "../settings";
 import { Icon } from "./icons";
 import { SettingSaved } from "./SettingField";
 import "./SettingField.css";
@@ -78,7 +78,7 @@ export default function VolumeField({ setting, readOnly }: Props) {
   const resettable = setting.value !== setting.default;
 
   return (
-    <div className="setting-field">
+    <div className="setting-field" id={settingRowId(setting.key)}>
       <div className="setting-row">
         <label className="setting-label" htmlFor={inputId}>
           {label}
