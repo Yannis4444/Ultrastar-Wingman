@@ -855,16 +855,14 @@ export default function Host() {
             seconds after the page moves nothing that was already there. */}
         <HostUpdate />
         {/* Last, so a refusal coming and going moves nothing above it. It
-            outlasts the mouse: read for its ten seconds, then gone for good. */}
-        {refusal?.sentences.map((sentence) => (
-          <p
-            className="error-notice host-error host-refusal"
-            role="alert"
-            key={sentence}
-          >
-            {sentence}
+            outlasts the mouse: read for its ten seconds, then gone for good.
+            One notice however many reasons it has, because two stacked ones
+            reached down over the brand. */}
+        {refusal !== null && (
+          <p className="error-notice host-error host-refusal" role="alert">
+            {refusal.sentences.join(" ")}
           </p>
-        ))}
+        )}
       </div>
 
       <div className="host-stage">

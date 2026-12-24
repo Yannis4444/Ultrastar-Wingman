@@ -1564,6 +1564,27 @@ test("a launch refused for the setup says each problem in words", async () => {
   expect(alert).toHaveClass("host-error");
 });
 
+test("two setup problems are one notice, short enough to miss the brand", async () => {
+  asHost();
+  launchUsdx.mockRejectedValue({
+    detail: {
+      error: "usdx_not_configured",
+      problems: [
+        "'usdx.executable' is not set and cannot be derived from 'usdx.base_path'",
+        "'songs.directory' is not set",
+      ],
+    },
+  });
+  renderHost("/host");
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Open Ultrastar Deluxe" }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    /ultrastardx\.exe\. Wingman does not know where your songs are\./,
+  );
+});
+
 test("the transport pauses, plays and skips the music, naming its keys", async () => {
   asHost();
   getMusic.mockResolvedValue({ data: playingMusic() });
