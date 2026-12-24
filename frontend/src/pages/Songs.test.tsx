@@ -596,7 +596,7 @@ test("a role with the capabilities gets rescan and sing", async () => {
   expect(screen.getByRole("button", { name: "Sing" })).toBeInTheDocument();
 });
 
-test("a rescan denied by the backend explains the missing capability", async () => {
+test("a rescan denied by the backend says what the reader may not do", async () => {
   renderSongs([song()]);
   await screen.findByText("Dancing Queen");
   rescanSongs.mockRejectedValue({ detail: "missing_permission:songs.rescan" });
@@ -604,7 +604,7 @@ test("a rescan denied by the backend explains the missing capability", async () 
   fireEvent.click(screen.getByRole("button", { name: "Rescan" }));
 
   expect(
-    await screen.findByText(/may not do this \(songs\.rescan\)/),
+    await screen.findByText(/may not rescan the song folders/),
   ).toBeInTheDocument();
 });
 

@@ -489,7 +489,7 @@ test("an order the server refuses goes back where it was", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Move Africa down" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "You may not do this (playlists.manage)",
+    "You may not create or edit playlists",
   );
   // Not left claiming an order the server never took.
   const moves = screen.getAllByRole("button", { name: /^Move / });

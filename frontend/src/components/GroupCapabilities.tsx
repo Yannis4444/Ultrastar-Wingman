@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { CAPABILITY_WORDS } from "../capabilities";
 import { GUEST } from "../groups";
 import { Icon, type IconName } from "./icons";
 import "./GroupCapabilities.css";
@@ -28,65 +29,6 @@ const AREA_ICONS: Record<string, IconName> = {
 
 /** Areas whose name is not simply their capitalized prefix. */
 const AREA_NAMES: Record<string, string> = { usdb: "USDB" };
-
-/**
- * What a capability actually lets somebody do, in the words the user handbook
- * uses. The row itself only carries the verb (the area heading carries the
- * noun), which is short enough to be ambiguous on its own. A capability with no
- * entry here — one the backend grew after this file — still renders and is
- * still editable, just without the sentence.
- */
-const DESCRIPTIONS: Record<string, string> = {
-  "achievements.manage":
-    "Create achievements, edit what they ask for, and switch them off and on. That includes the ones Wingman ships. Everybody sees the badges.",
-  "songs.view": "See the song list and open a song.",
-  "songs.rescan": "Read the song folders again to pick up new files.",
-  "songs.edit":
-    "Fix a song's title, artist, language, genre, year or edition. It is written into the song's own file, so Ultrastar Deluxe shows it too.",
-  "songs.delete":
-    "Delete a song for good, its folder on the disk included. Nothing can undo it.",
-  "karaoke.sing": "Start a song on the Ultrastar Deluxe machine.",
-  "karaoke.stop": "Stop the song that is running now.",
-  "music.view": "See what the background music is playing.",
-  "music.control": "Pause and skip the background music, and set its volume.",
-  "music.manage": "Switch the background music on and choose what it plays.",
-  "players.view": "See the players, and pick who is singing.",
-  "players.avatar": "Change anybody's picture. Your own never needs a right.",
-  "players.manage": "Add players, hide them for the evening, and delete them.",
-  "wishlist.view": "See what everybody wished for.",
-  "wishlist.add": "Put a song on the wishlist, and take it off again.",
-  "wishlist.manage": "Take a song off the wishlist for everybody.",
-  "playlists.view": "See shared playlists and the songs in them.",
-  "playlists.manage": "Create and edit own playlists.",
-  "playlists.moderate":
-    "Change and delete somebody else's playlists: the global ones, and the ones shared with you. Needs manage too.",
-  "tags.manage":
-    "Create tags, say who each one is for, and delete them. Putting a tag on a song is granted per tag.",
-  "comments.write":
-    "Say something under a song. Needs an account, because a comment carries your name.",
-  "comments.moderate":
-    "Delete anybody's comment. Taking your own back never needs a right.",
-  "devices.manage":
-    "Set up a player selector, map its readers and buttons, and say which card belongs to whom. Singing with one needs nothing extra.",
-  "downloads.view": "See the download queue.",
-  "downloads.manage": "Start downloads, retry them, and clear them.",
-  "usdb.search": "Search usdb.animux.de for new songs.",
-  "stats.view": "See the scoreboard of the party that is running.",
-  "stats.history":
-    "See the parties before tonight, and anybody's whole record.",
-  "stats.manage": "Rename a party in the statistics.",
-  "stats.moderate":
-    "Put a recorded score on another singer, or delete it. The score itself and the song stay as Ultrastar Deluxe reported them.",
-  "stats.hide":
-    "Take a party off the list on the Scores tab, or put it back. It keeps every score it has.",
-  "settings.view": "See Wingman's settings.",
-  "settings.manage": "Change every setting, the USDB login included.",
-  "users.view": "See who has an account and which groups they are in.",
-  "users.manage":
-    "Put accounts in groups and take them out, and delete accounts. Admin stays an administrator's.",
-  "permissions.manage":
-    "Make groups, rename them, say what each one may do, and delete them.",
-};
 
 /**
  * Why a grant would do nothing. Some rights are about a row that belongs to
@@ -202,7 +144,10 @@ export default function GroupCapabilities({
           </h2>
           <ul className="perm-list">
             {names.map((capability) => {
-              const description = DESCRIPTIONS[capability];
+              const words = CAPABILITY_WORDS[capability];
+              const description = words?.description;
+              const verb = capability.slice(capability.indexOf(".") + 1);
+              const may = words?.may ?? `${verb} ${AREA_NAMES[area] ?? area}`;
               const id = rowId(capability);
               const why = reason(capability);
               const reasonId = `${id}-reason`;
@@ -215,9 +160,7 @@ export default function GroupCapabilities({
                   <div className="perm-label">
                     {/* The area heading carries the noun, the row the verb;
                         the description spells both out. */}
-                    <span className="perm-name">
-                      {capability.slice(capability.indexOf(".") + 1)}
-                    </span>
+                    <span className="perm-name">{verb}</span>
                     {description !== undefined && (
                       <p className="perm-description" id={id}>
                         {description}
@@ -229,7 +172,7 @@ export default function GroupCapabilities({
                   <label className="perm-cell">
                     <input
                       type="checkbox"
-                      aria-label={`${capability} for ${groupName}`}
+                      aria-label={`${groupName} may ${may}`}
                       aria-describedby={
                         describedBy.length === 0
                           ? undefined

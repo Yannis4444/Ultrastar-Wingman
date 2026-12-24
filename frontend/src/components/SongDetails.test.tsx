@@ -1606,7 +1606,7 @@ test("a refused comment says so instead of vanishing", async () => {
   fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "You may not do this (comments.write).",
+    "You may not write comments.",
   );
 });
 
@@ -1768,7 +1768,7 @@ test("a delete the backend refuses says which right is missing", async () => {
   );
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "You may not do this (comments.moderate).",
+    "You may not delete other people's comments.",
   );
 });
 
@@ -2513,7 +2513,7 @@ test("a wish refused for want of the right keeps its own sentence", async () => 
     await screen.findByRole("button", { name: "Add to wishlist" }),
   );
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "You may not do this (wishlist.add). Ask the host for access.",
+    "You may not wish for songs. Ask the host for access.",
   );
 });
 
@@ -2577,6 +2577,6 @@ test("a heart and a wish refused for the same reason say it once", async () => {
   await act(async () => undefined);
   expect(screen.getAllByRole("alert")).toHaveLength(1);
   expect(screen.getByRole("alert")).toHaveTextContent(
-    "You may not do this (songs.view). Ask the host for access.",
+    "You may not see the songs. Ask the host for access.",
   );
 });

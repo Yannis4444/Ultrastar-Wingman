@@ -49,12 +49,16 @@ test("a string detail is passed through, a permission denial is named", () => {
   expect(errorMessage({ detail: "already_playing" }, "Nope.")).toBe("Nope.");
   expect(
     errorMessage({ detail: "missing_permission:karaoke.stop" }, "Nope."),
-  ).toBe("You may not do this (karaoke.stop). Ask the host for access.");
+  ).toBe("You may not stop the running song. Ask the host for access.");
   // A guest has a way of their own.
   expect(
     errorMessage({ detail: "missing_permission:karaoke.stop" }, "Nope.", null),
   ).toBe(
-    "You may not do this (karaoke.stop). Log in or ask the host for access.",
+    "You may not stop the running song. Log in or ask the host for access.",
+  );
+  // A right this frontend has no words for is not named, its code least of all.
+  expect(errorMessage({ detail: "missing_permission:x.y" }, "Nope.")).toBe(
+    "You may not do this. Ask the host for access.",
   );
 });
 
@@ -72,7 +76,7 @@ test("every refusal of the groups API has its own sentence", () => {
   // Rule 2's refusal is the ordinary 403, and anything else the fallback.
   expect(
     groupMessage({ detail: "missing_permission:songs.rescan" }, "Nope."),
-  ).toBe("You may not do this (songs.rescan). Ask the host for access.");
+  ).toBe("You may not rescan the song folders. Ask the host for access.");
   expect(groupMessage({ detail: "something_else" }, "Nope.")).toBe("Nope.");
   // No sentence anywhere says "role" any more.
   expect(
@@ -356,7 +360,7 @@ describe("settingMessage", () => {
         { detail: "missing_permission:settings.manage" },
         FALLBACK,
       ),
-    ).toMatch(/^You may not do this/);
+    ).toMatch(/^You may not change settings/);
   });
 });
 

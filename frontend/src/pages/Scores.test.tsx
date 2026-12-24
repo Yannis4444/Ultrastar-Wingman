@@ -1331,13 +1331,15 @@ test("a failed score request says so instead of claiming nobody sang", async () 
   ).not.toBeInTheDocument();
 });
 
-test("a denied score request names the capability the role is missing", async () => {
+test("a denied score request says in words what the reader may not do", async () => {
   listSessionScores.mockRejectedValue({
     detail: "missing_permission:stats.view",
   });
   renderScores();
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("stats.view");
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "You may not see the scores.",
+  );
 });
 
 test("the head row adds every party the reader may open into one list", async () => {
