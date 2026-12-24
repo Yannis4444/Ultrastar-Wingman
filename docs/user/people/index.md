@@ -27,8 +27,10 @@ the host types the name into the singer picker.
 
 Register under the name you sang as. That player becomes yours, with every score
 and badge on it. Capitals make no difference, except on letters such as Ä and É:
-*Ägnes* and *ägnes* are two names. Under any other name you start with a new,
-empty player.
+*Ägnes* and *ägnes* can be two singers. Under any other name you start with a
+new, empty player.
+
+Logging in never minds capitals, unless two accounts differ in nothing else.
 
 A name that already belongs to an account cannot be taken over.
 

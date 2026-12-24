@@ -4,7 +4,7 @@ import logging
 from datetime import timedelta
 
 import pytest
-from httpx import AsyncClient
+from httpx import AsyncClient, Response
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -252,6 +252,10 @@ async def test_a_duplicate_username_is_409_regardless_of_case(
         ("Ägnes", "ÄGNES"),
         ("Ö", " Ö "),
         ("ÉMILE", "Émile"),
+        # A phone capitalizes the first letter, and nobody else is called that.
+        ("ägnes", "Ägnes"),
+        ("ägnes", "ÄGNES"),
+        ("Ägnes", "ägnes"),
         ("Yannis", "yANNIS"),
     ],
 )
@@ -275,7 +279,7 @@ async def test_a_non_ascii_letter_in_another_case_is_another_name(
     anonymous_client: AsyncClient, session: AsyncSession
 ) -> None:
     """The unique index is on SQLite's `lower()`, which folds A to Z alone, so "Ägnes" and
-    "ägnes" are two accounts. Every lookup has to agree, or one would open the other."""
+    "ägnes" are two accounts, and registering has to agree with it."""
     first = await register(anonymous_client, "Ägnes")
     second = await register(anonymous_client, "ägnes")
     assert first["player_id"] != second["player_id"]
@@ -287,6 +291,52 @@ async def test_a_non_ascii_letter_in_another_case_is_another_name(
     assert refused.status_code == 409
     assert refused.json() == {"detail": "duplicate_username"}
     assert len(list(await session.scalars(select(User)))) == 2
+
+
+async def _login(client: AsyncClient, username: str, password: str = PASSWORD) -> Response:
+    return await client.post(
+        "/api/v1/auth/login", json={"username": username, "password": password}
+    )
+
+
+async def test_two_names_apart_in_an_umlauts_case_log_in_to_their_own_account(
+    anonymous_client: AsyncClient,
+) -> None:
+    upper = await register(anonymous_client, "Ägnes")
+    lower = await register(anonymous_client, "ägnes")
+
+    for typed, account in (
+        ("Ägnes", upper),
+        ("ÄGNES", upper),
+        ("ägnes", lower),
+        ("äGNES", lower),
+    ):
+        response = await _login(anonymous_client, typed)
+        assert response.status_code == 200, typed
+        assert response.json()["id"] == account["id"], typed
+
+
+async def test_a_name_that_could_mean_two_accounts_logs_in_to_neither(
+    anonymous_client: AsyncClient,
+) -> None:
+    await register(anonymous_client, "ÄÖ")
+    await register(anonymous_client, "äö")
+
+    refused = await _login(anonymous_client, "Äö")
+
+    assert refused.status_code == 401
+    assert refused.json() == {"detail": "invalid_credentials"}
+
+
+async def test_a_name_in_another_case_still_needs_the_password(
+    anonymous_client: AsyncClient,
+) -> None:
+    await register(anonymous_client, "ägnes")
+
+    refused = await _login(anonymous_client, "Ägnes", "not-the-password")
+
+    assert refused.status_code == 401
+    assert refused.json() == {"detail": "invalid_credentials"}
 
 
 async def test_python_folds_a_name_as_sqlite_does(session: AsyncSession) -> None:

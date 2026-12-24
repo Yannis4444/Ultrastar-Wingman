@@ -136,6 +136,10 @@ export default function LoginForm({ ssoError = null }: Props) {
         placeholder="Name"
         aria-label="Name"
         autoComplete="username"
+        // A name is typed as it is spelled, whatever a phone's keyboard thinks.
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
         maxLength={MAX_USERNAME_LENGTH}
         aria-invalid={aboutName || undefined}
         aria-describedby={aboutName ? errorId : undefined}

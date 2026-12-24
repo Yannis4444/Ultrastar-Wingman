@@ -258,6 +258,19 @@ test("a short password never reaches the backend", async () => {
   expect(password).not.toHaveAttribute("aria-invalid");
 });
 
+test("the keyboard leaves the name as it is typed", async () => {
+  getMe.mockResolvedValue(meResponse(["songs.view", "players.view"]));
+  renderUser();
+
+  const name = await screen.findByLabelText("Name");
+  for (const form of ["Existing account", "New account"]) {
+    fireEvent.click(screen.getByRole("button", { name: form }));
+    expect(name).toHaveAttribute("autocapitalize", "none");
+    expect(name).toHaveAttribute("autocorrect", "off");
+    expect(name).toHaveAttribute("spellcheck", "false");
+  }
+});
+
 test("a short password is said once the field has been left", async () => {
   getMe.mockResolvedValue(meResponse(["songs.view", "players.view"]));
   renderUser();
