@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { registerMusicSink, reportMusicSink } from "../api";
 import { parseServerTime } from "../duration";
 import { getMusicQueryKey } from "../api/@tanstack/react-query.gen";
@@ -220,12 +220,17 @@ function ActiveSink() {
     };
   }, [queryClient, claimNonce]);
 
+  // Read when a play is answered, which may be after the lease has gone.
+  const holds = useCallback(() => sinkRef.current !== null, []);
+
   // The lease is dead but this tab still thinks it holds it. Forget it without
   // a release — the backend has already — and, when asked, claim again.
   const dropLease = (claimAgain: boolean) => {
     if (sinkRef.current === null) return;
     sinkRef.current = null;
     setLease(null);
+    // No press can bring the sound back here: nothing is left to play.
+    musicSinkStore.setBlocked(false);
     if (claimAgain) setClaimNonce((nonce) => nonce + 1);
   };
 
@@ -252,6 +257,7 @@ function ActiveSink() {
     ) {
       sinkRef.current = null;
       setLease(null);
+      musicSinkStore.setBlocked(false);
     }
   }, [lease, state]);
 
@@ -342,14 +348,16 @@ function ActiveSink() {
     setLoudness(audio, trackFactorRef.current);
 
     if (shouldPlay) {
-      const played = playThrough(audio, trackFactorRef.current);
+      const played = playThrough(audio, trackFactorRef.current, holds);
       ramp(
         audio,
         fadeRef,
         levelOf(audio, targetVolumeRef.current, trackFactorRef.current),
         FADE_IN_MS,
       );
-      played.catch(refused);
+      played.catch((error: unknown) => {
+        if (holds()) refused(error);
+      });
     } else {
       // One path for a sing starting, a pause, and a lost sink: the state's own
       // `playing` going false is all three. Under a spin the fade is the
@@ -360,7 +368,7 @@ function ActiveSink() {
         preview !== null ? SPIN_FADE_OUT_MS : FADE_OUT_MS,
       );
     }
-  }, [state, track, shouldPlay, preview]);
+  }, [holds, state, track, shouldPlay, preview]);
 
   // The volume moves without touching the song — on whichever element sounds.
   useEffect(() => {
@@ -451,14 +459,16 @@ function ActiveSink() {
       previewDueRef.current = null;
       previewLiveRef.current = true;
       reel.volume = 0;
-      const played = playThrough(reel, previewFactorRef.current);
+      const played = playThrough(reel, previewFactorRef.current, holds);
       ramp(
         reel,
         previewFadeRef,
         levelOf(reel, previewVolumeRef.current, previewFactorRef.current),
         PREVIEW_FADE_IN_MS,
       );
-      played.catch(refused);
+      played.catch((error: unknown) => {
+        if (holds()) refused(error);
+      });
     };
     if (previewKeyRef.current !== key) {
       previewKeyRef.current = key;
@@ -496,7 +506,7 @@ function ActiveSink() {
       start();
     }, delay);
     return () => clearTimeout(timer);
-  }, [previewId, previewRevealAt, previewSongId, previewStart]);
+  }, [holds, previewId, previewRevealAt, previewSongId, previewStart]);
 
   // The same preview with another level, should the backend ever send one —
   // it takes the numbers once, at the pick. Its own effect, because the one
@@ -604,7 +614,7 @@ function ActiveSink() {
       // Synchronously, inside the gesture: an `await` before these calls
       // spends the user activation, and the play — or the graph's resume — is
       // refused again.
-      playThrough(element, factor).catch(() => {});
+      playThrough(element, factor, holds).catch(() => {});
     };
     musicSinkStore.onUnlock(unlock);
     // The graph waking up after the play resolved — a resume answers a moment
@@ -626,7 +636,7 @@ function ActiveSink() {
       document.removeEventListener("pointerdown", anyPress);
       document.removeEventListener("keydown", anyPress);
     };
-  }, []);
+  }, [holds]);
 
   return (
     <>
@@ -655,14 +665,19 @@ function ActiveSink() {
 
 /** Play `element` at `factor`, and say whether the room hears it. The route,
  *  the resume and the play all happen before this returns, so a caller inside
- *  a gesture spends that gesture on all three. */
-function playThrough(element: HTMLMediaElement, factor: number): Promise<void> {
+ *  a gesture spends that gesture on all three. An answer that comes after the
+ *  lease has gone (`holds`) says nothing. */
+function playThrough(
+  element: HTMLMediaElement,
+  factor: number,
+  holds: () => boolean,
+): Promise<void> {
   route(element, factor);
   resumeAudio();
   return element.play().then(() => {
     // A suspended graph swallows a play that succeeded: that is the same
     // silence as a refused play, and wants the same press.
-    musicSinkStore.setBlocked(!audible(element));
+    if (holds()) musicSinkStore.setBlocked(!audible(element));
   });
 }
 
