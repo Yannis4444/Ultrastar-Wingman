@@ -449,6 +449,48 @@ describe("a link to one setting", () => {
     expect(scrolled[0]).toContainElement(screen.getByText("Video quality"));
   });
 
+  test("lands on the chosen option of a list of radios, however late the list arrives", async () => {
+    // The presets answer after the row was focused: the field swaps its text
+    // box for the radios, and the focus must not be left on the body.
+    let answer: (value: unknown) => void = () => {};
+    listVideoQualityPresets.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    renderSettings("/settings#downloads.video_format");
+
+    const box = await screen.findByLabelText("yt-dlp format string");
+    await waitFor(() => expect(box).toHaveFocus());
+
+    answer({ data: PRESETS });
+
+    // The stored format is the 1080p preset's: that radio, not the first.
+    const chosen = await screen.findByLabelText("High (1080p)");
+    await waitFor(() => expect(chosen).toHaveFocus());
+    expect(chosen).toBeChecked();
+    expect(scrolled).toHaveLength(1);
+  });
+
+  test("leaves the focus alone once the reader has gone on to another field", async () => {
+    let answer: (value: unknown) => void = () => {};
+    listVideoQualityPresets.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    renderSettings("/settings#downloads.video_format");
+    const box = await screen.findByLabelText("yt-dlp format string");
+    await waitFor(() => expect(box).toHaveFocus());
+
+    const other = screen.getByLabelText("USDB username");
+    other.focus();
+    answer({ data: PRESETS });
+
+    await screen.findByLabelText("High (1080p)");
+    expect(other).toHaveFocus();
+  });
+
   test("focuses the row where the control is disabled", async () => {
     getMe.mockResolvedValue(meResponse(["settings.view"]));
     renderSettings("/settings#downloads.parallel");

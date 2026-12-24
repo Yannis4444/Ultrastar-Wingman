@@ -4,6 +4,9 @@ import { settingRowId } from "../settings";
 
 const CONTROL =
   "input:not(:disabled), select:not(:disabled), textarea:not(:disabled)";
+/** Of a list of radios the chosen one is the control: the first would say the
+ *  setting stands on its first option. */
+const CHOSEN = "input[type=radio]:checked:not(:disabled)";
 
 /**
  * Makes `/settings#<setting key>` land on that setting: every `<details>`
@@ -12,8 +15,10 @@ const CONTROL =
  * reader may not change it. Once per navigation, as soon as `ready` says the
  * rows are drawn; a hash that names no row does nothing.
  *
- * A field that swaps its controls when data of its own arrives (Video quality)
- * keeps the scroll and may lose the focus.
+ * A field that swaps its controls when data of its own arrives (Video quality
+ * draws a text box until its presets are there, then a list of radios) is
+ * followed: while nothing else has taken the focus and the reader has pressed
+ * nothing, the focus moves on to the control the row has now.
  *
  * It asks a page for one thing only, `settingRowId` on each row's element.
  */
@@ -32,9 +37,32 @@ export function useSettingFromHash(ready: boolean): void {
     )
       fold.open = true;
 
-    const control = row.querySelector<HTMLElement>(CONTROL);
-    if (control === null) row.tabIndex = -1;
-    (control ?? row).focus({ preventScroll: true });
+    const focus = (): void => {
+      const control =
+        row.querySelector<HTMLElement>(CHOSEN) ??
+        row.querySelector<HTMLElement>(CONTROL);
+      if (control === null) row.tabIndex = -1;
+      (control ?? row).focus({ preventScroll: true });
+    };
+    focus();
     row.scrollIntoView({ block: "start" });
+
+    // The control that was focused may be taken out of the page by its own
+    // field, which leaves the focus on the body. Only then is it set again:
+    // a reader who went on to another field keeps it.
+    const follow = new MutationObserver(() => {
+      const active = document.activeElement;
+      if (active === null || active === document.body || active === row)
+        focus();
+    });
+    follow.observe(row, { childList: true, subtree: true });
+    const stop = (): void => follow.disconnect();
+    window.addEventListener("pointerdown", stop, { once: true, capture: true });
+    window.addEventListener("keydown", stop, { once: true, capture: true });
+    return () => {
+      stop();
+      window.removeEventListener("pointerdown", stop, { capture: true });
+      window.removeEventListener("keydown", stop, { capture: true });
+    };
   }, [ready, hash, key]);
 }
