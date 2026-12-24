@@ -22,6 +22,7 @@ from ..players.model import Player
 from ..settings import SettingsService
 from ..songs.model import Song
 from ..songs.schema import read_song
+from ..tags import service as tags
 from .model import Favorite, Playlist, PlaylistEntry, PlaylistMember, Wish
 from .schema import (
     MemberAccess,
@@ -189,7 +190,8 @@ async def _broadcast(session: AsyncSession, song_id: str) -> None:
     """Announce a song's new wish count, as everybody counts it. `count` is 0 once the last
     counted wish for a song is gone — the UI has to drop the row."""
     count, latest = await _aggregate(session, song_id)
-    await event_bus.broadcast(WishlistUpdated(song_id=song_id, count=count, latest=latest))
+    named = await tags.public_song_id(session, song_id)
+    await event_bus.broadcast(WishlistUpdated(song_id=named, count=count, latest=latest))
 
 
 async def announce_wishes_of(session: AsyncSession, user_id: str) -> None:

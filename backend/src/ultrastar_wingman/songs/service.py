@@ -51,6 +51,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..events import SongDeleted, SongUpdated, event_bus
 from ..karaoke import service as karaoke
 from ..library import service as library
+from ..tags import service as tags
 from . import folders, scanner
 from .fingerprint import fingerprint
 from .model import Song
@@ -299,7 +300,7 @@ async def delete_song(session: AsyncSession, song: Song) -> None:
     # every other phone in the room. Both are about a song that no longer exists, so
     # neither may run before the row is actually gone.
     await library.clear_wishes(session, song_id)
-    await event_bus.broadcast(SongDeleted(song_id=song_id))
+    await event_bus.broadcast(SongDeleted(song_id=await tags.public_song_id(session, song_id)))
 
 
 def _remove_directory(directory: Path, roots: list[Path], own_txt: Path) -> None:

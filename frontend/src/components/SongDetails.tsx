@@ -82,7 +82,8 @@ type View =
 
 /** One song's comments changed — somebody said something, or one was deleted. */
 interface CommentsChanged extends WingmanEvent {
-  song_id: string;
+  /** `null` for a song a tag hides from guests. */
+  song_id: string | null;
   count: number;
 }
 
@@ -441,7 +442,9 @@ export default function SongDetails({
   // The bodies are not on the bus, so the list refetches itself — which is
   // what moves the count in the action bar as well.
   useWingmanEvent<CommentsChanged>("comments.changed", (message) => {
-    if (message.song_id === song.id) refreshComments();
+    // Without an id it is about a song hidden from guests, which may be this one.
+    if (message.song_id === null || message.song_id === song.id)
+      refreshComments();
   });
 
   // The composer sits under the list, so every row that arrives — your own

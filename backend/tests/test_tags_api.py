@@ -739,7 +739,10 @@ async def test_nothing_is_hidden_from_an_administrator(party: Party) -> None:
 async def test_the_changes_are_broadcast(
     party: Party, broadcast_events: list[dict[str, object]]
 ) -> None:
-    created = await make_tag(party["admin"], permissions=[{"action": "view", "group_id": "guest"}])
+    # Its songs stay open to guests: the event names no song a tag hides from them.
+    created = await make_tag(
+        party["admin"], permissions=[{"action": "view_songs", "group_id": "guest"}]
+    )
     await tag_song(party["admin"], SONG, created["id"])
     await party["admin"].put(f"/api/v1/tags/{created['id']}/permissions", json={"permissions": []})
     await party["admin"].delete(f"/api/v1/tags/{created['id']}")

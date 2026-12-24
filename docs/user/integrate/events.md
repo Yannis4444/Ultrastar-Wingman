@@ -98,6 +98,11 @@ got. `player_id` can be `null`, so show `player_name`.
 An event marked "Fetch" carries no payload, because the answer depends on who
 asks. Call the endpoint again.
 
+Everybody who is connected gets every event. So the `song_id` of
+`wishlist.updated`, `songs.deleted`, `song_tags.changed`, and
+`comments.changed` is `null` when a tag hides the song from guests. Fetch what
+you show again.
+
 ### The song
 
 | Event | When | Payload |

@@ -1793,6 +1793,10 @@ test("somebody else commenting refetches this song's list, and only this song's"
     count: 1,
   });
   await waitFor(() => expect(listSongComments).toHaveBeenCalledTimes(2));
+
+  // A song hidden from guests is not named, and may be this one.
+  FakeSocket.deliver({ event: "comments.changed", song_id: null, count: 2 });
+  await waitFor(() => expect(listSongComments).toHaveBeenCalledTimes(3));
 });
 
 test("no Delete inside the editor without the right", async () => {

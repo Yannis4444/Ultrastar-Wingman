@@ -210,6 +210,64 @@ def test_a_song_hidden_from_guests_does_not_reach_the_socket(
         assert song_id not in json.dumps(messages)
 
 
+def test_no_event_names_a_song_hidden_from_guests(
+    bootstrap_settings: BootstrapSettings, tmp_path: Path
+) -> None:
+    """Wished for, talked about, tagged, untagged or deleted: while a tag hides the song from
+    guests, and in the change that starts or ends that, an event says that something moved
+    and not on which song. For a song every guest sees, the id is there as ever."""
+    app = create_app(bootstrap_settings)
+    with TestClient(app) as client, client.websocket_connect("/api/v1/ws") as websocket:
+        become_admin(client)
+        song_id = add_library(client, tmp_path / "library")
+        path = f"/api/v1/songs/{song_id}"
+
+        def new_tag(name: str, **options: object) -> str:
+            answer = client.post("/api/v1/tags", json={"name": name, "color": "blue", **options})
+            assert answer.status_code == 201, answer.text
+            return str(answer.json()["id"])
+
+        def told(event: str) -> object:
+            message = messages_until(websocket, event)[-1]
+            if message["song_id"] is None:
+                assert song_id not in json.dumps(message)
+            return message["song_id"]
+
+        open_to_all = new_tag("loud", permissions=[{"action": "view_songs", "group_id": "guest"}])
+        hiding = new_tag("scratch")
+
+        assert client.put(f"{path}/tags/{open_to_all}").is_success
+        assert told("song_tags.changed") == song_id
+        assert client.post("/api/v1/wishlist", json={"song_id": song_id}).is_success
+        assert told("wishlist.updated") == song_id
+        assert client.post(f"{path}/comments", json={"body": "hm"}).is_success
+        assert told("comments.changed") == song_id
+
+        assert client.put(f"{path}/tags/{hiding}").is_success
+        assert told("song_tags.changed") is None
+        # Hidden before and after: another tag on it says no more than the first.
+        assert client.delete(f"{path}/tags/{open_to_all}").is_success
+        assert told("song_tags.changed") is None
+        assert client.delete(f"/api/v1/wishlist/{song_id}").is_success
+        assert told("wishlist.updated") is None
+        assert client.post("/api/v1/wishlist", json={"song_id": song_id}).is_success
+        assert told("wishlist.updated") is None
+        assert client.post(f"{path}/comments", json={"body": "hm"}).is_success
+        assert told("comments.changed") is None
+
+        # The change that shows it again names it no more than the one that hid it.
+        assert client.delete(f"{path}/tags/{hiding}").is_success
+        assert told("song_tags.changed") is None
+        assert len(as_guest(client, "/api/v1/songs")["songs"]) == 1
+
+        assert client.put(f"{path}/tags/{hiding}").is_success
+        assert told("song_tags.changed") is None
+        deleted = client.delete(path)
+        assert deleted.is_success, deleted.text
+        assert told("wishlist.updated") is None
+        assert told("songs.deleted") is None
+
+
 def test_no_playlist_and_no_card_reaches_the_socket(
     bootstrap_settings: BootstrapSettings, tmp_path: Path
 ) -> None:

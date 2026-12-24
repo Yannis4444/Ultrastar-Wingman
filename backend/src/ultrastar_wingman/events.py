@@ -52,10 +52,11 @@ class SongsScanFinished(Event):
 
 class SongDeleted(Event):
     """One song was deleted from the library, files and all. The id alone: every listing
-    that carried it has to be fetched again anyway, and the row is gone from all of them."""
+    that carried it has to be fetched again anyway, and the row is gone from all of them.
+    None for a song a tag hid from guests: its id would name it as much as before."""
 
     event: Literal["songs.deleted"] = "songs.deleted"
-    song_id: str
+    song_id: str | None
 
 
 class SongUpdated(Event):
@@ -213,10 +214,12 @@ class WishlistUpdated(Event):
     in and brought their guest wishes along — or the song started, or was taken off the
     wishlist for everybody, or deleted, which drop every wish for it — or a wisher's player
     was hidden or shown again, which takes their wish out of the count or puts it back.
-    `count` is what everybody's listing counts, and 0 when the last such wish is gone."""
+    `count` is what everybody's listing counts, and 0 when the last such wish is gone.
+    `song_id` is None for a song a tag hides from guests (`tags.service.public_song_id`):
+    every socket gets this, so a listener fetches the wishlist again."""
 
     event: Literal["wishlist.updated"] = "wishlist.updated"
-    song_id: str
+    song_id: str | None
     count: int
     latest: datetime | None = None
 
@@ -250,20 +253,22 @@ class GroupsChanged(Event):
 
 class SongTagsChanged(Event):
     """One song was tagged or untagged. Ids only, for the same reason: a client that may
-    not view the tag learns nothing from the pair it cannot resolve."""
+    not view the tag learns nothing from the pair it cannot resolve. `song_id` is None for
+    a song a tag hides from guests before or after the change."""
 
     event: Literal["song_tags.changed"] = "song_tags.changed"
-    song_id: str
+    song_id: str | None
     tag_id: str
 
 
 class CommentsChanged(Event):
     """One song's comments changed: somebody said something, took it back, or a moderator
     removed it. `count` is what the song's badge shows — the bodies themselves are not on
-    the bus, so a listener refetches the list it happens to have open."""
+    the bus, so a listener refetches the list it happens to have open. `song_id` is None for
+    a song a tag hides from guests."""
 
     event: Literal["comments.changed"] = "comments.changed"
-    song_id: str
+    song_id: str | None
     count: int
 
 

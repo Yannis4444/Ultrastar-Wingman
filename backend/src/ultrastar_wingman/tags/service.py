@@ -332,6 +332,18 @@ async def hidden_song_ids(session: AsyncSession, viewer: Viewer) -> frozenset[st
     )
 
 
+async def public_song_id(session: AsyncSession, song_id: str) -> str | None:
+    """The id an event about this song may carry: None for a song a tag hides from guests.
+
+    Every socket gets every event, a guest's included, and a `usdb:` id names the song as
+    well as its title does. So every event about a song in the library asks here, and a
+    listener that is told no id fetches again what it may read. Asked when the event goes
+    out, and of a deleted song too: its tag rows outlive it. Not for the song being picked
+    or sung, which stands on the TV for everybody.
+    """
+    return None if song_id in await hidden_song_ids(session, GUEST_VIEWER) else song_id
+
+
 async def folded_song_ids(session: AsyncSession, viewer: Viewer) -> frozenset[str]:
     """Every song a `hide_by_default` tag folds away for this caller — the songs the song
     list keeps back until they ask, and the reel's *All songs* never lands on.
@@ -518,7 +530,9 @@ async def assign(session: AsyncSession, tag: Tag, song: Song, user_id: str | Non
         return
     session.add(SongTag(tag_id=tag.id, song_id=song.id, user_id=user_id))
     await session.commit()
-    await event_bus.broadcast(SongTagsChanged(song_id=song.id, tag_id=tag.id))
+    # Asked with the tag on, which covers before and after: a tag can only hide a song.
+    song_id = await public_song_id(session, song.id)
+    await event_bus.broadcast(SongTagsChanged(song_id=song_id, tag_id=tag.id))
 
 
 async def unassign(session: AsyncSession, tag: Tag, song: Song) -> None:
@@ -526,9 +540,11 @@ async def unassign(session: AsyncSession, tag: Tag, song: Song) -> None:
     row = await session.get(SongTag, (tag.id, song.id))
     if row is None:
         return
+    # Asked while the tag is still on: the song it hid until now is not named either.
+    song_id = await public_song_id(session, song.id)
     await session.delete(row)
     await session.commit()
-    await event_bus.broadcast(SongTagsChanged(song_id=song.id, tag_id=tag.id))
+    await event_bus.broadcast(SongTagsChanged(song_id=song_id, tag_id=tag.id))
 
 
 async def delete_user_data(session: AsyncSession, user_id: str) -> None:
