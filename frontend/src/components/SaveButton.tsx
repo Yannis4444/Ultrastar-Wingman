@@ -48,7 +48,10 @@ export default function SaveButton({
       disabled={disabled && !held}
       aria-disabled={disabled && held}
       onFocus={() => setHeld(true)}
-      onBlur={() => setHeld(false)}
+      onBlur={() => {
+        // Another window took over: the keyboard comes back to this button.
+        if (document.activeElement !== button.current) setHeld(false);
+      }}
       onClick={(event) => {
         if (disabled) event.preventDefault();
       }}

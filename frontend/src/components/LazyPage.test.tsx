@@ -47,6 +47,34 @@ test("code that did not arrive is said in the page's place and fetched anew on T
   expect(load).toHaveBeenCalledTimes(3);
 });
 
+test.each([
+  ["reloads the page the reader is still on", false, 1],
+  ["leaves the page the reader went on to alone", true, 0],
+])("code that Wingman no longer has %s", async (_, leaves, reloads) => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ({ ok: true })),
+  );
+  const reload = vi.fn();
+  vi.stubGlobal("location", { reload });
+  let fail: (error: Error) => void = () => {};
+  const load = vi
+    .fn<() => Promise<typeof page>>()
+    .mockImplementationOnce(offline)
+    .mockImplementationOnce(
+      () => new Promise((_resolve, reject) => (fail = reject)),
+    );
+  const view = show(load);
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+  await act(async () => undefined);
+  expect(load).toHaveBeenCalledTimes(2);
+
+  if (leaves) view.unmount();
+  await act(async () => fail(new TypeError("Failed to fetch")));
+
+  expect(reload).toHaveBeenCalledTimes(reloads);
+});
+
 test("the page comes by itself when the connection is back", async () => {
   const load = vi
     .fn<() => Promise<typeof page>>()

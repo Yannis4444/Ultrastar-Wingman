@@ -40,6 +40,19 @@ test("a save that leaves nothing to save keeps the keyboard, and sends nothing t
   expect(save()).toBeDisabled();
 });
 
+test("another window taking over leaves the keyboard's place alone", () => {
+  const view = render(form(false, vi.fn()));
+  act(() => save().focus());
+  view.rerender(form(true, vi.fn()));
+
+  // The window's blur reaches the button, which stays the active element.
+  fireEvent.blur(save());
+
+  expect(save()).toHaveFocus();
+  expect(save()).toBeEnabled();
+  expect(save()).toHaveAttribute("aria-disabled", "true");
+});
+
 test("a create that swaps its form for the next one keeps the keyboard on Save", () => {
   const view = render(form(false, vi.fn(), "new"));
   act(() => save().focus());

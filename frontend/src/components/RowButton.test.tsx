@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useRef, useState } from "react";
+import LoadError from "./LoadError";
 import RowButton from "./RowButton";
 
 function People() {
@@ -81,6 +82,27 @@ function Matches() {
     </>
   );
 }
+
+test("a failed load leaves the search somebody is typing in alone", async () => {
+  const notice = (
+    <LoadError message="Could not load the groups." onRetry={() => {}} />
+  );
+  const { rerender } = render(<Matches />);
+  screen.getByRole("button", { name: "Add Fry" }).focus();
+  fireEvent.click(screen.getByRole("button", { name: "Add Fry" }));
+  await act(async () => undefined);
+  expect(screen.getByLabelText("Add people")).toHaveFocus();
+
+  rerender(
+    <>
+      <Matches />
+      {notice}
+    </>,
+  );
+
+  expect(screen.getByRole("alert")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Try again" })).not.toHaveFocus();
+});
 
 test("a match that was added leads back to the search it was found with", async () => {
   render(<Matches />);

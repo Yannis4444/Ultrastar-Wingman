@@ -41,7 +41,10 @@ beforeEach(() => {
     query.mockReset().mockResolvedValue("answer");
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 test("a page asks for its lists again when the connection is back", async () => {
   renderPage();
@@ -67,6 +70,23 @@ test("the first connection repeats what failed before it, and only that", async 
 
   await waitFor(() => expect(songs).toHaveBeenCalledTimes(2));
   expect(tags).toHaveBeenCalledTimes(1);
+});
+
+test("a first connection that took a second attempt catches up too", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  renderPage();
+  await waitFor(() => expect(songs).toHaveBeenCalledTimes(1));
+
+  // Refused before it ever said `server.ready`; whatever was broadcast until
+  // the next attempt is lost.
+  const refused = FakeSocket.last;
+  refused?.onclose?.();
+  act(() => vi.advanceTimersByTime(1000));
+  expect(FakeSocket.last).not.toBe(refused);
+  await ready();
+
+  await waitFor(() => expect(songs).toHaveBeenCalledTimes(2));
+  expect(tags).toHaveBeenCalledTimes(2);
 });
 
 test("a sign-on waiting for its name keeps its form", async () => {

@@ -72,6 +72,15 @@ export default function LazyPage({ load }: LazyPageProps) {
   const [page, setPage] = useState(() => ({ Page: arrived.get(load) }));
   const [failed, setFailed] = useState(false);
   const fetching = useRef(false);
+  // The fetch goes on after the reader has left, and then the page they are on
+  // by now is not this one's to reload.
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
 
   /** `pressed`: the reader asked. Where Wingman answers and the code still does
    *  not come, it was replaced by another version's (or the browser keeps the
@@ -87,7 +96,8 @@ export default function LazyPage({ load }: LazyPageProps) {
         setPage({ Page });
       } catch {
         setFailed(true);
-        if (pressed && (await answers())) window.location.reload();
+        if (pressed && (await answers()) && here.current)
+          window.location.reload();
       } finally {
         fetching.current = false;
       }

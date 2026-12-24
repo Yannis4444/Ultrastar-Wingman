@@ -4,8 +4,20 @@ import { useCallback, useLayoutEffect, useRef } from "react";
  *  has changed. */
 type Heir = HTMLElement | null | (() => HTMLElement | null);
 
-/** What got the focus last from an element that left. */
+/** What got the focus from a leaving element that wants it back, until the
+ *  reader does something with it. */
 let lastHeir: Element | null = null;
+
+function rememberHeir(heir: Element): void {
+  lastHeir = heir;
+  const forget = () => {
+    lastHeir = null;
+    window.removeEventListener("keydown", forget, true);
+    window.removeEventListener("pointerdown", forget, true);
+  };
+  window.addEventListener("keydown", forget, true);
+  window.addEventListener("pointerdown", forget, true);
+}
 
 /**
  * Gives the keyboard's focus to somebody else when the element that holds it
@@ -16,35 +28,44 @@ let lastHeir: Element | null = null;
  * stands, and names who may take over, the best first; those that leave with
  * it are passed over. Nobody is asked when the focus is elsewhere, and nothing
  * is taken from a reader who has moved it on.
+ *
+ * `returning`: the element may be back in a moment and take the focus back
+ * (`focusIsInherited`).
  */
 export function useFocusHeir<T extends HTMLElement>(
   heirs: (leaving: T) => Heir[],
+  returning = false,
 ): (element: T | null) => (() => void) | undefined {
   const ask = useRef(heirs);
   useLayoutEffect(() => {
     ask.current = heirs;
   });
 
-  return useCallback((element: T | null) => {
-    if (element === null) return;
-    // React lets go of a ref before it takes the element out of the page.
-    return () => {
-      if (document.activeElement !== element) return;
-      const candidates = ask.current(element);
-      // After the commit, when what comes instead is there.
-      queueMicrotask(() => {
-        for (const candidate of candidates) {
-          if (!focusLost()) return;
-          const heir =
-            typeof candidate === "function" ? candidate() : candidate;
-          if (heir?.isConnected && focusOn(heir)) lastHeir = heir;
-        }
-      });
-    };
-  }, []);
+  return useCallback(
+    (element: T | null) => {
+      if (element === null) return;
+      // React lets go of a ref before it takes the element out of the page.
+      return () => {
+        if (document.activeElement !== element) return;
+        const candidates = ask.current(element);
+        // After the commit, when what comes instead is there.
+        queueMicrotask(() => {
+          for (const candidate of candidates) {
+            if (!focusLost()) return;
+            const heir =
+              typeof candidate === "function" ? candidate() : candidate;
+            if (heir?.isConnected && focusOn(heir) && returning)
+              rememberHeir(heir);
+          }
+        });
+      };
+    },
+    [returning],
+  );
 }
 
-/** Whether the focus still is where an element that left has put it. */
+/** Whether the focus still is where a `returning` element that left has put it,
+ *  with no key and no press since. */
 export function focusIsInherited(): boolean {
   return lastHeir !== null && document.activeElement === lastHeir;
 }
