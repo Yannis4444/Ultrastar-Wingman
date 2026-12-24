@@ -1503,6 +1503,20 @@ test("a waiting phone hears that nobody is picking any more", async () => {
   ).toBeInTheDocument();
 });
 
+test("a guest who may not start songs is offered to log in", async () => {
+  getMe.mockResolvedValue(meResponse(["songs.view"], AS.guest));
+  openPlayerSelection.mockRejectedValue({
+    detail: "missing_permission:karaoke.sing",
+  });
+  renderSelection();
+  // The first refusal may be worded before `/auth/me` has said who this is.
+  fireEvent.click(await screen.findByRole("button", { name: "Pick again" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "You may not start songs. Log in or ask the host for access.",
+  );
+});
+
 test("a song that has left the library offers no second try", async () => {
   openPlayerSelection.mockRejectedValueOnce({
     detail: "unknown song 'usdb:1'",

@@ -8,6 +8,7 @@ import {
   pickPlayerSelectionMutation,
   spinPlayerSelectionMutation,
 } from "../api/@tanstack/react-query.gen";
+import { useAuth } from "../auth";
 import { REVEAL_MS } from "../components/SongReel";
 import { parseServerTime } from "../duration";
 import { errorDetail } from "../errors";
@@ -155,6 +156,7 @@ export interface HostSpin {
  * latter two through `useSelectionLock`'s unmount and `pagehide`.
  */
 export function useHostSpin({ active }: { active: boolean }): HostSpin {
+  const auth = useAuth();
   // The remembered group seeds the selection the way the player selection's
   // own open does, so Play lands on the board the room had last time.
   const slots = useQuery({ ...listKaraokeSlotsOptions(), enabled: active });
@@ -263,7 +265,11 @@ export function useHostSpin({ active }: { active: boolean }): HostSpin {
             return;
           }
           setNotice(
-            selectionMessage(error, "Could not spin on the host screen."),
+            selectionMessage(
+              error,
+              "Could not spin on the host screen.",
+              auth.user,
+            ),
           );
           setPhase("idle");
         },
@@ -295,7 +301,7 @@ export function useHostSpin({ active }: { active: boolean }): HostSpin {
         setNotice(
           errorDetail(error) === "empty_pool"
             ? emptyPoolLine(scope)
-            : selectionMessage(error, "Could not spin again."),
+            : selectionMessage(error, "Could not spin again.", auth.user),
         );
       },
     );
@@ -366,7 +372,13 @@ export function useHostSpin({ active }: { active: boolean }): HostSpin {
           lose(reason);
           return;
         }
-        setNotice(selectionMessage(error, "Could not move on to the singers."));
+        setNotice(
+          selectionMessage(
+            error,
+            "Could not move on to the singers.",
+            auth.user,
+          ),
+        );
       },
     );
   };

@@ -231,7 +231,7 @@ export default function PlayerSelection({
 
   /** What a refused request says, with whatever it proved stale read again. */
   const refuse = (error: unknown, fallback: string): void => {
-    setNotice(selectionMessage(error, fallback));
+    setNotice(selectionMessage(error, fallback, auth.user));
     if (playerIsGone(error))
       void queryClient.invalidateQueries({ queryKey: listPlayersQueryKey() });
     if (songIsGone(error)) setPhase("gone");

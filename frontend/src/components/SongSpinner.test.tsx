@@ -2126,6 +2126,20 @@ test("somebody else picking is named, Take over replaces Play, and SPIN tries ag
   expect(await screen.findByText(WAITING)).toBeInTheDocument();
 });
 
+test("a guest whose right to start songs is gone is offered to log in", async () => {
+  openPlayerSelection.mockRejectedValueOnce({
+    detail: "missing_permission:karaoke.sing",
+  });
+  await onHostScreen(LIBRARY, [], [], AS.guest);
+  fireEvent.click(spinButton());
+
+  expect(
+    await screen.findByText(
+      "You may not start songs. Log in or ask the host for access.",
+    ),
+  ).toBeInTheDocument();
+});
+
 test("a blocked SPIN press tries again without forcing", async () => {
   openPlayerSelection.mockRejectedValueOnce({ detail: "selection_open" });
   // Whose song it is has not been read yet: an answer of no selection would

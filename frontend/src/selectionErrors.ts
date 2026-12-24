@@ -36,10 +36,15 @@ export function playerIsGone(error: unknown): boolean {
 /**
  * Notice text for a refused selection, spin or start. The backend's own detail
  * names ids and slugs, so one this app has no sentence for falls back to the
- * caller's and is never drawn.
+ * caller's and is never drawn. `user` is who is reading, `null` for a guest,
+ * and has to be said: a guest who may not start songs is offered to log in.
  */
-export function selectionMessage(error: unknown, fallback: string): string {
+export function selectionMessage(
+  error: unknown,
+  fallback: string,
+  user: object | null,
+): string {
   if (songIsGone(error)) return SONG_GONE;
   if (playerIsGone(error)) return PLAYER_GONE;
-  return errorMessage(error, fallback);
+  return errorMessage(error, fallback, user);
 }
