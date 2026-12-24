@@ -1364,6 +1364,13 @@ test("a choice the host has since made the default is no choice any more", async
     "true",
   );
   expect(screen.getByText("Africa")).toBeInTheDocument();
+
+  // Hiding again: the *Any* is a choice once more, and still the reader's.
+  withTags([ARCHIVE], [{ tag_id: "t-archive", song_ids: ["local:abc"] }]);
+  act(() => FakeSocket.deliver({ event: "tags.changed" }));
+
+  await waitFor(() => expect(filter.textContent).toBe("Filter · 1"));
+  expect(screen.getByText("Africa")).toBeInTheDocument();
 });
 
 test.each([
@@ -1379,7 +1386,7 @@ test.each([
         ),
       ),
   ],
-])("a choice about %s leaves no Filter chip pressed", async (what, change) => {
+])("a choice about %s is set aside until it is back", async (what, change) => {
   withTags([PARTY]);
   renderSongs([QUEEN, AFRICA]);
   await screen.findByText("Dancing Queen");
@@ -1396,6 +1403,11 @@ test.each([
     "aria-pressed",
     "true",
   );
+
+  withTags([PARTY]);
+  act(() => FakeSocket.deliver({ event: "tags.changed" }));
+
+  await waitFor(() => expect(filter.textContent).toBe("Filter · 1"));
 });
 
 test("Reset puts every criterion back, the hidden-by-default ones included", async () => {
