@@ -1856,14 +1856,14 @@ def run(arguments: argparse.Namespace) -> int:
             row = ROWS[identifier]
             if identifier not in wanted or row.launcher:
                 continue
-            set_wishes(state, row.wishes)
             try:
+                set_wishes(state, row.wishes)
                 results[identifier] = capture_row(
                     browser, state, identifier, manifest[identifier], row
                 )
             except (CaptureError, seed.SeedError) as error:
-                # What the row needs around the page (the device, the selection) failed, and
-                # that costs this picture alone, not the rest of the run.
+                # What the row needs around the page (the wishes, the device, the selection)
+                # failed, and that costs this picture alone, not the rest of the run.
                 results[identifier] = Result(row.identity, False, "-", row.ready, str(error))
             mark = "ok" if results[identifier].ok else "FAILED"
             print(f"{identifier:<20} {mark}")
