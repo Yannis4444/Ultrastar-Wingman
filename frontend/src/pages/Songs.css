@@ -256,15 +256,6 @@
   margin: 0 8px;
 }
 
-/* Tabbing backwards would park whatever takes the focus under the sticky
-   search, a row as well as a chip or the select above them: 66px of toolbar,
-   and air for the ring. */
-.songs-page
-  > :is(.songs-chips, .songs-count, .songs-list, .empty-state)
-  :is(a, button, select) {
-  scroll-margin-top: 74px;
-}
-
 /* A separator belongs between rows, not under the last one. The child is
    either the row button or the row-with-actions wrapper. */
 .songs-list > :last-child {

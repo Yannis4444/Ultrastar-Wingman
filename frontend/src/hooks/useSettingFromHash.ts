@@ -10,8 +10,8 @@ const CHOSEN = "input[type=radio]:checked:not(:disabled)";
 
 /**
  * Makes `/settings#<setting key>` land on that setting: every `<details>`
- * around its row is opened, the row scrolled below the sticky section name (its
- * `scroll-margin-top`) and its control focused, or the row itself where a
+ * around its row is opened, the row scrolled below the sticky section name (`html`'s
+ * `scroll-padding-top`) and its control focused, or the row itself where a
  * reader may not change it. Once per navigation, as soon as `ready` says the
  * rows are drawn; a hash that names no row does nothing.
  *

@@ -18,6 +18,9 @@
   /* Nothing in a dialog may pan sideways; a single overflowing child would
      otherwise give the whole panel a horizontal scrollbar. */
   overflow-x: hidden;
+  /* A control that takes the focus stops under the sticky header, 55px, and
+     not behind it, with room for its ring (`index.css` does it for a page). */
+  scroll-padding-top: 63px;
   padding-bottom: 16px;
   background-color: var(--tile-bg);
   border-radius: var(--border-radius);

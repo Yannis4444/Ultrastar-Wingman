@@ -173,7 +173,9 @@ exception). Tests identify glyphs with `iconNames()` from `src/test/icons.ts`.
   `height` from it, the caption's `line-height` declared, never measured (`normal` comes out
   of the font's metrics and differs per phone). Everything that reckons with the nav —
   `#root`'s bottom padding, this row, `html`'s `scroll-padding-bottom` — reads that one token.
-  That scroll padding keeps every focused control of every page above the nav; an editor's
+  That scroll padding keeps every focused control of every page above the nav, and its
+  `scroll-padding-top` (`--top-bar-height`, the tallest bar that sticks to a page's top, and
+  8px) clear of a sticky bar: one rule, no page has a `scroll-margin-top` of its own. An editor's
   focusables add a `scroll-margin-bottom` of 140px for **the row plus a control's own height**
   (a radio pill's focused box is its hidden input at the label's top edge), never the nav
   again. The quiet line says why Save will not go, that a press went nowhere and where the

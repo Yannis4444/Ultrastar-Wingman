@@ -68,8 +68,7 @@
 
 /* A row stuck to the bottom edge hides whatever the browser scrolls *to* that
    edge — tabbing forwards through a long form, or a phone lifting a focused box
-   above its keyboard. The mirror of `Settings.css`'s `scroll-margin-top`, and
-   like it the margin has to sit on the focusable itself, the scroll being
+   above its keyboard. The margin has to sit on the focusable itself, the scroll being
    computed from that element.
 
    Three terms, and every one of them is needed: the nav the row rides on (with

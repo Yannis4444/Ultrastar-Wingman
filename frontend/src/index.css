@@ -28,14 +28,22 @@
      scroll-margin under it — reads the one term instead of restating it. */
   --bottom-nav-height: calc(50px + max(10px, env(safe-area-inset-bottom)));
 
+  /* The tallest bar that sticks to the top of a page: the songs' search, 66px.
+     The title bar of the USDB page and the group names of the settings are
+     lower. A taller one raises this. */
+  --top-bar-height: 66px;
+
   color-scheme: dark;
 }
 
 /* A control scrolled into view because it took the focus stops above the fixed
-   nav instead of behind it, with room for its ring. It adds to whatever
+   nav instead of behind it, and under whatever bar sticks to the top, with room
+   for its ring: tabbing backwards parks it at the top edge. Every page alike,
+   so a page with a new bar needs no rule of its own. It adds to whatever
    `scroll-margin-bottom` the control has of its own, so none of those counts
    the nav a second time. */
 html {
+  scroll-padding-top: calc(var(--top-bar-height) + 8px);
   scroll-padding-bottom: calc(var(--bottom-nav-height) + 8px);
 }
 
