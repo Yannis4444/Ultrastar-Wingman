@@ -310,18 +310,18 @@ test("a global list nobody named the reader on has no gear and no action row", a
   expect(
     screen.queryByRole("link", { name: "Manage playlist" }),
   ).not.toBeInTheDocument();
-  for (const name of ["Add songs", "Edit", "Follow", "Unfollow"]) {
+  for (const name of ["Add songs", "Edit", "Follow"]) {
     expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
   }
 });
 
 test("read access is a way out of the list, not a way into it", async () => {
-  // The one member row that may change nothing: it still gets Unfollow, which
+  // The one member row that may change nothing: it still gets Follow, which
   // is the whole point of being able to hide somebody else's list.
   renderPlaylist(detail(READER));
 
   expect(
-    await screen.findByRole("button", { name: "Unfollow" }),
+    await screen.findByRole("button", { name: "Follow", pressed: true }),
   ).toBeInTheDocument();
   expect(
     screen.queryByRole("link", { name: "Manage playlist" }),
@@ -661,11 +661,13 @@ test("a member can drop a shared list out of their own listing", async () => {
   unfollowPlaylist.mockResolvedValue({ data: undefined });
   renderPlaylist(detail(MEMBER));
 
-  const unfollow = await screen.findByRole("button", { name: "Unfollow" });
+  const button = await screen.findByRole("button", { name: "Follow" });
   // The state is drawn, not the press: a followed list reads as saved.
-  expect(iconNames(unfollow)).toEqual(["bookmark"]);
-  expect(unfollow).toHaveAttribute("aria-pressed", "true");
-  fireEvent.click(unfollow);
+  // One name in both states: "Unfollow, pressed" would say the opposite.
+  expect(iconNames(button)).toEqual(["bookmark"]);
+  expect(button).toHaveAttribute("aria-pressed", "true");
+  expect(button).toHaveAttribute("title", "Unfollow");
+  fireEvent.click(button);
 
   await waitFor(() =>
     expect(unfollowPlaylist.mock.calls[0][0].path).toEqual({
