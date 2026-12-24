@@ -1,4 +1,5 @@
 import asyncio
+import os
 import shutil
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
@@ -18,7 +19,7 @@ from ultrastar_wingman.karaoke.model import KaraokeSession, Score, Sing
 from ultrastar_wingman.karaoke.schema import CurrentSing
 from ultrastar_wingman.library.model import Favorite, Playlist, PlaylistEntry, Wish
 from ultrastar_wingman.settings import SettingsService
-from ultrastar_wingman.songs import scanner, service
+from ultrastar_wingman.songs import folders, scanner, service
 from ultrastar_wingman.songs.model import Song
 from ultrastar_wingman.songs.schema import read_song
 from ultrastar_wingman.tags.model import BROKEN_TAG_ID, SongTag
@@ -563,16 +564,21 @@ async def test_editing_an_unknown_song_is_404(client: AsyncClient, library: Path
 @pytest.fixture
 async def deletable(session: AsyncSession, tmp_path: Path) -> Path:
     """One song whose directory really is on disk, files and all — deleting it has to take
-    the folder with the row, so a fake path would prove nothing."""
+    the folder with the row, so a fake path would prove nothing. Its library is the songs
+    folder: files are only taken from a folder the library still leads to."""
     directory = tmp_path / "library" / "Queen - Bohemian Rhapsody"
     directory.mkdir(parents=True)
-    (directory / "song.txt").write_text("#TITLE:Bohemian Rhapsody\n", encoding="utf-8")
+    (directory / "song.txt").write_text(
+        "#TITLE:Bohemian Rhapsody\n#ARTIST:Queen\n", encoding="utf-8"
+    )
     (directory / "cover.jpg").write_bytes(PNG)
     song = make_song("usdb:9", "Queen", "Bohemian Rhapsody")
     song.directory = str(directory)
     song.txt_file = str(directory / "song.txt")
     session.add(song)
     await session.commit()
+    # Not through the API, whose scan nothing here waits for.
+    await SettingsService(session).set("songs.directory", str(directory.parent))
     return directory
 
 
@@ -1157,3 +1163,102 @@ async def test_the_scan_waits_for_a_download_registering_its_song(
 
     await scans_over()
     assert await titles_in_library(client) == ["One"]
+
+
+async def test_a_song_left_over_from_a_wrong_folder_takes_none_of_its_files_along(
+    client: AsyncClient,
+    session: AsyncSession,
+    tmp_path: Path,
+    broadcast_events: list[dict[str, object]],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A song file lying loose in a wrongly chosen folder makes that whole folder the song's.
+    Once the setting is corrected the song stays listed, and nothing but the row may go."""
+    wrong = tmp_path / "Downloads"
+    add_files(
+        wrong, {"song.txt": "#TITLE:Stray\n#ARTIST:X\n: 0 4 0 la\nE\n", "taxes/2026.pdf": "x"}
+    )
+    good = make_library(tmp_path / "good", "One")
+    await set_folder(client, str(wrong))
+    await scans_over()
+    stray = (await ids_in_library(client))["Stray"]
+    # While the folder is configured, the refusal it always was.
+    refused = await client.delete(f"/api/v1/songs/{stray}")
+    assert refused.json() == {"detail": "song_directory_is_a_library_root"}
+    await set_folder(client, str(good))
+    await scans_over()
+    session.add(Wish(song_id=stray, guest_id="g-1"))
+    await session.commit()
+
+    with caplog.at_level("INFO"):
+        assert (await client.delete(f"/api/v1/songs/{stray}")).status_code == 204
+
+    assert await titles_in_library(client) == ["One"]
+    assert file_on_disk(wrong / "song.txt")
+    assert file_on_disk(wrong / "taxes" / "2026.pdf")
+    assert await _count(session, Wish) == 0
+    assert {"event": "songs.deleted", "song_id": stray} in broadcast_events
+    assert "Stray" in caplog.text and "left its folder" in caplog.text
+
+
+@pytest.mark.parametrize("now", ["good", None])
+async def test_a_leftover_song_in_a_folder_of_its_own_keeps_its_files(
+    client: AsyncClient, tmp_path: Path, now: str | None
+) -> None:
+    """With another folder configured, or none at all: neither leads to the song."""
+    former = make_library(tmp_path / "former", "One")
+    make_library(tmp_path / "good", "Two")
+    await set_folder(client, str(former))
+    await scans_over()
+    song = (await ids_in_library(client))["One"]
+    await set_folder(client, None if now is None else str(tmp_path / now))
+    await scans_over()
+
+    assert (await client.delete(f"/api/v1/songs/{song}")).status_code == 204
+
+    assert "One" not in await titles_in_library(client)
+    assert file_on_disk(former / "Somebody - One" / "song.txt")
+
+
+async def test_a_song_behind_a_link_in_the_library_is_deleted_from_disk(
+    client: AsyncClient, tmp_path: Path
+) -> None:
+    """The scan records it under its real path, which lies in no configured folder."""
+    elsewhere = make_library(tmp_path / "other drive", "One", "Two")
+    library = tmp_path / "library"
+    library.mkdir()
+    make_link(library / "more", elsewhere)
+    await set_folder(client, str(library))
+    await scans_over()
+    song = (await ids_in_library(client))["One"]
+
+    assert (await client.delete(f"/api/v1/songs/{song}")).status_code == 204
+
+    assert not on_disk(elsewhere / "Somebody - One")
+    assert on_disk(elsewhere / "Somebody - Two")
+
+
+async def test_a_folder_the_walk_cannot_reach_is_left(
+    client: AsyncClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Whether the link still leads to the song cannot be told, so its files stay."""
+    elsewhere = make_library(tmp_path / "other drive", "One")
+    library = tmp_path / "library"
+    library.mkdir()
+    make_link(library / "more", elsewhere)
+    await set_folder(client, str(library))
+    await scans_over()
+    song = (await ids_in_library(client))["One"]
+    listed = folders._entries
+
+    def locked(directory: Path) -> list[os.DirEntry[str]]:
+        if directory == elsewhere:
+            raise PermissionError(13, "Access is denied")
+        return listed(directory)
+
+    monkeypatch.setattr(folders, "_entries", locked)
+
+    assert (await client.delete(f"/api/v1/songs/{song}")).status_code == 204
+
+    assert await titles_in_library(client) == []
+    assert on_disk(elsewhere / "Somebody - One")

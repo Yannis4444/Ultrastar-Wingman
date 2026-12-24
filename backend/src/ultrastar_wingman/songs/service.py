@@ -27,6 +27,13 @@ file beside the song's own, or a song folder below it, the library being scanned
 depth — is refused rather than taken: removing the folder would delete a song nobody asked to
 delete (`folders.find_other_song`).
 
+Files are only ever taken from a folder the library's walk finds now. A song stays listed
+after the songs folder was changed, until the next rescan or start
+(`scanner.scan_changed_folders`), and what lies in a folder that is no longer one of the
+library's is not Wingman's to remove: a song file lying loose in a wrongly chosen `Downloads`
+would take all of it along. Deleting such a leftover takes the row alone, as the next rescan
+would.
+
 What the referencing tables do is deliberately *nothing*, which is exactly what a song
 leaving the library in a scan already means to them, and every one of them documents it:
 scores and sings survive (`stats` outer-joins the song, so a score keeps counting),
@@ -268,9 +275,10 @@ def _replace(path: Path, data: bytes) -> None:
 
 
 async def delete_song(session: AsyncSession, song: Song) -> None:
-    """Delete a song: its folder on disk, then its row. Raises `SongGoneError`,
-    `SongIsPlayingError`, `LibraryRootError`, `SharedSongFolderError` or `SongFilesError` —
-    in each case nothing has been deleted."""
+    """Delete a song: its folder on disk, then its row — the row alone when the folder is no
+    longer one of the library's. Raises `SongGoneError`, `SongIsPlayingError`,
+    `LibraryRootError`, `SharedSongFolderError` or `SongFilesError` — in each case nothing has
+    been deleted."""
     song_id = song.id
     # The scanner's lock: a scan that listed the directories before this ran would
     # otherwise re-add the row after the commit below, and the song would be back.
@@ -290,11 +298,19 @@ async def delete_song(session: AsyncSession, song: Song) -> None:
         directory = Path(current.directory)
         roots = await scanner.configured_roots(session)
         # `resolve()` and `rmtree` both touch the file system, so both belong in a thread.
-        await asyncio.to_thread(_remove_directory, directory, roots, Path(current.txt_file))
+        left = await asyncio.to_thread(_remove_directory, directory, roots, Path(current.txt_file))
         label = song_label(current)
         await session.delete(current)
         await session.commit()
-        logger.info("Deleted %s and its folder %s", label, directory)
+        if left:
+            logger.info(
+                "Took %s out of the library and left its folder %s, which is no longer in one of "
+                "the song folders",
+                label,
+                directory,
+            )
+        else:
+            logger.info("Deleted %s and its folder %s", label, directory)
 
     # After the commit: the wishes for a song nobody can sing any more, and the news for
     # every other phone in the room. Both are about a song that no longer exists, so
@@ -303,26 +319,43 @@ async def delete_song(session: AsyncSession, song: Song) -> None:
     await event_bus.broadcast(SongDeleted(song_id=await tags.public_song_id(session, song_id)))
 
 
-def _remove_directory(directory: Path, roots: list[Path], own_txt: Path) -> None:
+def _remove_directory(directory: Path, roots: list[Path], own_txt: Path) -> bool:
     """Blocking. Removes the song folder, or does nothing when it is already gone —
-    a row whose files vanished is exactly what this endpoint has to be able to clean up."""
+    a row whose files vanished is exactly what this endpoint has to be able to clean up.
+    True when the folder is there and was left, because it is not the library's any more."""
     resolved = directory.resolve()
+    resolved_roots = [root.resolve() for root in roots]
     # A configured root, *or anything above one* — `D:\` above `D:\songs` is the same
     # catastrophe one level bigger — and a drive root even when nothing is configured under
     # it. `is_relative_to` is the equality check as well: a root is relative to itself.
     if resolved == Path(resolved.anchor) or any(
-        root.resolve().is_relative_to(resolved) for root in roots
+        root.is_relative_to(resolved) for root in resolved_roots
     ):
         raise LibraryRootError(resolved)
     if not resolved.is_dir():
         logger.debug("song directory %s is already gone", resolved)
-        return
+        return False
     # Asked of the disk and not of the rows: a song folder copied in below this one since
     # the last scan has no row yet, and would go all the same.
     other = folders.find_other_song(resolved, besides=own_txt.resolve())
     if other is not None:
         raise SharedSongFolderError(resolved, other)
+    if not _is_in_library(resolved, resolved_roots):
+        return True
     try:
         shutil.rmtree(resolved)
     except OSError as error:
         raise SongFilesError(resolved, error) from error
+    return False
+
+
+def _is_in_library(directory: Path, roots: list[Path]) -> bool:
+    """Blocking. Whether the configured folders, all paths resolved, still lead to this one.
+
+    A song behind a link or junction is recorded under its real path, outside every root, and
+    is the library's all the same: only walking the roots as the scan does tells it from a
+    folder that was one of them once. A folder the walk could not reach, because one above it
+    cannot be listed, counts as not found: nothing is removed on doubt."""
+    if any(directory.is_relative_to(root) for root in roots):
+        return True
+    return any(folder.path == directory for folder in folders.walk(roots).folders)
