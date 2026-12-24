@@ -198,3 +198,30 @@ test("the reset is named after the field, and says the colors it goes back to", 
     `Reset to ${String(SETTING.default).split(",").join(", ")}`,
   );
 });
+
+test("the slots being saved are the ones drawn, until they are refused", async () => {
+  let refuse: (error: unknown) => void = () => {};
+  updateSetting.mockReturnValue(
+    new Promise((_, reject) => {
+      refuse = reject;
+    }),
+  );
+  renderField();
+  await ready();
+  const count = screen.getByLabelText("Singers at once");
+
+  fireEvent.change(count, { target: { value: "3" } });
+
+  await waitFor(() => expect(count).toHaveAttribute("aria-busy", "true"));
+  expect(count).toHaveValue("3");
+  expect(screen.getByLabelText("Slot 3")).toHaveValue("green");
+
+  refuse({ detail: "Give every singer a color of their own." });
+
+  await screen.findByRole("alert");
+  expect(count).toHaveValue("2");
+  expect(screen.queryByLabelText("Slot 3")).not.toBeInTheDocument();
+  expect(count).toHaveAccessibleDescription(
+    "The singing slots, as Ultrastar Deluxe color names. Give every singer a color of their own.",
+  );
+});

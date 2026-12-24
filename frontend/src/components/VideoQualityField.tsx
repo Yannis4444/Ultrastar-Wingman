@@ -33,15 +33,31 @@ export default function VideoQualityField({ setting, readOnly }: Props) {
   const [pickedCustom, setPickedCustom] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
 
-  const { busy, saving, saved, error, write, dismiss } = useSettingSave(
-    setting,
-    () => setDraft(null),
-  );
-  // As in `SettingField`: the blur after an Enter has nothing left to write.
-  const sent = useRef<string | null>(null);
-
   const options = presets.data?.presets ?? [];
   const stored = setting.value === null ? "" : String(setting.value);
+
+  /** What the draft would change the setting to, `undefined` for nothing. */
+  const unsaved = (): string | undefined =>
+    draft === null || draft.trim() === "" || draft === stored
+      ? undefined
+      : draft;
+
+  const {
+    busy,
+    saving,
+    saved,
+    error,
+    invalid,
+    write,
+    writeNext,
+    tried,
+    dismiss,
+  } = useSettingSave(setting, {
+    onSaved: () => setDraft(null),
+    unsaved,
+    typed: draft !== null,
+  });
+
   // The option being saved is the chosen one for the length of the request,
   // so the mark does not stay behind on the old one while the keyboard is
   // already on the new. A refused one goes back.
@@ -53,10 +69,10 @@ export default function VideoQualityField({ setting, readOnly }: Props) {
     (options.length === 0 ? null : CUSTOM);
   const custom = pickedCustom || selected === CUSTOM || selected === null;
 
-  // Whatever was pressed while a write was under way was not written, and may
-  // have left the keyboard on an option that is not the chosen one. When the
-  // write ends the focus goes to the option that is: of a list of radios, the
-  // one that has the focus is the one a reader takes for the answer.
+  // A refused option is not the chosen one any more, and the keyboard may
+  // still be on it. When the write ends the focus goes to the option that is:
+  // of a list of radios, the one that has the focus is the one a reader takes
+  // for the answer.
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (busy) return;
@@ -74,17 +90,20 @@ export default function VideoQualityField({ setting, readOnly }: Props) {
   }, [busy, stored]);
 
   const labelId = `setting-${setting.key}-label`;
-  const describedBy = `setting-${setting.key}-description`;
+  const descriptionId = `setting-${setting.key}-description`;
+  const errorId = `setting-${setting.key}-error`;
+  const describedBy =
+    error === null ? descriptionId : `${descriptionId} ${errorId}`;
   const disabled = readOnly;
 
   const commit = (): void => {
     if (draft === null || busy) return;
-    if (draft.trim() === "" || draft === stored) {
+    if (unsaved() === undefined) {
       setDraft(null);
       dismiss();
       return;
     }
-    if (write(draft)) sent.current = draft;
+    write(draft);
   };
 
   return (
@@ -133,7 +152,9 @@ export default function VideoQualityField({ setting, readOnly }: Props) {
               onChange={() => {
                 setPickedCustom(false);
                 setDraft(null);
-                write(preset.video_format);
+                // Leaving the format box for this press may have started a
+                // write of what was typed there: the option pressed last wins.
+                writeNext(preset.video_format);
               }}
             />
             <p className="video-quality-hint">{preset.description}</p>
@@ -163,16 +184,17 @@ export default function VideoQualityField({ setting, readOnly }: Props) {
             className="text-input text-input-quiet"
             type="text"
             aria-label="yt-dlp format string"
+            aria-describedby={error === null ? undefined : errorId}
+            aria-invalid={invalid && draft !== null}
             value={draft ?? stored}
             disabled={disabled}
             readOnly={busy}
             aria-busy={busy}
-            onChange={(event) => {
-              sent.current = null;
-              setDraft(event.target.value);
-            }}
+            onChange={(event) => setDraft(event.target.value)}
+            // As in `SettingField`: the blur after an Enter has nothing left
+            // to write.
             onBlur={() => {
-              if (draft !== sent.current) commit();
+              if (draft !== null && !tried(draft)) commit();
             }}
             onKeyDown={(event) => {
               if (event.key === "Enter") {
@@ -187,12 +209,12 @@ export default function VideoQualityField({ setting, readOnly }: Props) {
         </div>
       )}
 
-      <p className="setting-description" id={describedBy}>
+      <p className="setting-description" id={descriptionId}>
         {setting.description}
       </p>
 
       {error !== null && (
-        <p className="error-notice setting-error" role="alert">
+        <p className="error-notice setting-error" id={errorId} role="alert">
           {error}
         </p>
       )}

@@ -1787,29 +1787,246 @@ test("a video quality option keeps the keyboard while it is saved, and writes on
   expect(medium).toHaveFocus();
 });
 
-test("the keyboard ends on the chosen option when a press made during the save was not written", async () => {
-  const answer = heldSave();
+/** Saves that answer, in order, when the test says so. */
+function heldSaves() {
+  const answers: {
+    resolve: (value: unknown) => void;
+    reject: (error: unknown) => void;
+  }[] = [];
+  updateSetting.mockImplementation(
+    () =>
+      new Promise((resolve, reject) => {
+        answers.push({ resolve, reject });
+      }),
+  );
+  return answers;
+}
+
+const sentValues = () =>
+  updateSetting.mock.calls.map(([call]) => call.body.value as unknown);
+
+test("a video quality pressed while the format string is saved wins", async () => {
+  const answers = heldSaves();
   await renderOpen();
 
-  const medium = await screen.findByLabelText("Medium (720p)");
+  fireEvent.click(await screen.findByLabelText("Custom"));
+  const input = screen.getByLabelText("yt-dlp format string");
+  fireEvent.change(input, { target: { value: "best" } });
+  // Pressing an option takes the focus out of the box first.
+  fireEvent.blur(input);
+  const medium = screen.getByLabelText("Medium (720p)");
   medium.focus();
   fireEvent.click(medium);
+
   await waitFor(() => expect(medium).toBeChecked());
+  expect(sentValues()).toEqual(["best"]);
+  answers[0].resolve({ data: { ...QUALITY, value: "best", is_set: true } });
 
-  // A second press while the first is on its way: not written, and the
-  // keyboard is now on an option that is not the chosen one.
-  const small = screen.getByLabelText("Best available");
-  small.focus();
-  fireEvent.click(small);
-  expect(updateSetting).toHaveBeenCalledTimes(1);
-  expect(small).toHaveFocus();
-
-  answer({ data: { ...QUALITY, value: MEDIUM_FORMAT, is_set: true } });
-
-  // The write is over: the focus is where the mark is.
-  await waitFor(() => expect(medium).toHaveFocus());
+  await waitFor(() => expect(sentValues()).toEqual(["best", MEDIUM_FORMAT]));
   expect(medium).toBeChecked();
-  expect(small).not.toBeChecked();
+  answers[1].resolve({
+    data: { ...QUALITY, value: MEDIUM_FORMAT, is_set: true },
+  });
+  expect(await screen.findByText("Saved")).toBeInTheDocument();
+  expect(medium).toBeChecked();
+  expect(medium).toHaveFocus();
+});
+
+test("the keyboard ends on the chosen option when the one it is on is refused", async () => {
+  const answers = heldSaves();
+  await renderOpen();
+
+  const best = await screen.findByLabelText("Best available");
+  best.focus();
+  fireEvent.click(best);
+  await waitFor(() => expect(best).toBeChecked());
+
+  answers[0].reject({ detail: "Take ; out of the format string." });
+
+  const high = screen.getByLabelText("High (1080p)");
+  await waitFor(() => expect(high).toHaveFocus());
+  expect(high).toBeChecked();
+  expect(screen.getByRole("radiogroup")).toHaveAccessibleDescription(
+    "Which YouTube stream yt-dlp downloads. Take ; out of the format string.",
+  );
+});
+
+test("a switch shows what is being saved, and the stored state once that failed", async () => {
+  const answers = heldSaves();
+  await renderOpen();
+
+  const toggle = await screen.findByLabelText("Overwrite");
+  fireEvent.click(toggle);
+  await waitFor(() => expect(toggle).toHaveAttribute("aria-busy", "true"));
+  expect(toggle).toBeChecked();
+
+  answers[0].reject(new Error("offline"));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not save the setting. Try again.",
+  );
+  expect(toggle).not.toBeChecked();
+});
+
+// --- leaving the page with something typed ---------------------------------------
+
+/** Lets a request that was about to go out go out, to say that none did. */
+const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test.each([
+  ["USDB username", "singer", "singer"],
+  ["Other song folders", "D:/x\nE:/y", "D:/x\nE:/y"],
+  ["Downloads at once", "3", 3],
+  ["USDB password", "secret", "secret"],
+])(
+  "what was typed into %s is saved when the page goes away",
+  async (label, typed, sent) => {
+    const view = await renderOpen();
+    fireEvent.change(await screen.findByLabelText(label), {
+      target: { value: typed },
+    });
+    expect(updateSetting).not.toHaveBeenCalled();
+
+    // Back, on a phone or in the browser: no blur reaches the box.
+    view.unmount();
+
+    await waitFor(() => expect(sentValues()).toEqual([sent]));
+    expect(updateSetting.mock.calls[0][0]).toMatchObject({ keepalive: true });
+  },
+);
+
+test("a format string of the reader's own is saved when the page goes away", async () => {
+  const view = await renderOpen();
+  fireEvent.click(await screen.findByLabelText("Custom"));
+  fireEvent.change(screen.getByLabelText("yt-dlp format string"), {
+    target: { value: "worstvideo" },
+  });
+
+  view.unmount();
+
+  await waitFor(() => expect(sentValues()).toEqual(["worstvideo"]));
+});
+
+test("a closing tab saves what was typed, once", async () => {
+  heldSaves();
+  const view = await renderOpen();
+  fireEvent.change(await screen.findByLabelText("USDB username"), {
+    target: { value: "singer" },
+  });
+
+  fireEvent(window, new Event("pagehide"));
+
+  await waitFor(() => expect(sentValues()).toEqual(["singer"]));
+  expect(updateSetting.mock.calls[0][0]).toMatchObject({ keepalive: true });
+
+  view.unmount();
+  await settled();
+
+  expect(updateSetting).toHaveBeenCalledTimes(1);
+});
+
+test("leaving the page writes nothing that was not changed", async () => {
+  const view = await renderOpen();
+  // Typed back to the stored value, not a number, and another way to write it.
+  const folder = await screen.findByLabelText("Songs folder");
+  fireEvent.change(folder, { target: { value: "D:/x" } });
+  fireEvent.change(folder, { target: { value: "C:/songs" } });
+  fireEvent.change(screen.getByLabelText("Downloads at once"), {
+    target: { value: "05" },
+  });
+
+  view.unmount();
+  await settled();
+
+  expect(updateSetting).not.toHaveBeenCalled();
+});
+
+test("Enter, leaving the box and leaving the page are one write", async () => {
+  heldSaves();
+  const view = await renderOpen();
+  const input = await screen.findByLabelText("USDB username");
+  fireEvent.change(input, { target: { value: "singer" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  fireEvent.blur(input);
+
+  view.unmount();
+  await settled();
+
+  await waitFor(() => expect(sentValues()).toEqual(["singer"]));
+});
+
+test("a value the backend refused is not sent again on leaving the page", async () => {
+  updateSetting.mockRejectedValue({
+    detail: "Enter a whole number from 1 to 10.",
+  });
+  const view = await renderOpen();
+  const input = await screen.findByLabelText("Downloads at once");
+  fireEvent.change(input, { target: { value: "99" } });
+  fireEvent.blur(input);
+  await screen.findByRole("alert");
+  expect(input).toHaveAccessibleDescription(
+    "How many downloads run at once. Enter a whole number from 1 to 10.",
+  );
+  expect(input).toHaveAttribute("aria-invalid", "true");
+
+  view.unmount();
+  await settled();
+
+  await waitFor(() => expect(sentValues()).toEqual([99]));
+});
+
+test("a box whose text could not be sent sends it again when it is left", async () => {
+  updateSetting.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  await renderOpen();
+  const box = await screen.findByLabelText("Other song folders");
+  fireEvent.change(box, { target: { value: "D:/x" } });
+  fireEvent.blur(box);
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not save the setting. To try again, go into the field and leave it.",
+  );
+  // The text may be fine: it was never looked at.
+  expect(box).toHaveAttribute("aria-invalid", "false");
+
+  updateSetting.mockResolvedValue({
+    data: { ...ADDITIONAL, value: "D:/x", is_set: true },
+  });
+  fireEvent.focus(box);
+  fireEvent.blur(box);
+
+  await waitFor(() => expect(sentValues()).toEqual(["D:/x", "D:/x"]));
+  await waitFor(() =>
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+  );
+  expect(box).toHaveValue("D:/x");
+});
+
+test("a folder that is not there is read out with its box", async () => {
+  asAdmin();
+  usdxStatus.mockResolvedValue({
+    data: {
+      configured: false,
+      problems: ["'songs.directory' is not a directory: C:/songs"],
+      bundled: false,
+      usdx_dir: null,
+    },
+  });
+  await renderOpen();
+
+  const input = await screen.findByLabelText("Songs folder");
+  await waitFor(() => expect(input).toHaveAttribute("aria-invalid", "true"));
+  expect(input).toHaveAccessibleDescription(/That folder does not exist\./);
+  expect(screen.getByLabelText("USDB username")).toHaveAttribute(
+    "aria-invalid",
+    "false",
+  );
+});
+
+test("without an answer about Ultrastar Deluxe, an empty folder is still said", async () => {
+  usdxStatus.mockRejectedValue(new Error("offline"));
+  renderSettings();
+
+  await screen.findAllByRole("group");
+  expect(stateOf("Ultrastar Deluxe")).toBe("Folder not set");
+  expect(group("Ultrastar Deluxe").open).toBe(true);
 });
 
 test("a refused value is sent once by Enter and the blur after it, and again by Enter", async () => {

@@ -31,12 +31,14 @@ export default function KaraokeSlotsField({ setting, readOnly }: Props) {
   const colors = useQuery(listKaraokeColorsOptions());
   const slotConfig = useQuery(listKaraokeSlotsOptions());
 
-  const { busy, saved, error, write } = useSettingSave(setting, () => {
-    // The player selection reads the same slots — it must not keep offering
-    // a color that is no longer one.
-    void queryClient.invalidateQueries({
-      queryKey: listKaraokeSlotsQueryKey(),
-    });
+  const { busy, saving, saved, error, write } = useSettingSave(setting, {
+    onSaved: () => {
+      // The player selection reads the same slots — it must not keep offering
+      // a color that is no longer one.
+      void queryClient.invalidateQueries({
+        queryKey: listKaraokeSlotsQueryKey(),
+      });
+    },
   });
 
   const palette = colors.data?.colors ?? [];
@@ -44,18 +46,27 @@ export default function KaraokeSlotsField({ setting, readOnly }: Props) {
     palette.find((color) => color.name === name)?.hex ?? "transparent";
   const counts = slotConfig.data?.player_counts ?? [];
 
-  const slots = parseSlots(setting.value);
+  // What is being saved while a write is under way, so a select does not jump
+  // back to the stored slots until the answer. A refused one does go back.
+  const slots = parseSlots(
+    saving === undefined
+      ? setting.value
+      : saving === null
+        ? setting.default
+        : saving,
+  );
   // Never for a write under way, which only makes the controls busy: a
   // disabled select drops the keyboard's focus (`SettingField`).
   const disabled = readOnly;
   const resettable = setting.value !== setting.default;
 
-  // `next` was worked out from the stored slots, which a write under way is
-  // about to replace: a second change waits for its answer (`write`).
+  // `next` was worked out from slots a write under way may not get stored: a
+  // second change is not taken until its answer (`write`).
   const store = (next: string[]) => write(next.join(","));
 
   const countId = `setting-${setting.key}-count`;
-  const describedBy = `setting-${setting.key}-description`;
+  const descriptionId = `setting-${setting.key}-description`;
+  const errorId = error === null ? undefined : `setting-${setting.key}-error`;
 
   return (
     <div className="karaoke-slots" id={settingRowId(setting.key)}>
@@ -81,7 +92,11 @@ export default function KaraokeSlotsField({ setting, readOnly }: Props) {
           <select
             className="text-input text-input-quiet setting-input"
             id={countId}
-            aria-describedby={describedBy}
+            aria-describedby={
+              errorId === undefined
+                ? descriptionId
+                : `${descriptionId} ${errorId}`
+            }
             value={slots.length}
             // Without the palette there are no colors to grow into, and raising
             // the count would quietly save fewer slots than it shows.
@@ -109,7 +124,7 @@ export default function KaraokeSlotsField({ setting, readOnly }: Props) {
           </select>
         </div>
 
-        <p className="setting-description" id={describedBy}>
+        <p className="setting-description" id={descriptionId}>
           {setting.description}
         </p>
       </div>
@@ -133,6 +148,7 @@ export default function KaraokeSlotsField({ setting, readOnly }: Props) {
               <select
                 className="text-input text-input-quiet karaoke-slot-select"
                 id={slotId}
+                aria-describedby={errorId}
                 value={name}
                 disabled={disabled || palette.length === 0}
                 aria-busy={busy}
@@ -159,6 +175,7 @@ export default function KaraokeSlotsField({ setting, readOnly }: Props) {
       {error !== null && (
         <p
           className="error-notice setting-error karaoke-slots-error"
+          id={errorId}
           role="alert"
         >
           {error}

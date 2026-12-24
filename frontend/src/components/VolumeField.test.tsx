@@ -198,3 +198,96 @@ test("a reset made with the keyboard ends on the slider", async () => {
   expect(sentValues()).toEqual([null]);
   expect(slider).toHaveValue("60");
 });
+
+/** Lets a request that was about to go out go out, to say that none did. */
+const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test("a volume moved right before the page is left is still written", async () => {
+  const { unmount } = draw();
+  fireEvent.change(screen.getByRole("slider"), { target: { value: "40" } });
+  expect(updateSetting).not.toHaveBeenCalled();
+
+  unmount();
+
+  await waitFor(() => expect(sentValues()).toEqual([40]));
+});
+
+test("a volume nobody moved, or moved back, is not written on leaving", async () => {
+  const { unmount } = draw();
+  const slider = screen.getByRole("slider");
+  fireEvent.change(slider, { target: { value: "40" } });
+  fireEvent.change(slider, { target: { value: "60" } });
+
+  unmount();
+  await settled();
+
+  expect(updateSetting).not.toHaveBeenCalled();
+});
+
+test("leaving during a save writes what the hand ended on after it", async () => {
+  const answers = heldSaves();
+  const { unmount } = draw({ value: 70 });
+  const slider = screen.getByRole("slider");
+  fireEvent.change(slider, { target: { value: "50" } });
+  await waitFor(() => expect(slider).toHaveAttribute("aria-busy", "true"));
+  // Back on the value that is stored now, but not once the save is through.
+  fireEvent.change(slider, { target: { value: "70" } });
+
+  unmount();
+
+  await waitFor(() => expect(sentValues()).toEqual([50]));
+  answers[0].resolve({ data: setting({ value: 50 }) });
+
+  await waitFor(() => expect(sentValues()).toEqual([50, 70]));
+});
+
+test("a closing page does not wait for the save under way", async () => {
+  heldSaves();
+  const { unmount } = draw();
+  const slider = screen.getByRole("slider");
+  fireEvent.change(slider, { target: { value: "50" } });
+  await waitFor(() => expect(slider).toHaveAttribute("aria-busy", "true"));
+  fireEvent.change(slider, { target: { value: "30" } });
+
+  fireEvent(window, new Event("pagehide"));
+
+  await waitFor(() => expect(sentValues()).toEqual([50, 30]));
+  expect(updateSetting.mock.calls[1][0]).toMatchObject({ keepalive: true });
+  // Said once, however the page goes on to end.
+  unmount();
+  await settled();
+
+  expect(updateSetting).toHaveBeenCalledTimes(2);
+});
+
+test("a refusal goes once the slider is back on the stored value", async () => {
+  updateSetting.mockRejectedValue(new Error("offline"));
+  const slider = await drawFed();
+  fireEvent.change(slider, { target: { value: "50" } });
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not save the setting. Try again.",
+  );
+  // Nothing said the value is wrong, so nothing marks it as such.
+  expect(slider).toHaveAttribute("aria-invalid", "false");
+
+  fireEvent.change(slider, { target: { value: "70" } });
+
+  await waitFor(() =>
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+  );
+  expect(sentValues()).toEqual([50]);
+});
+
+test("a refusal is read out with the slider it is about", async () => {
+  updateSetting.mockRejectedValue({
+    detail: "Enter a whole number from 0 to 100.",
+  });
+  const slider = await drawFed();
+  fireEvent.change(slider, { target: { value: "50" } });
+
+  await screen.findByRole("alert");
+  expect(slider).toHaveAccessibleDescription(
+    "How loud the background music is. Enter a whole number from 0 to 100.",
+  );
+  expect(slider).toHaveAttribute("aria-invalid", "true");
+});

@@ -34,12 +34,23 @@ export default function VolumeField({ setting, readOnly }: Props) {
   // change still reaches a slider nobody is touching.
   const [draft, setDraft] = useState<number | null>(null);
 
-  const { busy, refused, saved, error, write } = useSettingSave(
-    setting,
-    // The hand may have gone on while this value was on its way: only a draft
-    // that is the value just stored is done with.
-    (_, sent) => setDraft((now) => (now === sent ? null : now)),
-  );
+  const { busy, saving, refused, invalid, saved, error, write, dismiss } =
+    useSettingSave(setting, {
+      // The hand may have gone on while this value was on its way: only a draft
+      // that is the value just stored is done with.
+      onSaved: (_, sent) => setDraft((now) => (now === sent ? null : now)),
+      // A draft still waiting below. Compared with what a write under way is
+      // about to store, because that is what it would leave behind.
+      unsaved: () => {
+        const next =
+          saving === undefined
+            ? stored
+            : saving === null
+              ? setting.default
+              : saving;
+        return draft === null || draft === next ? undefined : draft;
+      },
+    });
 
   // A drag is a stream of values; one request per pixel would be absurd, and
   // one per release would leave the room waiting for the finger to come off.
@@ -47,21 +58,25 @@ export default function VolumeField({ setting, readOnly }: Props) {
   // the hand ends on is the last one written and no two writes overlap. A
   // refused value is not sent again by itself.
   useEffect(() => {
-    if (draft === null || busy || draft === refused) return;
+    if (draft === null || busy) return;
+    if (draft === refused && draft !== stored) return;
     const timer = setTimeout(() => {
-      // Back where it started: nothing to write, and the slider is free to
-      // follow another browser again.
-      if (draft === stored) setDraft(null);
-      else write(draft);
+      // Back where it started: nothing to write, no refusal left to be about,
+      // and the slider is free to follow another browser again.
+      if (draft === stored) {
+        setDraft(null);
+        dismiss();
+      } else write(draft);
     }, SETTLE_MS);
     return () => clearTimeout(timer);
-    // `write` is a new function on every render and always does the same.
+    // `write` and `dismiss` are new functions on every render and always do the same.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft, stored, busy, refused]);
 
   const label = labelize(setting.key);
   const inputId = `setting-${setting.key}`;
-  const describedBy = `${inputId}-description`;
+  const descriptionId = `${inputId}-description`;
+  const errorId = `${inputId}-error`;
   const value = draft ?? stored;
   const resettable = setting.value !== setting.default;
 
@@ -97,7 +112,10 @@ export default function VolumeField({ setting, readOnly }: Props) {
         <input
           className="range-input"
           id={inputId}
-          aria-describedby={describedBy}
+          aria-describedby={
+            error === null ? descriptionId : `${descriptionId} ${errorId}`
+          }
+          aria-invalid={invalid && draft !== null}
           type="range"
           min={0}
           max={100}
@@ -110,12 +128,12 @@ export default function VolumeField({ setting, readOnly }: Props) {
         />
       </div>
 
-      <p className="setting-description" id={describedBy}>
+      <p className="setting-description" id={descriptionId}>
         {setting.description}
       </p>
 
       {error !== null && (
-        <p className="error-notice setting-error" role="alert">
+        <p className="error-notice setting-error" id={errorId} role="alert">
           {error}
         </p>
       )}

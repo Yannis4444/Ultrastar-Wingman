@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { SettingRead } from "../api";
+import type { SettingRead, SettingUpdate } from "../api";
 import type { FieldProblem } from "../errors";
 import { useSettingSave } from "../hooks/useSettingSave";
 import {
@@ -82,65 +82,66 @@ export default function SettingField({
   // from another browser still reaches an untouched field.
   const [draft, setDraft] = useState<string | null>(null);
 
-  const { busy, saving, saved, error, write, dismiss } = useSettingSave(
-    setting,
-    () => setDraft(null),
-  );
-  // The draft that was last sent, for as long as nobody types another: the
-  // blur that follows an Enter has nothing left to write, also when the answer
-  // was a refusal. Pressing Enter again does try again.
-  const sent = useRef<string | null>(null);
   // While a reader is asked about clearing a secret, leaving the box for that
   // question must not save what was typed in it.
   const [asking, setAsking] = useState(false);
 
+  /** What the draft would change the setting to, `undefined` for nothing. */
+  const unsaved = (): SettingUpdate["value"] | undefined => {
+    if (draft === null || asking || draft === stored) return undefined;
+    // An empty secret box means "keep the stored one", never "clear it":
+    // that is what the Clear button is for.
+    if (setting.secret && draft === "") return undefined;
+    if (setting.value_type !== "int" && setting.value_type !== "float")
+      return draft;
+    const parsed = Number(draft);
+    // A non-numeric draft is dropped, and so is 1e999, which JSON would turn
+    // into the `null` of a reset; a wrong numeric type (2.5 for an int) goes
+    // to the backend and comes back as the 422 shown below.
+    if (draft.trim() === "" || !Number.isFinite(parsed)) return undefined;
+    // "05" over a stored 5: another text, the same value.
+    return parsed === setting.value ? undefined : parsed;
+  };
+
+  const { busy, saving, saved, error, invalid, write, tried, dismiss } =
+    useSettingSave(setting, {
+      onSaved: () => setDraft(null),
+      unsaved,
+      typed: draft !== null,
+    });
+
   // A secret always reads back as null, which is exactly the empty box it needs.
   const stored = setting.value === null ? "" : String(setting.value);
   const text = draft ?? stored;
-  // What a select shows: the choice being saved, so it does not jump back to
-  // the stored one for the length of the request. A refused one does go back.
-  const chosen = saving == null ? stored : String(saving);
+  // What a select or a switch shows: the choice being saved, so it does not
+  // jump back to the stored one for the length of the request. A refused one
+  // does go back.
+  const chosen =
+    saving === undefined
+      ? setting.value
+      : saving === null
+        ? setting.default
+        : saving;
 
-  const type = (value: string): void => {
-    sent.current = null;
-    setDraft(value);
-  };
-
-  /** What was typed is not going to be saved: the stored value is back, and a
-   *  refusal of what stood there before has nothing left to be about. */
-  const drop = (): void => {
+  const commit = (): void => {
+    if (draft === null || busy || asking) return;
+    const value = unsaved();
+    if (value !== undefined) {
+      write(value);
+      return;
+    }
+    // What was typed is not going to be saved: the stored value is back, and a
+    // refusal of what stood there before has nothing left to be about.
     setDraft(null);
     dismiss();
   };
 
-  const send = (value: string | number): void => {
-    if (write(value)) sent.current = draft;
-  };
-
-  const commit = (): void => {
-    if (draft === null || busy || asking) return;
-    // An empty secret box means "keep the stored one", never "clear it" —
-    // that is what the Clear button is for.
-    if (draft === stored || (setting.secret && draft === "")) {
-      drop();
-      return;
-    }
-    if (setting.value_type === "int" || setting.value_type === "float") {
-      const parsed = Number(draft);
-      // A non-numeric draft is dropped, and so is 1e999, which JSON would turn
-      // into the `null` of a reset; a wrong numeric type (2.5 for an int) goes
-      // to the backend and comes back as the 422 shown below.
-      if (draft.trim() === "" || !Number.isFinite(parsed)) drop();
-      // "05" over a stored 5: another text, the same value.
-      else if (parsed === setting.value) drop();
-      else send(parsed);
-      return;
-    }
-    send(draft);
-  };
-
+  // The blur that follows an Enter has nothing left to write, also when the
+  // answer was a refusal of that value. Pressing Enter again does try again,
+  // and so does leaving the box where the value never got an answer.
   const leave = (): void => {
-    if (draft !== sent.current) commit();
+    const value = unsaved();
+    if (value === undefined || !tried(value)) commit();
   };
 
   // A path that does not fit its box shows its end while nobody is typing in
@@ -179,7 +180,19 @@ export default function SettingField({
   const label = labelize(setting.key);
   const link = SETTING_LINKS[setting.key];
   const inputId = `setting-${setting.key}`;
-  const describedBy = `${inputId}-description`;
+  const descriptionId = `${inputId}-description`;
+  const problemId = `${inputId}-problem`;
+  const errorId = `${inputId}-error`;
+  const describedBy = [
+    descriptionId,
+    problem !== undefined ? problemId : null,
+    error !== null ? errorId : null,
+  ]
+    .filter((id) => id !== null)
+    .join(" ");
+  // Only where the box holds the wrong value: a refused choice or switch is
+  // back on the stored one.
+  const wrong = problem?.missing === false || (invalid && draft !== null);
   const multiline = isMultiline(setting.key);
   // A checkbox is the one control that stays on the label's line: it is a 40px
   // slot at the row's end, and alone under a label it would read as an orphan.
@@ -237,7 +250,8 @@ export default function SettingField({
             className="setting-toggle"
             id={inputId}
             aria-describedby={describedBy}
-            checked={setting.value === true}
+            aria-invalid={wrong}
+            checked={chosen === true}
             disabled={disabled}
             aria-busy={busy}
             onChange={(event) => write(event.target.checked)}
@@ -253,7 +267,8 @@ export default function SettingField({
               className="text-input text-input-quiet setting-input"
               id={inputId}
               aria-describedby={describedBy}
-              value={chosen}
+              aria-invalid={wrong}
+              value={chosen === null ? "" : String(chosen)}
               disabled={disabled}
               aria-busy={busy}
               onChange={(event) => write(event.target.value)}
@@ -270,6 +285,7 @@ export default function SettingField({
               className="text-input text-input-quiet setting-textarea"
               id={inputId}
               aria-describedby={describedBy}
+              aria-invalid={wrong}
               rows={3}
               value={text}
               disabled={disabled}
@@ -277,7 +293,7 @@ export default function SettingField({
               // by its answer, so nothing is: the box waits, focus and all.
               readOnly={busy}
               aria-busy={busy}
-              onChange={(event) => type(event.target.value)}
+              onChange={(event) => setDraft(event.target.value)}
               onBlur={leave}
             />
           ) : (
@@ -288,6 +304,7 @@ export default function SettingField({
               }`}
               id={inputId}
               aria-describedby={describedBy}
+              aria-invalid={wrong}
               type={
                 setting.secret
                   ? "password"
@@ -304,7 +321,7 @@ export default function SettingField({
               disabled={disabled}
               readOnly={busy}
               aria-busy={busy}
-              onChange={(event) => type(event.target.value)}
+              onChange={(event) => setDraft(event.target.value)}
               onBlur={leave}
               onKeyDown={(event) => {
                 if (event.key === "Enter") {
@@ -317,7 +334,7 @@ export default function SettingField({
         </div>
       )}
 
-      <p className="setting-description" id={describedBy}>
+      <p className="setting-description" id={descriptionId}>
         {setting.description}
         {link !== undefined && (
           // After the backend's words, never inside them: the description is
@@ -341,18 +358,22 @@ export default function SettingField({
           the error it is. */}
       {problem !== undefined &&
         (problem.missing ? (
-          <p className="setting-missing" role="status">
+          <p className="setting-missing" id={problemId} role="status">
             <Icon name="alert" />
             {problem.text}
           </p>
         ) : (
-          <p className="error-notice setting-error" role="status">
+          <p
+            className="error-notice setting-error"
+            id={problemId}
+            role="status"
+          >
             {problem.text}
           </p>
         ))}
 
       {error !== null && (
-        <p className="error-notice setting-error" role="alert">
+        <p className="error-notice setting-error" id={errorId} role="alert">
           {error}
         </p>
       )}
