@@ -68,10 +68,10 @@
   outline-offset: 2px;
 }
 
-/* The standing ends after a whole row, never in the middle of a player. The
-   rail shares its height out between the standing and the wishes as it always
-   has — every row drawn counts towards it — and the list then takes the height
-   it was given (`flex` + `min-height: 0`) as a column that wraps: a row that
+/* The standing ends after a whole row, never in the middle of a player. A tall
+   TV gives it the height of every row; a short one shares the rail's out
+   between the standing and the wishes (`Host.css`), and the list then takes the
+   height it was given (`flex` + `min-height: 0`) as a column that wraps: a row that
    does not fit it whole goes to a second column, to the right of the list's
    own width, where `overflow: clip` keeps it out of sight — `clip` rather than
    `hidden` because no row takes focus, and nothing should be able to scroll

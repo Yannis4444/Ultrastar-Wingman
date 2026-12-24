@@ -570,9 +570,8 @@
 }
 
 /* The wishes end after a whole row, the standing's pattern
-   (`SessionLeaderboard.css`): the rail shares its height out between the two
-   lists as it always has, and this list takes what the wishes were given as a
-   column that wraps, a row that does not fit it whole going to a second column
+   (`SessionLeaderboard.css`): this list takes what the rail left the wishes (the
+   rules below) as a column that wraps, a row that does not fit it whole going to a second column
    out of sight. `clip` rather than `hidden`: nothing in a row takes focus, and
    nothing should be able to scroll that column into view. Below 1101px the
    page scrolls and nothing wraps. */
@@ -647,6 +646,17 @@
   font-size: clamp(15px, 1.9vh, 24px);
   color: var(--highlight-blue-light);
   font-variant-numeric: tabular-nums;
+}
+
+/* On a taller TV every rank fits, so the standing keeps its height and the
+   wishes end after the last whole row that is left for them. Sharing the lack
+   out between the two cost each list a whole row where only one had to go: a
+   few pixels too many at 1920x1080 with the music row took the fifth singer and
+   the third wish, and left both gaps empty. */
+@media (min-height: 821px) and (min-width: 1101px) {
+  .host-rail .host-leaderboard {
+    flex-shrink: 0;
+  }
 }
 
 /* A 720p rail cannot hold the QR, five ranks and three wishes at a size the
