@@ -2457,3 +2457,24 @@ test("leaving a sub-view gives the keyboard back to the button that opened it", 
     expect(document.activeElement).toBe(screen.getByRole("button", { name }));
   }
 });
+
+test("a heart and a wish refused for the same reason say it once", async () => {
+  asAccount(["wishlist.view", "wishlist.add"]);
+  const refusal = { detail: "missing_permission:songs.view" };
+  addFavorite.mockRejectedValue(refusal);
+  addWish.mockRejectedValue(refusal);
+  renderDetails();
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Add to favorites" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Add to wishlist" }));
+
+  await waitFor(() => expect(addWish).toHaveBeenCalled());
+  await screen.findByRole("alert");
+  await act(async () => undefined);
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "You may not do this (songs.view). Ask the host for access.",
+  );
+});

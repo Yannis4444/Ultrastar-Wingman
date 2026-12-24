@@ -1115,7 +1115,8 @@ export default function SongDetails({
   const favorite = favorites.ids.has(song.id);
   // What went wrong with the controls above the line, one sentence each: a
   // failed heart and a failed wish are two different things to try again.
-  const problems = [
+  // A right that is missing for both reads the same, and is said once.
+  const sentences = [
     notice,
     wishlist.error === null
       ? null
@@ -1127,6 +1128,7 @@ export default function SongDetails({
           "Could not change your favorites. Try again.",
         ),
   ].filter((problem) => problem !== null);
+  const problems = [...new Set(sentences)];
   const hasControls =
     favorites.available || auth.can("karaoke.sing") || auth.can("wishlist.add");
   // The one way into the editor, and with it into deleting the song: one
