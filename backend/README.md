@@ -69,8 +69,11 @@ is not is a warning in the console and nothing else. A song that leaves the
 library while Wingman did not delete its files is remembered in `removed_songs`,
 and any later scan that finds its folder again gives the new row the old id, so
 everything keyed by that id (scores, wishes, favorites, tags, comments, playlist
-entries) fits again. It is matched by its place first (directory and txt name),
-then one to one by the same key as a move. Progress arrives as
+entries) fits again. A new folder is matched by its place first (the directory with
+the txt name, or with the same artist and title), then by the same key as a move;
+of several copies, the one whose path shares the longest end with the old one gets
+the id and the others are new songs. The table also keeps the song fields the
+achievement rules read, so scores on an away song count as before. Progress arrives as
 `songs.scan_started` / `songs.scan_finished` websocket events. Scanning is
 read-only: nothing is ever written into a song directory.
 

@@ -86,7 +86,7 @@ it.
 | `number_of_scores` | How many there are. |
 | `number_of_sings` | How many distinct sings they belong to. A duet scored twice is one sing. |
 | `different_songs` | How many distinct `song_id`s. |
-| `different_artists` | How many distinct artists, compared case-insensitively. A song that has left the library carries no artist and counts for nothing. |
+| `different_artists` | How many distinct artists, compared case-insensitively. A song deleted with its files carries no artist and counts for nothing. |
 | `different_genres` | How many distinct genres, stripped and compared case-insensitively. A song with no genre counts for nothing — and so does one whose genre is the literal `None`, which is what USDB writes into a file it has no genre for. `songs/txt.py` reads that as no genre at parse time (`no_value`), and the metric refuses it a second time so that a row scanned before that rule existed does not become a genre of its own. |
 | `different_decades` | How many distinct decades, `year // 10 * 10`. A song with no year belongs to no decade and counts for nothing — "the unknowns" is not a decade. |
 | `most_sings_of_one_song` | How often the *most* sung song was sung: the highest number of sings any single `song_id` of the surviving scores has. "Sing the same song three times" is this metric at 3, over any number of parties, and the other songs in between do not matter. Sings and not scores, like `number_of_sings`. |
@@ -203,20 +203,18 @@ Two scores earn nothing and this is deliberate:
 
 * a score whose `player_id` is NULL — USDX scored under a name matching no
   launched slot, and Wingman has no idea who that was;
-* a score on a song that has left the library, **for a condition that filters
-  by song** — the metadata row it would be matched against is gone. Unfiltered
+* a score on a song that is gone for good (deleted with its files), **for a
+  condition that filters by song** — the metadata it would be matched against
+  is gone. Unfiltered
   conditions still count it: it was still a score somebody got.
 
 A song that is only **away** is another matter: off the list after a rescan or a
-start that did not find its folder, but remembered in `removed_songs` so that it
-gets its id back. Its scores still earn nothing new, but "could not look" is not
-"gone": a pass leaves an **earned** row exactly as it is (date, party, numbers)
-while one of its conditions asks about the song (`songs`, `match`, or one of the
-`different_artists` / `different_genres` / `different_decades` metrics) and the
-player holds a score on an away song that might have counted for it
-(`evaluate.could_not_look`). An unplugged drive therefore revokes no badge and
-announces none a second time. A song deleted with its files is gone, and costs
-the badge as before.
+start that did not find its folder, but remembered in `removed_songs`, which
+keeps every song field the rules read beside the id. Its scores are evaluated
+exactly as if it were listed. An unplugged drive therefore revokes no badge and
+announces none a second time, and revocation needs no exception for it: a
+corrected score or a stricter definition costs the badge whatever is away. A song
+deleted with its files is not remembered, and can cost the badge.
 
 ## When achievements are evaluated
 
@@ -261,7 +259,8 @@ started it has already said what a client needs to hear.
 ### The pass
 
 For each player: one query pulls their scores joined to their sings and to the
-songs those sings were on, and the rows are grouped by `session_id` in memory.
+songs those sings were on, with the values remembered in `removed_songs` for a
+song that is away, and the rows are grouped by `session_id` in memory.
 Every enabled achievement is then evaluated against that set. A party of four
 with a few hundred scores each and fifty achievements is a few hundred
 thousand comparisons — microseconds, and no cache to invalidate.

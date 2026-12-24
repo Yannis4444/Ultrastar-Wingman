@@ -160,7 +160,9 @@ keeps such a one chosen and choosable for that tag.
 1. Change the SQLAlchemy model in `<module>/model.py`.
 2. `venv -m alembic revision --autogenerate -m "<what>"` (cwd `backend/`),
    rename the file to the next `NNNN_<what>.py`, review the generated
-   operations (autogenerate misses server defaults and data moves).
+   operations (autogenerate misses server defaults and data moves). A new
+   `songs` column may need a twin in `removed_songs`: see
+   [Identity](architecture.md#identity).
 3. The app migrates to head on startup; tests run migrations against a fresh
    DB once per session (the template every test copies — see
    [testing.md](testing.md#the-test-database)), so a bad migration fails the

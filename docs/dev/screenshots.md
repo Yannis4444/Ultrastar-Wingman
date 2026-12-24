@@ -144,8 +144,8 @@ and stops when it is done. `host-picking` also opens a player selection before t
 and gives it up afterwards (`selection_open`), and `host-reel` opens a *spun* one, which
 always lands on "Zombie" by The Cranberries (`REEL_SONG` in `scenario.py`): the landing
 page cuts the reel out of that picture 400 pixels wide, so the title has to be a short one,
-and its alt text names the song. Change the song and that text together. That one is the
-selector's own spin, because the TV draws the slot cards for the selector's spin alone:
+and its alt text names the song. Change the song and that text together. The spin is the
+selector's own, because the TV draws the slot cards for the selector's spin alone:
 `one_song_reel` sets the start button to a random song out of a playlist that holds nothing
 but that one (settings put back and playlist deleted afterwards), `press_start` sends the
 device's report once with the start button's counter at 1 — the heartbeat's body,
@@ -261,8 +261,10 @@ It names what is missing on either side.
 - `docs/screenshots/scenario.py` is the story: the roster, both parties with every
   score, the wishes, favorites, playlists, tags, comments and achievements. Its module
   docstring names the two rules the numbers have to keep.
-- `docs/screenshots/songs.json` is the library. Four entries are fixed Easter eggs and
-  must not be renamed: Sandstorm, Tequila, Rap God and the duet I Got You Babe.
+- `docs/screenshots/songs.json` is the library. Five entries are fixed Easter eggs and
+  must not be renamed: Sandstorm, Tequila, Rap God, Walking on Sunshine and the duet I
+  Got You Babe. Zombie has to stay too: it is the song of `host-reel` (`REEL_SONG`), and
+  `capture.py` does not start without it.
 - `docs/screenshots/usdb_catalogue.json` is what the stand-in USDB server offers.
 
 Re-seed after any of these. The scratch instance is not migrated, it is rebuilt.
