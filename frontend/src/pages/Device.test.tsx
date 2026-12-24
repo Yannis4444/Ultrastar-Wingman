@@ -372,6 +372,9 @@ test("deleting says what stops and that the cards stay, and lands back on the li
   ).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  // Gone before the page is, so its history entry is not stepped back over
+  // with the list already on screen.
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
   await waitFor(() =>
     expect(deleteDevice).toHaveBeenCalledWith(

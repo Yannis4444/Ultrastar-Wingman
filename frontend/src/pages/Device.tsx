@@ -210,10 +210,8 @@ export default function Device() {
       void queryClient.invalidateQueries({ queryKey: listDevicesQueryKey() });
       leaveDeleted(navigate, "/user/devices");
     },
-    onError: (cause) => {
-      setDeleting(false);
-      setRefusal(errorMessage(cause, "Could not delete that device."));
-    },
+    onError: (cause) =>
+      setRefusal(errorMessage(cause, "Could not delete that device.")),
   });
 
   const submit = (): void => {
@@ -563,7 +561,13 @@ export default function Device() {
           message={`Delete ${device.name}? The device stops working until you set it up again over USB. The cards stay.`}
           confirmLabel="Delete"
           danger
-          onConfirm={() => remove.mutate({ path: { device_id: device.id } })}
+          onConfirm={() => {
+            // Closed before the page is left, or its history entry is stepped
+            // back over with the list on screen, and the browser puts the
+            // list at this page's scroll offset.
+            setDeleting(false);
+            remove.mutate({ path: { device_id: device.id } });
+          }}
           onCancel={() => setDeleting(false)}
         />
       )}
