@@ -74,7 +74,12 @@ test("a room that is free stays free while a waking phone asks again", async () 
   await waitFor(() => expect(result.current.gone).toBe(true));
   const before = seen.length;
 
+  // Held back: an answer at once is drawn together with its question.
+  let answer: (value: unknown) => void = () => {};
+  getPlayerSelection.mockReturnValue(new Promise((done) => (answer = done)));
   await wake();
+  expect(result.current.gone).toBe(true);
+  await act(async () => answer(NOBODY));
 
   expect(seen.slice(before)).not.toContain(false);
   expect(result.current.gone).toBe(true);
