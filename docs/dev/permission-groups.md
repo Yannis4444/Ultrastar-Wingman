@@ -239,8 +239,8 @@ its capabilities set, deleted; a membership written. Not on an account registere
 that moves only a member count, which is a manager's number, and `players.changed` already goes
 out for both — the Permissions page refetches `GET /groups` on it, so no phone in the room reads
 `/auth/me` again because somebody signed up. The frontend invalidates `/auth/me`, the groups
-list and the accounts list on `groups.changed` (§15.4), so a helper put in Trusted sees the download
-button appear without a reload, and one taken out sees it go instead of meeting a 403. Today a
+list and the accounts list on `groups.changed` (§15.4), so a helper put in Trusted sees *Rescan*
+appear on the Songs page without a reload, and one taken out sees it go instead of meeting a 403. Today a
 role change reaches nobody's page until a reload; this closes that.
 
 ## 5. Who may change what
@@ -992,7 +992,7 @@ Each with what this document builds; the alternative in brackets.
   `MEMBER_OF` stay as the tests' idiom, and `TRUSTED_GROUP_ID` is re-exported from `groups.ts`.
 - `groups.ts` (new, + test): the ids `GUEST`, `USER`, `ADMIN`, `TRUSTED_GROUP_ID`;
   `groupWords(groups, isAdmin)` for the tile and the accounts button (§9.3), `accountGroups`
-  naming an account's ids out of `GET /groups` for it; `addedRights(group)` — *8 rights*,
+  naming an account's ids out of `GET /groups` for it; `addedRights(group)` — *11 rights*,
   *adds 11 rights*, *every right* — and `memberWords(group)`, the two halves of a meta line,
   both over `right_count` and `member_count` alone (built: an `addedRights(group, user)` that
   took User's capabilities would need `capabilities`, which the accounts page's reader is

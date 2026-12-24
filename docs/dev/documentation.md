@@ -694,8 +694,8 @@ own library, names, and scores never appear.
 - One player selector, called *The box by the TV*. Six reader positions, the first two
   wired with a card lying on each: one card is Leela's, the other belongs to nobody. It
   reports a firmware one version behind the bundled image, so its page offers the update
-  over Wi-Fi. Fry holds no card, which is why the **My cards** block is photographed on
-  his page.
+  over Wi-Fi. Leela holds the known card, which is why the **My cards** block is
+  photographed on her page.
 - Ultrastar Deluxe is set up on the scratch instance, so the setup banner on Home stays
   hidden. Point the **Ultrastar Deluxe folder** setting in the **Ultrastar Deluxe** group at
   the stand-in launcher's folder before capturing anything.
