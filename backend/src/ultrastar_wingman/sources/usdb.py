@@ -10,6 +10,8 @@ tests (and a future USDB.eu) can point it somewhere else.
 """
 
 import asyncio
+import hashlib
+import hmac
 import logging
 import re
 import shutil
@@ -155,9 +157,9 @@ _client: httpx.AsyncClient | None = None
 _lock = asyncio.Lock()
 # Set as soon as the login state was established or refuted; None means "never checked".
 _status: UsdbStatus | None = None
-# The username and password the last failed login was tried with: a verdict on these says
-# nothing about the ones the host has typed since.
-_refused: tuple[str, str] | None = None
+# A digest of the username and password the last failed login was tried with, never the two
+# themselves: a verdict on these says nothing about the ones the host has typed since.
+_refused: bytes | None = None
 _session_factory: async_sessionmaker[AsyncSession] | None = None
 _data_dir: Path | None = None
 # usdb id -> (bytes, content type), or None for "USDB serves no cover for that id". An
@@ -189,7 +191,10 @@ async def status(session: AsyncSession, refresh: bool = False) -> UsdbStatus:
     login is also asked about again once the credentials it failed with have been changed:
     that is how somebody who may not change them learns that the host has."""
     global _status
-    if refresh or (_refused is not None and await _credentials(session) != _refused):
+    if refresh or (
+        _refused is not None
+        and not hmac.compare_digest(_digest(*await _credentials(session)), _refused)
+    ):
         _status = None
     if _status is None:
         try:
@@ -600,12 +605,18 @@ async def _credentials(session: AsyncSession) -> tuple[str, str]:
     return username, str(await settings.get(PASSWORD_SETTING))
 
 
+def _digest(username: str, password: str) -> bytes:
+    """What `_refused` keeps of the credentials: enough to tell others from the same."""
+    return hashlib.sha256(f"{username}\0{password}".encode()).digest()
+
+
 async def _login(session: AsyncSession) -> None:
     """Post the credentials and verify that they worked. Never prompts: bad credentials are
     reported through the status endpoint, not on a console nobody is watching."""
     global _refused
     # Refused until it worked, whichever way it fails.
-    username, password = _refused = await _credentials(session)
+    username, password = await _credentials(session)
+    _refused = _digest(username, password)
     if not username or not password:
         raise UsdbLoginError("no_credentials", "set the USDB username and password first")
     client = await _http(session)

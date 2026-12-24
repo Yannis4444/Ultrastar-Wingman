@@ -6,6 +6,7 @@ of fake python scripts the media tests use. The credentials are made up.
 """
 
 import asyncio
+import hashlib
 import tempfile
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
@@ -262,9 +263,12 @@ async def test_a_failed_login_is_tried_again_once_the_credentials_change(
     # The same ones again: the verdict stands, and USDB is left alone.
     assert not (await usdb.status(session)).logged_in
     assert len(site.requests) == asked
+    # Only a digest of them is kept for that, never the password or the name.
+    assert usdb._refused == hashlib.sha256(f"{USERNAME}\0wrong".encode()).digest()
 
     await settings.set(usdb.PASSWORD_SETTING, PASSWORD)
     assert (await usdb.status(session)).logged_in
+    assert usdb._refused is None
 
 
 async def test_an_expired_session_is_retried_once(
