@@ -10,6 +10,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 
 from sqlalchemy import String, Text, delete, select
+from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -633,8 +634,7 @@ class SettingsService:
     async def set(self, key: str, value: SettingValue) -> SettingValue:
         definition = self.definition(key)
         checked = self._check(definition, value)
-        await self._session.merge(Setting(key=key, value=json.dumps(checked)))
-        await self._session.commit()
+        await self._store(key, checked)
         # The name only, never the value: a password and a client secret are settings too. A
         # volume is a slider on every phone's player, written on each pause in the drag, so a
         # line per write is noise and not news.
@@ -654,9 +654,22 @@ class SettingsService:
         checked = self._check(definition, value)
         if computed.prepare is not None and not await computed.prepare(checked):
             return None
-        await self._session.merge(Setting(key=key, value=json.dumps(checked)))
-        await self._session.commit()
+        await self._store(key, checked)
         return checked
+
+    async def _store(self, key: str, value: SettingValue) -> None:
+        """One statement, never a look and then an insert: two browsers may write the same
+        setting for the first time at once, and the second one is an update."""
+        stored = json.dumps(value)
+        statement = (
+            insert(Setting)
+            .values(key=key, value=stored)
+            .on_conflict_do_update(index_elements=[Setting.key], set_={"value": stored})
+            .returning(Setting)
+        )
+        # `populate_existing`: a row this session has read already takes the new value.
+        await self._session.scalars(statement, execution_options={"populate_existing": True})
+        await self._session.commit()
 
     async def reset(self, key: str) -> SettingValue:
         """Back to what a fresh install has: the computed default stored where there is one

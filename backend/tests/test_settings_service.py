@@ -1,4 +1,7 @@
+import asyncio
+
 import pytest
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ultrastar_wingman.downloads.media import COOKIES_SETTING
@@ -293,6 +296,32 @@ async def test_the_cookies_browser_is_a_plain_name_off_the_list(
 ) -> None:
     with pytest.raises(SettingValueError):
         await SettingsService(session).set(COOKIES_SETTING, value)
+
+
+async def test_two_first_writes_of_one_setting_at_once_both_succeed(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """Enter and the blur that followed it once sent two PATCHes for a setting without a
+    row: both looked, both inserted, and one died on the primary key."""
+
+    async def write(number: int) -> SettingValue:
+        async with session_factory() as session:
+            return await make_service(session).set("test.count", number)
+
+    assert await asyncio.gather(*(write(number) for number in range(8))) == list(range(8))
+
+    async with session_factory() as session:
+        assert await session.scalar(select(func.count()).select_from(Setting)) == 1
+        assert await make_service(session).get("test.count") in range(8)
+
+
+async def test_a_write_reaches_a_row_the_session_has_read_already(session: AsyncSession) -> None:
+    service = make_service(session)
+    await service.set("test.count", 5)
+    assert await service.get("test.count") == 5
+    await service.set("test.count", 6)
+    assert await service.get("test.count") == 6
+    assert (await service.all())["test.count"] == 6
 
 
 async def test_value_survives_a_new_session(
