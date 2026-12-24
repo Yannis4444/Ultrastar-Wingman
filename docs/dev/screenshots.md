@@ -141,11 +141,13 @@ A report buys fifteen seconds of being online and no more, which is shorter than
 takes. Those rows are therefore captured over a heartbeat: `capture.py` sends the same
 report every three seconds for as long as the picture is being taken (`device_online`),
 and stops when it is done. `host-picking` also opens a player selection before the page
-and gives it up afterwards (`selection_open`), and `host-reel` opens a *spun* one — the
-server picks the song out of the whole library, so the row cannot say which song lands.
-That one is the selector's own spin, because the TV draws the slot cards for the
-selector's spin alone: the row holds **When the start button is pressed with nothing
-open** at a random song (`Row.settings`, put back afterwards), `press_start` sends the
+and gives it up afterwards (`selection_open`), and `host-reel` opens a *spun* one, which
+always lands on "Zombie" by The Cranberries (`REEL_SONG` in `scenario.py`): the landing
+page cuts the reel out of that picture 400 pixels wide, so the title has to be a short one,
+and its alt text names the song. Change the song and that text together. That one is the
+selector's own spin, because the TV draws the slot cards for the selector's spin alone:
+`one_song_reel` sets the start button to a random song out of a playlist that holds nothing
+but that one (settings put back and playlist deleted afterwards), `press_start` sends the
 device's report once with the start button's counter at 1 — the heartbeat's body,
 changed in place and reset before the row ends, so the next heartbeat reads as a reboot
 and not a press — and the host closes the selection with a token-less `DELETE`, the host

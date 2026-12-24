@@ -439,6 +439,11 @@ UNKNOWN_CARD = "0B7E4419"
 # selection is photographed with, so the two pictures tell one story.
 PICKING_SONG = 1104
 
+# The song the TV's reel lands on: "Zombie" by The Cranberries. The landing page cuts the
+# reel out of that picture 400 pixels wide, so the title has to be a short one, and its alt
+# text names the song.
+REEL_SONG = 1402
+
 
 # --- the download queue ------------------------------------------------------------------
 

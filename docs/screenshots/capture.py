@@ -40,6 +40,7 @@ from websockets.sync.client import connect
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import library  # noqa: E402
 import scenario  # noqa: E402
 import seed  # noqa: E402
 
@@ -575,6 +576,9 @@ SETTINGS_USDX_GROUP = '.settings-group:has([id="setting-row-usdx.base_path"])'
 # player selector's seven, which ``GET`` / ``PATCH /devices/settings`` hold.
 ACHIEVEMENT_SETTINGS = "achievements."
 DEVICE_SETTINGS = "devices."
+
+# What the TV's reel lands on (``one_song_reel``).
+REEL_TITLE = next(song.title for song in library.load_songs() if song.usdb_id == scenario.REEL_SONG)
 
 # How long the selector's start press may take to put a spun selection on the room.
 SELECTION_TIMEOUT = 10.0
@@ -1247,15 +1251,15 @@ ROWS: dict[str, Row] = {
         # pressed at a quiet room with the button set to a random song, which opens a spun
         # selection over the two cards on the readers.
         spin="device",
-        settings=((DEVICE_SETTINGS + "start_without_selection", "random"),),
-        # The reel where the cover stands, landed: the title and the artist are held back
-        # while it runs, and the line under them reads *Spinning…* until then. Under the
-        # reduced motion every capture asks for, it lands the moment it is drawn, so this
-        # is a check and not a wait. No countdown: the room has four slots, one card
-        # nobody owns and two slots empty, so it is never full.
+        # The reel where the cover stands, landed on the scenario's song. The title and the
+        # artist are held back while it runs, and the line under them reads *Spinning…* until
+        # then. Under the reduced motion every capture asks for, it lands the moment it is
+        # drawn, so this is a check and not a wait. No countdown: the room has four slots,
+        # one card nobody owns and two slots empty, so it is never full.
         ready='q(".host-page.host-takeover.host-idle") && q(".host-selection-reel")'
         ' && !q(".host-selection-held") && !q(".host-selection-countdown")'
         ' && text(q(".host-selection-what")) === "Picking singers"'
+        f' && text(q(".host-selection-title")) === "{REEL_TITLE}"'
         f' && byText(".host-selection-name", "{scenario.CARD_HOLDER}")'
         ' && byText(".host-selection-name", "Unknown card")',
     ),
@@ -1474,11 +1478,12 @@ def device_online(state: seed.State) -> Iterator[None]:
 def selection_open(state: seed.State, spin: str | None = None) -> Iterator[None]:
     """Open a player selection for the scenario's song, and give it up afterwards.
 
-    With ``spin`` the server picks the song out of the whole library instead, which is what
-    puts the reel on the TV; which song it lands on is nobody's to choose. ``"phone"`` opens
-    it through the API the way a phone does. ``"device"`` presses the seeded selector's start
-    button instead (``press_start``), because the TV draws the slot cards for the selector's
-    spin alone — a phone's shows the reel and its result and nothing else.
+    With ``spin`` the server picks the song instead, which is what puts the reel on the TV.
+    ``"phone"`` opens it through the API the way a phone does, over the whole library, so
+    which song it lands on is nobody's to choose. ``"device"`` presses the seeded selector's
+    start button instead (``press_start``), because the TV draws the slot cards for the
+    selector's spin alone — a phone's shows the reel and its result and nothing else — and
+    over a playlist of one song (``one_song_reel``), so it lands on the scenario's.
 
     Given up in a ``finally`` because it has to be: a selection left open answers every
     later ``POST /karaoke/sing`` with 409, so the launcher rows would all fail behind it. The
@@ -1487,11 +1492,12 @@ def selection_open(state: seed.State, spin: str | None = None) -> Iterator[None]
     """
     api = state.api
     if spin == "device":
-        press_start(state)
-        try:
-            yield
-        finally:
-            api.request("DELETE", "/karaoke/selection")
+        with one_song_reel(state):
+            press_start(state)
+            try:
+                yield
+            finally:
+                api.request("DELETE", "/karaoke/selection")
         return
     body: dict[str, Any] = {"slots": [], "force": True}
     if spin == "phone":
@@ -1505,6 +1511,35 @@ def selection_open(state: seed.State, spin: str | None = None) -> Iterator[None]
         api.request("DELETE", "/karaoke/selection", headers={"X-Selection-Token": opened["token"]})
 
 
+@contextlib.contextmanager
+def one_song_reel(state: seed.State) -> Iterator[None]:
+    """Let the selector's start button spin the reel over ``scenario.REEL_SONG`` alone.
+
+    The pool is a playlist holding that one song, made for this picture and deleted after
+    it, so the playlists page never shows it. A playlist belongs to an account, and the
+    host's browser is none, so it is the card holder's.
+    """
+    api = state.user_api(scenario.CARD_HOLDER)
+    playlist = api.post("/playlists", json={"name": "Reel", "is_global": False})["id"]
+    try:
+        song = state.data["songs"][str(scenario.REEL_SONG)]
+        api.post(f"/playlists/{playlist}/entries", json={"song_id": song})
+        held = hold_settings(
+            state,
+            (
+                (DEVICE_SETTINGS + "start_without_selection", "random"),
+                (DEVICE_SETTINGS + "random_scope", "playlist"),
+                (DEVICE_SETTINGS + "random_playlist", playlist),
+            ),
+        )
+        try:
+            yield
+        finally:
+            hold_settings(state, held)
+    finally:
+        api.delete(f"/playlists/{playlist}")
+
+
 def press_start(state: seed.State) -> None:
     """Press the seeded selector's start button once, and wait for the spun selection.
 
@@ -1516,7 +1551,7 @@ def press_start(state: seed.State) -> None:
 
     The device must already have reported (``device_online``), or the press has no baseline
     to count from; and ``devices.start_without_selection`` has to stand on ``random``
-    (``Row.settings``), or the press does nothing at all.
+    (``one_song_reel``), or the press does nothing at all.
     """
     api = state.api
     buttons = state.data["device"]["report"]["buttons"]
