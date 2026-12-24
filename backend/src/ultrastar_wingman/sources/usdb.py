@@ -191,11 +191,14 @@ async def status(session: AsyncSession, refresh: bool = False) -> UsdbStatus:
     login is also asked about again once the credentials it failed with have been changed:
     that is how somebody who may not change them learns that the host has."""
     global _status
-    if refresh or (
-        _refused is not None
-        and not hmac.compare_digest(_digest(*await _credentials(session)), _refused)
-    ):
+    if refresh:
         _status = None
+    elif _refused is not None:
+        current = _digest(*await _credentials(session))
+        # Read again after the await, once: a login that worked meanwhile has cleared it.
+        refused = _refused
+        if refused is not None and not hmac.compare_digest(current, refused):
+            _status = None
     if _status is None:
         try:
             await _ensure_login(session)

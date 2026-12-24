@@ -271,6 +271,24 @@ async def test_a_failed_login_is_tried_again_once_the_credentials_change(
     assert usdb._refused is None
 
 
+async def test_a_login_that_works_while_the_status_is_asked_for_is_no_error(
+    site: FakeUsdb, credentials: None, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The credentials are read from the database, and another phone's login may end then."""
+    monkeypatch.setattr(usdb, "_refused", b"being tried")
+    monkeypatch.setattr(usdb, "_status", usdb.UsdbStatus(logged_in=False, error="login_failed"))
+    read = usdb._credentials
+
+    async def and_the_login_works(session: AsyncSession) -> tuple[str, str]:
+        found = await read(session)
+        usdb._refused, usdb._status = None, usdb.UsdbStatus(logged_in=True)
+        return found
+
+    monkeypatch.setattr(usdb, "_credentials", and_the_login_works)
+
+    assert await usdb.status(session) == usdb.UsdbStatus(logged_in=True)
+
+
 async def test_an_expired_session_is_retried_once(
     site: FakeUsdb, credentials: None, session: AsyncSession
 ) -> None:
