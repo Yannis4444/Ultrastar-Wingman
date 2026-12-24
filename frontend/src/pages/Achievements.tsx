@@ -272,7 +272,9 @@ function AchievementRows({ achievements, reorder }: RowsProps) {
                     <Icon name="lock" />
                   </span>
                 )}
-                {achievement.built_in && (
+                {/* Not while reordering: the grip and the arrows leave the
+                    name, which is what one sorts by, too little room. */}
+                {achievement.built_in && reorder === undefined && (
                   <span className="achievements-included">{INCLUDED}</span>
                 )}
                 {/* The off state is a colour, and a colour alone is not a
