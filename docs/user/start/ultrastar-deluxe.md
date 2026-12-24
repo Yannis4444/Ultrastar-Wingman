@@ -26,17 +26,19 @@ Who can do this: administrators, and the browser that shows the host screen.
 3. In the **Songs** group, type the folder that holds your songs into
    **Songs folder**, and press ++enter++.
 
-Wingman scans the folder right away, and your songs appear in the list on every
-phone. If **Home** still says that
+Your songs then appear in the list on every phone. If **Home** still says
 Ultrastar Deluxe is not set up, see
 [Ultrastar Deluxe does not start the song](../help/ultrastar-deluxe.md).
 
 ## Your song folder
 
 **Songs folder** can be any folder on any drive. Wingman looks through it at every
-depth, and every folder with a song text file in it is one song. To scan more
-folders, such as the songs of an older installation, add them to **Other song
-folders** behind **Advanced**, one path per line.
+depth, and every folder with a song text file is one song. Add more folders,
+such as an older installation's, to **Other song folders** behind **Advanced**,
+one path per line.
+
+A change adds new songs right away. Songs of a removed folder stay in the list
+until the next :wingman-refresh: **Rescan** or start of Wingman.
 
 A song outside Ultrastar Deluxe's own `songs` folder is copied there while it
 plays. The copy is removed when Ultrastar Deluxe closes.

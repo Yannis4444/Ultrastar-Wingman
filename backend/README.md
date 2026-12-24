@@ -59,8 +59,14 @@ path per line) are the roots Wingman scans; every folder at any depth below them
 a root itself included, holding a song `.txt` is one song (`songs/folders.py`).
 A song folder that moved keeps its row and id when its folder name, txt name and
 artist/title still match (`scanner._moves`). The library is scanned once at
-startup in the background and on `POST /api/v1/songs/rescan` (202, or 409 while a scan runs) — progress arrives
-as `songs.scan_started` / `songs.scan_finished` websocket events. Scanning is
+startup in the background, on `POST /api/v1/songs/rescan` (202, or 409 while a
+scan runs), and by itself after a change of either folder setting
+(`scanner.scan_changed_folders`). That last one adds new songs, updates changed
+ones and recognises a move, but never takes a song out of the library: the songs
+of a folder that is no longer configured stay, with their ids and scores, until
+the next rescan or start. It looks through the folders that are there; one that
+is not is a warning in the console and nothing else. Progress arrives as
+`songs.scan_started` / `songs.scan_finished` websocket events. Scanning is
 read-only: nothing is ever written into a song directory.
 
 ## Checks
