@@ -70,14 +70,21 @@ export default function KaraokeSlotsField({ setting, readOnly }: Props) {
   const counts = slotConfig.data?.player_counts ?? [];
 
   const slots = parseSlots(setting.value);
-  const disabled = readOnly || save.isPending;
+  // Busy, never disabled, while a write is under way: a disabled select
+  // drops the keyboard's focus (`SettingField`).
+  const disabled = readOnly;
+  const busy = save.isPending;
   const resettable = setting.value !== setting.default;
 
-  const store = (next: string[]): void =>
+  const store = (next: string[]): void => {
+    // `next` was worked out from the stored slots, which a write under way is
+    // about to replace: a second change waits for its answer.
+    if (busy) return;
     save.mutate({
       path: { key: setting.key },
       body: { value: next.join(",") },
     });
+  };
 
   const countId = `setting-${setting.key}-count`;
   const describedBy = `setting-${setting.key}-description`;
@@ -120,6 +127,7 @@ export default function KaraokeSlotsField({ setting, readOnly }: Props) {
             // Without the palette there are no colors to grow into, and raising
             // the count would quietly save fewer slots than it shows.
             disabled={disabled || counts.length === 0 || palette.length === 0}
+            aria-busy={busy}
             onChange={(event) =>
               store(
                 resized(
@@ -168,6 +176,7 @@ export default function KaraokeSlotsField({ setting, readOnly }: Props) {
                 id={slotId}
                 value={name}
                 disabled={disabled || palette.length === 0}
+                aria-busy={busy}
                 onChange={(event) =>
                   store(recolored(slots, index, event.target.value))
                 }

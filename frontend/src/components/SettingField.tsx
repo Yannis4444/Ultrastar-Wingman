@@ -98,8 +98,15 @@ export default function SettingField({ setting, readOnly, problem }: Props) {
     },
   });
 
-  const patch = (value: SettingUpdate["value"]): void =>
+  // One write at a time. While one is under way the control keeps the
+  // keyboard (it is busy, never disabled: a disabled control drops the focus,
+  // and the reader who just chose with the arrow keys is thrown to the top of
+  // the page), and whatever is pressed meanwhile is not written.
+  const busy = save.isPending;
+  const patch = (value: SettingUpdate["value"]): void => {
+    if (busy) return;
     save.mutate({ path: { key: setting.key }, body: { value } });
+  };
 
   // "Saved" is an acknowledgement, not a state — it fades after a moment.
   const { isSuccess, reset } = save;
@@ -118,7 +125,8 @@ export default function SettingField({ setting, readOnly, problem }: Props) {
   const chosen = saving === null ? stored : String(saving);
 
   const commit = (): void => {
-    if (draft === null) return;
+    // Enter and the blur that follows it are one save, not two.
+    if (draft === null || busy) return;
     // An empty secret box means "keep the stored one", never "clear it" —
     // that is what the Clear button is for.
     if (draft === stored || (setting.secret && draft === "")) {
@@ -177,7 +185,7 @@ export default function SettingField({ setting, readOnly, problem }: Props) {
   // A checkbox is the one control that stays on the label's line: it is a 40px
   // slot at the row's end, and alone under a label it would read as an orphan.
   const toggle = setting.value_type === "bool";
-  const disabled = readOnly || save.isPending;
+  const disabled = readOnly;
   // A secret's value never comes back, so "is it configured" is the only
   // signal; everything else compares against its default.
   const resettable = setting.secret
@@ -237,6 +245,7 @@ export default function SettingField({ setting, readOnly, problem }: Props) {
             aria-describedby={describedBy}
             checked={setting.value === true}
             disabled={disabled}
+            aria-busy={busy}
             onChange={(event) => patch(event.target.checked)}
           />
         )}
@@ -252,6 +261,7 @@ export default function SettingField({ setting, readOnly, problem }: Props) {
               aria-describedby={describedBy}
               value={chosen}
               disabled={disabled}
+              aria-busy={busy}
               onChange={(event) => patch(event.target.value)}
             >
               {setting.choices.map((choice) => (
@@ -269,6 +279,10 @@ export default function SettingField({ setting, readOnly, problem }: Props) {
               rows={3}
               value={text}
               disabled={disabled}
+              // What is typed while a save is on its way would be thrown away
+              // by its answer, so nothing is: the box waits, focus and all.
+              readOnly={busy}
+              aria-busy={busy}
               onChange={(event) => setDraft(event.target.value)}
               onBlur={commit}
             />
@@ -294,6 +308,8 @@ export default function SettingField({ setting, readOnly, problem }: Props) {
               }
               value={text}
               disabled={disabled}
+              readOnly={busy}
+              aria-busy={busy}
               onChange={(event) => setDraft(event.target.value)}
               onBlur={commit}
               onKeyDown={(event) => {

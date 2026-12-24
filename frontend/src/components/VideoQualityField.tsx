@@ -66,22 +66,32 @@ export default function VideoQualityField({ setting, readOnly }: Props) {
 
   const options = presets.data?.presets ?? [];
   const stored = setting.value === null ? "" : String(setting.value);
+  // The option being saved is the chosen one for the length of the request,
+  // so the mark does not stay behind on the old one while the keyboard is
+  // already on the new. A refused one goes back.
+  const busy = save.isPending;
+  const saving = busy ? save.variables.body.value : null;
+  const shown = typeof saving === "string" ? saving : stored;
   // Until the presets arrive there is nothing to match against, so the raw
   // format string is the only honest control.
   const selected =
-    options.find((preset) => preset.video_format === stored)?.key ??
+    options.find((preset) => preset.video_format === shown)?.key ??
     (options.length === 0 ? null : CUSTOM);
   const custom = pickedCustom || selected === CUSTOM || selected === null;
 
-  const store = (value: string): void =>
+  // One write at a time, and the options stay focusable while it is under
+  // way (`SettingField`: a disabled control drops the keyboard's focus).
+  const store = (value: string): void => {
+    if (busy) return;
     save.mutate({ path: { key: setting.key }, body: { value } });
+  };
 
   const labelId = `setting-${setting.key}-label`;
   const describedBy = `setting-${setting.key}-description`;
-  const disabled = readOnly || save.isPending;
+  const disabled = readOnly;
 
   const commit = (): void => {
-    if (draft === null) return;
+    if (draft === null || busy) return;
     if (draft.trim() === "" || draft === stored) {
       setDraft(null);
       return;
@@ -169,6 +179,8 @@ export default function VideoQualityField({ setting, readOnly }: Props) {
             aria-label="yt-dlp format string"
             value={draft ?? stored}
             disabled={disabled}
+            readOnly={busy}
+            aria-busy={busy}
             onChange={(event) => setDraft(event.target.value)}
             onBlur={commit}
             onKeyDown={(event) => {

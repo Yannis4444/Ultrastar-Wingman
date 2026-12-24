@@ -372,8 +372,10 @@ test("a setting that takes one of a list is a select, saved on the change", asyn
       body: { value: "firefox" },
     }),
   );
-  // The choice stands while it is being saved.
-  await waitFor(() => expect(select).toBeDisabled());
+  // The choice stands while it is being saved, and the select is busy, not
+  // disabled: the keyboard stays where it is.
+  await waitFor(() => expect(select).toHaveAttribute("aria-busy", "true"));
+  expect(select).toBeEnabled();
   expect(select).toHaveDisplayValue("Firefox");
 
   answer({ data: { ...COOKIES, value: "firefox", is_set: true } });
@@ -1609,4 +1611,110 @@ test("what its rows have in common heads the Ultrastar Deluxe fold", async () =>
   expect(fold?.querySelector(".section-note")).toHaveTextContent(
     "Leave these empty.",
   );
+});
+
+// --- a save under way: busy, never disabled -------------------------------------
+
+/** A save that answers when the test says so. */
+function heldSave(): (value: unknown) => void {
+  let answer: (value: unknown) => void = () => {};
+  updateSetting.mockReturnValue(
+    new Promise((resolve) => {
+      answer = resolve;
+    }),
+  );
+  return (value) => answer(value);
+}
+
+test("a select keeps the keyboard while its choice is saved, and writes once", async () => {
+  listSettings.mockResolvedValue({ data: [COOKIES] });
+  const answer = heldSave();
+  await renderOpen();
+
+  const select = await screen.findByLabelText("Browser cookies");
+  select.focus();
+  fireEvent.change(select, { target: { value: "firefox" } });
+
+  await waitFor(() => expect(select).toHaveAttribute("aria-busy", "true"));
+  // A disabled control drops the focus to the body: this one stays put.
+  expect(select).toBeEnabled();
+  expect(select).toHaveFocus();
+  // A second choice made before the answer is not a second write.
+  fireEvent.change(select, { target: { value: "chrome" } });
+  expect(updateSetting).toHaveBeenCalledTimes(1);
+  expect(select).toHaveDisplayValue("Firefox");
+
+  answer({ data: { ...COOKIES, value: "firefox", is_set: true } });
+
+  await waitFor(() => expect(select).toHaveAttribute("aria-busy", "false"));
+  expect(select).toHaveFocus();
+  expect(select).toHaveDisplayValue("Firefox");
+});
+
+test("a switch keeps the keyboard while it is saved, and writes once", async () => {
+  const answer = heldSave();
+  await renderOpen();
+
+  const toggle = await screen.findByLabelText("Overwrite");
+  toggle.focus();
+  fireEvent.click(toggle);
+
+  await waitFor(() => expect(toggle).toHaveAttribute("aria-busy", "true"));
+  expect(toggle).toBeEnabled();
+  expect(toggle).toHaveFocus();
+  fireEvent.click(toggle);
+  expect(updateSetting).toHaveBeenCalledTimes(1);
+
+  answer({ data: { ...OVERWRITE, value: true, is_set: true } });
+
+  await waitFor(() => expect(toggle).toBeChecked());
+  expect(toggle).toHaveFocus();
+  expect(toggle).toHaveAttribute("aria-busy", "false");
+});
+
+test("a text box keeps the keyboard while it is saved, and Enter then leaving it is one write", async () => {
+  const answer = heldSave();
+  await renderOpen();
+
+  const input = await screen.findByLabelText("USDB username");
+  input.focus();
+  fireEvent.change(input, { target: { value: "singer" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+
+  await waitFor(() => expect(input).toHaveAttribute("aria-busy", "true"));
+  expect(input).toBeEnabled();
+  expect(input).toHaveFocus();
+  // Nothing typed now would survive the answer, so nothing can be typed.
+  expect(input).toHaveAttribute("readonly");
+  fireEvent.blur(input);
+  expect(updateSetting).toHaveBeenCalledTimes(1);
+
+  answer({ data: { ...USERNAME, value: "singer", is_set: true } });
+
+  await waitFor(() => expect(input).not.toHaveAttribute("readonly"));
+  expect(input).toHaveValue("singer");
+  expect(updateSetting).toHaveBeenCalledTimes(1);
+});
+
+test("a video quality option keeps the keyboard while it is saved, and writes once", async () => {
+  const answer = heldSave();
+  await renderOpen();
+
+  const medium = await screen.findByLabelText("Medium (720p)");
+  medium.focus();
+  fireEvent.click(medium);
+
+  // The mark is on the option being saved, and it can still be focused.
+  await waitFor(() => expect(medium).toBeChecked());
+  expect(medium).toBeEnabled();
+  expect(medium).toHaveFocus();
+  fireEvent.click(screen.getByLabelText("High (1080p)"));
+  expect(updateSetting).toHaveBeenCalledTimes(1);
+
+  answer({ data: { ...QUALITY, value: MEDIUM_FORMAT, is_set: true } });
+
+  await waitFor(() =>
+    expect(screen.getByLabelText("Medium (720p)")).toBeChecked(),
+  );
+  expect(medium).toHaveFocus();
 });
