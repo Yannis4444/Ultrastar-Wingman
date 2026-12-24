@@ -207,6 +207,17 @@ Two scores earn nothing and this is deliberate:
   by song** — the metadata row it would be matched against is gone. Unfiltered
   conditions still count it: it was still a score somebody got.
 
+A song that is only **away** is another matter: off the list after a rescan or a
+start that did not find its folder, but remembered in `removed_songs` so that it
+gets its id back. Its scores still earn nothing new, but "could not look" is not
+"gone": a pass leaves an **earned** row exactly as it is (date, party, numbers)
+while one of its conditions asks about the song (`songs`, `match`, or one of the
+`different_artists` / `different_genres` / `different_decades` metrics) and the
+player holds a score on an away song that might have counted for it
+(`evaluate.could_not_look`). An unplugged drive therefore revokes no badge and
+announces none a second time. A song deleted with its files is gone, and costs
+the badge as before.
+
 ## When achievements are evaluated
 
 Evaluation is **recomputation from the scores**, never an incremental counter.
