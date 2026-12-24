@@ -12,6 +12,7 @@ ones that need a restart or a rescan. :wingman-refresh: **Reset** next to a
 changed setting brings its default back.
 
 Who can do this: administrators, and the browser that shows the host screen.
+{ .who }
 
 ![The Settings page with the Karaoke, Host, Sound, Songs, and USDX group headings, the Base path field, and the Advanced line under it](../assets/screenshots/settings/settings.png){ width="320" loading=lazy }
 /// caption

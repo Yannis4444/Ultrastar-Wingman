@@ -1,3 +1,38 @@
-{#- Every documentation page: the theme's own page plus the tags of partials/seo.html. -#}
+{#-
+  Every documentation page: the theme's own page plus the tags of partials/seo.html, a tab
+  title that says the site's name once, the lightbox of partials/lightbox.html, and the
+  few lines that close the contents list of a narrow window.
+-#}
 {% extends "base.html" %}
+{% block htmltitle %}
+  {% set title = (page.meta.title if page.meta and page.meta.title else page.title) | d("", true) | striptags %}
+  {% if not title %}
+    <title>{{ config.site_name }}</title>
+  {% elif config.site_name in title %}
+    <title>{{ title }}</title>
+  {% else %}
+    <title>{{ title }} - {{ config.site_name }}</title>
+  {% endif %}
+{% endblock %}
 {% block extrahead %}{% include "partials/seo.html" %}{% endblock %}
+{% block scripts %}
+  {{ super() }}
+  {% include "partials/lightbox.html" %}
+  {#- Below 960px the page's contents drop down from a bar under the header (wingman.css).
+      The theme opens and closes that list with a checkbox alone, so it stayed open over
+      the text after a heading was picked. It closes on a pick, on a click beside it, and
+      on Escape. Without this script the bar still opens and closes the list. -#}
+  <script>
+    (function () {
+      var box = document.getElementById("__toc");
+      if (!box) return;
+      var bar = box.closest(".md-sidebar");
+      document.addEventListener("click", function (event) {
+        if (box.checked && (!bar.contains(event.target) || event.target.closest("a"))) box.checked = false;
+      });
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") box.checked = false;
+      });
+    })();
+  </script>
+{% endblock %}

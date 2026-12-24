@@ -11,6 +11,7 @@ the card, and you save it or share it.
 
 Who can do this: everybody who can see the score, guests included. Sharing your
 own record or a badge takes an account.
+{ .who }
 
 ## Make a card
 

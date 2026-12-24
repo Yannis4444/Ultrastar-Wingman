@@ -11,6 +11,7 @@ the videos for USDB songs. YouTube often wants a login first. See
 
 Who can do this: helpers (the Trusted group) retry downloads. Only
 administrators change the settings on this page.
+{ .who }
 
 ## A download fails
 

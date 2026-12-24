@@ -9,6 +9,7 @@ Your own karaoke record is on the **User** tab of Ultrastar Wingman. It adds up
 every party you sang at.
 
 Who can do this: everybody with an account.
+{ .who }
 
 ## See your record
 

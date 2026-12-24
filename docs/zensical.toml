@@ -1,6 +1,6 @@
 [project]
 site_name = "Ultrastar Wingman"
-site_description = "Free companion app for Ultrastar Deluxe. Guests scan a QR code, search songs, add wishes, and start singing from their phone. Scores included. For Windows."
+site_description = "Free companion app for the karaoke game Ultrastar Deluxe. Guests scan a QR code, pick songs, add wishes, and start singing from their phone. For Windows."
 # Where .github/workflows/docs.yml publishes the site.
 site_url = "https://yannis4444.github.io/Ultrastar-Wingman/"
 repo_url = "https://github.com/Yannis4444/Ultrastar-Wingman"
@@ -24,9 +24,14 @@ extra_css = ["assets/stylesheets/wingman.css"]
 # `icon` in its index page's front matter. A page's address follows its folder, not its
 # tab, so a page may sit in a tab its folder does not suggest (`songs/download.md` is a
 # setup step, `party/music.md` a host's job).
+# Every tab holds chapters, never bare pages beside an index: the sidebar leaves a tab's
+# own index page out, so an index that stood directly in its tab was missing from its own
+# sidebar. A chapter is never named like its tab (the breadcrumb would say it twice).
+# `help/faq.md` is the one page that stands in a tab without a chapter, and carries its
+# own `icon` for it.
 nav = [
   { "Get started" = [
-    { "Get started" = [
+    { "Quick start" = [
       "start/index.md",
       { "Install Wingman" = "start/install.md" },
       { "Use your own Ultrastar Deluxe" = "start/ultrastar-deluxe.md" },
@@ -93,19 +98,23 @@ nav = [
     ] },
   ] },
   { "Help" = [
-    "help/index.md",
+    { "Fix a problem" = [
+      "help/index.md",
+      { "Ultrastar Deluxe problems" = "help/ultrastar-deluxe.md" },
+      { "Download problems" = "help/downloads.md" },
+    ] },
     { "Questions and answers" = "help/faq.md" },
-    { "Ultrastar Deluxe problems" = "help/ultrastar-deluxe.md" },
-    { "Download problems" = "help/downloads.md" },
   ] },
   { "Developers" = [
-    "integrate/index.md",
-    { "Recipes" = "integrate/recipes.md" },
-    { "The REST API" = "integrate/rest-api.md" },
-    { "Authenticate a script" = "integrate/authentication.md" },
-    { "Live events" = "integrate/events.md" },
-    { "Player selector devices" = "integrate/devices.md" },
-    { "Files and configuration" = "integrate/files.md" },
+    { "API quick start" = [
+      "integrate/index.md",
+      { "Recipes" = "integrate/recipes.md" },
+      { "The REST API" = "integrate/rest-api.md" },
+      { "Authenticate a script" = "integrate/authentication.md" },
+      { "Live events" = "integrate/events.md" },
+      { "Player selector devices" = "integrate/devices.md" },
+      { "Files and configuration" = "integrate/files.md" },
+    ] },
   ] },
 ]
 
@@ -114,9 +123,9 @@ language = "en"
 # Template overrides and the Wingman icon set (`overrides/.icons/wingman/`). Relative to
 # this file. The sidebar reads a chapter's `icon` front matter through it.
 custom_dir = "overrides"
-# Both files are relative to `docs_dir`. The logo is the app's own, the favicon
-# the app's own 32x32 icon.
-logo = "assets/logo.png"
+# Both files are relative to `docs_dir`. The logo is the landing page's own file (180 px,
+# drawn at 32), so both headers show one picture; the favicon is the app's 32x32 icon.
+logo = "assets/landing/logo.png"
 favicon = "assets/favicon.png"
 # No web fonts: `wingman.css` sets the app's own system font stack, so no page loads
 # anything from Google.
@@ -174,9 +183,8 @@ md_in_html = {}
 "pymdownx.tabbed" = { alternate_style = true }
 toc = { permalink = true }
 
-# The lightbox every screenshot opens in.
-[project.plugins]
-glightbox = {}
+# No lightbox plugin: the theme's glightbox fetches its script and stylesheet from
+# unpkg.com. `overrides/partials/lightbox.html` opens the screenshots instead.
 
 # Pages that were merged into another one leave their address behind as a stub that
 # sends the reader on and keeps the `#heading` of the link they followed.
@@ -190,7 +198,7 @@ glightbox = {}
 # the reader, not the tabs, and a pattern picks up a page that is added to its folder.
 [project.plugins.llmstxt]
 full_output = "llms-full.txt"
-markdown_description = "Ultrastar Wingman is a free, open-source (GPLv3) companion app for Ultrastar Deluxe (USDX), the karaoke game for PC. It runs on the Windows 10 or 11 PC that runs the game. Guests scan a QR code on the TV and use their phone's browser to search the song list, add wishes, pick singers, and start songs, with no app and no account. Ultrastar Deluxe plays the song and scores the singing; Wingman keeps the scores, awards achievements, downloads songs from USDB with your own USDB account, and plays background music between songs. A setup with a compatible Ultrastar Deluxe included is available."
+markdown_description = "Ultrastar Wingman is a free, open-source (GPLv3) companion app for Ultrastar Deluxe (USDX), the karaoke game for PC. It runs on the Windows 10 or 11 PC that runs the game. Guests scan a QR code on the TV and use their phone's browser to search the song list, add wishes, pick singers, and start songs, with no app and no account. Ultrastar Deluxe plays the song and scores the singing; Wingman keeps the scores, awards achievements, downloads songs from USDB with your own USDB account, and plays background music between songs. Wingman works with a stock Ultrastar Deluxe from version 2026.12.1 on, and a setup that includes Ultrastar Deluxe is available."
 
 [project.plugins.llmstxt.sections]
 "Get started" = ["start/*.md", "songs/download.md"]

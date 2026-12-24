@@ -12,6 +12,7 @@ same form deletes a song from the disk.
 Who can do this: helpers (the Trusted group) and administrators fix details.
 Only administrators delete songs, until the host gives
 [another group](../people/groups.md) that permission.
+{ .who }
 
 ## Fix a song's details
 

@@ -1,4 +1,5 @@
 ---
+icon: wingman/comment
 title: "Ultrastar Wingman FAQ: frequently asked questions"
 description: Answers about Ultrastar Wingman, from phones and accounts to USDB songs, microphones, duets, scores, Windows, and your existing Ultrastar Deluxe.
 ---

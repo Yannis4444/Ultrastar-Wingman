@@ -10,6 +10,7 @@ section: Wingman already knows where everything is. Otherwise, two settings
 connect Ultrastar Wingman to your own Ultrastar Deluxe.
 
 Who can do this: administrators, and the browser that shows the host screen.
+{ .who }
 
 ## Point Wingman at the installation
 

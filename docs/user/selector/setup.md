@@ -10,6 +10,7 @@ the ESP32 over USB, puts it on your Wi-Fi, and maps its readers to microphone
 colors. You do this once per box.
 
 Who can do this: administrators.
+{ .who }
 
 ## Before you start
 

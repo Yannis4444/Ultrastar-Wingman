@@ -12,6 +12,7 @@ comes back after it.
 Who can do this: helpers (the Trusted group) and administrators switch the music
 on and choose what it plays. Everybody with an account can pause it, skip a
 song, and change its volume.
+{ .who }
 
 ## Turn it on
 

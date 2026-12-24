@@ -11,6 +11,7 @@ them, hide them, switch them off, and carry them to another party under
 **User** > **Achievements**, the row under **Manage** and not your own badges.
 
 Who can do this: administrators.
+{ .who }
 
 - [Create an achievement](create.md): a badge with your own conditions.
 - [Make a badge picture](picture.md): a picture in the style of the included

@@ -10,6 +10,7 @@ in it may do. Phones without an account are in **Guest**, and every account is i
 **User**. An account can be in more groups on top, and each one adds its rights.
 
 Who can do this: administrators.
+{ .who }
 
 ## The groups Wingman starts with
 

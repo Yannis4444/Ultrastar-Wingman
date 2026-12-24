@@ -9,6 +9,7 @@ When nobody can decide what to sing, the reel, Ultrastar Wingman's random song
 picker, decides for you. It spins on your phone or on the TV.
 
 Who can do this: everybody, guests included.
+{ .who }
 
 ## Spin on your phone
 

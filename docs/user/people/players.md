@@ -11,6 +11,7 @@ or help them back in after a forgotten password.
 
 Who can do this: helpers (the Trusted group) and administrators. Deleting an
 account takes an administrator.
+{ .who }
 
 ![The Players and accounts page with Bender, Fry, and Leela under Accounts, each with their groups beside the name, the guests under that, and Scruffy's row grayed out](../assets/screenshots/people/people-admin.png){ width="320" loading=lazy }
 /// caption

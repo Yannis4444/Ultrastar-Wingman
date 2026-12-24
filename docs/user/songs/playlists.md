@@ -11,6 +11,7 @@ share it with single people, or show it to the whole party.
 
 Who can do this: everybody with an account. Guests can open the playlists the
 whole party can see.
+{ .who }
 
 ## Make one
 

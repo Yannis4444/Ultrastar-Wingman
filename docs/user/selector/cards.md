@@ -11,6 +11,7 @@ the next song.
 
 Who can do this: administrators. Anybody with an account can claim their own
 card.
+{ .who }
 
 ## Give a card to a singer
 

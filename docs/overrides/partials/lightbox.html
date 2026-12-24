@@ -1,0 +1,63 @@
+{#-
+  The lightbox every screenshot opens in: a native <dialog>, about forty lines, no library.
+  It replaces the theme's glightbox plugin, whose script and stylesheet the theme fetches
+  from unpkg.com on every page that holds a picture. Its look is in wingman.css (.wm-zoom,
+  .wm-lightbox).
+
+  The script turns a picture inside a <figure> into a link to its own file, so it takes
+  keyboard focus and a middle click still opens the file. The dialog shows the picture as
+  large as the window allows over its caption. Escape, the close button, and a click
+  anywhere outside the picture close it; the arrow keys step through the page's pictures.
+  Without scripts a picture is a picture, as it stands in the page.
+-#}
+{% if page and page.content and "<figure" in page.content %}
+<dialog class="wm-lightbox" aria-label="Picture">
+  <button type="button" class="wm-lightbox__close" aria-label="Close">
+    {% include ".icons/lucide/x.svg" %}
+  </button>
+  <img alt="">
+  <p></p>
+</dialog>
+<script>
+(() => {
+  const dialog = document.querySelector(".wm-lightbox");
+  if (!dialog || !dialog.showModal) return;
+  const picture = dialog.querySelector("img");
+  const caption = dialog.querySelector("p");
+  const links = [];
+  let at = 0;
+  const show = (index) => {
+    at = (index + links.length) % links.length;
+    const image = links[at].querySelector("img");
+    const text = links[at].closest("figure").querySelector("figcaption");
+    picture.src = links[at].href;
+    picture.alt = image.alt;
+    caption.textContent = text ? text.textContent.trim() : "";
+  };
+  for (const image of document.querySelectorAll(".md-typeset figure img")) {
+    if (image.closest("a")) continue;
+    const link = document.createElement("a");
+    link.className = "wm-zoom";
+    link.href = image.currentSrc || image.src;
+    link.setAttribute("aria-label", "Enlarge the picture: " + image.alt);
+    image.replaceWith(link);
+    link.append(image);
+    const index = links.push(link) - 1;
+    link.addEventListener("click", (event) => {
+      if (event.button || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      show(index);
+      dialog.showModal();
+    });
+  }
+  dialog.addEventListener("click", (event) => {
+    if (event.target !== picture) dialog.close();
+  });
+  dialog.addEventListener("keydown", (event) => {
+    if (links.length < 2) return;
+    if (event.key === "ArrowRight") show(at + 1);
+    if (event.key === "ArrowLeft") show(at - 1);
+  });
+})();
+</script>
+{% endif %}

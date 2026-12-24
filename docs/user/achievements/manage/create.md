@@ -9,6 +9,7 @@ An achievement in Ultrastar Wingman is a badge plus the conditions that earn it.
 You pick the conditions from lists, and Wingman checks them after every song.
 
 Who can do this: administrators.
+{ .who }
 
 !!! example "Sing 10 songs from the 80s in one evening"
     1. Open **User** > **Achievements** and tap :wingman-plus: **New

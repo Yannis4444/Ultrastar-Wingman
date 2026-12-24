@@ -10,6 +10,7 @@ song database at usdb.animux.de. Each song arrives with its lyrics, cover,
 video, and audio, ready to sing.
 
 Who can do this: helpers (the Trusted group) and administrators.
+{ .who }
 
 ## Connect your USDB account
 

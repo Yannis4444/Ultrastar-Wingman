@@ -10,6 +10,7 @@ supports PKCE, such as Keycloak. The login form gets a second button, and
 accounts with a Wingman password keep working beside it.
 
 Who can do this: administrators.
+{ .who }
 
 !!! warning
     The first account ever created becomes the administrator, and a single

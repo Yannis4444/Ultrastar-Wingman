@@ -10,6 +10,7 @@ To start a karaoke song from your phone, open it in Ultrastar Wingman, tap
 with that song, and with the singers' names, colors, and pictures set up.
 
 Who can do this: everybody, guests included. Stopping a song takes an account.
+{ .who }
 
 ## Start the song
 

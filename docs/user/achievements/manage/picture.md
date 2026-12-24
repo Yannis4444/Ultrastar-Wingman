@@ -11,6 +11,7 @@ bold object on it in the achievement's color. You write three lines, and the
 prompt on this page does the rest.
 
 Who can do this: administrators.
+{ .who }
 
 ![The included Golden Voice badge: a gold trophy with a red plaque on a dark gray plate](../../assets/achievements/badge-reference.png){ width="320" loading=lazy }
 /// caption

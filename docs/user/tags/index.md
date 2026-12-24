@@ -16,6 +16,7 @@ it can hide the songs that carry it. Two examples:
   They stay out of the song list until somebody asks for them.
 
 Who can do this: helpers (the Trusted group) and administrators.
+{ .who }
 
 ## Make a tag
 

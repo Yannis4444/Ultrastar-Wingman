@@ -93,6 +93,7 @@ shared too. See [Share scores as a picture](share.md).
 
 Who can do this: helpers (the Trusted group) and administrators rename a party.
 Only administrators take one off the list or correct a score.
+{ .who }
 
 ### Rename a party
 
