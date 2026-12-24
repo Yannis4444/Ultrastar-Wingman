@@ -146,7 +146,7 @@ export default function DownloadsPanel({
                   canRetry(download.error, repair) && (
                     <RowButton
                       icon="refresh"
-                      label={`Retry download of ${name(download)}`}
+                      label={`Try again: ${name(download)}`}
                       className="icon-button-bordered downloads-retry"
                       onClick={() => onRetry(download)}
                     />

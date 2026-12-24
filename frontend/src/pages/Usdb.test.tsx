@@ -473,7 +473,7 @@ test("the downloads modal shows a failure and retries it with force", async () =
 
   fireEvent.click(
     within(dialog).getByRole("button", {
-      name: "Retry download of Dancing Queen by ABBA",
+      name: "Try again: Dancing Queen by ABBA",
     }),
   );
 
@@ -672,7 +672,7 @@ test("a download without a songs folder leads to that setting, and offers no ret
       "/settings#songs.directory",
     );
     expect(
-      within(dialog).queryByRole("button", { name: /^(Retry|Try again)/ }),
+      within(dialog).queryByRole("button", { name: /^Try again/ }),
     ).toBeNull();
   }
 });
@@ -684,7 +684,7 @@ test("the retry is back once the songs folder is set", async () => {
     "settings.view",
   ]))
     expect(
-      await within(dialog).findByRole("button", { name: /^(Retry|Try again)/ }),
+      await within(dialog).findByRole("button", { name: /^Try again/ }),
     ).toBeInTheDocument();
 });
 
@@ -698,13 +698,13 @@ test("without the right to change settings a missing songs folder is the host's"
     ).toBeInTheDocument();
     expect(within(dialog).queryByRole("link", FOLDER_LINK)).toBeNull();
     expect(
-      within(dialog).queryByRole("button", { name: /^(Retry|Try again)/ }),
+      within(dialog).queryByRole("button", { name: /^Try again/ }),
     ).toBeNull();
   }
 });
 
 const HELPER = TRUSTED.filter((capability) => capability !== "settings.manage");
-const TRY_AGAIN = { name: /^(Retry|Try again)/ };
+const TRY_AGAIN = { name: /^Try again/ };
 
 test("a folder that was set since is not asked for any more", async () => {
   songsFolder("D:\\Songs");

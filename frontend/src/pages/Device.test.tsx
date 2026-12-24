@@ -493,7 +493,7 @@ test("each way the update can be refused has its own sentence", async () => {
   const button = await screen.findByRole("button", OVER_THE_AIR);
 
   for (const [detail, sentence] of [
-    ["no_firmware", "This Wingman has no firmware image."],
+    ["no_firmware", "This Wingman carries no firmware image."],
     [
       "no_ota_image",
       "The bundled firmware has no image for an update over Wi-Fi. Use the cable.",

@@ -59,7 +59,7 @@ restart.
 The clock marks a queued download, and the ring beside it marks the one running.
 ///
 
-- :wingman-refresh: **Retry download** fetches a song again.
+- :wingman-refresh: **Try again** fetches a failed song again.
 - :wingman-close: **Dismiss** removes a finished or failed row for everybody.
 - **Clear finished** removes every download that succeeded.
 
