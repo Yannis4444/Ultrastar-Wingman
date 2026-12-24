@@ -2,6 +2,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
   type MouseEvent,
   type ReactNode,
 } from "react";
@@ -57,8 +58,10 @@ export default function Modal({
   const panel = useRef<HTMLDivElement>(null);
   /** Where the last press started — see `closeOnOwnSurface`. */
   const pressedOn = useRef<EventTarget | null>(null);
-  /** What held the focus when this dialog opened, to give it back. */
-  const opener = useRef<Element | null>(null);
+  /** What held the focus when this dialog opened, to give it back. Read while
+   *  rendering, because a field the body autofocuses has the focus before any
+   *  effect of this component runs. */
+  const [openedFrom] = useState(() => document.activeElement);
   // The latest props, for the history layer below, which lives as long as the
   // dialog: Back closes it through whatever `onClose` it has by then.
   const latest = useRef({ onClose, stacked });
@@ -79,10 +82,14 @@ export default function Modal({
   );
   useLayoutEffect(() => layersChanged(), [stacked]);
 
-  // First, so `document.activeElement` is still whatever opened this dialog
-  // when it is read: the focus effect below moves it into the panel.
+  // Before the focus effect below, which moves the focus into the panel. A
+  // dialog that opens in the commit that closes another one was opened from a
+  // control that is gone by now: the closing dialog has just handed the focus to
+  // its own opener, and that is where this one gives it back as well.
   useEffect(() => {
-    opener.current = document.activeElement;
+    const opener = openedFrom?.isConnected
+      ? openedFrom
+      : document.activeElement;
     openModals.push(panel);
     return () => {
       const at = openModals.indexOf(panel);
@@ -91,16 +98,15 @@ export default function Modal({
       // the next Tab starts at the top of the page — behind whatever is still
       // open. The control that opened this one gets it back; if that control
       // is gone with the view it lived in, the dialog underneath takes it.
-      const previous = opener.current;
       if (
-        previous instanceof HTMLElement &&
-        previous.isConnected &&
-        previous !== document.body
+        opener instanceof HTMLElement &&
+        opener.isConnected &&
+        opener !== document.body
       )
-        previous.focus();
+        opener.focus();
       else openModals[openModals.length - 1]?.current?.focus();
     };
-  }, []);
+  }, [openedFrom]);
 
   // Keyed on the title, not on every render: `onClose` is an inline arrow at
   // most call sites, so an `[onClose]` dependency would yank focus back to the

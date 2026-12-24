@@ -26,21 +26,28 @@
 
 .bottom-nav > div {
   display: flex;
-  justify-content: space-around;
   max-width: 1200px;
   margin: 0 auto;
 }
 
+/* Each tab owns its quarter of the bar: sized by its caption alone it was 24 to
+   35px wide, and two thirds of the bar between the four did nothing.
+
+   The colours are the two accents a step towards white, because on `--footer-bg`
+   the tokens themselves are 4.18:1 for the idle blue and 2.34:1 for the active
+   pink, under the 4.5:1 a 12px caption needs and with the tab the reader is on
+   the harder one to read. Mixed, they are 4.80:1 and 5.12:1. */
 .bottom-nav a {
+  flex: 1 1 0;
   text-decoration: none;
-  color: var(--highlight-blue-light);
+  color: color-mix(in srgb, var(--highlight-blue-light) 90%, white);
   text-align: center;
   transition: 0.1s color;
 }
 
 .bottom-nav a:hover,
 .bottom-nav a.active {
-  color: var(--highlight-pink-light);
+  color: color-mix(in srgb, var(--highlight-pink-light) 60%, white);
 }
 
 .bottom-nav svg {
@@ -55,8 +62,8 @@
    photo is not possible, so the 1px ring in `currentColor` is what turns pink
    on the active tab.
 
-   A shadow rather than an `outline`: the tab is a flex item sized by its
-   caption, so `margin: auto` lands the picture on a fractional x, and Chrome
+   A shadow rather than an `outline`: the tab is a quarter of the bar, so
+   `margin: auto` can land the picture on a fractional x, and Chrome
    rasterises a rounded outline as a stroke of its own — at 24px the two edges
    round to different device pixels and the ring comes out lopsided. A spread
    shadow is painted from this element's own rounded box, so ring and picture

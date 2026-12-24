@@ -186,6 +186,71 @@ test("a field the body autofocuses keeps the focus the dialog would take", () =>
   );
 });
 
+test("a dialog that autofocuses a field still gives the focus back to its opener", () => {
+  function Page() {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <button type="button" onClick={() => setOpen(true)}>
+          New playlist
+        </button>
+        {open && (
+          <Modal title="New playlist" onClose={() => setOpen(false)}>
+            <input aria-label="Name" autoFocus />
+          </Modal>
+        )}
+      </>
+    );
+  }
+  render(<Page />);
+  const opener = screen.getByRole("button", { name: "New playlist" });
+  opener.focus();
+  fireEvent.click(opener);
+  expect(screen.getByRole("textbox", { name: "Name" })).toHaveFocus();
+
+  fireEvent.keyDown(document, { key: "Escape" });
+
+  expect(opener).toHaveFocus();
+});
+
+test("a dialog opened from one that closes with it gives the focus to that one's opener", () => {
+  // The song modal hands over to the player selection in one commit.
+  function Page() {
+    const [open, setOpen] = useState<"song" | "singers" | null>(null);
+    return (
+      <>
+        <button type="button" onClick={() => setOpen("song")}>
+          Row
+        </button>
+        {open === "song" && (
+          <Modal title="Song" onClose={() => setOpen(null)}>
+            <button type="button" onClick={() => setOpen("singers")}>
+              Sing
+            </button>
+          </Modal>
+        )}
+        {open === "singers" && (
+          <Modal title="Singers" onClose={() => setOpen(null)}>
+            Nobody yet
+          </Modal>
+        )}
+      </>
+    );
+  }
+  render(<Page />);
+  const row = screen.getByRole("button", { name: "Row" });
+  row.focus();
+  fireEvent.click(row);
+  const sing = screen.getByRole("button", { name: "Sing" });
+  sing.focus();
+  fireEvent.click(sing);
+  expect(screen.getByRole("dialog", { name: "Singers" })).toHaveFocus();
+
+  fireEvent.keyDown(document, { key: "Escape" });
+
+  expect(row).toHaveFocus();
+});
+
 test("Escape over a confirmation closes only the confirmation", () => {
   const { onClose } = openConfirmation();
   expect(screen.getByText("It is gone for everybody.")).toBeInTheDocument();

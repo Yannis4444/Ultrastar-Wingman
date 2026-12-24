@@ -26,6 +26,7 @@ import Groups from "./pages/Groups";
 import Home from "./pages/Home";
 import Host from "./pages/Host";
 import HostManage from "./pages/HostManage";
+import NotFound from "./pages/NotFound";
 import Playlist from "./pages/Playlist";
 import PlaylistManage from "./pages/PlaylistManage";
 import Playlists from "./pages/Playlists";
@@ -115,56 +116,60 @@ export default function App() {
   return (
     <>
       <ScrollToTop />
-      <Suspense fallback={<Loading />}>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/spinner" element={<Spinner />} />
-          <Route path="/songs" element={<Songs />} />
-          <Route path="/songs/playlists" element={<Playlists />} />
-          <Route path="/songs/playlists/:playlistId" element={<Playlist />} />
-          <Route
-            path="/songs/playlists/:playlistId/manage"
-            element={<PlaylistManage />}
-          />
-          <Route
-            path="/songs/playlists/:playlistId/spinner"
-            element={<PlaylistSpinner />}
-          />
-          <Route path="/usdb" element={<Usdb />} />
-          <Route path="/scores" element={<Scores />} />
-          <Route path="/user" element={<User />} />
-          <Route path="/user/accounts" element={<UserAccounts />} />
-          <Route path="/user/stats" element={<UserStats />} />
-          <Route path="/user/groups" element={<Groups />} />
-          {/* Before the id route, so `new` is a new group and not an id. */}
-          <Route path="/user/groups/new" element={<GroupEditor />} />
-          <Route path="/user/groups/:groupId" element={<GroupEditor />} />
-          {/* The page's old address, so a bookmark still lands. */}
-          <Route
-            path="/user/permissions"
-            element={<Navigate to="/user/groups" replace />}
-          />
-          <Route path="/user/achievements" element={<Achievements />} />
-          <Route
-            path="/user/achievements/new"
-            element={<AchievementEditor />}
-          />
-          <Route
-            path="/user/achievements/:achievementId"
-            element={<AchievementEditor />}
-          />
-          <Route path="/user/devices" element={<Devices />} />
-          {/* Before the id route, so `new` is the wizard and not a device. */}
-          <Route path="/user/devices/new" element={<DeviceSetup />} />
-          <Route path="/user/devices/:deviceId" element={<Device />} />
-          <Route path="/user/tags" element={<Tags />} />
-          <Route path="/user/tags/new" element={<TagEditor />} />
-          <Route path="/user/tags/:tagId" element={<TagEditor />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/host" element={<Host />} />
-          <Route path="/host/manage" element={<HostManage />} />
-        </Routes>
-      </Suspense>
+      <main>
+        <Suspense fallback={<Loading />}>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/spinner" element={<Spinner />} />
+            <Route path="/songs" element={<Songs />} />
+            <Route path="/songs/playlists" element={<Playlists />} />
+            <Route path="/songs/playlists/:playlistId" element={<Playlist />} />
+            <Route
+              path="/songs/playlists/:playlistId/manage"
+              element={<PlaylistManage />}
+            />
+            <Route
+              path="/songs/playlists/:playlistId/spinner"
+              element={<PlaylistSpinner />}
+            />
+            <Route path="/usdb" element={<Usdb />} />
+            <Route path="/scores" element={<Scores />} />
+            <Route path="/user" element={<User />} />
+            <Route path="/user/accounts" element={<UserAccounts />} />
+            <Route path="/user/stats" element={<UserStats />} />
+            <Route path="/user/groups" element={<Groups />} />
+            {/* Before the id route, so `new` is a new group and not an id. */}
+            <Route path="/user/groups/new" element={<GroupEditor />} />
+            <Route path="/user/groups/:groupId" element={<GroupEditor />} />
+            {/* The page's old address, so a bookmark still lands. */}
+            <Route
+              path="/user/permissions"
+              element={<Navigate to="/user/groups" replace />}
+            />
+            <Route path="/user/achievements" element={<Achievements />} />
+            <Route
+              path="/user/achievements/new"
+              element={<AchievementEditor />}
+            />
+            <Route
+              path="/user/achievements/:achievementId"
+              element={<AchievementEditor />}
+            />
+            <Route path="/user/devices" element={<Devices />} />
+            {/* Before the id route, so `new` is the wizard and not a device. */}
+            <Route path="/user/devices/new" element={<DeviceSetup />} />
+            <Route path="/user/devices/:deviceId" element={<Device />} />
+            <Route path="/user/tags" element={<Tags />} />
+            <Route path="/user/tags/new" element={<TagEditor />} />
+            <Route path="/user/tags/:tagId" element={<TagEditor />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/host" element={<Host />} />
+            <Route path="/host/manage" element={<HostManage />} />
+            {/* A mistyped or an old link says so instead of drawing nothing. */}
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </Suspense>
+      </main>
       {/* The screen that makes the background music, at the app root rather than
           on the host page: `/host/manage` is a sibling route and the host walks
           from it into the settings and the admin pages, and a sink under any one

@@ -31,6 +31,7 @@ import SongDetails from "../components/SongDetails";
 import SpreadRows from "../components/SpreadRows";
 import Loading from "../components/Loading";
 import { errorMessage } from "../errors";
+import { usePageTitle } from "../hooks/usePageTitle";
 import { useWingmanEvent } from "../hooks/useWingmanEvents";
 import {
   allSessionsMeta,
@@ -473,6 +474,7 @@ const CHART_VIEWS: { value: SessionChart; label: string }[] = [
 
 /** Statistics of one party: who sang what and how well it went. */
 export default function Scores() {
+  usePageTitle("Scores");
   const auth = useAuth();
   const queryClient = useQueryClient();
   const [selectedId, setSelectedId] = useState<string | null>(null);

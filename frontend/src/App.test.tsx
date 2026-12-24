@@ -156,3 +156,32 @@ test("a groups change makes every open page read who it is again", async () => {
     expect(vi.mocked(getMe).mock.calls.length).toBeGreaterThan(before),
   );
 });
+
+test("an address without a page says so and leads home", async () => {
+  renderApp("/nope");
+
+  expect(
+    screen.getByRole("heading", { name: "Page not found" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText("There is no page at this address."),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute(
+    "href",
+    "/",
+  );
+  expect(document.title).toBe("Page not found · Ultrastar Wingman");
+});
+
+test("the page is the main landmark and names the browser tab", () => {
+  renderApp("/");
+
+  expect(document.title).toBe("Home · Ultrastar Wingman");
+  // The tab bar is beside it, not in it: jumping to the content skips the bar.
+  expect(screen.getByRole("main")).not.toContainElement(
+    screen.getByRole("navigation"),
+  );
+
+  fireEvent.click(screen.getByRole("link", { name: "Songs" }));
+  expect(document.title).toBe("Songs · Ultrastar Wingman");
+});

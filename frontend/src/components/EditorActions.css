@@ -72,10 +72,9 @@
    like it the margin has to sit on the focusable itself, the scroll being
    computed from that element.
 
-   Three terms, and every one of them is needed: the nav the row rides on (the
-   same term the row sticks at), the row itself at its tallest — a note line
-   over a 40px button, 100px — and 40px for the control's own height (plus
-   8px of air),
+   Three terms, and every one of them is needed: the nav the row rides on (with
+   8px of air, `html`'s `scroll-padding-bottom` in `index.css`), the row itself at its tallest — a note line
+   over a 40px button, 100px — and 40px for the control's own height,
    because the focusable of a radio pill is the `.visually-hidden` input at the
    *top* edge of a 40px label and the browser scrolls that 1px box, not the
    label the reader is looking at. Leaving a term out is not a rounding error:
@@ -86,5 +85,5 @@
    in the app paying for it. */
 .achievement-editor :is(input, select, textarea, button, summary, a),
 .tag-editor :is(input, select, textarea, button, summary, a) {
-  scroll-margin-bottom: calc(var(--bottom-nav-height) + 148px);
+  scroll-margin-bottom: 140px;
 }

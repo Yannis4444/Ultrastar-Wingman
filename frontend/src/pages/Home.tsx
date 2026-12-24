@@ -4,11 +4,13 @@ import { useAuth } from "../auth";
 import HomeStage from "../components/HomeStage";
 import { Icon } from "../components/icons";
 import { randomDiceFace } from "../dice";
+import { usePageTitle } from "../hooks/usePageTitle";
 import UsdxSetupBanner from "../components/UsdxSetupBanner";
 import WishlistTile from "../components/WishlistTile";
 import "./Home.css";
 
 export default function Home() {
+  usePageTitle("Home");
   const auth = useAuth();
   // Rolled once per mount, so every visit to Home shows another face.
   const [face] = useState(randomDiceFace);

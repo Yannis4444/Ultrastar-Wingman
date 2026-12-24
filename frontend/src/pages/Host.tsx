@@ -36,6 +36,7 @@ import { openModals } from "../components/modalStack";
 import SessionLeaderboard from "../components/SessionLeaderboard";
 import SongCover from "../components/SongCover";
 import { errorMessage, usdxLaunchRefusal } from "../errors";
+import { usePageTitle } from "../hooks/usePageTitle";
 import { useSelectorStatus } from "../hooks/useSelectorStatus";
 import { useSessionStanding } from "../hooks/useSessionStanding";
 import { useWingmanEvent, type WingmanEvent } from "../hooks/useWingmanEvents";
@@ -517,6 +518,7 @@ function HostWishes({ wishes }: { wishes: WishRead[] }) {
  * check; the old app trusted `X-Forwarded-For`, which any client can set).
  */
 export default function Host() {
+  usePageTitle("Host screen");
   const queryClient = useQueryClient();
   const auth = useAuth();
   const idle = useIdle();

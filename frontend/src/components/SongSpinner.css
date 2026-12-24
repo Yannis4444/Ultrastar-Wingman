@@ -195,6 +195,8 @@
 
 .spinner-play:disabled .spinner-play-icon {
   color: var(--color-darkerer);
+  /* With the word beside it (`.button:disabled`), never ahead of it. */
+  transition: color 0s 0.2s;
 }
 
 /* Where the reel runs: §4's pills (hidden radio, visible span), centred over
