@@ -237,7 +237,7 @@ payload, the `tags.changed` precedent, because what a reader may know about grou
 who they are) goes out after every write to a group or a membership: a group created, renamed,
 its capabilities set, deleted; a membership written. Not on an account registered or deleted:
 that moves only a member count, which is a manager's number, and `players.changed` already goes
-out for both — the Groups page refetches `GET /groups` on it, so no phone in the room reads
+out for both — the Permissions page refetches `GET /groups` on it, so no phone in the room reads
 `/auth/me` again because somebody signed up. The frontend invalidates `/auth/me`, the groups
 list and the accounts list on `groups.changed` (§15.4), so a helper put in Trusted sees the download
 button appear without a reload, and one taken out sees it go instead of meeting a 403. Today a
@@ -573,8 +573,8 @@ The *Permissions* entry of the manage menu (`shield`, gated on `permissions.mana
 and the page's own title since 2026-12-24, see decision 11) opens `/user/groups`, the shape of the tags admin: one row
 per group in §2.5's order — the 40px square (`users` on `--input-bg`, `shield` for Admin), the
 name, a meta line, a `chevron-right` — and the header's `+` opening `/user/groups/new`. The meta
-line says who is in it and what it gives: *Everybody without an account · 8 rights* (Guest),
-*Every account · 13 rights* (User), *3 members · adds 11 rights* (a group: the capabilities it
+line says who is in it and what it gives: *Everybody without an account · 11 rights* (Guest),
+*Every account · 16 rights* (User), *3 members · adds 11 rights* (a group: the capabilities it
 holds beyond User's), *2 members · every right* (Admin). Admin's row is not a link: there is
 nothing to edit, and its line already says why. One `.section-note` over the rows: *Rights
 are given through groups. Every account is in User. A group adds its rights to User's. Admins hold every right, so nothing here

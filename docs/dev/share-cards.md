@@ -538,7 +538,7 @@ calls the design left open, each vetoable: the view fetches its own roster
 partner's face belongs on the rows and the card; a sing from before migration 0008 (no
 party) reads the date alone, the same line as a nameless party, never a sentence such as
 *before parties were recorded*; and a refusal is `errorMessage`'s sentence, so the 403
-says *Your role may not do this (stats.history). Ask the host for access.* The view also
+says *You may not see past parties. Ask the host for access.* to an account. The view also
 refetches on a `scores.changed` naming its sing, and if a correction took the pressed
 score away the best one is pressed instead.
 
@@ -595,7 +595,7 @@ into the view.
   the score at the right, tabular). The rank is the stored `placement` in the pink numeral
   of the top three, never a recount; a row without one (from before migration 0026) has an
   empty rank cell. Each row is a `<button aria-pressed>`, and the pressed one, the
-  `--highlight-blue-dark` band under a `--highlight-blue-light` name, is the score the card
+  `--highlight-blue-dark` band under a `--highlight-blue-text` name, is the score the card
   will be of: the view opens with the tapped score pressed, and a tap on another row moves
   it, which is how somebody shares a duet partner's score. The reader's own row carries a
   quiet *You* after the name (0.8em `--color-darker`, a word, never a chip).

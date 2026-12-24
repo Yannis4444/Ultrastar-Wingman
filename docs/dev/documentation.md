@@ -217,8 +217,9 @@ search the other pages for it.
 
 The app links to `help/downloads.md` from the **Browser cookies** and **Extra yt-dlp
 options** settings and from a failed download, to `start/join.md` from the **Address for
-phones** setting, and to `people/single-sign-on.md` from the **Offer single sign-on**
-setting (`DOCS_LINKS` in `frontend/src/links.ts`). Keep those pages and the headings the
+phones** setting, to `people/single-sign-on.md` from the **Offer single sign-on**
+setting, and to `selector/build.md` from the **Build** step of the player selector's setup
+(`DOCS_LINKS` in `frontend/src/links.ts`). Keep those pages and the headings the
 links name, or change `DOCS_LINKS` in the same commit: `links.test.ts` fails otherwise.
 
 ### Merged pages and their redirects

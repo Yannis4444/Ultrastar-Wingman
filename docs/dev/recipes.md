@@ -28,9 +28,12 @@ the same commit.
    has the statement). `test_permissions.test_the_migration_seeds_the_module_defaults`
    keeps the two in step. Mention it in `docs/user/people/groups.md`, the page
    that says what each group may do. The permissions UI groups by the
-   `<area>` prefix and shows the verb, so a new capability needs no frontend
-   change beyond an area icon if the area is new (`AREA_ICONS` in
-   `components/GroupCapabilities.tsx`).
+   `<area>` prefix and shows the verb. In the frontend a new capability needs
+   its words in `CAPABILITY_WORDS` (`src/capabilities.ts`; without them a
+   refusal only says *You may not do this.*) and, if the area is new, an area
+   icon (`AREA_ICONS` in `components/GroupCapabilities.tsx`). Add its name to the table of
+   `docs/user/integrate/rest-api.md` too: `capabilities.test.ts` fails while
+   that table and `CAPABILITY_WORDS` differ.
 5. **Tests** in `tests/test_<module>_api.py`: happy path with `client`
    (admin), the error case. Add the route to `ROUTES` in
    `tests/test_permissions.py` — the matrix test proves that every identity
