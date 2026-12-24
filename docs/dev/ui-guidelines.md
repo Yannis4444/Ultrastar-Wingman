@@ -531,7 +531,7 @@ saved) where a jump to the top would throw away the place they were working in.
   trailing the gradient dice and, for `can_manage`, a `gear` into the manage page. Then a
   summary line (description; "12 songs · 48 min · Global · shared by alice · your access") and
   an action row of at most three `.icon-button-bordered`s: **Add songs** (`list-plus`,
-  `can_edit`), **Edit** (`pencil`, `can_edit`), **Follow/Unfollow** (`bookmark`, `aria-pressed` and the pressed look while followed, the name saying what a press does,
+  `can_edit`), **Edit** (`pencil`, `can_edit`), **Follow/Unfollow** (`bookmark`, named *Follow* in both states, `aria-pressed` and the pressed look while followed, the `title` alone saying what a press does,
   the owner's decision of 2026-12-24; members only). Edit mode makes each song row a reorder row — `drag-handle` for
   the pointer, `arrow-up` / `arrow-down` for the keyboard (both write the same order), `close`
   to remove — and moves nothing else. **The focus goes back to the arrow that was pressed**
@@ -1068,7 +1068,7 @@ saved) where a jump to the top would throw away the place they were working in.
    Update available. Download Wingman 2.0.1 ↗                  <- only while one is out
   ```
   Its window coming to the front is the acknowledgement; a
-  refusal is one more `.host-error` in `explainUsdxProblem`'s words. **A refused press** (this one, or full screen) stands for 10 seconds, whether the mouse moves or not and whatever is on the stage, while the rest of the corner fades around it (`.host-refusal`, the owner's decision of 2026-12-24); a new one takes its place and starts the time over. **The music group**
+  refusal is one more `.host-error` in `explainUsdxProblem`'s words. **A refused press** (this one, or full screen) stands for 10 seconds, whether the mouse moves or not and whatever is on the stage, while the rest of the corner fades around it (`.host-refusal`, the owner's decision of 2026-12-24); a new one takes its place and starts the time over. It is one notice however many reasons it has, as wide as the corner, and covers neither the brand nor a song's title: a results stage starts 160px lower while it stands, and in a takeover it ends 16px beside the next song's cover. **The music group**
   (`music.control`) is one 40px row at the music line's `bottom`, columns `minmax(var(--host-music-side),
   1fr) minmax(0, auto) minmax(var(--host-music-side), 1fr)` (the volume cell's width), 24px gaps, so the
   line in the middle stays centred and ellipses first: the left cell ends in play/pause and skip, the
