@@ -151,8 +151,22 @@
   padding: 0;
 }
 
-.songs-chip-icon .icon {
+.songs-chip-icon .icon,
+.songs-chip-count .icon {
   font-size: 1.25em;
+}
+
+/* The Filter chip beside a pressed Recent: narrowing the list and not the
+   pressed one, so it wears its count and not its word. */
+.chip.songs-chip-count {
+  padding: 0 9px;
+  color: var(--color);
+}
+
+/* The ring is drawn inside the chip: the row scrolls, so it clips, and the
+   global ring lost its top edge and the first chip's left one to that. */
+.songs-chips .chip:focus-visible {
+  outline-offset: -2px;
 }
 
 /* Wraps too: the group is one flex item of the row above, so without this the
@@ -237,6 +251,12 @@
   display: flex;
   flex-direction: column;
   margin: 0 8px;
+}
+
+/* Tabbing backwards would park a row under the sticky search: 66px of toolbar,
+   and air for the ring. */
+.songs-list .song-list-item {
+  scroll-margin-top: 74px;
 }
 
 /* A separator belongs between rows, not under the last one. The child is

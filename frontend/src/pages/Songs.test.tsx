@@ -41,6 +41,7 @@ const {
   listPlayerScores,
   listTags,
   listTagAssignments,
+  usdxStatus,
 } = vi.hoisted(() => ({
   listSongs: vi.fn(),
   rescanSongs: vi.fn(),
@@ -55,6 +56,7 @@ const {
   listPlayerScores: vi.fn(),
   listTags: vi.fn(),
   listTagAssignments: vi.fn(),
+  usdxStatus: vi.fn(),
 }));
 
 vi.mock("../api/sdk.gen", async (importOriginal) => ({
@@ -72,6 +74,7 @@ vi.mock("../api/sdk.gen", async (importOriginal) => ({
   listPlayerScores,
   listTags,
   listTagAssignments,
+  usdxStatus,
 }));
 
 /** What the trusted role holds: enough for every button on this page. */
@@ -160,9 +163,11 @@ beforeEach(() => {
     listPlayerScores,
     listTags,
     listTagAssignments,
+    usdxStatus,
   ]) {
     mock.mockReset();
   }
+  usdxStatus.mockResolvedValue({ data: { configured: true, problems: [] } });
   // No tags unless a test seeds them: no row wears a mark and nothing is hidden.
   listTags.mockResolvedValue({ data: { tags: [] } });
   listTagAssignments.mockResolvedValue({ data: { assignments: [] } });
@@ -307,11 +312,82 @@ test("the X clears the search and only stands while something is typed", async (
   expect(screen.queryByRole("button", { name: "Clear search" })).toBeNull();
 });
 
-test("an empty library says so instead of showing an empty list", async () => {
+test("an empty library tells a guest whom to ask", async () => {
+  renderSongs([], ["songs.view"], { user: null, ...AS.guest });
+
+  expect(
+    await screen.findByText("No songs yet. Ask the host to add some."),
+  ).toBeInTheDocument();
+  expect(screen.getByText("0 songs")).toBeInTheDocument();
+  // Where the folder is belongs to whoever may see the settings.
+  expect(usdxStatus).not.toHaveBeenCalled();
+});
+
+test("an empty library offers a helper the way to fill it", async () => {
   renderSongs([]);
 
-  expect(await screen.findByText(/library is empty/)).toBeInTheDocument();
-  expect(screen.getByText("0 songs")).toBeInTheDocument();
+  expect(
+    await screen.findByText(
+      "Add songs from USDB, or copy them into the songs folder and rescan.",
+    ),
+  ).toBeInTheDocument();
+  const empty = screen
+    .getByRole("heading", { name: "No songs yet" })
+    .closest<HTMLElement>(".empty-state")!;
+  fireEvent.click(within(empty).getByRole("button", { name: "Add songs" }));
+  expect(screen.getByRole("dialog", { name: /Add songs/ })).toBeInTheDocument();
+});
+
+test.each([
+  ["'songs.directory' is not set", "No songs yet", "Set the songs folder"],
+  [
+    "'songs.directory' is not a directory: Z:\\nope",
+    "Songs folder not found",
+    "Check the songs folder",
+  ],
+])(
+  "an empty library over %s leads the host to that setting",
+  async (problem, title, action) => {
+    usdxStatus.mockResolvedValue({
+      data: { configured: false, problems: [problem] },
+    });
+    renderSongs([], [...TRUSTED, "settings.view"]);
+
+    expect(
+      await screen.findByRole("heading", { name: title }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: action })).toHaveAttribute(
+      "href",
+      "/settings#songs.directory",
+    );
+  },
+);
+
+test("a search the filter leaves empty names the filter", async () => {
+  renderSongs([
+    song({ is_duet: true }),
+    song({ id: "local:abc", title: "Africa", artist: "Toto" }),
+  ]);
+  await screen.findByText("Africa");
+  setCriterion(await openFilter(), "Duet", "Yes");
+
+  searchFor("africa");
+  expect(
+    screen.getByText('No song matches "africa" with this filter.'),
+  ).toBeInTheDocument();
+
+  // Nowhere in the library: the filter has nothing to do with it.
+  searchFor("wonderwall");
+  expect(screen.getByText('No song matches "wonderwall".')).toBeInTheDocument();
+});
+
+test("a curly apostrophe and the artist's name find the song", async () => {
+  renderSongs([song({ title: "Don't Stop Me Now", artist: "Queen" })]);
+  await screen.findByText("Don't Stop Me Now");
+
+  searchFor("queen don’t");
+
+  expect(screen.getByText("Don't Stop Me Now")).toBeInTheDocument();
 });
 
 test("clicking a song opens the details modal", async () => {
@@ -1322,6 +1398,35 @@ test("the criteria still apply inside the recently played tab", async () => {
     "aria-pressed",
     "true",
   );
+});
+
+test("Recent replaces a one-tap preset like any other of them", async () => {
+  playedQueenThenAfrica();
+  listFavorites.mockResolvedValue({ data: { song_ids: ["local:abc"] } });
+  renderSongs([QUEEN, AFRICA], LIBRARY, ACCOUNT);
+  await screen.findByText("Dancing Queen");
+  fireEvent.click(await screen.findByRole("button", { name: "Favorites" }));
+  expect(await screen.findByText("1 song")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Recent" }));
+
+  expect(screen.getByText("2 songs")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Filter" })).toHaveTextContent("");
+});
+
+test("a filter chosen in the panel narrows Recent, and its chip says so", async () => {
+  playedQueenThenAfrica();
+  withTags([PARTY], [{ tag_id: "t-party", song_ids: ["local:abc"] }]);
+  renderSongs([QUEEN, AFRICA]);
+  await screen.findByText("Dancing Queen");
+  setCriterion(await openFilter(), "party", "Yes");
+
+  fireEvent.click(await screen.findByRole("button", { name: "Recent" }));
+
+  expect(screen.getByText("1 song")).toBeInTheDocument();
+  const chip = screen.getByRole("button", { name: "Filter · 1" });
+  expect(chip).toHaveTextContent("1");
+  expect(chip).toHaveAttribute("aria-pressed", "false");
 });
 
 test("a preset chip leaves the recently played tab", async () => {
