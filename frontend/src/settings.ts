@@ -83,6 +83,11 @@ const KEY_LABELS: Record<string, string> = {
 export const USDX_FOLDER_SETTING = "usdx.base_path";
 export const SONGS_FOLDER_SETTING = "songs.directory";
 
+/** A change to one of these moves what `GET /karaoke/status` reports. */
+export function movesStatus(key: string): boolean {
+  return key.startsWith("usdx.") || key === SONGS_FOLDER_SETTING;
+}
+
 /**
  * Settings that hold several lines, one entry per line. A key list and not a
  * word in the description, which is how the page used to tell: rewording a

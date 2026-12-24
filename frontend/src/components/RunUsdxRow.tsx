@@ -1,10 +1,19 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { launchUsdxMutation } from "../api/@tanstack/react-query.gen";
+import {
+  launchUsdxMutation,
+  usdxStatusOptions,
+} from "../api/@tanstack/react-query.gen";
 import { errorMessage, usdxLaunchRefusal } from "../errors";
+import { useWingmanEvent, type WingmanEvent } from "../hooks/useWingmanEvents";
+import { movesStatus } from "../settings";
 import { Icon } from "./icons";
 import "./SettingField.css";
 import "./RunUsdxRow.css";
+
+interface SettingChanged extends WingmanEvent {
+  key: string;
+}
 
 interface Props {
   /** Holds `settings.view` but not `settings.manage`: nothing to press. */
@@ -29,12 +38,27 @@ export default function RunUsdxRow({ readOnly, bundled = false }: Props) {
   // stay: their sentences are what the fields below have to be fixed against.
   // The word is the button's own for those two seconds: a slot of its own
   // beside the button did not fit a phone's line next to this label.
-  const { isSuccess, reset } = launch;
+  const { isSuccess, isError, reset } = launch;
   useEffect(() => {
     if (!isSuccess) return;
     const timer = setTimeout(reset, 2000);
     return () => clearTimeout(timer);
   }, [isSuccess, reset]);
+
+  // A refusal names what was wrong when Open was pressed. Once one of those
+  // settings has changed, or the status reports something else (a drive that is
+  // back), it may be fixed: the fields below say what is still wrong. The
+  // page's own query, read here and never asked.
+  const status = useQuery({ ...usdxStatusOptions(), enabled: false });
+  const reported = status.data?.problems.join("\n");
+  useEffect(() => {
+    if (isError) reset();
+    // Only a changed report, never the refusal that has just arrived.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reported]);
+  useWingmanEvent<SettingChanged>("setting.changed", ({ key }) => {
+    if (isError && movesStatus(key)) reset();
+  });
 
   // The two refusals worth their own sentence: a song is playing (that USDX is
   // busy), and USDX is not set up yet (the fields right below this row, where

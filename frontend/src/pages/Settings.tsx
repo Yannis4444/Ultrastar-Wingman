@@ -30,6 +30,7 @@ import { useWingmanEvent, type WingmanEvent } from "../hooks/useWingmanEvents";
 import {
   COOKIES_REPLACED_NOTE,
   COOKIES_SETTING,
+  movesStatus,
   readOpenFolds,
   SONGS_FOLDER_SETTING,
   writeOpenFold,
@@ -126,11 +127,6 @@ const GROUP_ACTIONS: Record<
 const SETTING_ACTIONS: Record<string, ComponentType | undefined> = {
   "downloads.normalize_loudness": LoudnessPassRow,
 };
-
-/** A change to one of these moves what `GET /karaoke/status` reports. */
-function movesStatus(key: string): boolean {
-  return key.startsWith("usdx.") || key === SONGS_FOLDER_SETTING;
-}
 
 function groupRank(group: string): number {
   const index = GROUP_ORDER.indexOf(group);
