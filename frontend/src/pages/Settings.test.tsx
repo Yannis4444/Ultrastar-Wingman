@@ -2618,3 +2618,19 @@ test("a field shows what was stored, not what was typed", async () => {
   fireEvent.blur(input);
   expect(updateSetting).toHaveBeenCalledTimes(1);
 });
+
+test("a long path shows its end again after its box was left", async () => {
+  // jsdom has no layout: a box half as wide as its text.
+  const width = vi
+    .spyOn(HTMLElement.prototype, "scrollWidth", "get")
+    .mockReturnValue(700);
+  await renderOpen();
+  const input = await screen.findByLabelText("Songs folder");
+  input.focus();
+  input.blur();
+  // What a browser does once the blur is over.
+  input.scrollLeft = 0;
+
+  await waitFor(() => expect(input.scrollLeft).toBe(700));
+  width.mockRestore();
+});
