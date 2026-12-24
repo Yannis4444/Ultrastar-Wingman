@@ -869,7 +869,7 @@ test("without settings.view the page explains itself instead of asking", async (
   renderSettings();
 
   expect(
-    await screen.findByText(/Wingman's settings are for the host/),
+    await screen.findByText(/Wingman's settings are for the host. Log in/),
   ).toBeInTheDocument();
   expect(listSettings).not.toHaveBeenCalled();
 });
@@ -1987,6 +1987,39 @@ test("a program file that is not there is said at Program file, and its fold ope
   toggle(group("Ultrastar Deluxe"), true);
   toggle(fold as Element, false);
   expect(fold).not.toHaveAttribute("open");
+});
+
+test("a fold this device left open does not close a group that has a problem", async () => {
+  window.localStorage.setItem(
+    "wingman.settings.folds",
+    JSON.stringify(["Ultrastar Deluxe"]),
+  );
+  asAdmin();
+  listSettings.mockResolvedValue({
+    data: [BASE_PATH, { ...PROGRAM_FILE, value: "C:\\nope.exe", is_set: true }],
+  });
+  let answer: (value: unknown) => void = () => {};
+  usdxStatus.mockReturnValue(
+    new Promise((resolve) => {
+      answer = resolve;
+    }),
+  );
+  renderSettings();
+
+  // The browser fires the open fold's own `toggle` as it is drawn, before
+  // anybody knows of a problem, and React hands it on to the group's handler.
+  const fold = (await screen.findByText("Advanced")).closest("details");
+  fireEvent(fold as Element, new Event("toggle"));
+  answer({
+    data: {
+      configured: false,
+      problems: ["'usdx.executable' is not a file: C:\\nope.exe"],
+      bundled: false,
+      usdx_dir: null,
+    },
+  });
+
+  await waitFor(() => expect(group("Ultrastar Deluxe").open).toBe(true));
 });
 
 test("a fold a problem opened stays open once the problem is fixed in it", async () => {

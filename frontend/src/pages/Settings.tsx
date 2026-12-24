@@ -335,6 +335,10 @@ export default function Settings() {
             // Also how a link to one setting is heard: `useSettingFromHash`
             // opens the element itself, and the page follows.
             onToggle={(event) => {
+              // React hands the Advanced fold's own `toggle` on to this one,
+              // which says nothing about the group: a fold this device left
+              // open would close a group that has a problem.
+              if (event.target !== event.currentTarget) return;
               const now = event.currentTarget.open;
               setToggled((old) =>
                 old[group] === now ? old : { ...old, [group]: now },
