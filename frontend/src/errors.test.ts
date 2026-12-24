@@ -73,10 +73,16 @@ test("every refusal of the groups API has its own sentence", () => {
     ["last_admin", "There has to be one administrator left."],
   ])
     expect(groupMessage({ detail: slug }, "Nope.")).toContain(sentence);
-  // Rule 2's refusal is the ordinary 403, and anything else the fallback.
+  // Rule 2: the 403 names the right that was to be handed out, not the act.
   expect(
-    groupMessage({ detail: "missing_permission:songs.rescan" }, "Nope."),
-  ).toBe("You may not rescan the song folders. Ask the host for access.");
+    groupMessage({ detail: "missing_permission:songs.delete" }, "Nope."),
+  ).toBe("You can only hand out a right you hold yourself.");
+  // The right to make the change at all is the ordinary 403, and anything else
+  // the fallback.
+  for (const capability of ["permissions.manage", "users.manage"]) {
+    const refusal = { detail: `missing_permission:${capability}` };
+    expect(groupMessage(refusal, "Nope.")).toBe(errorMessage(refusal, "Nope."));
+  }
   expect(groupMessage({ detail: "something_else" }, "Nope.")).toBe("Nope.");
   // No sentence anywhere says "role" any more.
   expect(

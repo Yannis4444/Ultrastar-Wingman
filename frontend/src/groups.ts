@@ -17,6 +17,10 @@ export const ADMIN = "admin";
 /** The fixed id of Trusted (`auth.permissions.TRUSTED_GROUP_ID`). */
 export const TRUSTED_GROUP_ID = "7a1c4e9b2d6f48a3b5e0c8d1f2a3b4c5";
 
+/** Why a right cannot be handed out (rule 2): a box drawn off for it, and the
+ *  backend's refusal where the box could still be ticked. */
+export const NOT_HELD = "You can only hand out a right you hold yourself.";
+
 /** Guest and User: their names are kept and they cannot be deleted. Admin is
  *  built in too, but it is never edited at all. */
 export function isBuiltIn(id: string): boolean {

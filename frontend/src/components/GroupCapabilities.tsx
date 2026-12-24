@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import { CAPABILITY_WORDS } from "../capabilities";
-import { GUEST } from "../groups";
+import { GUEST, NOT_HELD } from "../groups";
 import { Icon, type IconName } from "./icons";
 import "./GroupCapabilities.css";
 
@@ -53,9 +53,6 @@ export const THROUGH_USER = "Every account holds this through User.";
  *  group editor's list and under the tag editor's group rows. */
 export const GRAY_TICKS_NOTE =
   "The gray ticks are rights every account has through User.";
-
-/** The sentence a box the reader may not hand out carries (rule 2). */
-export const NOT_HELD = "You can only hand out a right you hold yourself.";
 
 /** Ids have to survive in an `aria-describedby` list, where a space separates
  *  entries — dots are fine, but keep the shape simple. */

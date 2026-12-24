@@ -1,4 +1,5 @@
 import { CAPABILITY_WORDS } from "./capabilities";
+import { NOT_HELD } from "./groups";
 
 /**
  * The generated client throws the parsed error body. FastAPI puts a
@@ -88,8 +89,7 @@ export function askForAccess(user: object | null | undefined): string {
 
 /**
  * The refusals of the groups API and the membership write
- * (permission-groups.md §5, §6), in words. A `missing_permission` from rule 2
- * is worded by `errorMessage`, like every other 403.
+ * (permission-groups.md §5, §6), in words.
  */
 const GROUP_REFUSALS: Record<string, string> = {
   admin_required:
@@ -105,8 +105,14 @@ const GROUP_REFUSALS: Record<string, string> = {
   last_admin: "There has to be one administrator left.",
 };
 
+/** What the two writes themselves need. A 403 naming any other right is about a
+ *  right somebody was to be given, never about something the reader did. */
+const GROUP_WRITES = ["permissions.manage", "users.manage"];
+
 /** Notice text for a failed write to a group or to somebody's groups. */
 export function groupMessage(error: unknown, fallback: string): string {
+  const missing = missingPermission(error);
+  if (missing !== null && !GROUP_WRITES.includes(missing)) return NOT_HELD;
   return (
     GROUP_REFUSALS[errorDetail(error) ?? ""] ?? errorMessage(error, fallback)
   );

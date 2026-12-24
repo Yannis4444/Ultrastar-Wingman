@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { GUEST, TRUSTED_GROUP_ID, USER } from "../groups";
 import { iconNames } from "../test/icons";
-import GroupCapabilities, { NOT_HELD, THROUGH_USER } from "./GroupCapabilities";
+import { NOT_HELD } from "../groups";
+import GroupCapabilities, { THROUGH_USER } from "./GroupCapabilities";
 
 const CATALOGUE = [
   "songs.view",
