@@ -31,14 +31,14 @@ For the exact rights of a group, open **User** > **Permissions** and tap the
 group. Guest, User, and Admin keep their names and cannot be deleted. Trusted is
 an ordinary group that you may rename, change, or delete.
 
-![The Groups page with Guest, User, DJs, Trusted, and Admin, each with a line saying who is in it and how many rights it adds](../assets/screenshots/people/groups.png){ width="320" loading=lazy }
+![The Permissions page with Guest, User, DJs, Trusted, and Admin, each with a line saying who is in it and how many rights it adds](../assets/screenshots/people/groups.png){ width="320" loading=lazy }
 /// caption
 A group of your own counts only the rights it adds to User's.
 ///
 
 ## Make a group
 
-1. Open **User** > **Permissions**. The page is titled **Groups**.
+1. Open **User** > **Permissions**.
 2. Tap :wingman-plus: **New group**.
 3. Type a **Name** of up to 32 characters.
 4. Tick the rights the group adds.

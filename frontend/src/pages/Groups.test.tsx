@@ -114,13 +114,15 @@ test("the header starts a new group and a note says how groups add up", async ()
     "href",
     "/user",
   );
-  expect(screen.getByRole("heading", { name: "Groups" })).toBeInTheDocument();
+  expect(
+    screen.getByRole("heading", { name: "Permissions" }),
+  ).toBeInTheDocument();
   expect(
     await screen.findByRole("link", { name: "New group" }),
   ).toHaveAttribute("href", "/user/groups/new");
   expect(
     await screen.findByText(
-      "Every account is in User. A group adds its rights to User's. Admins hold every right, so nothing here can lock the host out.",
+      "Rights are given through groups. Every account is in User. A group adds its rights to User's. Admins hold every right, so nothing here can lock the host out.",
     ),
   ).toBeInTheDocument();
 });

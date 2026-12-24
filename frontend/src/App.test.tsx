@@ -148,7 +148,7 @@ test("the old permissions address lands on the groups page", async () => {
   renderApp("/user/permissions");
 
   expect(
-    await screen.findByRole("heading", { name: "Groups" }),
+    await screen.findByRole("heading", { name: "Permissions" }),
   ).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "User" })).toHaveClass("active");
 });

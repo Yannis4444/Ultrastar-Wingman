@@ -883,7 +883,7 @@ about, and the **Must be visible** column names that part alone.
 - What the UI already says. If a field's description on the Settings page is enough, the docs
   table says the same thing once and moves on. If it is not enough, fix the UI copy too.
 - The rights of each group, row by row. The app renders them live on **User** >
-  **Permissions** (the page it opens is titled **Groups**), where they always match the
+  **Permissions**, where they always match the
   build. `people/groups.md` says what a group is and what each of the starting groups is for,
   then sends the reader to that page for the exact ticks.
 - Anything unreleased, planned, or speculative.
