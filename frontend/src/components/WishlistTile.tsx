@@ -7,6 +7,7 @@ import { useBuiltInTags } from "../hooks/useTags";
 import { useWishlist } from "../hooks/useWishlist";
 import { tagColorClass } from "../tags";
 import { Icon } from "./icons";
+import LoadError from "./LoadError";
 import SongCover from "./SongCover";
 import SongDetails from "./SongDetails";
 // For the shared .song-mark row indicators.
@@ -62,7 +63,14 @@ export default function WishlistTile() {
           </p>
         )}
 
-        {wishlist.wishes.length === 0 ? (
+        {wishlist.loadError !== null ? (
+          <LoadError
+            className="wishlist-notice"
+            message="Could not load the wishlist."
+            error={wishlist.loadError}
+            onRetry={wishlist.retry}
+          />
+        ) : wishlist.wishes.length === 0 ? (
           <p className="wishlist-empty">
             {wishlist.isPending
               ? "Loading the wishlist…"

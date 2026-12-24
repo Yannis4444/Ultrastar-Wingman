@@ -20,6 +20,7 @@ import EditorActions from "../components/EditorActions";
 import GroupCapabilities, {
   GRAY_TICKS_NOTE,
 } from "../components/GroupCapabilities";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
 import { errorDetail, groupMessage } from "../errors";
@@ -246,9 +247,12 @@ function Editor({ groupId }: { groupId: string | undefined }) {
               {groups.isPending && <Loading />}
 
               {groups.isError && (
-                <p className="error-notice tags-notice" role="alert">
-                  Could not load the groups.
-                </p>
+                <LoadError
+                  className="tags-notice"
+                  message="Could not load the groups."
+                  error={groups.error}
+                  onRetry={() => void groups.refetch()}
+                />
               )}
 
               {gone && (

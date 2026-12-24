@@ -29,6 +29,7 @@ import ShareCardPanel, { type ShareTarget } from "../components/ShareCardPanel";
 import SingView from "../components/SingView";
 import SongDetails from "../components/SongDetails";
 import SpreadRows from "../components/SpreadRows";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import { errorMessage } from "../errors";
 import { usePageTitle } from "../hooks/usePageTitle";
@@ -605,9 +606,12 @@ export default function Scores() {
     return (
       <div className="scores-page">
         <h1 className="visually-hidden">Scores</h1>
-        <p className="error-notice scores-load-error" role="alert">
-          {errorMessage(sessions.error, "Could not load the parties.")}
-        </p>
+        <LoadError
+          className="scores-load-error"
+          message="Could not load the parties."
+          error={sessions.error}
+          onRetry={() => void sessions.refetch()}
+        />
       </div>
     );
   }
@@ -721,9 +725,12 @@ export default function Scores() {
            leaves `rows` empty, and "Sing a song" is a lie about a session that
            may be full of scores nobody could fetch. One party or every party at
            once — the bar right above says which, so the line does not. */
-        <p className="error-notice scores-session-error" role="alert">
-          {errorMessage(scores.error, "Could not load the scores.")}
-        </p>
+        <LoadError
+          className="scores-session-error"
+          message="Could not load the scores."
+          error={scores.error}
+          onRetry={() => void scores.refetch()}
+        />
       ) : groups.length === 0 ? (
         <ScoresEmpty>
           {/* `sing_count` counts songs *started*, which is exactly the right

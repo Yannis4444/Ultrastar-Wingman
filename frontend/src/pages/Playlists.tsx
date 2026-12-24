@@ -10,6 +10,7 @@ import {
 import { useAuth } from "../auth";
 import EmptyState from "../components/EmptyState";
 import { Icon } from "../components/icons";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import Modal from "../components/Modal";
 import PageHeader from "../components/PageHeader";
@@ -192,9 +193,12 @@ export default function Playlists() {
             {playlists.isPending && <Loading />}
 
             {playlists.isError && (
-              <p className="error-notice playlists-notice" role="alert">
-                Could not load the playlists.
-              </p>
+              <LoadError
+                className="playlists-notice"
+                message="Could not load the playlists."
+                error={playlists.error}
+                onRetry={() => void playlists.refetch()}
+              />
             )}
 
             {empty && (

@@ -8,6 +8,7 @@ import {
 } from "../api/@tanstack/react-query.gen";
 import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
 import ScoreGroupList from "../components/ScoreGroupList";
@@ -16,7 +17,6 @@ import ScoreStrip from "../components/ScoreStrip";
 import ShareCardPanel, { type ShareTarget } from "../components/ShareCardPanel";
 import SingView from "../components/SingView";
 import SongDetails from "../components/SongDetails";
-import { errorMessage } from "../errors";
 import { playerStatsShareable } from "../shareCard/possible";
 import { groupScores, sortGroups, type Sorting } from "../stats";
 // The rules are the Scores page's; this view is the same list with one singer
@@ -49,9 +49,12 @@ function History({ playerId }: { playerId: string }) {
 
   if (scores.isError) {
     return (
-      <p className="error-notice scores-session-error" role="alert">
-        {errorMessage(scores.error, "Could not load your scores.")}
-      </p>
+      <LoadError
+        className="scores-session-error"
+        message="Could not load your scores."
+        error={scores.error}
+        onRetry={() => void scores.refetch()}
+      />
     );
   }
 

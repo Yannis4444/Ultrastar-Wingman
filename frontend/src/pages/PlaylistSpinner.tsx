@@ -2,9 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { getPlaylistOptions } from "../api/@tanstack/react-query.gen";
 import { useAuth } from "../auth";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
 import SongSpinner from "../components/SongSpinner";
+import { playlistGone } from "../playlistAccess";
 import "./Playlists.css";
 
 /**
@@ -23,6 +25,7 @@ export default function PlaylistSpinner() {
     ...getPlaylistOptions({ path: { playlist_id: playlistId } }),
     enabled: allowed && playlistId !== "",
   });
+  const gone = playlist.isError && playlistGone(playlist.error);
   const back = `/songs/playlists/${encodeURIComponent(playlistId)}`;
 
   return (
@@ -37,14 +40,23 @@ export default function PlaylistSpinner() {
           <>
             {playlist.isPending && <Loading />}
 
-            {playlist.isError && (
+            {gone && (
               <p className="error-notice playlists-notice" role="alert">
                 This playlist is gone.{" "}
                 <Link to="/songs/playlists">Back to the playlists</Link>
               </p>
             )}
 
-            {playlist.isSuccess && (
+            {playlist.isError && !gone && (
+              <LoadError
+                className="playlists-notice"
+                message="Could not load the playlist."
+                error={playlist.error}
+                onRetry={() => void playlist.refetch()}
+              />
+            )}
+
+            {playlist.data !== undefined && !gone && (
               <SongSpinner
                 songs={playlist.data.entries.map((entry) => entry.song)}
                 playlistId={playlist.data.id}

@@ -21,6 +21,7 @@ import AccountGroups from "./AccountGroups";
 import AddPlayerForm from "./AddPlayerForm";
 import ConfirmModal from "./ConfirmModal";
 import { Icon } from "./icons";
+import LoadError from "./LoadError";
 import PlayerAvatar from "./PlayerAvatar";
 import "./PeopleAdmin.css";
 
@@ -223,8 +224,11 @@ export default function PeopleAdmin() {
   const guests = people.filter((person) => !hasAccount(person));
   // A heading with nothing under it still says the category exists; without the
   // right to see or add anything in it, it says nothing at all.
-  const showAccounts = accounts.length > 0 || mayViewUsers;
-  const showGuests = guests.length > 0 || mayManagePlayers;
+  // Nor over a list that could not be loaded, which the notice reports.
+  const showAccounts =
+    accounts.length > 0 || (mayViewUsers && !users.isLoadingError);
+  const showGuests =
+    guests.length > 0 || (mayManagePlayers && !players.isLoadingError);
   // "Nobody yet" is a claim, and it needs the answers to be in: said while the
   // lists are still on their way it reads as a roster that lost its rows, and
   // said after a failure it is not true at all.
@@ -372,15 +376,27 @@ export default function PeopleAdmin() {
 
   return (
     <>
-      {(players.isError || users.isError || accountError) && (
+      {(players.isError || users.isError) && (
+        <LoadError
+          className="people-notice people-page-notice"
+          message={
+            players.isError
+              ? "Could not load the players."
+              : "Could not load the accounts."
+          }
+          error={players.error ?? users.error}
+          onRetry={() => {
+            if (players.isError) void players.refetch();
+            if (users.isError) void users.refetch();
+          }}
+        />
+      )}
+      {accountError && (
         <p
           className="error-notice people-notice people-page-notice"
           role="alert"
         >
-          {accountError ??
-            (players.isError
-              ? "Could not load the players."
-              : "Could not load the accounts.")}
+          {accountError}
         </p>
       )}
 

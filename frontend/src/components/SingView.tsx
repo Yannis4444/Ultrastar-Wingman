@@ -7,10 +7,10 @@ import {
 } from "../api/@tanstack/react-query.gen";
 import { useAuth } from "../auth";
 import { cardDate, shortTime } from "../duration";
-import { errorMessage } from "../errors";
 import { useWingmanEvent, type WingmanEvent } from "../hooks/useWingmanEvents";
 import { difficultyLabel } from "../stats";
 import { Icon } from "./icons";
+import LoadError from "./LoadError";
 import Loading from "./Loading";
 import Modal from "./Modal";
 import RankedScoreList from "./RankedScoreList";
@@ -142,9 +142,12 @@ export default function SingView({ score, onClose }: SingViewProps) {
             {sing.isPending ? (
               <Loading />
             ) : sing.isError ? (
-              <p className="error-notice sing-view-error" role="alert">
-                {errorMessage(sing.error, "Could not load this sing.")}
-              </p>
+              <LoadError
+                className="sing-view-error"
+                message="Could not load this sing."
+                error={sing.error}
+                onRetry={() => void sing.refetch()}
+              />
             ) : scores.length === 0 ? (
               <p className="section-note sing-view-empty">
                 Every score of this sing was taken off the record.

@@ -18,6 +18,8 @@ import { useAuth } from "../auth";
 import DownloadsPanel from "../components/DownloadsPanel";
 import ExternalLink from "../components/ExternalLink";
 import { Icon } from "../components/icons";
+import LoadError from "../components/LoadError";
+import Loading from "../components/Loading";
 import Modal from "../components/Modal";
 import PageHeader from "../components/PageHeader";
 import SongDetails from "../components/SongDetails";
@@ -397,9 +399,12 @@ export default function Usdb() {
       </PageHeader>
 
       {status.isError && (
-        <p className="error-notice usdb-notice" role="alert">
-          Could not check the USDB login. Reload the page to try again.
-        </p>
+        <LoadError
+          className="usdb-notice"
+          message="Could not check the USDB login."
+          error={status.error}
+          onRetry={() => void status.refetch()}
+        />
       )}
 
       {status.data && !loggedIn && (
@@ -541,9 +546,12 @@ export default function Usdb() {
       {/* Everything below the hairline is the answer to the search above it. */}
       <section className="usdb-results-section" aria-label="Search results">
         {search.isError ? (
-          <p className="error-notice usdb-notice" role="alert">
-            {statusMessage(errorDetail(search.error))}
-          </p>
+          <LoadError
+            className="usdb-notice"
+            message={statusMessage(errorDetail(search.error))}
+            error={search.error}
+            onRetry={() => void search.refetch()}
+          />
         ) : status.isError ? null : (
           // Nothing to say about a search that was never possible: the notice
           // above already reports that the backend could not be asked.
@@ -606,17 +614,28 @@ export default function Usdb() {
 
       {panelOpen && (
         <Modal title="Downloads" onClose={() => setPanelOpen(false)}>
-          <DownloadsPanel
-            downloads={rows}
-            onRetry={retry}
-            onDismiss={(row) =>
-              dismiss.mutate({ path: { download_id: row.id } })
-            }
-            onClearFinished={() => clearFinished.mutate({})}
-            mayManage={mayManageDownloads}
-            repair={repair}
-            error={downloadError}
-          />
+          {downloads.isPending ? (
+            <Loading />
+          ) : downloads.isLoadingError ? (
+            <LoadError
+              className="usdb-notice"
+              message="Could not load the downloads."
+              error={downloads.error}
+              onRetry={() => void downloads.refetch()}
+            />
+          ) : (
+            <DownloadsPanel
+              downloads={rows}
+              onRetry={retry}
+              onDismiss={(row) =>
+                dismiss.mutate({ path: { download_id: row.id } })
+              }
+              onClearFinished={() => clearFinished.mutate({})}
+              mayManage={mayManageDownloads}
+              repair={repair}
+              error={downloadError}
+            />
+          )}
         </Modal>
       )}
 

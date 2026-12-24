@@ -318,6 +318,19 @@ describe("choosing songs", () => {
     expect(
       screen.getByRole("button", { name: "Remove usdb:gone" }),
     ).toBeVisible();
+    expect(await screen.findByText("Not in the library")).toBeVisible();
+  });
+
+  it("claims nothing about a library that could not be loaded", async () => {
+    listSongs.mockRejectedValue(new TypeError("Failed to fetch"));
+    renderBuilder([condition({ songs: { ids: ["local:abc"] } })]);
+    fireEvent.change(screen.getByLabelText("Search songs"), {
+      target: { value: "hey" },
+    });
+
+    expect(await screen.findByText("Could not load the songs.")).toBeVisible();
+    expect(screen.queryByText("No song matches that.")).toBeNull();
+    expect(screen.queryByText("Not in the library")).toBeNull();
   });
 });
 

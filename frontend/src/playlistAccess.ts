@@ -1,4 +1,5 @@
 import type { PlaylistMemberRead } from "./api";
+import { errorDetail } from "./errors";
 
 export type PlaylistAccess = PlaylistMemberRead["access"];
 
@@ -12,3 +13,12 @@ export const ACCESS_LABELS: Record<PlaylistAccess, string> = {
   write: "Edit",
   admin: "Manage",
 };
+
+/**
+ * Whether a playlist's request failed because there is no such playlist, or
+ * none this reader may see: the backend's 404, "unknown playlist '<id>'". Any
+ * other failure says nothing about the playlist, which may be fine.
+ */
+export function playlistGone(error: unknown): boolean {
+  return errorDetail(error)?.startsWith("unknown playlist") ?? false;
+}

@@ -880,6 +880,8 @@ test("a roster that cannot be loaded says so", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Could not load the players.",
   );
+  // The notice alone, not over a section with nobody in it.
+  expect(screen.queryByRole("heading", { name: "Guests" })).toBeNull();
 });
 
 test("an account single sign-on answers for says so under its name", async () => {

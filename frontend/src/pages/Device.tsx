@@ -14,6 +14,7 @@ import {
 import { useAuth } from "../auth";
 import ConfirmModal from "../components/ConfirmModal";
 import EditorActions from "../components/EditorActions";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
 import PlayerAvatar from "../components/PlayerAvatar";
@@ -304,9 +305,12 @@ export default function Device() {
               {devices.isPending && <Loading />}
 
               {devices.isError && (
-                <p className="error-notice devices-notice" role="alert">
-                  Could not load the device.
-                </p>
+                <LoadError
+                  className="devices-notice"
+                  message="Could not load the device."
+                  error={devices.error}
+                  onRetry={() => void devices.refetch()}
+                />
               )}
 
               {devices.isSuccess && device === undefined && !vanished && (

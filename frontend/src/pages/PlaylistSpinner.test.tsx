@@ -172,7 +172,9 @@ test("the playlist is the scope, so no scope is offered", async () => {
 });
 
 test("a deleted playlist points back at the list", async () => {
-  renderPage(new Error("gone"));
+  renderPage(
+    Object.assign(new Error("404"), { detail: "unknown playlist 'p1'" }),
+  );
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "This playlist is gone.",
@@ -189,4 +191,20 @@ test("a role without playlists.view is told who may look", async () => {
     await screen.findByText(/Playlists are not open to you\./),
   ).toBeInTheDocument();
   expect(getPlaylist).not.toHaveBeenCalled();
+});
+
+test("a playlist that could not be loaded is not called gone", async () => {
+  renderPage(new TypeError("Failed to fetch"));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not load the playlist.",
+  );
+  expect(screen.queryByText(/This playlist is gone/)).not.toBeInTheDocument();
+
+  getPlaylist.mockResolvedValue({ data: detail() });
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+  await waitFor(() =>
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+  );
 });

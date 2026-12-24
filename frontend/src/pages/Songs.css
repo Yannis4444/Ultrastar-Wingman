@@ -285,13 +285,8 @@
   border-radius: var(--border-radius);
 }
 
-.songs-notice button {
-  font: inherit;
-  color: var(--color);
-  background: none;
-  border: none;
-  text-decoration: underline;
-  cursor: pointer;
+.songs-load-error {
+  margin: 0 16px 16px 16px;
 }
 
 /* Placeholders keep the list from jumping once the songs arrive. */

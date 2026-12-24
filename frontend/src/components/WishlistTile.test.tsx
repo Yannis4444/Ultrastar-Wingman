@@ -337,3 +337,21 @@ test("the focus moves on when a taken-back wish takes its button away", async ()
   fireEvent.click(takeBack("Dancing Queen"));
   expect(screen.getByRole("heading", { name: "Wishlist" })).toHaveFocus();
 });
+
+test("a wishlist that could not be loaded is not an empty one", async () => {
+  renderTile([]);
+  listWishlist.mockRejectedValue(new TypeError("Failed to fetch"));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not load the wishlist.",
+  );
+  expect(
+    screen.queryByText(/Nobody wished for anything yet/),
+  ).not.toBeInTheDocument();
+
+  listWishlist.mockResolvedValue({ data: { wishes: [wish(QUEEN, 1, false)] } });
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+  expect(await screen.findByText("Dancing Queen")).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});

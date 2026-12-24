@@ -40,6 +40,7 @@ import { streamingLinks } from "../streamingLinks";
 import { tagColorClass, tagGlyph } from "../tags";
 import ConfirmModal from "./ConfirmModal";
 import { Icon, type IconName } from "./icons";
+import LoadError from "./LoadError";
 import Loading from "./Loading";
 import Modal from "./Modal";
 import PickerRow from "./PickerRow";
@@ -738,9 +739,12 @@ export default function SongDetails({
         {/* The listing is the whole picker; without it the reader would face a
             "New playlist…" row alone and read it as "you have none". */}
         {playlists.isError && (
-          <p className="song-details-notice" role="alert">
-            Could not load your playlists.
-          </p>
+          <LoadError
+            className="song-details-load-error"
+            message="Could not load your playlists."
+            error={playlists.error}
+            onRetry={() => void playlists.refetch()}
+          />
         )}
         <ul className="picker-list">
           {mine.map((list) => (
@@ -888,6 +892,12 @@ export default function SongDetails({
       >
         {tags.isPending ? (
           <Loading />
+        ) : tags.isError ? (
+          <LoadError
+            className="song-details-load-error"
+            message="Could not load the tags."
+            onRetry={tags.refetch}
+          />
         ) : useful ? (
           <ul className="picker-list">
             {tags.tags.map((tag) => {
@@ -983,9 +993,12 @@ export default function SongDetails({
         >
           {comments.isPending && <Loading />}
           {comments.isError && (
-            <p className="song-details-notice" role="alert">
-              Could not load the comments.
-            </p>
+            <LoadError
+              className="song-details-load-error"
+              message="Could not load the comments."
+              error={comments.error}
+              onRetry={() => void comments.refetch()}
+            />
           )}
           {comments.isSuccess && said.length === 0 && (
             <p className="song-details-notice">

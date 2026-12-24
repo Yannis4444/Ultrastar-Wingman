@@ -16,6 +16,10 @@ export interface SungSongs {
   /** The songs this account ever got a score on, across every party. */
   ids: Set<string>;
   isPending: boolean;
+  /** Why there is no record to read, `null` while there is one. */
+  loadError: unknown;
+  /** Ask for the record again. */
+  retry: () => void;
 }
 
 /**
@@ -61,6 +65,8 @@ export function useSungSongs(): SungSongs {
   useWingmanEvent("scores.changed", refresh);
 
   const rows = scores.data?.scores;
+  const loadError = scores.data === undefined ? scores.error : null;
+  const { refetch } = scores;
   return useMemo(
     () => ({
       available,
@@ -70,7 +76,9 @@ export function useSungSongs(): SungSongs {
           .filter((id): id is string => id !== undefined && id !== null),
       ),
       isPending: available && scores.isPending,
+      loadError,
+      retry: () => void refetch(),
     }),
-    [rows, available, scores.isPending],
+    [rows, available, scores.isPending, loadError, refetch],
   );
 }

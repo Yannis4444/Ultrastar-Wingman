@@ -25,6 +25,7 @@ import {
 import { useAuth } from "../auth";
 import ConfirmModal from "../components/ConfirmModal";
 import { Icon } from "../components/icons";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import Modal from "../components/Modal";
 import PageHeader from "../components/PageHeader";
@@ -45,6 +46,13 @@ import {
 import { errorDetail, errorMessage, missingPermission } from "../errors";
 import { useWingmanEvent } from "../hooks/useWingmanEvents";
 import "./Devices.css";
+
+/** "devices", "devices and cards", "devices, settings, and cards". */
+function listed(parts: string[]): string {
+  return parts.length < 3
+    ? parts.join(" and ")
+    : `${parts.slice(0, -1).join(", ")}, and ${parts[parts.length - 1]}`;
+}
 
 /** The bound `devices/settings.py` puts on the countdown. */
 const MAX_DELAY_SECONDS = 30;
@@ -316,17 +324,21 @@ export default function Devices() {
                   page is one surface, and three stacked notices would be
                   three ways of saying the network is down. */}
               {(devices.isError || cards.isError || settings.isError) && (
-                <p className="error-notice devices-notice" role="alert">
-                  Could not load the{" "}
-                  {[
-                    devices.isError ? "devices" : "",
-                    settings.isError ? "settings" : "",
-                    cards.isError ? "cards" : "",
-                  ]
-                    .filter((part) => part !== "")
-                    .join(", ")}
-                  .
-                </p>
+                <LoadError
+                  className="devices-notice"
+                  message={`Could not load the ${listed(
+                    [
+                      devices.isError ? "devices" : "",
+                      settings.isError ? "settings" : "",
+                      cards.isError ? "cards" : "",
+                    ].filter((part) => part !== ""),
+                  )}.`}
+                  error={devices.error ?? settings.error ?? cards.error}
+                  onRetry={() => {
+                    for (const part of [devices, settings, cards])
+                      if (part.isError) void part.refetch();
+                  }}
+                />
               )}
 
               {options !== undefined && (

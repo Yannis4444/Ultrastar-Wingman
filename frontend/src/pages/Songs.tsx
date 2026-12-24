@@ -14,6 +14,7 @@ import AddSongsModal from "../components/AddSongsModal";
 import EmptyState from "../components/EmptyState";
 import FilterPanel, { type FilterRow } from "../components/FilterPanel";
 import { Icon, type IconName } from "../components/icons";
+import LoadError from "../components/LoadError";
 import SongDetails from "../components/SongDetails";
 import SongListItem from "../components/SongListItem";
 import { shortTime } from "../duration";
@@ -318,7 +319,25 @@ export default function Songs() {
   // anything yet" over a full record — but only when the answer is asked for.
   const waitingForSung = criteria.sung !== "any" && sung.isPending;
 
+  // What the list is narrowed by and could not be read: an empty list would then
+  // claim that nothing was favorited, or sung. The library's own failure has its
+  // notice below.
+  const unread = recentMode
+    ? recent.loadError !== null && {
+        message: "Could not load the recently played songs.",
+        ...recent,
+      }
+    : criteria.favorite !== "any" && favorites.loadError !== null
+      ? { message: "Could not load your favorites.", ...favorites }
+      : criteria.sung !== "any" &&
+        sung.loadError !== null && {
+          message: "Could not load your scores.",
+          ...sung,
+        };
+  const isUnread = unread !== false;
+
   const shown = useMemo(() => {
+    if (isUnread) return undefined;
     // Until the tags are in, the list would show what a tag is about to hide —
     // a `broken` song flashing past is exactly what the flag exists to prevent.
     if (tags.isPending || waitingForSung) return undefined;
@@ -335,6 +354,7 @@ export default function Songs() {
       ? found
       : sortSongs(found, sort, seed);
   }, [
+    isUnread,
     base,
     matches,
     criteria,
@@ -765,12 +785,20 @@ export default function Songs() {
       )}
 
       {songs.isError && (
-        <p className="songs-notice songs-notice-error" role="alert">
-          Could not load the song library.{" "}
-          <button type="button" onClick={() => void songs.refetch()}>
-            Retry
-          </button>
-        </p>
+        <LoadError
+          className="songs-load-error"
+          message="Could not load the song library."
+          error={songs.error}
+          onRetry={() => void songs.refetch()}
+        />
+      )}
+      {unread && (
+        <LoadError
+          className="songs-load-error"
+          message={unread.message}
+          error={unread.loadError}
+          onRetry={unread.retry}
+        />
       )}
 
       {shown && (

@@ -20,7 +20,10 @@ export interface Groups {
   data: GroupList | undefined;
   isPending: boolean;
   isError: boolean;
+  error: unknown;
   isSuccess: boolean;
+  /** Ask again, for the *Try again* of a load that failed. */
+  refetch: () => unknown;
 }
 
 /**
@@ -50,6 +53,8 @@ export function useGroups(enabled = true): Groups {
     data: groups.data,
     isPending: groups.isPending,
     isError: groups.isError,
+    error: groups.error,
     isSuccess: groups.isSuccess,
+    refetch: groups.refetch,
   };
 }

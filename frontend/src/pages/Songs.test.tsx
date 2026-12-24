@@ -461,7 +461,7 @@ test("a failing songs request shows a styled error with a retry", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Could not load the song library.",
   );
-  expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
 });
 
 test("rescan reports a scan that is already running, then disables itself", async () => {
@@ -2183,3 +2183,24 @@ test("Recent hides the order and keeps its own", async () => {
     screen.queryByRole("combobox", { name: "Sort" }),
   ).not.toBeInTheDocument();
 });
+
+test.each([
+  ["Favorites", listFavorites, "Could not load your favorites."],
+  ["Sung", listPlayerScores, "Could not load your scores."],
+])(
+  "%s that could not be loaded is a failure, never an empty list",
+  async (chip, request, sentence) => {
+    request.mockRejectedValue(new TypeError("Failed to fetch"));
+    renderSongs([song()], TRUSTED, { user: userRead(), ...AS.trusted });
+    await screen.findByText("Dancing Queen");
+
+    fireEvent.click(screen.getByRole("button", { name: chip }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(sentence);
+    expect(screen.queryByText(/No favorites yet/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/You have not sung anything yet/),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("0 songs")).not.toBeInTheDocument();
+  },
+);

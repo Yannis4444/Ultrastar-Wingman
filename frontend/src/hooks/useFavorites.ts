@@ -16,6 +16,11 @@ export interface Favorites {
       and not merely empty for now. Never for an anonymous browser or a caller
       that did not ask for the listing. */
   loaded: boolean;
+  /** Why there is no listing, `null` while there is one or none was asked for:
+      `ids` is empty then, which says nothing about the account's favorites. */
+  loadError: unknown;
+  /** Ask for the listing again. */
+  retry: () => void;
   ids: Set<string>;
   toggle: (songId: string) => void;
   /** Why the last toggle did not stick, for a notice next to the heart. */
@@ -81,6 +86,8 @@ export function useFavorites({
   return {
     available,
     loaded: available && enabled && !favorites.isPending,
+    loadError: favorites.data === undefined ? favorites.error : null,
+    retry: () => void favorites.refetch(),
     ids,
     toggle: (songId) => {
       const [wanted, other] = ids.has(songId) ? [remove, add] : [add, remove];

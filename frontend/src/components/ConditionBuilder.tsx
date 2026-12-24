@@ -32,6 +32,7 @@ import {
 } from "../achievements";
 import { useAuth } from "../auth";
 import { Icon } from "./icons";
+import LoadError from "./LoadError";
 import Loading from "./Loading";
 import PickerRow from "./PickerRow";
 import SongCover from "./SongCover";
@@ -188,6 +189,13 @@ function SongPicker({
       </label>
 
       {library.isLoading && <Loading />}
+      {library.isError && (
+        <LoadError
+          message="Could not load the songs."
+          error={library.error}
+          onRetry={() => void library.refetch()}
+        />
+      )}
 
       {needle !== "" && (
         <ul className="picker-list condition-hits">
@@ -210,7 +218,7 @@ function SongPicker({
         </ul>
       )}
 
-      {needle !== "" && hits.length === 0 && !library.isLoading && (
+      {needle !== "" && hits.length === 0 && library.isSuccess && (
         <p className="condition-help">No song matches that.</p>
       )}
 
@@ -239,7 +247,10 @@ function SongPicker({
                     {song ? song.title : id}
                   </span>
                   <span className="condition-chosen-meta">
-                    {song ? song.artist : "Not in the library"}
+                    {/* Known only once the library has answered. */}
+                    {song
+                      ? song.artist
+                      : library.isSuccess && "Not in the library"}
                   </span>
                 </span>
                 <button

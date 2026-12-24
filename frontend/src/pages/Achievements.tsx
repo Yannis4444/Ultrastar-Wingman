@@ -27,6 +27,7 @@ import { useAuth } from "../auth";
 import AchievementBadge from "../components/AchievementBadge";
 import EmptyState from "../components/EmptyState";
 import { Icon } from "../components/icons";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import Modal from "../components/Modal";
 import PageHeader from "../components/PageHeader";
@@ -840,9 +841,12 @@ export default function Achievements() {
               {catalogue.isPending && <Loading />}
 
               {catalogue.isError && (
-                <p className="error-notice achievements-notice" role="alert">
-                  Could not load the achievements.
-                </p>
+                <LoadError
+                  className="achievements-notice"
+                  message="Could not load the achievements."
+                  error={catalogue.error}
+                  onRetry={() => void catalogue.refetch()}
+                />
               )}
 
               {settings !== undefined && (

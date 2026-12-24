@@ -1056,3 +1056,17 @@ test("an unreachable USDB is reported instead of results", async () => {
     await screen.findByText("USDB could not be reached."),
   ).toBeInTheDocument();
 });
+
+test("downloads that could not be loaded are not an empty history", async () => {
+  listDownloads.mockRejectedValue(new TypeError("Failed to fetch"));
+  renderUsdb();
+  await waitFor(() => expect(listDownloads).toHaveBeenCalled());
+
+  fireEvent.click(await screen.findByRole("button", { name: "Downloads" }));
+
+  const dialog = await screen.findByRole("dialog", { name: "Downloads" });
+  expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+    "Could not load the downloads.",
+  );
+  expect(within(dialog).queryByText("Nothing downloaded yet.")).toBeNull();
+});

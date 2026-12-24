@@ -236,7 +236,9 @@ test("a guest without the right is told who may do this", async () => {
 });
 
 test("an unknown playlist is gone, with the way back to the list", async () => {
-  renderManage(new Error("nope"));
+  renderManage(
+    Object.assign(new Error("404"), { detail: "unknown playlist 'p1'" }),
+  );
 
   const notice = await screen.findByRole("alert");
   expect(notice).toHaveTextContent("This playlist is gone.");
@@ -612,4 +614,28 @@ test("a change somebody else makes reaches the page", async () => {
   FakeSocket.deliver({ event: "playlists.changed", playlist_id: "p1" });
 
   await waitFor(() => expect(getPlaylist).toHaveBeenCalled());
+});
+
+test("a playlist that could not be loaded is not called gone", async () => {
+  renderManage(new TypeError("Failed to fetch"));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not load the playlist.",
+  );
+  expect(screen.queryByText(/This playlist is gone/)).not.toBeInTheDocument();
+
+  getPlaylist.mockResolvedValue({ data: detail() });
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+  await waitFor(() =>
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+  );
+});
+
+test("members that could not be loaded are said to be missing", async () => {
+  listPlaylistMembers.mockRejectedValue(new TypeError("Failed to fetch"));
+  renderManage();
+
+  expect(await screen.findByText("Could not load the members.")).toBeVisible();
+  expect(screen.queryByText(/Nobody else is named/)).not.toBeInTheDocument();
 });

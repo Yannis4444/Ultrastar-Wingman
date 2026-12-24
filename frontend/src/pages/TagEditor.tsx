@@ -25,6 +25,7 @@ import EditorActions from "../components/EditorActions";
 import { GRAY_TICKS_NOTE, THROUGH_USER } from "../components/GroupCapabilities";
 import GroupSquare from "../components/GroupSquare";
 import { Icon, PICKER_ICON_NAMES } from "../components/icons";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
 import PlayerAvatar from "../components/PlayerAvatar";
@@ -593,9 +594,12 @@ function RealTagEditor() {
               {tags.isPending && <Loading />}
 
               {tags.isError && (
-                <p className="error-notice tags-notice" role="alert">
-                  Could not load the tags.
-                </p>
+                <LoadError
+                  className="tags-notice"
+                  message="Could not load the tags."
+                  error={tags.error}
+                  onRetry={() => void tags.refetch()}
+                />
               )}
 
               {gone && (
@@ -761,9 +765,12 @@ function RealTagEditor() {
                         would be a bare head reading as "no groups at all". */}
                     {groups.isPending && <Loading />}
                     {groups.isError && (
-                      <p className="error-notice tags-notice" role="alert">
-                        Could not load the groups.
-                      </p>
+                      <LoadError
+                        className="tags-notice"
+                        message="Could not load the groups."
+                        error={groups.error}
+                        onRetry={() => void groups.refetch()}
+                      />
                     )}
                     {/* One row per group, the three actions as its columns:
                         the people grid's shape, so any number of groups fits
@@ -1265,9 +1272,12 @@ function BuiltInTagEditor({ builtInId }: { builtInId: BuiltInTagId }) {
               {tags.isPending && <Loading />}
 
               {tags.isError && (
-                <p className="error-notice tags-notice" role="alert">
-                  Could not load the tags.
-                </p>
+                <LoadError
+                  className="tags-notice"
+                  message="Could not load the tags."
+                  error={tags.error}
+                  onRetry={() => void tags.refetch()}
+                />
               )}
 
               {seeded === builtInId && (

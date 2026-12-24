@@ -628,3 +628,24 @@ test("a devices.changed asks for the devices and the cards again", async () => {
   await waitFor(() => expect(listDevices).toHaveBeenCalledTimes(2));
   expect(listCards).toHaveBeenCalledTimes(2);
 });
+
+test("one notice names what did not load, and asks for that again", async () => {
+  renderDevices({ devices: [device()] });
+  listDevices.mockRejectedValue(new TypeError("Failed to fetch"));
+  listCards.mockRejectedValue(new TypeError("Failed to fetch"));
+
+  await waitFor(() =>
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Could not load the devices and cards.",
+    ),
+  );
+
+  listDevices.mockResolvedValue({ data: { devices: [device()] } });
+  listCards.mockResolvedValue({ data: { cards: [] } });
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+  await waitFor(() =>
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+  );
+  expect(getDeviceSettings).toHaveBeenCalledTimes(1);
+});

@@ -3,6 +3,7 @@ import type { GroupRead } from "../api";
 import { useAuth } from "../auth";
 import GroupSquare from "../components/GroupSquare";
 import { Icon } from "../components/icons";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
 import { ADMIN, addedRights, memberWords } from "../groups";
@@ -69,9 +70,12 @@ export default function Groups() {
             {groups.isPending && <Loading />}
 
             {groups.isError && (
-              <p className="error-notice tags-notice" role="alert">
-                Could not load the groups.
-              </p>
+              <LoadError
+                className="tags-notice"
+                message="Could not load the groups."
+                error={groups.error}
+                onRetry={() => void groups.refetch()}
+              />
             )}
 
             {rows.length > 0 && (

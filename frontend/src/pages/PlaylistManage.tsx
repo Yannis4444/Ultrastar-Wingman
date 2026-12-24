@@ -17,13 +17,18 @@ import { useAuth } from "../auth";
 import { asPlayer } from "../avatars";
 import ConfirmModal from "../components/ConfirmModal";
 import { Icon } from "../components/icons";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
 import PlayerAvatar from "../components/PlayerAvatar";
 import { errorDetail, errorMessage } from "../errors";
 import { useUserLookup } from "../hooks/useUserLookup";
 import { useWingmanEvent, type WingmanEvent } from "../hooks/useWingmanEvents";
-import { ACCESS_LABELS, type PlaylistAccess } from "../playlistAccess";
+import {
+  ACCESS_LABELS,
+  type PlaylistAccess,
+  playlistGone,
+} from "../playlistAccess";
 import "./Playlists.css";
 import "./PlaylistManage.css";
 
@@ -38,9 +43,6 @@ const ACCESS: PlaylistAccess[] = ["read", "write", "admin"];
 
 /** Somebody shared with starts by being allowed to look, never to change. */
 const DEFAULT_ACCESS: PlaylistAccess = "read";
-
-/** How the backend's 404 for a playlist starts; the id follows. */
-const UNKNOWN_PLAYLIST = "unknown playlist";
 
 /** The three fields the form owns, as the reader last saw them saved. */
 interface Draft {
@@ -111,10 +113,7 @@ export default function PlaylistManage() {
   // cached: no form over a playlist that is not there. A refetch that failed
   // for any other reason says nothing about the playlist, and must not take a
   // half-typed name with it.
-  const gone =
-    playlist.isError &&
-    (loaded === undefined ||
-      (errorDetail(playlist.error)?.startsWith(UNKNOWN_PLAYLIST) ?? false));
+  const gone = playlist.isError && playlistGone(playlist.error);
 
   // A page kept mounted across a change of id (back and forward between two
   // lists) has to re-seed, so the id is what the draft is tagged with.
@@ -263,6 +262,17 @@ export default function PlaylistManage() {
               This playlist is gone.{" "}
               <Link to="/songs/playlists">Back to the playlists</Link>
             </p>
+          )}
+
+          {/* Only without the fields: a failed refetch takes nothing from a
+              reader who is filling them in. */}
+          {playlist.isError && !gone && loaded === undefined && (
+            <LoadError
+              className="playlists-notice"
+              message="Could not load the playlist."
+              error={playlist.error}
+              onRetry={() => void playlist.refetch()}
+            />
           )}
 
           {!allowed && (
@@ -520,6 +530,15 @@ export default function PlaylistManage() {
                   </li>
                 ))}
               </ul>
+
+              {members.isLoadingError && (
+                <LoadError
+                  className="playlists-notice"
+                  message="Could not load the members."
+                  error={members.error}
+                  onRetry={() => void members.refetch()}
+                />
+              )}
 
               {members.isSuccess && memberRows.length === 0 && (
                 <p className="playlist-manage-hint">

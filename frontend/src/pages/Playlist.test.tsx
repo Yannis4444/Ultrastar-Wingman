@@ -743,7 +743,9 @@ test("an empty playlist says where songs come from", async () => {
 });
 
 test("a deleted playlist points back at the list", async () => {
-  renderPlaylist(new Error("gone"));
+  renderPlaylist(
+    Object.assign(new Error("404"), { detail: "unknown playlist 'p1'" }),
+  );
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "This playlist is gone.",
@@ -915,4 +917,45 @@ test("a move by arrow says where the song is now", async () => {
   await waitFor(() =>
     expect(screen.getByRole("status")).toHaveTextContent("Moved to 2 of 3"),
   );
+});
+
+test("a playlist that could not be loaded is not called gone", async () => {
+  renderPlaylist(new TypeError("Failed to fetch"));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not load the playlist.",
+  );
+  expect(screen.queryByText(/This playlist is gone/)).not.toBeInTheDocument();
+
+  getPlaylist.mockResolvedValue({ data: detail() });
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+  await waitFor(() =>
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+  );
+});
+
+test("a refetch that failed on the way keeps the songs on the page", async () => {
+  renderPlaylist(detail());
+  await screen.findByText("Africa");
+
+  getPlaylist.mockRejectedValue(new TypeError("Failed to fetch"));
+  FakeSocket.deliver({ event: "playlists.changed", playlist_id: "p1" });
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not load the playlist.",
+  );
+  expect(screen.getByText("Africa")).toBeInTheDocument();
+});
+
+test("the add-songs search says when the library could not be loaded", async () => {
+  listSongs.mockRejectedValue(new TypeError("Failed to fetch"));
+  renderPlaylist(detail());
+
+  fireEvent.click(await screen.findByRole("button", { name: "Add songs" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not load the songs.",
+  );
+  expect(screen.queryByText("No song matches that.")).not.toBeInTheDocument();
 });

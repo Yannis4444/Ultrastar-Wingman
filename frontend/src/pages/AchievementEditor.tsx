@@ -31,6 +31,7 @@ import ConditionBuilder from "../components/ConditionBuilder";
 import ConfirmModal from "../components/ConfirmModal";
 import EditorActions from "../components/EditorActions";
 import { Icon, PICKER_ICON_NAMES } from "../components/icons";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
 import { errorDetail, errorMessage, validationMessage } from "../errors";
@@ -567,9 +568,12 @@ export default function AchievementEditor() {
               {catalogue.isPending && <Loading />}
 
               {catalogue.isError && (
-                <p className="error-notice achievements-notice" role="alert">
-                  Could not load the achievements.
-                </p>
+                <LoadError
+                  className="achievements-notice"
+                  message="Could not load the achievements."
+                  error={catalogue.error}
+                  onRetry={() => void catalogue.refetch()}
+                />
               )}
 
               {gone && (

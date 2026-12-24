@@ -647,3 +647,16 @@ test("an address the device cannot reach is refused before a token is minted", a
   });
   await waitFor(() => expect(send).toBeEnabled());
 });
+
+test("a manifest that could not be asked for is not a Wingman without one", async () => {
+  renderWizard();
+  getFirmwareManifest.mockRejectedValue(new TypeError("Failed to fetch"));
+
+  expect(await screen.findByText("Build the box")).toBeInTheDocument();
+  next();
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not load the firmware.",
+  );
+  expect(screen.queryByText(/carries no firmware image/)).toBeNull();
+});

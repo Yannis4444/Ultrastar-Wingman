@@ -22,6 +22,7 @@ import {
 import { useAuth } from "../auth";
 import EmptyState from "../components/EmptyState";
 import { Icon } from "../components/icons";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import Modal from "../components/Modal";
 import PageHeader from "../components/PageHeader";
@@ -39,7 +40,7 @@ import {
 import { useSungSongs } from "../hooks/useSungSongs";
 import { useTags } from "../hooks/useTags";
 import { useWingmanEvent, type WingmanEvent } from "../hooks/useWingmanEvents";
-import { ACCESS_LABELS } from "../playlistAccess";
+import { ACCESS_LABELS, playlistGone } from "../playlistAccess";
 import { markTags } from "../tags";
 import "./Playlists.css";
 
@@ -155,6 +156,9 @@ export default function Playlist() {
     ...getPlaylistOptions({ path: { playlist_id: playlistId } }),
     enabled: allowed && playlistId !== "",
   });
+
+  // Deleted, or no longer shared with this reader.
+  const gone = playlist.isError && playlistGone(playlist.error);
 
   const playlistKey = getPlaylistQueryKey({
     path: { playlist_id: playlistId },
@@ -411,7 +415,7 @@ export default function Playlist() {
             reel that can never spin. The gradient of the Random-song button
             rides on the glyph itself here — the way into the reel looks the
             same wherever it is offered. */}
-        {playlist.isSuccess && songs.length > 0 && (
+        {playlist.data !== undefined && !gone && songs.length > 0 && (
           <Link
             className="icon-button playlist-spin"
             to={`/songs/playlists/${encodeURIComponent(playlistId)}/spinner`}
@@ -421,7 +425,7 @@ export default function Playlist() {
             <Icon name="dice" gradient />
           </Link>
         )}
-        {canManage && (
+        {canManage && !gone && (
           <Link
             className="icon-button"
             to={`/songs/playlists/${encodeURIComponent(playlistId)}/manage`}
@@ -444,14 +448,25 @@ export default function Playlist() {
 
             {playlist.isPending && <Loading />}
 
-            {playlist.isError && (
+            {gone && (
               <p className="error-notice playlists-notice" role="alert">
                 This playlist is gone.{" "}
                 <Link to="/songs/playlists">Back to the playlists</Link>
               </p>
             )}
 
-            {playlist.isSuccess && (
+            {/* What the last answer held stays under it: a list on screen is
+                not taken away because asking again failed. */}
+            {playlist.isError && !gone && (
+              <LoadError
+                className="playlists-notice"
+                message="Could not load the playlist."
+                error={playlist.error}
+                onRetry={() => void playlist.refetch()}
+              />
+            )}
+
+            {playlist.data !== undefined && !gone && (
               <>
                 {playlist.data.description !== null && (
                   <p className="playlist-description">
@@ -650,6 +665,14 @@ export default function Playlist() {
             onChange={(event) => setSearch(event.target.value)}
           />
           {library.isLoading && <Loading />}
+          {library.isError && (
+            <LoadError
+              className="playlists-notice"
+              message="Could not load the songs."
+              error={library.error}
+              onRetry={() => void library.refetch()}
+            />
+          )}
           <ul className="picker-list">
             {/* Every match, the way the songs page lists its own library: a
                 cap would only hide the song somebody came here to add. */}

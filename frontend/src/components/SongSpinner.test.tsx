@@ -2252,3 +2252,19 @@ test("the TV's spin over another pool never offers the take-off", async () => {
   expect(screen.getByText("Dancing Queen")).toBeInTheDocument();
   expect(takeOffButton()).toBeNull();
 });
+
+test("a library that could not be loaded is not an empty one", async () => {
+  listSongs.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  renderSpinner([QUEEN, AFRICA], []);
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not load the songs.",
+  );
+  expect(
+    screen.queryByText("No songs in the library yet"),
+  ).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+  expect(await screen.findByText("2 songs")).toBeInTheDocument();
+});

@@ -15,6 +15,7 @@ import {
   updateDeviceMutation,
 } from "../api/@tanstack/react-query.gen";
 import { useAuth } from "../auth";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
 import PlayerAvatar from "../components/PlayerAvatar";
@@ -45,7 +46,7 @@ import {
   serverAddress,
   serverAddressProblem,
 } from "../deviceSetup";
-import { errorMessage } from "../errors";
+import { errorDetail, errorMessage } from "../errors";
 import { useWingmanEvent } from "../hooks/useWingmanEvents";
 import "./Devices.css";
 import "./Device.css";
@@ -195,6 +196,8 @@ export default function DeviceSetup() {
     enabled: allowed,
     retry: false,
   });
+  const noFirmware =
+    firmware.isError && errorDetail(firmware.error) === "no_firmware";
 
   useWingmanEvent("devices.changed", () => {
     void queryClient.invalidateQueries({ queryKey: listDevicesQueryKey() });
@@ -850,7 +853,16 @@ export default function DeviceSetup() {
                 <>
                   {firmware.isPending && <Loading />}
 
-                  {firmware.isError && (
+                  {firmware.isError && !noFirmware && (
+                    <LoadError
+                      className="devices-notice"
+                      message="Could not load the firmware."
+                      error={firmware.error}
+                      onRetry={() => void firmware.refetch()}
+                    />
+                  )}
+
+                  {noFirmware && (
                     <p className="section-note">
                       This Wingman carries no firmware image. Install a build of
                       Wingman that has one, then come back. A board that already

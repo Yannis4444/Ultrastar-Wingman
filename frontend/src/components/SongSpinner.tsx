@@ -25,6 +25,7 @@ import { defaultTagCriteria, passesTagCriteria } from "../tags";
 import { weightedPick } from "../weightedPick";
 import ConfirmModal from "./ConfirmModal";
 import { Icon } from "./icons";
+import LoadError from "./LoadError";
 import PlayerSelection from "./PlayerSelection";
 import SongCover from "./SongCover";
 import SongDetails from "./SongDetails";
@@ -251,6 +252,34 @@ export default function SongSpinner({
   const scope = chosen ?? keptSettled ?? kept;
   const candidates = fixed ?? pool(scope, songs, favorites, wishes);
 
+  /** What the chosen pool could not be read from, `null` for a pool that is
+      there: an empty reel over a failed request must not say the library, or
+      the wishlist, is empty. */
+  const unread =
+    fixed !== undefined
+      ? null
+      : isWishScope(scope)
+        ? wishlist.loadError !== null
+          ? {
+              message: "Could not load the wishlist.",
+              error: wishlist.loadError,
+              retry: wishlist.retry,
+            }
+          : null
+        : libraryQuery.isError && library === undefined
+          ? {
+              message: "Could not load the songs.",
+              error: libraryQuery.error,
+              retry: () => void libraryQuery.refetch(),
+            }
+          : scope === "favorites" && favoriteList.loadError !== null
+            ? {
+                message: "Could not load your favorites.",
+                error: favoriteList.loadError,
+                retry: favoriteList.retry,
+              }
+            : null;
+
   /** The same pool for the TV: the playlist where there is one, else the select's scope. */
   const request: SpinRequest =
     fixed !== undefined && playlistId !== undefined
@@ -455,11 +484,20 @@ export default function SongSpinner({
         )}
         {/* The count stays in a fixed pool: it is what the reel can land on,
             not a setting. */}
-        <p className="spinner-pool">
-          {fixed
-            ? count(fixed.length, "song", "songs")
-            : poolCaption(scope, songs, favorites, wishes)}
-        </p>
+        {unread !== null ? (
+          <LoadError
+            className="spinner-notice"
+            message={unread.message}
+            error={unread.error}
+            onRetry={unread.retry}
+          />
+        ) : (
+          <p className="spinner-pool">
+            {fixed
+              ? count(fixed.length, "song", "songs")
+              : poolCaption(scope, songs, favorites, wishes)}
+          </p>
+        )}
 
         {onHost ? (
           <>
