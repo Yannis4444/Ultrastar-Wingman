@@ -43,16 +43,16 @@ To change the order, tap :wingman-pencil: **Edit**, drag the songs, and tap
 3. Tap :wingman-user-plus: **Share with** beside the name.
 4. Choose what they may do from the list on their row.
 
-![The Manage playlist page with Name, Description, the Global checkbox, and member rows for Leela as owner, Fry on write, and Bender on read](../assets/screenshots/songs/playlist-manage.png){ width="320" loading=lazy }
+![The Manage playlist page with Name, Description, the Global checkbox, and member rows for Leela as owner, Fry on Edit, and Bender on Read](../assets/screenshots/songs/playlist-manage.png){ width="320" loading=lazy }
 /// caption
 Fry may change this playlist. Bender may only look.
 ///
 
 | Access | What it allows |
 |---|---|
-| **read** | See the playlist and its songs |
-| **write** | Add songs, take songs off, change the order |
-| **admin** | All of that, plus renaming, sharing, and deleting it |
+| **Read** | See the playlist and its songs |
+| **Edit** | Add songs, take songs off, change the order |
+| **Manage** | All of that, plus renaming, sharing, and deleting it |
 
 **Global: everyone can see it** lets everybody read the playlist, and nobody
 change it. Helpers (the Trusted group) and administrators can change any playlist

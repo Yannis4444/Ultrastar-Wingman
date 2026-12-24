@@ -129,6 +129,23 @@
   color: var(--color-darker);
 }
 
+/* At the row's far end, on the axis of the chevrons in the rows above it, and
+   the size of theirs. */
+.playlists-hidden > summary .playlists-hidden-chevron {
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-size: 1em;
+}
+
+.playlists-hidden > summary .playlists-hidden-chevron-open,
+.playlists-hidden[open] > summary .playlists-hidden-chevron-closed {
+  display: none;
+}
+
+.playlists-hidden[open] > summary .playlists-hidden-chevron-open {
+  display: inline-block;
+}
+
 .playlists-hidden-count {
   font-size: 0.85em;
   color: var(--color-darker);
@@ -166,6 +183,7 @@
   display: flex;
   gap: 8px;
   align-items: center;
+  min-height: 40px;
   font-size: 0.9em;
   color: var(--color-dark);
 }
@@ -194,6 +212,17 @@
 
 /* ----------------------------------------------------------------- Playlist
    One list: what it is, what may be done with it, then its songs. */
+
+/* The one place the whole name can be read: a second line before the ellipsis,
+   where every other sub-page's title keeps to one (§2's clamp). */
+.playlist-page .page-header h1 {
+  display: -webkit-box;
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 
 .playlist-description {
   margin: 8px 16px 0 16px;

@@ -266,9 +266,7 @@ test("the summary line says what the header cannot", async () => {
 
   expect(await screen.findByText("The good ones")).toBeInTheDocument();
   expect(
-    screen.getByText(
-      "2 songs · 48 min · Global · shared by Bob · write access",
-    ),
+    screen.getByText("2 songs · 48 min · Global · shared by Bob · edit access"),
   ).toBeInTheDocument();
 });
 
@@ -846,4 +844,75 @@ test("a playlist row wears the built-in marks the party configured", async () =>
   );
   // Sung is off the rows, so no microphone even where there would be one.
   expect(container.querySelector(".song-mark-sung")).toBeNull();
+});
+
+/** Opens edit mode on three songs and takes one out by keyboard. */
+async function takeOut(title: string): Promise<void> {
+  renderPlaylist(trio());
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  const remove = screen.getByRole("button", {
+    name: `Remove ${title} from the playlist`,
+  });
+  remove.focus();
+  fireEvent.click(remove);
+}
+
+test.each([
+  // The row under it moves up into its place; the last one has none under it.
+  ["Hey Jude", "Yesterday"],
+  ["Yesterday", "Hey Jude"],
+])(
+  "taking out %s hands the keyboard to the remove button of %s",
+  async (gone, next) => {
+    removePlaylistEntry.mockResolvedValue({ data: undefined });
+    await takeOut(gone);
+
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", {
+          name: `Remove ${next} from the playlist`,
+        }),
+      ),
+    );
+    expect(screen.queryByText(gone)).not.toBeInTheDocument();
+  },
+);
+
+test("a song that would not go keeps the keyboard on its own remove button", async () => {
+  removePlaylistEntry.mockRejectedValue({ detail: "not_found" });
+  await takeOut("Hey Jude");
+
+  await screen.findByRole("alert");
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Remove Hey Jude from the playlist" }),
+    ),
+  );
+});
+
+test("taking out the only song leaves the keyboard on Done", async () => {
+  removePlaylistEntry.mockResolvedValue({ data: undefined });
+  renderPlaylist(detail());
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  const remove = screen.getByRole("button", { name: /^Remove / });
+  remove.focus();
+  fireEvent.click(remove);
+
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Done" }),
+    ),
+  );
+});
+
+test("a move by arrow says where the song is now", async () => {
+  reorderPlaylistEntries.mockResolvedValue({ data: trio() });
+  renderPlaylist(trio());
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  expect(screen.getByRole("status")).toBeEmptyDOMElement();
+
+  fireEvent.click(screen.getByRole("button", { name: "Move Africa down" }));
+  await waitFor(() =>
+    expect(screen.getByRole("status")).toHaveTextContent("Moved to 2 of 3"),
+  );
 });

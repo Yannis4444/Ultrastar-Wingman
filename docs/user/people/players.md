@@ -68,7 +68,7 @@ again. The scores and badges survive, because they belong to the player.
 
 !!! warning
     Deleting an account deletes its wishes, favorites, comments, and playlists.
-    A playlist somebody else has admin access to goes to that person instead.
+    A playlist somebody else has **Manage** access to goes to that person instead.
     The account also loses its groups, the playlists shared with it, and the tag
     rights given to it alone.
 

@@ -6,8 +6,15 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import {
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import type { MeRead, PlaylistDetail, PlaylistMemberRead } from "../api";
+import { getPlaylistQueryKey } from "../api/@tanstack/react-query.gen";
 import { AS, meResponse, userRead } from "../test/auth";
 import { FakeSocket } from "../test/fakeSocket";
 import { iconNames } from "../test/icons";
@@ -85,9 +92,20 @@ function member(
   };
 }
 
+/** The cache of the page rendered last. */
+let lastClient: QueryClient;
+
 /** Where a delete has taken the reader. */
 function Probe() {
-  return <p>at {useLocation().pathname}</p>;
+  const navigate = useNavigate();
+  return (
+    <>
+      <p>at {useLocation().pathname}</p>
+      <button type="button" onClick={() => void navigate(-1)}>
+        Browser back
+      </button>
+    </>
+  );
 }
 
 function renderManage(
@@ -103,9 +121,12 @@ function renderManage(
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+  lastClient = client;
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/songs/playlists/p1/manage"]}>
+      <MemoryRouter
+        initialEntries={["/songs/playlists/p1", "/songs/playlists/p1/manage"]}
+      >
         <Routes>
           <Route
             path="/songs/playlists/:playlistId/manage"
@@ -158,10 +179,17 @@ test("the owner gets the fields, the members and the way back", async () => {
   const rows = within(members).getAllByRole("listitem");
   // The owner heads the list and carries no control of their own.
   expect(rows[0]).toHaveTextContent("Alice");
-  expect(rows[0]).toHaveTextContent("owner");
+  expect(rows[0]).toHaveTextContent("Owner");
   expect(within(rows[0]).queryByRole("combobox")).not.toBeInTheDocument();
   expect(rows[1]).toHaveTextContent("Bob");
-  expect(within(rows[1]).getByRole("combobox")).toHaveValue("write");
+  const access = within(rows[1]).getByRole("combobox");
+  expect(access).toHaveValue("write");
+  // The API's words stay the API's: "admin" is a group in this app.
+  expect(
+    within(access)
+      .getAllByRole("option")
+      .map((option) => option.textContent),
+  ).toEqual(["Read", "Edit", "Manage"]);
 });
 
 test.each([
@@ -495,7 +523,10 @@ test("a member is taken off the playlist", async () => {
 });
 
 test("deleting asks first, then leaves for the playlists page", async () => {
-  deletePlaylist.mockResolvedValue({ data: undefined });
+  deletePlaylist.mockImplementation(async () => {
+    getPlaylist.mockRejectedValue({ detail: "unknown playlist 'p1'" });
+    return { data: undefined };
+  });
   renderManage();
 
   fireEvent.click(
@@ -509,6 +540,54 @@ test("deleting asks first, then leaves for the playlists page", async () => {
 
   await waitFor(() => expect(deletePlaylist).toHaveBeenCalled());
   expect(await screen.findByText("at /songs/playlists")).toBeInTheDocument();
+
+  // In place of this page, and with nothing of the list left in the cache: Back
+  // skips the deleted list's settings, and its own page has to ask again.
+  expect(
+    lastClient.getQueryData(
+      getPlaylistQueryKey({ path: { playlist_id: "p1" } }),
+    ),
+  ).toBeUndefined();
+  fireEvent.click(screen.getByRole("button", { name: "Browser back" }));
+  expect(await screen.findByText("at /songs/playlists/p1")).toBeInTheDocument();
+});
+
+test("a playlist deleted while its settings are open leaves no form behind", async () => {
+  renderManage();
+  await screen.findByLabelText("Name");
+
+  getPlaylist.mockRejectedValue({ detail: "unknown playlist 'p1'" });
+  FakeSocket.deliver({ event: "playlists.changed", playlist_id: "p1" });
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "This playlist is gone.",
+  );
+  expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Delete playlist" }),
+  ).not.toBeInTheDocument();
+});
+
+test("a refetch that failed on the way keeps the form and what was typed", async () => {
+  renderManage();
+  fireEvent.change(await screen.findByLabelText("Name"), {
+    target: { value: "Half a na" },
+  });
+
+  getPlaylist.mockClear();
+  getPlaylist.mockRejectedValue(new TypeError("Failed to fetch"));
+  FakeSocket.deliver({ event: "playlists.changed", playlist_id: "p1" });
+  await waitFor(() => expect(getPlaylist).toHaveBeenCalled());
+  await waitFor(() =>
+    expect(
+      lastClient.getQueryState(
+        getPlaylistQueryKey({ path: { playlist_id: "p1" } }),
+      )?.status,
+    ).toBe("error"),
+  );
+
+  expect(screen.getByLabelText("Name")).toHaveValue("Half a na");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
 test("cancelling the confirmation deletes nothing", async () => {

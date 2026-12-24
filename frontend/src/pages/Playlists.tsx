@@ -244,6 +244,16 @@ export default function Playlists() {
                   <span className="playlists-hidden-count">
                     {grouped.hidden.length}
                   </span>
+                  {/* Two glyphs, one drawn, as on the user page's
+                      achievements: the state picks the chevron. */}
+                  <Icon
+                    name="chevron-right"
+                    className="playlists-hidden-chevron playlists-hidden-chevron-closed"
+                  />
+                  <Icon
+                    name="chevron-down"
+                    className="playlists-hidden-chevron playlists-hidden-chevron-open"
+                  />
                 </summary>
                 <ul className="playlists-list">
                   {grouped.hidden.map((list) => (

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  useEffect,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -38,6 +39,7 @@ import {
 import { useSungSongs } from "../hooks/useSungSongs";
 import { useTags } from "../hooks/useTags";
 import { useWingmanEvent, type WingmanEvent } from "../hooks/useWingmanEvents";
+import { ACCESS_LABELS } from "../playlistAccess";
 import { markTags } from "../tags";
 import "./Playlists.css";
 
@@ -79,7 +81,7 @@ function summary(playlist: PlaylistDetail): string {
   if (playlist.my_access !== "owner" && playlist.owner_username !== null)
     parts.push(`shared by ${playlist.owner_username}`);
   if (playlist.my_access !== null && playlist.my_access !== "owner")
-    parts.push(`${playlist.my_access} access`);
+    parts.push(`${ACCESS_LABELS[playlist.my_access].toLowerCase()} access`);
   return parts.join(" · ");
 }
 
@@ -102,6 +104,32 @@ export default function Playlist() {
   const [order, setOrder] = useState<string[] | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);
   const rows = useRef<HTMLUListElement>(null);
+  /** What the last move with an arrow did, for a reader who cannot see it. */
+  const [announced, setAnnounced] = useState("");
+  /** Edit mode's remove buttons by song, and the pencil that ends it: where
+   *  the keyboard goes once the button it pressed is gone with its row. */
+  const removers = useRef(new Map<string, HTMLButtonElement>());
+  const pencil = useRef<HTMLButtonElement>(null);
+  /** The song whose remove button takes the focus next, `null` when there is
+   *  no row left. A new object per removal, so each one is answered once. */
+  const [focusAfter, setFocusAfter] = useState<{ id: string | null } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (focusAfter === null) return;
+    const active = document.activeElement;
+    // Only where the removal cost the reader their place: not after a focus
+    // they moved themselves while it was on its way.
+    if (
+      active !== null &&
+      active !== document.body &&
+      !(active instanceof HTMLButtonElement && active.disabled)
+    )
+      return;
+    const next =
+      focusAfter.id === null ? undefined : removers.current.get(focusAfter.id);
+    (next ?? pencil.current)?.focus();
+  }, [focusAfter]);
   /** Where the dragged row currently sits — a ref, so a move does not re-render
    *  the pointer handler out from under the gesture. */
   const dragFrom = useRef<number | null>(null);
@@ -113,6 +141,8 @@ export default function Playlist() {
   if (shown !== playlistId) {
     setShown(playlistId);
     setOrder(null);
+    setAnnounced("");
+    setFocusAfter(null);
     setDragged(null);
     setAdding(false);
     setSearch("");
@@ -228,7 +258,9 @@ export default function Playlist() {
   // A copy needs an account of its own to belong to.
   const canCopy = auth.user !== null && auth.can("playlists.manage");
 
-  const save = (next: string[]) => {
+  const save = (next: string[], announcement = "") => {
+    // Emptied first, or two songs moved to the same place would say it once.
+    setAnnounced("");
     const previous = order ?? stored;
     setOrder(next);
     if (sameOrder(next, stored)) return;
@@ -237,18 +269,30 @@ export default function Playlist() {
       // A refused move puts the rows back where the server still has them: the
       // notice says what went wrong, and the list must not go on claiming the
       // order it failed to save.
-      { onError: () => setOrder(previous) },
+      {
+        onSuccess: () => setAnnounced(announcement),
+        onError: () => setOrder(previous),
+      },
     );
   };
 
   /** Take a song out from inside edit mode, and put it back if the server says no. */
   const drop = (song: SongRead) => {
     const previous = order ?? stored;
+    const at = previous.indexOf(song.id);
     setError(null);
+    setAnnounced("");
     setOrder(previous.filter((id) => id !== song.id));
     removeEntry.mutate(
       { path: { playlist_id: playlistId, song_id: song.id } },
-      { onError: () => setOrder(previous) },
+      {
+        onSuccess: () =>
+          setFocusAfter({ id: previous[at + 1] ?? previous[at - 1] ?? null }),
+        onError: () => {
+          setOrder(previous);
+          setFocusAfter({ id: song.id });
+        },
+      },
     );
   };
 
@@ -256,7 +300,7 @@ export default function Playlist() {
     if (order === null) return;
     const to = index + delta;
     if (to < 0 || to >= order.length) return;
-    save(moved(order, index, to));
+    save(moved(order, index, to), `Moved to ${to + 1} of ${order.length}`);
   };
 
   /** One of a reorder row's two arrows: the same button but for the way it
@@ -358,7 +402,7 @@ export default function Playlist() {
   );
 
   return (
-    <div className="playlists-page page-foot">
+    <div className="playlists-page playlist-page page-foot">
       <PageHeader
         title={playlist.data?.name ?? "Playlist"}
         back="/songs/playlists"
@@ -438,6 +482,7 @@ export default function Playlist() {
                         inside it still has a way out. */}
                     {canEdit && (songs.length > 0 || editing) && (
                       <button
+                        ref={pencil}
                         type="button"
                         className="icon-button icon-button-bordered"
                         aria-pressed={editing}
@@ -445,6 +490,7 @@ export default function Playlist() {
                         title={editing ? "Done" : "Edit"}
                         onClick={() => {
                           setError(null);
+                          setAnnounced("");
                           setOrder(editing ? null : stored);
                         }}
                       >
@@ -475,6 +521,12 @@ export default function Playlist() {
                       </button>
                     )}
                   </div>
+                )}
+
+                {editing && (
+                  <p className="visually-hidden" role="status">
+                    {announced}
+                  </p>
                 )}
 
                 {songs.length === 0 ? (
@@ -526,6 +578,11 @@ export default function Playlist() {
                               {arrow(song, index, "up")}
                               {arrow(song, index, "down")}
                               <button
+                                ref={(node) => {
+                                  if (node === null)
+                                    removers.current.delete(song.id);
+                                  else removers.current.set(song.id, node);
+                                }}
                                 type="button"
                                 aria-label={`Remove ${song.title} from the playlist`}
                                 disabled={removeEntry.isPending}

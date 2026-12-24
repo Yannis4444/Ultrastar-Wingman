@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import type { PlaylistMemberRead, PlaylistUpdate } from "../api";
+import type { PlaylistUpdate } from "../api";
 import {
   deletePlaylistMutation,
   getPlaylistOptions,
@@ -23,6 +23,7 @@ import PlayerAvatar from "../components/PlayerAvatar";
 import { errorDetail, errorMessage } from "../errors";
 import { useUserLookup } from "../hooks/useUserLookup";
 import { useWingmanEvent, type WingmanEvent } from "../hooks/useWingmanEvents";
+import { ACCESS_LABELS, type PlaylistAccess } from "../playlistAccess";
 import "./Playlists.css";
 import "./PlaylistManage.css";
 
@@ -33,10 +34,13 @@ interface PlaylistsChanged extends WingmanEvent {
 
 /** What a member row may be set to. `owner` is not one of them: it is not a
  *  member row at all, and nothing on this page hands a playlist over. */
-const ACCESS: PlaylistMemberRead["access"][] = ["read", "write", "admin"];
+const ACCESS: PlaylistAccess[] = ["read", "write", "admin"];
 
 /** Somebody shared with starts by being allowed to look, never to change. */
-const DEFAULT_ACCESS: PlaylistMemberRead["access"] = "read";
+const DEFAULT_ACCESS: PlaylistAccess = "read";
+
+/** How the backend's 404 for a playlist starts; the id follows. */
+const UNKNOWN_PLAYLIST = "unknown playlist";
 
 /** The three fields the form owns, as the reader last saw them saved. */
 interface Draft {
@@ -103,6 +107,14 @@ export default function PlaylistManage() {
   // The role has to hold the capability *and* the row has to allow it: the
   // backend decides the second and the page only reads its answer.
   const canManage = loaded !== undefined && allowed && loaded.can_manage;
+  // Deleted, or no longer shared with this reader, while its answer is still
+  // cached: no form over a playlist that is not there. A refetch that failed
+  // for any other reason says nothing about the playlist, and must not take a
+  // half-typed name with it.
+  const gone =
+    playlist.isError &&
+    (loaded === undefined ||
+      (errorDetail(playlist.error)?.startsWith(UNKNOWN_PLAYLIST) ?? false));
 
   // A page kept mounted across a change of id (back and forward between two
   // lists) has to re-seed, so the id is what the draft is tagged with.
@@ -199,8 +211,13 @@ export default function PlaylistManage() {
   const remove = useMutation({
     ...deletePlaylistMutation(),
     onSuccess: () => {
+      // In place of this page, which has nothing left to manage: Back must not
+      // lead into it again. The playlist's own page is one entry further back,
+      // so what is cached of the list goes too, or it would be drawn alive.
+      void navigate("/songs/playlists", { replace: true });
+      queryClient.removeQueries({ queryKey: playlistKey });
+      queryClient.removeQueries({ queryKey: memberKey });
       void queryClient.invalidateQueries({ queryKey: listPlaylistsQueryKey() });
-      void navigate("/songs/playlists");
     },
     onError: failed("Could not delete the playlist."),
   });
@@ -241,7 +258,7 @@ export default function PlaylistManage() {
         <>
           {playlist.isPending && allowed && <Loading />}
 
-          {playlist.isError && (
+          {gone && (
             <p className="error-notice playlists-notice" role="alert">
               This playlist is gone.{" "}
               <Link to="/songs/playlists">Back to the playlists</Link>
@@ -254,14 +271,14 @@ export default function PlaylistManage() {
             </p>
           )}
 
-          {loaded !== undefined && !canManage && (
+          {loaded !== undefined && !gone && !canManage && (
             <p className="settings-notice">
-              Only the owner of this playlist, somebody it was shared with as an
-              admin, and accounts that may moderate playlists can change it.
+              Only the owner of this playlist, somebody with Manage access to
+              it, and accounts that may moderate playlists can change it.
             </p>
           )}
 
-          {loaded !== undefined && canManage && (
+          {loaded !== undefined && !gone && canManage && (
             <>
               {error && (
                 <p className="error-notice playlists-notice" role="alert">
@@ -335,8 +352,8 @@ export default function PlaylistManage() {
 
               <h2 id="playlist-members">Members</h2>
               <p className="playlist-manage-hint">
-                Read may look at the list, write may change its songs, and admin
-                may also rename, share, and delete it.
+                Read lets a person look at the list. Edit lets them change its
+                songs. Manage also lets them rename, share, and delete it.
               </p>
 
               <label className="playlists-field playlist-manage-search">
@@ -448,7 +465,7 @@ export default function PlaylistManage() {
                     <span className="playlist-manage-name">
                       {loaded.owner_username ?? "unknown"}
                     </span>
-                    <span className="playlist-manage-owner">owner</span>
+                    <span className="playlist-manage-owner">Owner</span>
                   </div>
                 </li>
                 {memberRows.map((member) => (
@@ -471,15 +488,14 @@ export default function PlaylistManage() {
                             path: { playlist_id: playlistId },
                             body: {
                               user_id: member.user_id,
-                              access: event.target
-                                .value as PlaylistMemberRead["access"],
+                              access: event.target.value as PlaylistAccess,
                             },
                           });
                         }}
                       >
                         {ACCESS.map((level) => (
                           <option key={level} value={level}>
-                            {level}
+                            {ACCESS_LABELS[level]}
                           </option>
                         ))}
                       </select>
@@ -526,7 +542,7 @@ export default function PlaylistManage() {
         </>
       )}
 
-      {deleting && loaded !== undefined && (
+      {deleting && loaded !== undefined && !gone && (
         <ConfirmModal
           title="Delete playlist"
           message={`Delete "${loaded.name}"? The list and everybody's access to it are gone. The songs themselves stay in the library.`}
