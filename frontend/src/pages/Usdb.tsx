@@ -49,6 +49,14 @@ const STATUS_MESSAGES: Record<string, string> = {
   unreachable: "USDB could not be reached.",
 };
 
+/** The same for a reader who may not change the settings, where only the host
+ *  can put it right. A USDB that is not reached is out of the host's hands too. */
+const ASKING_MESSAGES: Record<string, string> = {
+  no_credentials: "Wingman has no USDB account yet. Ask the host.",
+  invalid_credentials: "USDB rejected the login. Ask the host.",
+  login_failed: "The USDB login failed. Ask the host.",
+};
+
 interface SettingChanged extends WingmanEvent {
   key: string;
 }
@@ -135,8 +143,15 @@ const EMPTY_QUERY: Query = {
   limit: 30,
 };
 
-function statusMessage(code: string | null | undefined): string {
-  return STATUS_MESSAGES[code ?? ""] ?? "USDB is not usable right now.";
+function statusMessage(
+  code: string | null | undefined,
+  maySettings: boolean,
+): string {
+  return (
+    (maySettings ? undefined : ASKING_MESSAGES[code ?? ""]) ??
+    STATUS_MESSAGES[code ?? ""] ??
+    "USDB is not usable right now."
+  );
 }
 
 /** The single line above the result list: what USDB is doing, or what it said. */
@@ -449,7 +464,7 @@ export default function Usdb() {
       {status.data && !loggedIn && (
         <div className="usdb-login">
           <p className="usdb-login-message" role="alert">
-            {statusMessage(status.data.error)}
+            {statusMessage(status.data.error, repair.maySettings)}
           </p>
           {/* USDB is a site of its own, and a host adding a first song may
               never have heard of it. */}
@@ -462,7 +477,7 @@ export default function Usdb() {
               </p>
             )}
           {/* The credentials are settings, so only who may change settings
-              gets the form — everybody else just sees why USDB is unusable. */}
+              gets the form — everybody else reads that it is the host's. */}
           {auth.can("settings.manage") && (
             <form
               onSubmit={(event) => {
@@ -587,7 +602,10 @@ export default function Usdb() {
         {search.isError ? (
           <LoadError
             className="usdb-notice"
-            message={statusMessage(errorDetail(search.error))}
+            message={statusMessage(
+              errorDetail(search.error),
+              repair.maySettings,
+            )}
             error={search.error}
             onRetry={() => void search.refetch()}
           />
@@ -595,8 +613,9 @@ export default function Usdb() {
           // Nothing to say about a search that was never possible: the notice
           // above already reports that the backend could not be asked.
           <p className="usdb-status">
-            {/* Not yet known whether Wingman is logged in: nothing to say. */}
-            {status.isPending
+            {/* Not yet known whether Wingman is logged in: nothing to say. Nor
+                to a reader who cannot log in: the card sends them to the host. */}
+            {status.isPending || (!loggedIn && !repair.maySettings)
               ? ""
               : resultLine(loggedIn, search.isPending, results, page)}
           </p>

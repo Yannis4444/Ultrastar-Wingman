@@ -43,6 +43,11 @@
   margin: 0 0 12px 0;
 }
 
+/* Without the form the line is all there is on the card. */
+.usdb-login-message:last-child {
+  margin-bottom: 0;
+}
+
 /* Where the account comes from, 4px under the line saying there is none. */
 .usdb-login-hint {
   margin: -8px 0 12px 0;
