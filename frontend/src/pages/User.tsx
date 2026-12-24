@@ -23,6 +23,7 @@ import ScoreOverview from "../components/ScoreOverview";
 import UserAchievements from "../components/UserAchievements";
 import { errorDetail, errorMessage } from "../errors";
 import { usePageTitle } from "../hooks/usePageTitle";
+import { HOST_LINK_RECOVERY } from "../hostLink";
 import { REPOSITORY_URL } from "../links";
 import { manageEntries } from "../manage";
 import "./User.css";
@@ -368,8 +369,7 @@ export default function User() {
             {showLogin && loginArea !== null && (
               <p className="user-host-warning">
                 Logging in here ends this browser&apos;s host rights. To get
-                them back, close Wingman, start it again, and open the new host
-                link from its console window.
+                them back: {HOST_LINK_RECOVERY}
               </p>
             )}
             {showLogin && loginArea}
