@@ -348,7 +348,8 @@ panel holds (the party picker's *show all*), never for a row's own action.
   lead to, and `tag` goes only when the reader may neither see nor set a single tag.
 - **Sub-views** replace the modal body, the header's close — and the browser's Back — acting as back: Best scores, Add to
   playlist, Open in a streaming service, Tags, Comments, Edit details, Player selection, and Add
-  songs (same mechanism, from the playlist page), each opened by the button that names it.
+  songs (same mechanism, from the playlist page), each opened by the button that names it, which
+  gets the keyboard focus back when the sub-view closes.
   **Open in a streaming service**'s sub-view is one `.song-option` per service, Spotify,
   Apple Music, YouTube Music, Tidal, Deezer, its `brand-*` mark (§3; a pasted path is no dependency, §1.8) before the name and a trailing
   `external-link` where a chevron would promise a view inside: each a plain `<a>` to the service's search
@@ -359,7 +360,8 @@ panel holds (the party picker's *show all*), never for a row's own action.
   a "New playlist…" row (`plus`). **Edit details** (the fact line's `pencil`) is the one place
   a song is changed at all — everything the party's helpers do to it, in one errand rather than
   a row each. It carries the details as labelled quiet inputs in their own order — title,
-  artist, Language, Genre, Year, Edition — one primary Save, `.song-details-notice` for what the
+  artist, Language, Genre, Year, Edition, an unsaved draft kept while the song modal is open —
+  one primary Save, `.song-details-notice` for what the
   backend refused, and at the foot, held off the form's rhythm, a `.button-danger` **Delete
   song** (`songs.delete`) through a `ConfirmModal` that names the song and says the files go
   with it. Nothing on the way there is red (§1.6). The pencil appears for `songs.edit` or
@@ -370,7 +372,7 @@ panel holds (the party picker's *show all*), never for a row's own action.
   `--color-darker`) on one line · the body underneath, `overflow-wrap: anywhere` · a trailing
   `.icon-button-danger` `trash` for the author and `comments.moderate`, through `ConfirmModal`
   (`danger`). The composer at the foot: a quiet `<textarea>` (2 rows) and a 40px `send`
-  `.icon-button`, disabled while empty. Reading needs only `songs.view`; a reader without
+  `.icon-button`, disabled while empty; the draft is kept while the song modal is open. Reading needs only `songs.view`; a reader without
   `comments.write` gets one line naming who may write in the composer's place.
 - **One achievement, large** — what a badge on the user page opens — is bare too: a picture
   wants the page behind it darkened and blurred, not a tile drawn around it. In order: the
@@ -482,14 +484,15 @@ saved) where a jump to the top would throw away the place they were working in.
   `.icon-button` (*Shuffle again*) stands beside it. Not drawn in Recent mode. Kept per device
   (`localStorage` in try/catch); a kept *Random* shuffles anew on entry.
 - **Playlists** (`/songs/playlists`): flat `h2` groups — *Your playlists*, *Shared with you*,
-  *Global* — then a collapsed `<details>` *Hidden* for unfollowed shared lists, rendered only
-  when it has rows; global lists never hide. A row is a 40px cover mosaic (2×2 of the first
+  *Global* — then a collapsed `<details>` *Hidden* for unfollowed shared lists (`chevron-right` /
+  `chevron-down` at the row's end), rendered only when it has rows; global lists never hide. A row is a 40px cover mosaic (2×2 of the first
   covers; one cover fills the box, none falls back to the `list` glyph square), the name with a
   passive `globe` mark when global, a meta line "12 songs · 48 min · by alice" (the owner named
   outside *Your playlists*) and a chevron. The header `+` opens the New playlist panel and
   navigates into what it creates. No edit or delete control on a row — management lives behind
   the detail page's gear. One `EmptyState` for the page, not one per group.
-- **Playlist** (`/songs/playlists/:id`): `PageHeader` with the name, `back` to the list,
+- **Playlist** (`/songs/playlists/:id`): `PageHeader` with the name (up to two lines, where every other
+  sub-page's title keeps to one), `back` to the list,
   trailing the gradient dice and, for `can_manage`, a `gear` into the manage page. Then a
   summary line (description; "12 songs · 48 min · Global · shared by alice · your access") and
   an action row of at most three `.icon-button-bordered`s: **Add songs** (`list-plus`,
@@ -499,13 +502,17 @@ saved) where a jump to the top would throw away the place they were working in.
   to remove — and moves nothing else. **The focus goes back to the arrow that was pressed**
   once the answer lands, or to the row's other arrow where the move used that one up, and a
   refused order puts it back the same way: the achievements admin's rule below, out of the
-  same `useReorderFocus` hook and written out there once.
+  same `useReorderFocus` hook and written out there once. A saved move by arrow is said in a
+  hidden `role="status"` line, *Moved to 3 of 8*, and a removal hands the focus to the next
+  row's `close`, else the previous one's, else the pencil.
   "Save a copy" (`copy`), for `playlists.manage` holders, is
   a text row at the foot, not a fourth icon; song rows are `SongListItem`s. **Manage**
   (`/songs/playlists/:id/manage`) is a §6 sub-page gated on `can_manage`: Name and Description
-  as quiet inputs, one "Global — everyone can see it" checkbox, the Members people-rows under a
-  quiet "Add people" search, one primary Save, and Delete (`.button-danger` + `ConfirmModal`) at
-  the foot.
+  as quiet inputs, one "Global: everyone can see it" checkbox, the Members people-rows under a
+  quiet "Add people" search (access *Read* / *Edit* / *Manage*, `playlistAccess.ts`, the API's
+  `read` / `write` / `admin`), one primary Save, and Delete (`.button-danger` + `ConfirmModal`) at
+  the foot, which leaves by a REPLACE with the list's cached queries dropped. A playlist known
+  to be gone draws the notice and no form.
 - **Random song** (`/spinner`, and the playlist reel): what the reel may land on is one quiet
   `<select>` labelled *Pick from* — All songs, Favorites, Wishlist, Wishlist (weighted) — over
   the pool caption, never a bank of pills. An empty option is `disabled`; a playlist's reel
@@ -719,8 +726,8 @@ saved) where a jump to the top would throw away the place they were working in.
   on Escape, and opening one closes any other: the page holds one tip at a time
   (`hooks/useChartTip.ts`, for every chart at once). `.chart-plot` carries
   `touch-action: manipulation` so two quick taps are not a zoom.
-  *Chronological* joins the sort select for every grouping but *group by player* (which falls
-  back to *best score*), and only orders the rows and the list, never swaps a chart.
+  *Chronological* joins the sort select for every grouping but *By player* (which falls
+  back to *Best score*), and only orders the rows and the list, never swaps a chart.
 - **Score overviews** are one shape wherever a phone adds a set of scores up — an open score
   group on `/scores` and `/user/stats` (whose own head stays the strip), the record on
   `/user`, the song modal's Best scores — drawn by `ScoreOverview` (replacing `ScoreSummary`
