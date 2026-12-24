@@ -87,7 +87,7 @@ export default function KaraokeSlotsField({ setting, readOnly }: Props) {
       <div className="setting-field">
         <div className="setting-row">
           <label className="setting-label" htmlFor={countId}>
-            Players
+            Singers at once
           </label>
 
           <SettingSaved shown={save.isSuccess} />
@@ -151,23 +151,20 @@ export default function KaraokeSlotsField({ setting, readOnly }: Props) {
         const slotId = `setting-${setting.key}-${index}`;
         return (
           <div className="setting-field" key={slotId}>
-            <div className="setting-row">
+            {/* One line per slot: the name, its color and the select that
+                changes it. A color name is one short word, so the select
+                needs no line of its own, and six slots stay one screen. */}
+            <div className="setting-row karaoke-slot-row">
               <label className="setting-label" htmlFor={slotId}>
                 Slot {index + 1}
               </label>
-              {/* On the label's line, where a toggle ends its row: the line
-                  below is the box's, and one swatch in it would leave the
-                  slot selects narrower than every other input on the page. */}
               <span
                 className="karaoke-slot-swatch"
                 style={{ backgroundColor: hexOf(name) }}
                 aria-hidden="true"
               />
-            </div>
-
-            <div className="setting-control">
               <select
-                className="text-input text-input-quiet setting-input"
+                className="text-input text-input-quiet karaoke-slot-select"
                 id={slotId}
                 value={name}
                 disabled={disabled || palette.length === 0}

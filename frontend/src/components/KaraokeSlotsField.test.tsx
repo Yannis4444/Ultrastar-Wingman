@@ -78,7 +78,7 @@ test("the count and one row per slot come from the stored value", async () => {
   renderField();
   await ready();
 
-  expect(screen.getByLabelText("Players")).toHaveValue("2");
+  expect(screen.getByLabelText("Singers at once")).toHaveValue("2");
   expect(screen.getByLabelText("Slot 1")).toHaveValue("blue");
   expect(screen.getByLabelText("Slot 2")).toHaveValue("red");
   expect(screen.queryByLabelText("Slot 3")).toBeNull();
@@ -102,7 +102,7 @@ test("raising the count appends the colors USDX would have used", async () => {
   renderField();
   await ready();
 
-  fireEvent.change(screen.getByLabelText("Players"), {
+  fireEvent.change(screen.getByLabelText("Singers at once"), {
     target: { value: "4" },
   });
 
@@ -117,7 +117,7 @@ test("lowering the count drops the slots from the end", async () => {
   renderField();
   await ready();
 
-  fireEvent.change(screen.getByLabelText("Players"), {
+  fireEvent.change(screen.getByLabelText("Singers at once"), {
     target: { value: "1" },
   });
 
@@ -157,7 +157,7 @@ test("the backend's complaint is shown verbatim", async () => {
   renderField();
   await ready();
 
-  fireEvent.change(screen.getByLabelText("Players"), {
+  fireEvent.change(screen.getByLabelText("Singers at once"), {
     target: { value: "6" },
   });
 
@@ -173,7 +173,7 @@ test("without the palette the count cannot be changed", async () => {
   renderField();
   await screen.findByRole("option", { name: "6" });
 
-  expect(screen.getByLabelText("Players")).toBeDisabled();
+  expect(screen.getByLabelText("Singers at once")).toBeDisabled();
   expect(screen.getByLabelText("Slot 1")).toBeDisabled();
 });
 
@@ -181,7 +181,7 @@ test("a viewer who may not change settings gets no editable control", async () =
   renderField(SETTING, true);
   await ready();
 
-  expect(screen.getByLabelText("Players")).toBeDisabled();
+  expect(screen.getByLabelText("Singers at once")).toBeDisabled();
   expect(screen.getByLabelText("Slot 1")).toBeDisabled();
   expect(
     screen.queryByRole("button", { name: "Reset the player slots" }),

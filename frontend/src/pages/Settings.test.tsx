@@ -74,12 +74,12 @@ const ADDITIONAL = setting({
 });
 const USERNAME = setting({
   key: "usdb.username",
-  group: "USDB",
+  group: "Downloads",
   description: "The USDB account.",
 });
 const PASSWORD = setting({
   key: "usdb.password",
-  group: "USDB",
+  group: "Downloads",
   value: null,
   default: null,
   secret: true,
@@ -106,7 +106,7 @@ const OVERWRITE = setting({
 
 const BASE_PATH = setting({
   key: "usdx.base_path",
-  group: "USDX",
+  group: "Ultrastar Deluxe",
   description: "Where Ultrastar Deluxe is installed.",
 });
 const QUALITY = setting({
@@ -119,7 +119,7 @@ const QUALITY = setting({
 
 const JOIN_URL = setting({
   key: "host.join_url",
-  group: "Host",
+  group: "Host screen",
   description: "The address guests open on their phones — empty picks one.",
 });
 
@@ -158,7 +158,10 @@ const PRESETS = {
   ],
 };
 
-function renderSettings(address = "/settings") {
+function renderSettings(
+  address:
+    string | { pathname: string; hash?: string; state?: unknown } = "/settings",
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -171,8 +174,36 @@ function renderSettings(address = "/settings") {
   );
 }
 
+/** Opens or closes a `<details>` the way a browser does: the attribute, then
+    the `toggle` event the page listens for. */
+function toggle(details: Element, open: boolean): void {
+  (details as HTMLDetailsElement).open = open;
+  fireEvent(details, new Event("toggle"));
+}
+
+/**
+ * The page with every group opened, as a reader who went through it has it:
+ * what the tests of single fields start from. The groups' own folds stay as
+ * the page drew them.
+ */
+async function renderOpen(address?: string) {
+  const view = renderSettings(address);
+  await screen.findAllByRole("group");
+  for (const group of document.querySelectorAll("details.settings-group"))
+    toggle(group, true);
+  return view;
+}
+
+/** The names of the page's groups, in the order they are drawn. */
+function groupNames(): (string | null | undefined)[] {
+  return [...document.querySelectorAll("details.settings-group")].map(
+    (group) => group.querySelector(".settings-group-name")?.textContent,
+  );
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
+  window.localStorage.clear();
   vi.stubGlobal("WebSocket", FakeSocket);
   listSettings.mockResolvedValue({ data: SETTINGS });
   getJoinInfo.mockResolvedValue({ data: { url: "http://192.168.0.10:8080" } });
@@ -193,7 +224,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 test("the page has a back link to the user page", async () => {
-  renderSettings();
+  await renderOpen();
 
   expect(await screen.findByRole("link", { name: "Back" })).toHaveAttribute(
     "href",
@@ -202,37 +233,52 @@ test("the page has a back link to the user page", async () => {
   expect(screen.getByRole("heading", { name: "Settings" })).toBeVisible();
 });
 
-test("the sections are ordered task first and carry no count", async () => {
-  renderSettings();
+test("the back link returns to the page that sent the host here", async () => {
+  // What the setup dialog and a failed download's help link pass along
+  // (`backLink.ts`): the host fixes one setting and is back where they were.
+  renderSettings({
+    pathname: "/settings",
+    hash: "#usdx.base_path",
+    state: { back: "/songs" },
+  });
+
+  expect(await screen.findByRole("link", { name: "Back" })).toHaveAttribute(
+    "href",
+    "/songs",
+  );
+});
+
+test("the sections are ordered by need and carry no count", async () => {
+  await renderOpen();
 
   await screen.findByText("Songs");
   // Only the sections themselves — a group's own "Advanced" half is a
-  // `<details>` too, and it is not one of them.
-  const groups = screen
-    .getAllByRole("group")
-    .filter((group) => group.classList.contains("settings-group"))
-    .map((group) => group.querySelector("summary")?.textContent);
-  expect(groups).toEqual(["Host", "Songs", "USDX", "USDB", "Downloads"]);
+  // `<details>` too, and it is not one of them. What a song cannot start
+  // without comes first, what most hosts never open last.
+  expect(groupNames()).toEqual([
+    "Ultrastar Deluxe",
+    "Songs",
+    "Downloads",
+    "Host screen",
+  ]);
   // The count was wrong wherever one setting rendered several rows.
   expect(screen.queryByText("1")).not.toBeInTheDocument();
 });
 
 test("every group becomes a section with human labels and help text", async () => {
-  renderSettings();
+  await renderOpen();
 
   expect(await screen.findByText("Songs")).toBeInTheDocument();
-  for (const group of ["USDB", "Downloads"]) {
+  for (const group of ["Ultrastar Deluxe", "Downloads", "Host screen"]) {
     expect(screen.getByText(group)).toBeInTheDocument();
   }
   // The label is derived from the key — the raw key is never the label.
-  expect(screen.getByLabelText("Directory")).toHaveValue("C:/songs");
+  expect(screen.getByLabelText("Songs folder")).toHaveValue("C:/songs");
   expect(screen.queryByText("songs.directory")).not.toBeInTheDocument();
-  expect(screen.getByLabelText("Username")).toBeInTheDocument();
+  expect(screen.getByLabelText("USDB username")).toBeInTheDocument();
   expect(screen.getByText("How many downloads run at once.")).toBeVisible();
-  // "one path per line" in the description picks the textarea.
-  expect(screen.getByLabelText("Additional directories").tagName).toBe(
-    "TEXTAREA",
-  );
+  // One entry per line: the key says so (`settings.ts`), not the description.
+  expect(screen.getByLabelText("Other song folders").tagName).toBe("TEXTAREA");
 });
 
 test("a setting whose help lives elsewhere links to it after its description", async () => {
@@ -245,7 +291,7 @@ test("a setting whose help lives elsewhere links to it after its description", a
     description: "Extra yt-dlp options for every download.",
   });
   listSettings.mockResolvedValue({ data: [...SETTINGS, ARGUMENTS] });
-  renderSettings();
+  await renderOpen();
 
   const help = await screen.findByRole("link", {
     name: "Help with yt-dlp options",
@@ -261,7 +307,7 @@ test("a setting whose help lives elsewhere links to it after its description", a
   expect(description).toHaveTextContent(
     "Extra yt-dlp options for every download. Help with yt-dlp options",
   );
-  expect(screen.getByLabelText("yt-dlp arguments")).toHaveAttribute(
+  expect(screen.getByLabelText("Extra yt-dlp options")).toHaveAttribute(
     "aria-describedby",
     description?.id,
   );
@@ -281,9 +327,9 @@ test("a reader who may not change the settings still gets the links", async () =
       ...AS.user,
     }),
   );
-  renderSettings();
+  await renderOpen();
 
-  expect(await screen.findByLabelText("Username")).toBeDisabled();
+  expect(await screen.findByLabelText("USDB username")).toBeDisabled();
   expect(
     screen.getByRole("link", { name: "Open usdb.animux.de" }),
   ).toBeInTheDocument();
@@ -304,7 +350,7 @@ test("a setting that takes one of a list is a select, saved on the change", asyn
       answer = resolve;
     }),
   );
-  renderSettings();
+  await renderOpen();
 
   const select = await screen.findByLabelText("Browser cookies");
   expect(select.tagName).toBe("SELECT");
@@ -344,7 +390,7 @@ test("a refused choice goes back to the stored one and says why", async () => {
     detail:
       "setting 'downloads.cookies_from_browser': choose one of: empty, firefox",
   });
-  renderSettings();
+  await renderOpen();
 
   const select = await screen.findByLabelText("Browser cookies");
   fireEvent.change(select, { target: { value: "netscape" } });
@@ -356,7 +402,7 @@ test("a refused choice goes back to the stored one and says why", async () => {
 test("a reader who may not change the settings sees the choice, disabled", async () => {
   listSettings.mockResolvedValue({ data: [{ ...COOKIES, value: "firefox" }] });
   getMe.mockResolvedValue(meResponse(["settings.view"]));
-  renderSettings();
+  await renderOpen();
 
   const select = await screen.findByLabelText("Browser cookies");
   expect(select).toBeDisabled();
@@ -381,7 +427,7 @@ describe("a link to one setting", () => {
   test("scrolls to its row and focuses its control, not its reset", async () => {
     renderSettings("/settings#downloads.parallel");
 
-    const input = await screen.findByLabelText("Parallel");
+    const input = await screen.findByLabelText("Downloads at once");
     await waitFor(() => expect(input).toHaveFocus());
     expect(scrolled).toEqual([input.closest(".setting-field")]);
   });
@@ -389,7 +435,7 @@ describe("a link to one setting", () => {
   test("unfolds the Advanced half it is in", async () => {
     renderSettings("/settings#songs.additional_directories");
 
-    const input = await screen.findByLabelText("Additional directories");
+    const input = await screen.findByLabelText("Other song folders");
     await waitFor(() => expect(input).toHaveFocus());
     expect(input).toBeVisible();
     expect(input.closest("details")).toHaveClass("settings-advanced");
@@ -407,14 +453,14 @@ describe("a link to one setting", () => {
     getMe.mockResolvedValue(meResponse(["settings.view"]));
     renderSettings("/settings#downloads.parallel");
 
-    const input = await screen.findByLabelText("Parallel");
+    const input = await screen.findByLabelText("Downloads at once");
     await waitFor(() => expect(input.closest(".setting-field")).toHaveFocus());
   });
 
   test("does nothing for a setting there is not", async () => {
     renderSettings("/settings#no.such_setting");
 
-    await screen.findByLabelText("Parallel");
+    await screen.findByLabelText("Downloads at once");
     expect(scrolled).toEqual([]);
     expect(document.body).toHaveFocus();
   });
@@ -424,9 +470,9 @@ test("a text setting is saved on blur", async () => {
   updateSetting.mockResolvedValue({
     data: { ...USERNAME, value: "singer", is_set: true },
   });
-  renderSettings();
+  await renderOpen();
 
-  const input = await screen.findByLabelText("Username");
+  const input = await screen.findByLabelText("USDB username");
   fireEvent.change(input, { target: { value: "singer" } });
   fireEvent.blur(input);
 
@@ -440,9 +486,9 @@ test("a text setting is saved on blur", async () => {
 });
 
 test("an unchanged field is not saved", async () => {
-  renderSettings();
+  await renderOpen();
 
-  const input = await screen.findByLabelText("Directory");
+  const input = await screen.findByLabelText("Songs folder");
   fireEvent.change(input, { target: { value: "C:/songs" } });
   fireEvent.blur(input);
 
@@ -453,9 +499,9 @@ test("a number setting sends a number, not a string", async () => {
   updateSetting.mockResolvedValue({
     data: { ...PARALLEL, value: 4 },
   });
-  renderSettings();
+  await renderOpen();
 
-  const input = await screen.findByLabelText("Parallel");
+  const input = await screen.findByLabelText("Downloads at once");
   fireEvent.change(input, { target: { value: "4" } });
   fireEvent.keyDown(input, { key: "Enter" });
 
@@ -465,11 +511,11 @@ test("a number setting sends a number, not a string", async () => {
 });
 
 test("an input has the line under its label to itself, a toggle has not", async () => {
-  renderSettings();
+  await renderOpen();
 
   // Labels vary far more in length than values do: sharing the line gave every
   // box a different width. A checkbox is the exception, see SettingField.
-  const input = await screen.findByLabelText("Username");
+  const input = await screen.findByLabelText("USDB username");
   const control = input.parentElement;
   expect(control).toHaveClass("setting-control");
   // The label's line is a line of its own, above the box.
@@ -488,25 +534,27 @@ test("the acknowledgement sits on the label's line, not on the input's", async (
   updateSetting.mockResolvedValue({
     data: { ...USERNAME, value: "singer", is_set: true },
   });
-  renderSettings();
+  await renderOpen();
 
-  const input = await screen.findByLabelText("Username");
+  const input = await screen.findByLabelText("USDB username");
   fireEvent.change(input, { target: { value: "singer" } });
   fireEvent.blur(input);
 
   const saved = await screen.findByText("Saved");
   const row = saved.closest(".setting-row");
-  expect(row).toContainElement(screen.getByText("Username"));
+  expect(row).toContainElement(screen.getByText("USDB username"));
   expect(row).not.toContainElement(input);
 });
 
 test("the reset button stands on the label's line, above the input", async () => {
-  renderSettings();
+  await renderOpen();
 
-  const reset = await screen.findByRole("button", { name: "Reset Parallel" });
+  const reset = await screen.findByRole("button", {
+    name: "Reset Downloads at once",
+  });
   const row = reset.closest(".setting-row");
-  expect(row).toContainElement(screen.getByText("Parallel"));
-  expect(row).not.toContainElement(screen.getByLabelText("Parallel"));
+  expect(row).toContainElement(screen.getByText("Downloads at once"));
+  expect(row).not.toContainElement(screen.getByLabelText("Downloads at once"));
   // The slot "Saved" will take is already there, so the button does not slide
   // the moment a save is acknowledged.
   expect(row?.querySelector(".setting-saved")).toBeInTheDocument();
@@ -516,7 +564,7 @@ test("a toggle saves immediately", async () => {
   updateSetting.mockResolvedValue({
     data: { ...OVERWRITE, value: true, is_set: true },
   });
-  renderSettings();
+  await renderOpen();
 
   fireEvent.click(await screen.findByLabelText("Overwrite"));
 
@@ -529,9 +577,9 @@ test("a toggle saves immediately", async () => {
 });
 
 test("a configured secret shows a placeholder and never its value", async () => {
-  renderSettings();
+  await renderOpen();
 
-  const input = await screen.findByLabelText("Password");
+  const input = await screen.findByLabelText("USDB password");
   expect(input).toHaveAttribute("type", "password");
   expect(input).toHaveValue("");
   expect(input).toHaveAttribute("placeholder", "(unchanged)");
@@ -539,7 +587,7 @@ test("a configured secret shows a placeholder and never its value", async () => 
   fireEvent.blur(input);
   expect(updateSetting).not.toHaveBeenCalled();
 
-  fireEvent.click(screen.getByRole("button", { name: "Clear Password" }));
+  fireEvent.click(screen.getByRole("button", { name: "Clear USDB password" }));
   await waitFor(() =>
     expect(updateSetting.mock.calls[0][0]).toMatchObject({
       path: { key: "usdb.password" },
@@ -549,12 +597,12 @@ test("a configured secret shows a placeholder and never its value", async () => 
 });
 
 test("clearing a secret does not first save what was typed", async () => {
-  renderSettings();
+  await renderOpen();
 
-  fireEvent.change(await screen.findByLabelText("Password"), {
+  fireEvent.change(await screen.findByLabelText("USDB password"), {
     target: { value: "hunter2" },
   });
-  const clear = screen.getByRole("button", { name: "Clear Password" });
+  const clear = screen.getByRole("button", { name: "Clear USDB password" });
   // The button refuses the focus change (preventDefault -> `false`), so the
   // field's blur-save never runs and the typed secret stays in the browser.
   expect(fireEvent.mouseDown(clear)).toBe(false);
@@ -566,12 +614,12 @@ test("clearing a secret does not first save what was typed", async () => {
 
 test("an unset secret has no placeholder and nothing to clear", async () => {
   listSettings.mockResolvedValue({ data: [{ ...PASSWORD, is_set: false }] });
-  renderSettings();
+  await renderOpen();
 
-  const input = await screen.findByLabelText("Password");
+  const input = await screen.findByLabelText("USDB password");
   expect(input).not.toHaveAttribute("placeholder");
   expect(
-    screen.queryByRole("button", { name: "Clear Password" }),
+    screen.queryByRole("button", { name: "Clear USDB password" }),
   ).not.toBeInTheDocument();
 });
 
@@ -579,10 +627,10 @@ test("reset to default sends null and only shows up on a changed setting", async
   updateSetting.mockResolvedValue({
     data: { ...PARALLEL, value: 2, is_set: false },
   });
-  renderSettings();
+  await renderOpen();
 
   fireEvent.click(
-    await screen.findByRole("button", { name: "Reset Parallel" }),
+    await screen.findByRole("button", { name: "Reset Downloads at once" }),
   );
 
   await waitFor(() =>
@@ -593,7 +641,7 @@ test("reset to default sends null and only shows up on a changed setting", async
   );
   // Back at its default, so there is nothing left to reset.
   expect(
-    screen.queryByRole("button", { name: "Reset Parallel" }),
+    screen.queryByRole("button", { name: "Reset Downloads at once" }),
   ).not.toBeInTheDocument();
   expect(
     screen.queryByRole("button", { name: "Reset Overwrite" }),
@@ -610,23 +658,25 @@ test("a reset that answers with a folder shows it at once and offers no second r
   updateSetting.mockResolvedValue({
     data: { ...DIRECTORY, value: BUNDLED_SONGS, default: BUNDLED_SONGS },
   });
-  renderSettings();
+  await renderOpen();
 
-  const reset = await screen.findByRole("button", { name: "Reset Directory" });
+  const reset = await screen.findByRole("button", {
+    name: "Reset Songs folder",
+  });
   expect(reset).toHaveAttribute("title", `Reset to ${BUNDLED_SONGS}`);
   fireEvent.click(reset);
 
   expect(await screen.findByDisplayValue(BUNDLED_SONGS)).toBeInTheDocument();
   expect(
-    screen.queryByRole("button", { name: "Reset Directory" }),
+    screen.queryByRole("button", { name: "Reset Songs folder" }),
   ).not.toBeInTheDocument();
 });
 
 test("the default value is part of the reset button", async () => {
-  renderSettings();
+  await renderOpen();
 
   expect(
-    await screen.findByRole("button", { name: "Reset Parallel" }),
+    await screen.findByRole("button", { name: "Reset Downloads at once" }),
   ).toHaveAttribute("title", "Reset to 2");
 });
 
@@ -634,9 +684,9 @@ test("a rejected value is reported at its own field", async () => {
   updateSetting.mockRejectedValue({
     detail: "setting 'downloads.parallel' expects int, got float",
   });
-  renderSettings();
+  await renderOpen();
 
-  const input = await screen.findByLabelText("Parallel");
+  const input = await screen.findByLabelText("Downloads at once");
   fireEvent.change(input, { target: { value: "2.5" } });
   fireEvent.blur(input);
 
@@ -646,9 +696,9 @@ test("a rejected value is reported at its own field", async () => {
 });
 
 test("the Host section carries the join URL and the address it produces", async () => {
-  renderSettings();
+  await renderOpen();
 
-  const input = await screen.findByLabelText("Join URL");
+  const input = await screen.findByLabelText("Address for phones");
   expect(input).toHaveValue("");
   expect(input).toHaveClass("text-input-quiet");
   // Empty means "guess it", and the guess is the one thing the registry's own
@@ -663,9 +713,9 @@ test("a join URL no phone could open is refused at its own field", async () => {
     detail:
       "setting 'host.join_url': a join URL must start with http:// or https://",
   });
-  renderSettings();
+  await renderOpen();
 
-  const input = await screen.findByLabelText("Join URL");
+  const input = await screen.findByLabelText("Address for phones");
   fireEvent.change(input, { target: { value: "ftp://nope" } });
   fireEvent.blur(input);
 
@@ -678,9 +728,9 @@ test("a saved join URL refetches the address the QR code will carry", async () =
   updateSetting.mockResolvedValue({
     data: { ...JOIN_URL, value: "http://party.local:1234", is_set: true },
   });
-  renderSettings();
+  await renderOpen();
 
-  const input = await screen.findByLabelText("Join URL");
+  const input = await screen.findByLabelText("Address for phones");
   getJoinInfo.mockResolvedValue({ data: { url: "http://party.local:1234" } });
   fireEvent.change(input, { target: { value: "http://party.local:1234" } });
   fireEvent.blur(input);
@@ -697,23 +747,23 @@ test("a saved join URL refetches the address the QR code will carry", async () =
 });
 
 test("a setting a normal setup never touches is folded away in its group", async () => {
-  renderSettings();
+  await renderOpen();
 
   // Inside Songs, not in an "Advanced" section of its own: what a setting
   // belongs to does not change, only how loudly it is shown.
-  const advanced = (await screen.findByText("Additional directories")).closest(
+  const advanced = (await screen.findByText("Other song folders")).closest(
     "details",
   );
   expect(advanced).toHaveClass("settings-advanced");
   expect(advanced?.parentElement).toHaveClass("settings-group");
-  expect(screen.getByLabelText("Additional directories")).not.toBeVisible();
-  expect(screen.getByLabelText("Directory")).toBeVisible();
+  expect(screen.getByLabelText("Other song folders")).not.toBeVisible();
+  expect(screen.getByLabelText("Songs folder")).toBeVisible();
   // A group whose settings are all ordinary keeps no empty toggle.
   expect(screen.getAllByText("Advanced")).toHaveLength(1);
 
   fireEvent.click(screen.getByText("Advanced"));
 
-  expect(screen.getByLabelText("Additional directories")).toBeVisible();
+  expect(screen.getByLabelText("Other song folders")).toBeVisible();
 });
 
 test("view-only access disables every input", async () => {
@@ -723,11 +773,11 @@ test("view-only access disables every input", async () => {
       ...AS.user,
     }),
   );
-  renderSettings();
+  await renderOpen();
 
-  expect(await screen.findByLabelText("Directory")).toBeDisabled();
-  expect(screen.getByLabelText("Additional directories")).toBeDisabled();
-  expect(screen.getByLabelText("Password")).toBeDisabled();
+  expect(await screen.findByLabelText("Songs folder")).toBeDisabled();
+  expect(screen.getByLabelText("Other song folders")).toBeDisabled();
+  expect(screen.getByLabelText("USDB password")).toBeDisabled();
   expect(screen.getByLabelText("Overwrite")).toBeDisabled();
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
   expect(
@@ -746,8 +796,8 @@ test("without settings.view the page explains itself instead of asking", async (
 });
 
 test("a broadcast from another browser updates the fields", async () => {
-  renderSettings();
-  await screen.findByLabelText("Directory");
+  await renderOpen();
+  await screen.findByLabelText("Songs folder");
 
   FakeSocket.deliver({
     event: "setting.changed",
@@ -760,52 +810,54 @@ test("a broadcast from another browser updates the fields", async () => {
 
 test("the USDX section offers to run Ultrastar Deluxe and says why", async () => {
   launchUsdx.mockResolvedValue({ data: { started: true } });
-  renderSettings();
+  await renderOpen();
 
-  expect(await screen.findByText("Run Ultrastar Deluxe")).toBeVisible();
+  expect(await screen.findByText("Open Ultrastar Deluxe")).toBeVisible();
   expect(
     screen.getByText(/microphones, can only be changed in Ultrastar Deluxe/),
   ).toBeVisible();
 
-  fireEvent.click(screen.getByRole("button", { name: "Launch" }));
+  fireEvent.click(screen.getByRole("button", { name: "Open" }));
 
-  expect(await screen.findByText("Started")).toBeVisible();
+  expect(await screen.findByRole("button", { name: "Started" })).toBeVisible();
   expect(launchUsdx).toHaveBeenCalledTimes(1);
 });
 
 test("an Ultrastar Deluxe that was already up is not reported as an error", async () => {
   launchUsdx.mockResolvedValue({ data: { started: false } });
-  renderSettings();
+  await renderOpen();
 
-  fireEvent.click(await screen.findByRole("button", { name: "Launch" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open" }));
 
-  expect(await screen.findByText("Running")).toBeVisible();
+  expect(await screen.findByRole("button", { name: "Running" })).toBeVisible();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
-test("the launch row holds its state slot open before anything is started", async () => {
+test("the button that opens Ultrastar Deluxe ends its row and answers in place", async () => {
   launchUsdx.mockResolvedValue({ data: { started: true } });
-  renderSettings();
+  await renderOpen();
 
-  const launch = await screen.findByRole("button", { name: "Launch" });
+  const launch = await screen.findByRole("button", { name: "Open" });
   const row = launch.closest(".setting-row");
-  // Empty, but the same box the word will stand in — its width is the class's,
-  // so "Started" must not push the button sideways when it arrives.
-  const slot = row?.querySelector(".run-usdx-state");
-  expect(slot).toBeInTheDocument();
-  expect(slot).toBeEmptyDOMElement();
+  // The last thing on the label's line, where a reset stands: no slot after
+  // it that would keep it off the row's edge.
+  expect(row?.lastElementChild).toBe(launch);
+  expect(row).toContainElement(screen.getByText("Open Ultrastar Deluxe"));
 
   fireEvent.click(launch);
 
-  const started = await screen.findByText("Started");
-  expect(started).toHaveClass("setting-saved", "run-usdx-state");
+  // The same button says it, at the width the class gives every word, and a
+  // live region says it to a screen reader.
+  await waitFor(() => expect(launch).toHaveTextContent("Started"));
+  expect(launch).toHaveClass("run-usdx-button");
+  expect(screen.getByRole("status")).toHaveTextContent("Started");
 });
 
 test("a running song is why Ultrastar Deluxe could not be started", async () => {
   launchUsdx.mockRejectedValue({ detail: "already_playing" });
-  renderSettings();
+  await renderOpen();
 
-  fireEvent.click(await screen.findByRole("button", { name: "Launch" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "A song is playing right now",
@@ -819,9 +871,9 @@ test("an unconfigured Ultrastar Deluxe is explained, not dumped", async () => {
       problems: ["'usdx.executable' is not set and cannot be derived"],
     },
   });
-  renderSettings();
+  await renderOpen();
 
-  fireEvent.click(await screen.findByRole("button", { name: "Launch" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Wingman does not know where Ultrastar Deluxe is installed",
@@ -842,7 +894,7 @@ function asAdmin() {
 function bundledInstall(usdx_dir: string | null = "C:\\Wingman\\usdx") {
   // What the backend answers then: no USDX row in the list at all.
   listSettings.mockResolvedValue({
-    data: SETTINGS.filter((row) => row.group !== "USDX"),
+    data: SETTINGS.filter((row) => row.group !== "Ultrastar Deluxe"),
   });
   usdxStatus.mockResolvedValue({
     data: { configured: true, problems: [], bundled: true, usdx_dir },
@@ -852,29 +904,34 @@ function bundledInstall(usdx_dir: string | null = "C:\\Wingman\\usdx") {
 test("a bundled Ultrastar Deluxe keeps the USDX section, with a line instead of paths", async () => {
   asAdmin();
   bundledInstall();
-  renderSettings();
+  await renderOpen();
 
   // The setup dialog's sentence, word for word.
   const note = await screen.findByText(BUNDLED_USDX_NOTE, { exact: false });
   expect(note).toHaveClass("section-note");
   expect(note).toHaveTextContent("It is in C:\\Wingman\\usdx.");
   const section = note.closest(".settings-group");
-  expect(section?.querySelector("summary")).toHaveTextContent("USDX");
-  // The Launch row still has a job: the microphones live in USDX alone.
-  expect(screen.getByRole("button", { name: "Launch" })).toBeInTheDocument();
-  expect(screen.queryByLabelText("Base path")).not.toBeInTheDocument();
+  expect(section?.querySelector("summary")).toHaveTextContent(
+    "Ultrastar Deluxe",
+  );
+  // The Open row still has a job: the microphones live in USDX alone.
+  expect(screen.getByRole("button", { name: "Open" })).toBeInTheDocument();
+  expect(
+    screen.queryByLabelText("Ultrastar Deluxe folder"),
+  ).not.toBeInTheDocument();
   // In its usual place in the page order.
-  const groups = screen
-    .getAllByRole("group")
-    .filter((group) => group.classList.contains("settings-group"))
-    .map((group) => group.querySelector("summary")?.textContent);
-  expect(groups).toEqual(["Host", "Songs", "USDX", "USDB", "Downloads"]);
+  expect(groupNames()).toEqual([
+    "Ultrastar Deluxe",
+    "Songs",
+    "Downloads",
+    "Host screen",
+  ]);
 });
 
 test("the bundled line names no directory to a reader the status does not tell", async () => {
   asAdmin();
   bundledInstall(null);
-  renderSettings();
+  await renderOpen();
 
   // The shared sentence and nothing after it.
   const note = await screen.findByText(BUNDLED_USDX_NOTE);
@@ -885,9 +942,9 @@ test("a bundled launch failure does not point at paths that are not there", asyn
   asAdmin();
   bundledInstall();
   launchUsdx.mockRejectedValue(new Error("boom"));
-  renderSettings();
+  await renderOpen();
 
-  fireEvent.click(await screen.findByRole("button", { name: "Launch" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Open" }));
 
   const alert = await screen.findByRole("alert");
   expect(alert).not.toHaveTextContent(/paths/);
@@ -895,14 +952,16 @@ test("a bundled launch failure does not point at paths that are not there", asyn
 
 test("an Ultrastar Deluxe the host points at keeps its path fields", async () => {
   asAdmin();
-  renderSettings();
+  await renderOpen();
 
-  expect(await screen.findByLabelText("Base path")).toBeInTheDocument();
+  expect(
+    await screen.findByLabelText("Ultrastar Deluxe folder"),
+  ).toBeInTheDocument();
   await waitFor(() => expect(usdxStatus).toHaveBeenCalled());
   expect(
     screen.queryByText(/comes with this installation/),
   ).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Launch" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Open" })).toBeInTheDocument();
 });
 
 test("view-only access has nothing to launch", async () => {
@@ -912,11 +971,11 @@ test("view-only access has nothing to launch", async () => {
       ...AS.user,
     }),
   );
-  renderSettings();
+  await renderOpen();
 
-  expect(await screen.findByText("Run Ultrastar Deluxe")).toBeVisible();
+  expect(await screen.findByText("Open Ultrastar Deluxe")).toBeVisible();
   expect(
-    screen.queryByRole("button", { name: "Launch" }),
+    screen.queryByRole("button", { name: "Open" }),
   ).not.toBeInTheDocument();
 });
 
@@ -924,15 +983,15 @@ test("the download quality is picked as a preset, not as a format string", async
   updateSetting.mockResolvedValue({
     data: { ...QUALITY, value: MEDIUM_FORMAT, is_set: true },
   });
-  renderSettings();
+  await renderOpen();
 
   // Every preset explains itself, and the selected one comes from the stored
   // format string.
   expect(await screen.findByLabelText("High (1080p)")).toBeChecked();
   expect(screen.getByText("Full HD.")).toBeVisible();
   expect(screen.getByLabelText("Best available")).not.toBeChecked();
-  // Whatever a preset writes stays readable.
-  expect(screen.getByText(HIGH_FORMAT)).toBeVisible();
+  // The format string is Custom's alone: nobody who picks "1080p" reads code.
+  expect(screen.queryByText(HIGH_FORMAT)).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByLabelText("Medium (720p)"));
 
@@ -948,7 +1007,7 @@ test("custom is the only option with a format string to type", async () => {
   updateSetting.mockResolvedValue({
     data: { ...QUALITY, value: "worstvideo", is_set: true },
   });
-  renderSettings();
+  await renderOpen();
 
   await screen.findByLabelText("High (1080p)");
   expect(
@@ -974,7 +1033,7 @@ test("a stored format string no preset covers shows up as custom", async () => {
   listSettings.mockResolvedValue({
     data: [{ ...QUALITY, value: "worstvideo+worstaudio", is_set: true }],
   });
-  renderSettings();
+  await renderOpen();
 
   expect(await screen.findByLabelText("Custom")).toBeChecked();
   expect(screen.getByLabelText("yt-dlp format string")).toHaveValue(
@@ -987,7 +1046,7 @@ test("a rejected format string is reported at the quality field", async () => {
     detail:
       "setting 'downloads.video_format': a format string must not contain ;",
   });
-  renderSettings();
+  await renderOpen();
 
   fireEvent.click(await screen.findByLabelText("Best available"));
 
@@ -1003,7 +1062,7 @@ test("view-only access cannot change the download quality", async () => {
       ...AS.user,
     }),
   );
-  renderSettings();
+  await renderOpen();
 
   expect(await screen.findByLabelText("High (1080p)")).toBeDisabled();
   expect(screen.getByLabelText("Best available")).toBeDisabled();
@@ -1057,7 +1116,7 @@ function withNormalize() {
 
 test("the row under Normalize loudness offers to even out the songs already there", async () => {
   withNormalize();
-  renderSettings();
+  await renderOpen();
 
   const button = await screen.findByRole("button", { name: "Even out" });
   await waitFor(() => expect(button).toBeEnabled());
@@ -1065,7 +1124,7 @@ test("the row under Normalize loudness offers to even out the songs already ther
   expect(screen.getByText(LOUDNESS_PASS_NOTE)).toBeVisible();
   // The row right after the switch it belongs to.
   const field = screen
-    .getByLabelText("Normalize loudness")
+    .getByLabelText("Even out loudness")
     .closest(".setting-field");
   expect(field?.nextElementSibling).toContainElement(button);
 });
@@ -1075,7 +1134,7 @@ test("pressing Even out starts the pass, and the line follows it to its end", as
   startLoudnessPass.mockResolvedValue({
     data: loudnessPass({ state: "running" }),
   });
-  renderSettings();
+  await renderOpen();
 
   const button = await screen.findByRole("button", { name: "Even out" });
   await waitFor(() => expect(button).toBeEnabled());
@@ -1149,7 +1208,7 @@ test("a GET still under way never puts an older pass back over a newer message",
   readLoudnessPass.mockResolvedValue({
     data: loudnessPass({ state: "running", total: 4, done: 0 }),
   });
-  renderSettings();
+  await renderOpen();
   expect(await screen.findByText("1 of 4.")).toBeVisible();
 
   // The next song in hand sets off a GET that answers late, with the pass as
@@ -1206,7 +1265,7 @@ test("a pass waiting for a song says so, and Stop stops it", async () => {
       counts: { ...loudnessPass().counts, tagged: 1 },
     }),
   });
-  renderSettings();
+  await renderOpen();
 
   expect(
     await screen.findByText("2 of 4. Paused until Ultrastar Deluxe closes."),
@@ -1224,7 +1283,7 @@ test("a pass that could not start says why", async () => {
   readLoudnessPass.mockResolvedValue({
     data: loudnessPass({ ended: "failed", error: "ffmpeg not found." }),
   });
-  renderSettings();
+  await renderOpen();
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "ffmpeg not found.",
@@ -1240,11 +1299,272 @@ test("view-only access gets no row to even out the songs", async () => {
       ...AS.user,
     }),
   );
-  renderSettings();
+  await renderOpen();
 
-  expect(await screen.findByLabelText("Normalize loudness")).toBeDisabled();
+  expect(await screen.findByLabelText("Even out loudness")).toBeDisabled();
   expect(
     screen.queryByText("Songs already in the library"),
   ).not.toBeInTheDocument();
   expect(readLoudnessPass).not.toHaveBeenCalled();
+});
+
+// --- the page as a whole ---------------------------------------------------------
+
+const NOTHING_SET = [
+  "'usdx.executable' is not set and cannot be derived from 'usdx.base_path'",
+  "'usdx.config_file' is not set and cannot be derived from 'usdx.base_path'",
+  "'songs.directory' is not set",
+];
+
+function group(name: string): HTMLDetailsElement {
+  const found = [...document.querySelectorAll("details.settings-group")].find(
+    (one) => one.querySelector(".settings-group-name")?.textContent === name,
+  );
+  if (found === undefined) throw new Error(`no group ${name}`);
+  return found as HTMLDetailsElement;
+}
+
+function stateOf(name: string): string | null | undefined {
+  return group(name).querySelector(".settings-group-state")?.textContent;
+}
+
+test("the page says once that nothing needs a Save button", async () => {
+  await renderOpen();
+
+  expect(screen.getByText("Changes save as you make them.")).toHaveClass(
+    "section-note",
+  );
+});
+
+test("a reader who may change nothing is not told that changes save", async () => {
+  getMe.mockResolvedValue(meResponse(["settings.view"]));
+  await renderOpen();
+
+  expect(
+    screen.queryByText("Changes save as you make them."),
+  ).not.toBeInTheDocument();
+});
+
+test("the page says it is loading until the settings are there", async () => {
+  let answer: (value: unknown) => void = () => {};
+  listSettings.mockReturnValue(
+    new Promise((resolve) => {
+      answer = resolve;
+    }),
+  );
+  renderSettings();
+
+  expect(await screen.findByRole("status", { name: "Loading" })).toBeVisible();
+  expect(document.querySelector("details.settings-group")).toBeNull();
+
+  answer({ data: SETTINGS });
+  await screen.findAllByRole("group");
+  expect(
+    screen.queryByRole("status", { name: "Loading" }),
+  ).not.toBeInTheDocument();
+});
+
+test("every group starts closed under one line of how it is set", async () => {
+  asAdmin();
+  listSettings.mockResolvedValue({
+    data: [
+      { ...BASE_PATH, value: "C:\\Games\\Karaoke\\UltraStar Deluxe" },
+      DIRECTORY,
+      { ...USERNAME, value: "singer", is_set: true },
+      PASSWORD,
+      { ...COOKIES, value: "firefox", is_set: true },
+      JOIN_URL,
+    ],
+  });
+  renderSettings();
+
+  await waitFor(() =>
+    expect(stateOf("Host screen")).toBe("Phones open 192.168.0.10:8080"),
+  );
+  for (const name of groupNames()) expect(group(name ?? "").open).toBe(false);
+  // The end of a path says which folder it is.
+  expect(stateOf("Ultrastar Deluxe")).toBe("…\\Karaoke\\UltraStar Deluxe");
+  expect(stateOf("Songs")).toBe("C:/songs");
+  expect(stateOf("Downloads")).toBe("USDB: singer · Firefox cookies");
+  // Nothing wrong anywhere: no line is marked.
+  expect(
+    document.querySelector(".settings-group-state-problem"),
+  ).not.toBeInTheDocument();
+  // The fields are there all the same, for a link that leads to one.
+  expect(screen.getByLabelText("USDB username")).not.toBeVisible();
+
+  toggle(group("Downloads"), true);
+  expect(screen.getByLabelText("USDB username")).toBeVisible();
+  expect(group("Songs").open).toBe(false);
+});
+
+test("a group that keeps a song from starting opens by itself and says so at its field", async () => {
+  asAdmin();
+  listSettings.mockResolvedValue({
+    data: [BASE_PATH, { ...DIRECTORY, value: "", is_set: false }, USERNAME],
+  });
+  usdxStatus.mockResolvedValue({
+    data: {
+      configured: false,
+      problems: NOTHING_SET,
+      bundled: false,
+      usdx_dir: null,
+    },
+  });
+  renderSettings();
+
+  await waitFor(() => expect(group("Ultrastar Deluxe").open).toBe(true));
+  expect(group("Songs").open).toBe(true);
+  expect(group("Downloads").open).toBe(false);
+  // Each of the two boxes says it is needed, quietly: an empty box on a first
+  // visit is a thing to do and not an error.
+  for (const label of ["Ultrastar Deluxe folder", "Songs folder"]) {
+    const field = screen.getByLabelText(label).closest(".setting-field");
+    const note = field?.querySelector(".setting-missing");
+    expect(note).toHaveTextContent("Needed before a song can start.");
+    expect(note).toBeVisible();
+    expect(field?.querySelector(".error-notice")).toBeNull();
+  }
+  // A path worked out from the folder is the folder's problem, said once.
+  expect(document.querySelector(".settings-group-problems")).toBeNull();
+
+  // Closed again by hand, the group's line still says it.
+  toggle(group("Songs"), false);
+  expect(group("Songs").open).toBe(false);
+  const state = group("Songs").querySelector(".settings-group-state");
+  expect(state).toHaveClass("settings-group-state-problem");
+  expect(state).toHaveTextContent("Folder not set");
+});
+
+test("a folder that was saved and is not there is said under its own field", async () => {
+  asAdmin();
+  usdxStatus.mockResolvedValue({
+    data: {
+      configured: false,
+      problems: ["'songs.directory' is not a directory: C:/songs"],
+      bundled: false,
+      usdx_dir: null,
+    },
+  });
+  renderSettings();
+
+  const field = (await screen.findByLabelText("Songs folder")).closest(
+    ".setting-field",
+  );
+  await waitFor(() =>
+    expect(field?.querySelector(".error-notice")).toHaveTextContent(
+      "That folder does not exist.",
+    ),
+  );
+  expect(stateOf("Songs")).toBe("Folder not found");
+  expect(group("Ultrastar Deluxe").open).toBe(false);
+
+  // Another folder is saved: the page asks again whether a song can start.
+  usdxStatus.mockResolvedValue({
+    data: { configured: true, problems: [], bundled: false, usdx_dir: null },
+  });
+  FakeSocket.deliver({
+    event: "setting.changed",
+    key: "songs.directory",
+    value: "D:/songs",
+  });
+
+  await waitFor(() => expect(field?.querySelector(".error-notice")).toBeNull());
+  expect(stateOf("Songs")).toBe("D:/songs");
+  // Not snapped shut under the reader who just fixed it.
+  expect(group("Songs").open).toBe(true);
+});
+
+test("an unrelated setting does not ask again whether a song can start", async () => {
+  asAdmin();
+  await renderOpen();
+  await waitFor(() => expect(usdxStatus).toHaveBeenCalledTimes(1));
+
+  FakeSocket.deliver({
+    event: "setting.changed",
+    key: "usdb.username",
+    value: "bob",
+  });
+
+  expect(await screen.findByDisplayValue("bob")).toBeInTheDocument();
+  expect(usdxStatus).toHaveBeenCalledTimes(1);
+});
+
+test("a bundled Ultrastar Deluxe gone missing heads its group, with no field to stand under", async () => {
+  asAdmin();
+  bundledInstall();
+  usdxStatus.mockResolvedValue({
+    data: {
+      configured: false,
+      problems: [
+        "the bundled Ultrastar Deluxe is missing: C:\\Wingman\\usdx\\ultrastardx.exe",
+      ],
+      bundled: true,
+      usdx_dir: "C:\\Wingman\\usdx",
+    },
+  });
+  renderSettings();
+
+  await waitFor(() => expect(group("Ultrastar Deluxe").open).toBe(true));
+  const notice = document.querySelector(".settings-group-problems");
+  expect(notice).toHaveTextContent("Run the Wingman setup again");
+  expect(notice).toHaveClass("error-notice");
+});
+
+test("a secret never reaches a group's line", async () => {
+  asAdmin();
+  listSettings.mockResolvedValue({
+    data: [
+      { ...USERNAME, value: "singer", is_set: true },
+      // What no backend sends: a secret with its value. The line still says
+      // nothing of it.
+      { ...PASSWORD, value: "hunter2" },
+    ],
+  });
+  renderSettings();
+
+  await waitFor(() =>
+    expect(stateOf("Downloads")).toBe("USDB: singer · no browser cookies"),
+  );
+  expect(document.body).not.toHaveTextContent("hunter2");
+});
+
+test("the fold a device left open is open the next time", async () => {
+  const first = await renderOpen();
+  const fold = (await screen.findByText("Advanced")).closest("details");
+  expect(fold).not.toHaveAttribute("open");
+
+  toggle(fold as Element, true);
+  expect(screen.getByLabelText("Other song folders")).toBeVisible();
+  first.unmount();
+
+  await renderOpen();
+  expect(
+    (await screen.findByText("Advanced")).closest("details"),
+  ).toHaveAttribute("open");
+
+  // And closed again, it stays closed.
+  toggle(screen.getByText("Advanced").closest("details") as Element, false);
+  expect(window.localStorage.getItem("wingman.settings.folds")).toBe("[]");
+});
+
+test("what its rows have in common heads the Ultrastar Deluxe fold", async () => {
+  listSettings.mockResolvedValue({
+    data: [
+      BASE_PATH,
+      setting({
+        key: "usdx.executable",
+        group: "Ultrastar Deluxe",
+        advanced: true,
+      }),
+    ],
+  });
+  await renderOpen();
+
+  const fold = (await screen.findByLabelText("Program file")).closest(
+    "details",
+  );
+  expect(fold?.querySelector(".section-note")).toHaveTextContent(
+    "Leave these empty.",
+  );
 });

@@ -16,10 +16,26 @@
   color: var(--color);
 }
 
-/* Sections are told apart by air, not by boxes: 24px between them against the
-   12px between two fields inside one. */
-.settings-group {
+/* The one line that says how the page saves, under the header and above the
+   first group. */
+.settings-saves {
+  margin-top: 12px;
+}
+
+/* Closed, the groups are one list: a row each, told apart by their hairline.
+   Open, a group is a section, told apart by air: 24px against the 12px between
+   two fields inside it, and the same 24px before whatever follows it. */
+.settings-group[open] {
   margin-top: 24px;
+}
+
+.settings-group[open] + .settings-group:not([open]) {
+  margin-top: 24px;
+}
+
+.settings-saves + .settings-group,
+.settings-saves + .settings-group[open] {
+  margin-top: 8px;
 }
 
 /* Sticky, so the section being scrolled stays named: a page of paths and
@@ -38,6 +54,9 @@
   min-height: 44px;
   margin: 0 16px;
   padding: 4px 0;
+  /* Border-box, so a closed row's 56px and an open header's 44px are the
+     heights they say. */
+  box-sizing: border-box;
   background-color: var(--bg);
   font-size: 0.8em;
   font-weight: bold;
@@ -69,13 +88,89 @@
 /* 24px per the section-header rule, and its own font-size: the summary text is
    0.8em, which the glyph must not shrink with. */
 .settings-group-icon {
+  flex: 0 0 auto;
   font-size: 24px;
   color: var(--color-dark);
+}
+
+/* The name over the group's line of state. The column gives way to the
+   chevron and never pushes it off the row: a path is cut, not wrapped. */
+.settings-group-head {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* A closed group is a row of the list: the touch floor and room for both
+   lines. Not sticky then, there is nothing under it to name. */
+.settings-group:not([open]) > summary {
+  position: static;
+  min-height: 56px;
+}
+
+/* How the group is set, in the page's quiet voice: the summary's small caps
+   are the name's alone, so everything they set is taken back here. 13.6px, the
+   size of a setting's description (0.85em of the page, in a 0.8em parent). */
+.settings-group-state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 1.0625em;
+  font-weight: normal;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--color-darker);
+}
+
+/* Two lines at most: a long account name wraps before it is cut, and a path
+   (`pathTail` keeps it short) breaks anywhere rather than widening the row. */
+.settings-group-state-text {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* Something that keeps a song from starting: the page's full white under the
+   alert glyph, the one line on the list that is not grey. */
+.settings-group-state-problem {
+  color: var(--color);
+}
+
+.settings-group-state-problem svg {
+  flex: 0 0 auto;
+  color: var(--highlight-gold-light);
+}
+
+/* An open group says its state in its fields. */
+.settings-group[open] .settings-group-state {
+  display: none;
+}
+
+/* What is wrong with a group and has no field to stand under. */
+.settings-group-problems {
+  margin: 12px 16px 0;
+  font-size: 0.9em;
+}
+
+.settings-group-problems p {
+  margin: 0;
+}
+
+.settings-group-problems p + p {
+  margin-top: 6px;
 }
 
 /* Chevron drawn from the border, no icon needed. */
 .settings-group > summary::after {
   content: "";
+  flex: 0 0 auto;
   width: 8px;
   height: 8px;
   margin-left: auto;
@@ -130,9 +225,15 @@
   }
 }
 
+/* The one sentence the rows of a fold have in common. */
+.settings-fold-note {
+  margin-top: 0;
+}
+
 /* Same drawn chevron as the group header, pointing right while closed. */
 .settings-advanced > summary::before {
   content: "";
+  flex: 0 0 auto;
   width: 6px;
   height: 6px;
   border-right: 2px solid var(--color-darker);

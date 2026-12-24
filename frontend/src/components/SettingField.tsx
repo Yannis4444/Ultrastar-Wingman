@@ -1,13 +1,20 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { SettingRead, SettingUpdate } from "../api";
 import {
   listSettingsQueryKey,
   updateSettingMutation,
 } from "../api/@tanstack/react-query.gen";
-import { errorDetail, errorMessage, missingPermission } from "../errors";
+import {
+  errorDetail,
+  errorMessage,
+  missingPermission,
+  type FieldProblem,
+} from "../errors";
 import {
   choiceLabel,
+  isMultiline,
+  isPath,
   labelize,
   SETTING_LINKS,
   settingRowId,
@@ -20,6 +27,13 @@ interface Props {
   setting: SettingRead;
   /** Holds `settings.view` but not `settings.manage`: everything read-only. */
   readOnly: boolean;
+  /**
+   * What is wrong with the stored value, where something outside the registry
+   * knows: a folder that was saved and is not there (`usdxFieldProblems`). It
+   * stands under the field for as long as it is true, because *Saved* only
+   * says the value was written, never that it works.
+   */
+  problem?: FieldProblem;
 }
 
 interface SavedProps {
@@ -68,7 +82,7 @@ function saveError(error: unknown): string {
  * One typed setting row: input by value type, saved on blur or Enter, or a
  * select where the setting takes one of a list, saved on the change.
  */
-export default function SettingField({ setting, readOnly }: Props) {
+export default function SettingField({ setting, readOnly, problem }: Props) {
   const queryClient = useQueryClient();
   // Non-null only while the user is editing, so a `setting.changed` broadcast
   // from another browser still reaches an untouched field.
@@ -122,13 +136,44 @@ export default function SettingField({ setting, readOnly }: Props) {
     patch(draft);
   };
 
+  // A path that does not fit its box shows its end while nobody is typing in
+  // it: the first folders of a long one say nothing, the folder's own
+  // name at the end says which folder it is. Set again whenever the box gets
+  // its size, because a box in a folded group has none when it is first drawn.
+  const inputRef = useRef<HTMLInputElement>(null);
+  const showsEnd = isPath(setting.key);
+  // Whether the box is showing the end of a value that does not fit: its left
+  // edge then fades (`SettingField.css`), so a cut folder name reads as "there
+  // is more this way" and not as a broken letter.
+  const [cut, setCut] = useState(false);
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!showsEnd || input === null) return;
+    const toEnd = (): void => {
+      if (document.activeElement === input) return;
+      input.scrollLeft = input.scrollWidth;
+      setCut(input.scrollWidth > input.clientWidth);
+    };
+    toEnd();
+    // Typing starts wherever the browser puts the caret, on the whole box.
+    const whole = (): void => setCut(false);
+    input.addEventListener("focus", whole);
+    input.addEventListener("blur", toEnd);
+    const observer =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(toEnd);
+    observer?.observe(input);
+    return () => {
+      input.removeEventListener("focus", whole);
+      input.removeEventListener("blur", toEnd);
+      observer?.disconnect();
+    };
+  }, [showsEnd, text]);
+
   const label = labelize(setting.key);
   const link = SETTING_LINKS[setting.key];
   const inputId = `setting-${setting.key}`;
   const describedBy = `${inputId}-description`;
-  // Multi-line settings are recognised by their description, not by a key list:
-  // a new "one path per line" registry entry then needs no UI change.
-  const multiline = setting.description.includes("per line");
+  const multiline = isMultiline(setting.key);
   // A checkbox is the one control that stays on the label's line: it is a 40px
   // slot at the row's end, and alone under a label it would read as an orphan.
   const toggle = setting.value_type === "bool";
@@ -150,7 +195,12 @@ export default function SettingField({ setting, readOnly }: Props) {
       {/* The label's line: what the setting is called, whether it was just
           saved, and the way back to the default. */}
       <div className="setting-row">
-        <label className="setting-label" htmlFor={inputId}>
+        <label
+          // A switch has no second line, so its label is the target: the whole
+          // line at the touch floor, not a 21px strip of words beside a 20px box.
+          className={`setting-label${toggle ? " setting-label-toggle" : ""}`}
+          htmlFor={inputId}
+        >
           {label}
         </label>
 
@@ -224,7 +274,10 @@ export default function SettingField({ setting, readOnly }: Props) {
             />
           ) : (
             <input
-              className="text-input text-input-quiet setting-input"
+              ref={inputRef}
+              className={`text-input text-input-quiet setting-input${
+                cut ? " setting-input-cut" : ""
+              }`}
               id={inputId}
               aria-describedby={describedBy}
               type={
@@ -265,6 +318,22 @@ export default function SettingField({ setting, readOnly }: Props) {
           </>
         )}
       </p>
+
+      {/* A state, not the answer to a press: it was true before the page was
+          opened and stays until the value works. An empty box is said in the
+          voice of a group's own line of state, a value that does not work as
+          the error it is. */}
+      {problem !== undefined &&
+        (problem.missing ? (
+          <p className="setting-missing" role="status">
+            <Icon name="alert" />
+            {problem.text}
+          </p>
+        ) : (
+          <p className="error-notice setting-error" role="status">
+            {problem.text}
+          </p>
+        ))}
 
       {save.isError && (
         <p className="error-notice setting-error" role="alert">

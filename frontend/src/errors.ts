@@ -113,12 +113,35 @@ export function usdxProblems(error: unknown): string[] | null {
 
 /**
  * What a Wingman that brings its own Ultrastar Deluxe says where the USDX paths
- * would be asked for: the settings page's USDX group and the setup dialog. Each
- * adds what it needs after it; the phrase "comes with this installation" is the
- * one every surface uses for the fact.
+ * would be asked for: the settings page's Ultrastar Deluxe group and the setup
+ * dialog. Each adds what it needs after it; the phrase "comes with this
+ * installation" is the one every surface uses for the fact.
  */
 export const BUNDLED_USDX_NOTE =
   "Ultrastar Deluxe comes with this installation, so there are no paths to set for it.";
+
+/** The two settings a setup problem can be fixed in. Spelled out here as well
+ *  as in `settings.ts`, which imports nothing from this file and is imported
+ *  by nothing here: a helper for errors stays a leaf. */
+const USDX_FOLDER = "usdx.base_path";
+const SONGS_FOLDER = "songs.directory";
+
+interface UsdxExplanation {
+  pattern: RegExp;
+  /** The problem in words a host understands, for a dialog or a notice. */
+  sentence: string;
+  /** The setting that fixes it, where one does. A problem without one is not
+   *  fixed on the Settings page, and nothing may send the host there for it. */
+  setting?: string;
+  /** The same problem said under that setting's own field, where "the songs
+   *  folder" would only repeat the label above it. */
+  atField?: string;
+  /** The field is empty, which is a thing to do and not a mistake made. */
+  missing?: boolean;
+}
+
+/** What an empty folder setting says under its field. */
+const NOT_SET = "Needed before a song can start.";
 
 /**
  * Every problem `resolve_usdx_paths` (backend `karaoke/usdx_paths.py`) can
@@ -126,65 +149,102 @@ export const BUNDLED_USDX_NOTE =
  * and paths, which is exactly what a report should say and exactly what a
  * dialog should not.
  */
-const USDX_EXPLANATIONS: [RegExp, string][] = [
+const USDX_EXPLANATIONS: UsdxExplanation[] = [
   // Never from a Wingman that brings its own Ultrastar Deluxe, which works
-  // every path out of its usdx folder: naming the base path is right here.
-  [
-    /^'usdx\.executable' is not set/,
-    "Wingman does not know where Ultrastar Deluxe is installed. Fill in the USDX base path, the folder that contains ultrastardx.exe.",
-  ],
-  [
-    /^'usdx\.executable' is not a file/,
-    "There is no Ultrastar Deluxe program at that path. Either the base path points somewhere else, or the program has another name.",
-  ],
+  // every path out of its usdx folder: naming the folder setting is right here.
+  {
+    pattern: /^'usdx\.executable' is not set/,
+    sentence:
+      "Wingman does not know where Ultrastar Deluxe is installed. Fill in the Ultrastar Deluxe folder, the folder that contains ultrastardx.exe.",
+    setting: USDX_FOLDER,
+    atField: NOT_SET,
+    missing: true,
+  },
+  {
+    pattern: /^'usdx\.executable' is not a file/,
+    sentence:
+      "There is no Ultrastar Deluxe program in the Ultrastar Deluxe folder. It has to be the folder that contains ultrastardx.exe.",
+    setting: USDX_FOLDER,
+    atField:
+      "There is no Ultrastar Deluxe program in that folder. It has to be the folder that contains ultrastardx.exe.",
+  },
   // Only from a Wingman that brings its own Ultrastar Deluxe: no setting names
-  // that path, so the sentence must not send the host looking for one.
-  [
-    /^the bundled Ultrastar Deluxe is missing/,
-    "The Ultrastar Deluxe that comes with this installation is missing. Its program was moved or deleted.",
-  ],
+  // that path, so the sentence must not send the host looking for one. The
+  // setup puts the program back, and nothing on the Settings page can.
+  {
+    pattern: /^the bundled Ultrastar Deluxe is missing/,
+    sentence:
+      "The Ultrastar Deluxe that comes with this installation is missing. Its program was moved or deleted. Run the Wingman setup again to put it back.",
+  },
   // The setup asks before it installs into such a folder, but a silent one goes
   // on, and the host may have said yes. Moving the folder by hand would break
   // the Start menu entries and the uninstaller.
-  [
-    /^the bundled Ultrastar Deluxe is in a folder that is not plain ASCII/,
-    "The Ultrastar Deluxe that comes with this installation is in a folder whose path has letters beyond A to Z, such as an ä in a Windows user name. It cannot start songs from there. Uninstall Wingman and install it again into a plain folder, such as C:\\Karaoke\\Ultrastar Wingman.",
-  ],
-  [
-    /^the bundled songs folder cannot be written to/,
-    "Wingman may not write to the songs folder of the Ultrastar Deluxe that comes with this installation, and some songs have to be copied in there to start. Give your Windows account the right to change usdx\\songs in the install folder, under Security in the folder's properties.",
-  ],
-  [
-    /^'usdx\.config_file' is not set/,
-    "Wingman cannot find USDX's config.ini, where it writes the players and their colors.",
-  ],
-  [
-    /^'usdx\.avatars_dir' is not set/,
-    "Wingman does not know USDX's avatars folder, so player pictures cannot reach USDX.",
-  ],
-  [
-    /^'usdx\.ultrastar_db' is not set/,
-    "Wingman does not know where USDX keeps its scores (Ultrastar.db), so nothing would be recorded after a song.",
-  ],
-  [
-    /^'usdx\.songs_dir' is not set/,
-    "Wingman does not know USDX's own songs folder, and some songs have to be copied in there to start.",
-  ],
-  [
-    /^'songs\.directory' is not set/,
-    "Wingman does not know where your songs are. Fill in the songs directory.",
-  ],
-  [
-    /^'songs\.directory' is not a directory/,
-    "The songs directory does not exist. Check the spelling, and whether the drive it is on is connected.",
-  ],
+  {
+    pattern:
+      /^the bundled Ultrastar Deluxe is in a folder that is not plain ASCII/,
+    sentence:
+      "The Ultrastar Deluxe that comes with this installation is in a folder whose path has letters beyond A to Z, such as an ä in a Windows user name. It cannot start songs from there. Uninstall Wingman and install it again into a plain folder, such as C:\\Karaoke\\Ultrastar Wingman.",
+  },
+  {
+    pattern: /^the bundled songs folder cannot be written to/,
+    sentence:
+      "Wingman may not write to the songs folder of the Ultrastar Deluxe that comes with this installation, and some songs have to be copied in there to start. Give your Windows account the right to change usdx\\songs in the install folder, under Security in the folder's properties.",
+  },
+  // The four paths below follow from the Ultrastar Deluxe folder like the
+  // program does, so each is fixed there too. `explainUsdxProblems` leaves
+  // them out while the program's own line is in the list.
+  {
+    pattern: /^'usdx\.config_file' is not set/,
+    sentence:
+      "Wingman cannot find Ultrastar Deluxe's config.ini, where it writes the singers and their colors.",
+    setting: USDX_FOLDER,
+  },
+  {
+    pattern: /^'usdx\.avatars_dir' is not set/,
+    sentence:
+      "Wingman does not know Ultrastar Deluxe's pictures folder, so player pictures cannot reach it.",
+    setting: USDX_FOLDER,
+  },
+  {
+    pattern: /^'usdx\.ultrastar_db' is not set/,
+    sentence:
+      "Wingman does not know where Ultrastar Deluxe keeps its scores (Ultrastar.db), so nothing would be recorded after a song.",
+    setting: USDX_FOLDER,
+  },
+  {
+    pattern: /^'usdx\.songs_dir' is not set/,
+    sentence:
+      "Wingman does not know Ultrastar Deluxe's own songs folder, and some songs have to be copied in there to start.",
+    setting: USDX_FOLDER,
+  },
+  {
+    pattern: /^'songs\.directory' is not set/,
+    sentence:
+      "Wingman does not know where your songs are. Fill in the songs folder.",
+    setting: SONGS_FOLDER,
+    atField: NOT_SET,
+    missing: true,
+  },
+  {
+    pattern: /^'songs\.directory' is not a directory/,
+    sentence:
+      "The songs folder does not exist. Check the spelling, and whether the drive it is on is connected.",
+    setting: SONGS_FOLDER,
+    atField:
+      "That folder does not exist. Check the spelling, and whether the drive it is on is connected.",
+  },
   // Not a settings problem: `service.start_sing` reports a failed launch as a path
   // problem too, and its raw text carries a host path and a Windows error code.
-  [
-    /^cannot start /,
-    "Ultrastar Deluxe is where Wingman expects it, but the program refused to start. Start Ultrastar Deluxe by hand once, then try again.",
-  ],
+  {
+    pattern: /^cannot start /,
+    sentence:
+      "Ultrastar Deluxe is where Wingman expects it, but the program refused to start. Start Ultrastar Deluxe by hand once, then try again.",
+  },
 ];
+
+function explanationOf(problem: string): UsdxExplanation | undefined {
+  return USDX_EXPLANATIONS.find(({ pattern }) => pattern.test(problem));
+}
 
 /**
  * A backend USDX problem as a sentence. An unrecognised one is passed through
@@ -192,9 +252,89 @@ const USDX_EXPLANATIONS: [RegExp, string][] = [
  * tells them nothing.
  */
 export function explainUsdxProblem(problem: string): string {
-  return (
-    USDX_EXPLANATIONS.find(([pattern]) => pattern.test(problem))?.[1] ?? problem
-  );
+  return explanationOf(problem)?.sentence ?? problem;
+}
+
+/** One setup problem as a surface draws it. */
+export interface UsdxProblem {
+  sentence: string;
+  /** The key of the setting that fixes it, `null` where no setting does. */
+  setting: string | null;
+}
+
+/** The program's own "is not set": the line the four derived ones fold into. */
+const NO_USDX_FOLDER = /^'usdx\.executable' is not set/;
+/** A path that only follows from the Ultrastar Deluxe folder. */
+const DERIVED_NOT_SET =
+  /^'usdx\.(config_file|avatars_dir|ultrastar_db|songs_dir)' is not set/;
+
+/**
+ * What the backend reported, as the list a host is shown: every problem in
+ * words, with the setting that fixes it. The one helper behind the setup
+ * dialog, the Open row of the settings and the host screen's refusal, so the
+ * three never count differently.
+ *
+ * An empty Ultrastar Deluxe folder is reported as five problems, the program
+ * and the four paths worked out from the same folder. They are one thing to do,
+ * so while the program's line is there the other four are left out.
+ */
+export function explainUsdxProblems(problems: string[]): UsdxProblem[] {
+  const folded = problems.some((problem) => NO_USDX_FOLDER.test(problem));
+  return problems
+    .filter((problem) => !(folded && DERIVED_NOT_SET.test(problem)))
+    .map((problem) => {
+      const known = explanationOf(problem);
+      return {
+        sentence: known?.sentence ?? problem,
+        setting: known?.setting ?? null,
+      };
+    });
+}
+
+/** What a setting's own field says about its stored value. */
+export interface FieldProblem {
+  text: string;
+  /** Nothing is stored yet. Said quietly: an empty box on a first visit is a
+   *  thing to do. A stored value that does not work is said as an error. */
+  missing: boolean;
+}
+
+/**
+ * What to say under a setting's own field, by setting key: the problems of
+ * `GET /karaoke/status` that one field fixes. A field that was just saved
+ * with a folder that is not there says so itself, where *Saved* alone would
+ * have been the page's only answer. The first problem of a field wins, and a
+ * problem no single field shows (a derived path, a bundled one) is left to the
+ * dialog.
+ */
+export function usdxFieldProblems(
+  problems: string[],
+): Record<string, FieldProblem> {
+  const byField: Record<string, FieldProblem> = {};
+  for (const problem of problems) {
+    const known = explanationOf(problem);
+    if (known?.setting === undefined || known.atField === undefined) continue;
+    byField[known.setting] ??= {
+      text: known.atField,
+      missing: known.missing === true,
+    };
+  }
+  return byField;
+}
+
+/**
+ * The problems of `GET /karaoke/status` no field shows, as sentences, for the
+ * head of the Ultrastar Deluxe group: a bundled program gone missing, a folder
+ * it cannot start songs from, a path that cannot be worked out. Folded like
+ * every other listing, and never repeating what `usdxFieldProblems` put under
+ * a field.
+ */
+export function usdxGroupProblems(problems: string[]): string[] {
+  const folded = problems.some((problem) => NO_USDX_FOLDER.test(problem));
+  return problems
+    .filter((problem) => !(folded && DERIVED_NOT_SET.test(problem)))
+    .filter((problem) => explanationOf(problem)?.atField === undefined)
+    .map(explainUsdxProblem);
 }
 
 /**
@@ -206,5 +346,8 @@ export function explainUsdxProblem(problem: string): string {
 export function usdxLaunchRefusal(error: unknown): string[] | null {
   if (errorDetail(error) === "already_playing")
     return ["A song is playing right now. Ultrastar Deluxe is busy with it."];
-  return usdxProblems(error)?.map(explainUsdxProblem) ?? null;
+  const problems = usdxProblems(error);
+  return problems === null
+    ? null
+    : explainUsdxProblems(problems).map(({ sentence }) => sentence);
 }

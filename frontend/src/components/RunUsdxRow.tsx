@@ -3,7 +3,6 @@ import { useEffect } from "react";
 import { launchUsdxMutation } from "../api/@tanstack/react-query.gen";
 import { errorMessage, usdxLaunchRefusal } from "../errors";
 import { Icon } from "./icons";
-import { SettingSaved } from "./SettingField";
 import "./SettingField.css";
 import "./RunUsdxRow.css";
 
@@ -18,7 +17,8 @@ interface Props {
 /**
  * An action, not a setting: some of what a karaoke evening needs — which
  * microphone is player one, above all — can only be set inside Ultrastar
- * Deluxe, so the settings offer a way to get there.
+ * Deluxe, so the settings offer a way to get there. Named as the host screen
+ * names the same action, *Open Ultrastar Deluxe*: one action, one name.
  */
 export default function RunUsdxRow({ readOnly, bundled = false }: Props) {
   const launch = useMutation(launchUsdxMutation());
@@ -27,6 +27,8 @@ export default function RunUsdxRow({ readOnly, bundled = false }: Props) {
   // it must not stay: nothing tells us when the host closes USDX again, so a
   // word that stood there would be claiming a state it cannot know. Failures
   // stay: their sentences are what the fields below have to be fixed against.
+  // The word is the button's own for those two seconds: a slot of its own
+  // beside the button did not fit a phone's line next to this label.
   const { isSuccess, reset } = launch;
   useEffect(() => {
     if (!isSuccess) return;
@@ -38,12 +40,17 @@ export default function RunUsdxRow({ readOnly, bundled = false }: Props) {
   // busy), and USDX is not set up yet (the fields right below this row, where
   // this installation has any).
   const refusal = launch.isError ? usdxLaunchRefusal(launch.error) : null;
+  const acknowledged = !launch.isSuccess
+    ? null
+    : launch.data.started
+      ? "Started"
+      : "Running";
 
   return (
     <div className="setting-field">
-      <div className="setting-row">
+      <div className="setting-row run-usdx-row">
         <Icon name="power" className="run-usdx-icon" />
-        <span className="setting-label">Run Ultrastar Deluxe</span>
+        <span className="setting-label">Open Ultrastar Deluxe</span>
         {!readOnly && (
           <button
             type="button"
@@ -51,14 +58,15 @@ export default function RunUsdxRow({ readOnly, bundled = false }: Props) {
             disabled={launch.isPending}
             onClick={() => launch.mutate({})}
           >
-            {launch.isPending ? "Starting…" : "Launch"}
+            {launch.isPending ? "Opening…" : (acknowledged ?? "Open")}
           </button>
         )}
-        {/* The same slot every setting reserves for its "Saved", so the button
-            does not slide the moment the word appears. */}
-        <SettingSaved shown={launch.isSuccess} className="run-usdx-state">
-          {launch.data?.started === true ? "Started" : "Running"}
-        </SettingSaved>
+        {/* What the button shows is not announced: a live region says it. */}
+        {acknowledged !== null && (
+          <span className="visually-hidden" role="status">
+            {acknowledged}
+          </span>
+        )}
       </div>
 
       <p className="setting-description">
@@ -80,7 +88,7 @@ export default function RunUsdxRow({ readOnly, bundled = false }: Props) {
                 launch.error,
                 bundled
                   ? "Could not start Ultrastar Deluxe."
-                  : "Could not start Ultrastar Deluxe. Check the paths below.",
+                  : "Could not start Ultrastar Deluxe. Check the folder below.",
               )}
             </p>
           )}

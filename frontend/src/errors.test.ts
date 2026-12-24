@@ -2,8 +2,11 @@ import {
   errorDetail,
   errorMessage,
   explainUsdxProblem,
+  explainUsdxProblems,
   groupMessage,
   missingPermission,
+  usdxFieldProblems,
+  usdxGroupProblems,
   usdxLaunchRefusal,
   usdxProblems,
   validationMessage,
@@ -121,7 +124,7 @@ test("each backend problem gets its own explanation", () => {
         !sentence.includes("usdx.") && !sentence.includes("songs.directory"),
     ),
   ).toBe(true);
-  expect(explained[5]).toContain("no Ultrastar Deluxe program at that path");
+  expect(explained[5]).toContain("no Ultrastar Deluxe program in");
   expect(explained[7]).toContain("does not exist");
   // A failed launch arrives as a path problem as well, and its raw text is the one
   // that would put a host path (and a WinError) in front of a party guest.
@@ -165,4 +168,105 @@ test("a refused launch is the song that is playing, or the setup in words", () =
   // Anything else is the caller's to word.
   expect(usdxLaunchRefusal({ detail: "invalid_host_token" })).toBeNull();
   expect(usdxLaunchRefusal(new TypeError("Failed to fetch"))).toBeNull();
+});
+
+const NOTHING_SET = [
+  "'usdx.executable' is not set and cannot be derived from 'usdx.base_path'",
+  "'usdx.config_file' is not set and cannot be derived from 'usdx.base_path'",
+  "'usdx.avatars_dir' is not set and cannot be derived from 'usdx.base_path'",
+  "'usdx.ultrastar_db' is not set and cannot be derived from 'usdx.base_path'",
+  "'usdx.songs_dir' is not set and cannot be derived from 'usdx.base_path'",
+  "'songs.directory' is not set",
+];
+
+test("an empty Ultrastar Deluxe folder is one problem, not five", () => {
+  const listed = explainUsdxProblems(NOTHING_SET);
+
+  expect(listed).toEqual([
+    {
+      sentence: explainUsdxProblem(NOTHING_SET[0]),
+      setting: "usdx.base_path",
+    },
+    {
+      sentence: explainUsdxProblem(NOTHING_SET[5]),
+      setting: "songs.directory",
+    },
+  ]);
+  // The refusal of a launch counts the same way: the row in the settings and
+  // the host screen draw two sentences for it, never six.
+  expect(
+    usdxLaunchRefusal({
+      detail: { error: "usdx_not_configured", problems: NOTHING_SET },
+    }),
+  ).toEqual(listed.map(({ sentence }) => sentence));
+});
+
+test("a derived path that is missing on its own keeps its line", () => {
+  // The program is overridden, the folder is empty: the four other paths
+  // cannot be worked out, and nothing folds them away.
+  const listed = explainUsdxProblems(NOTHING_SET.slice(1, 3));
+
+  expect(listed).toHaveLength(2);
+  expect(listed.every(({ setting }) => setting === "usdx.base_path")).toBe(
+    true,
+  );
+});
+
+test("a problem no setting fixes names no setting", () => {
+  const listed = explainUsdxProblems([
+    "the bundled Ultrastar Deluxe is missing: C:\\Karaoke\\usdx\\ultrastardx.exe",
+    "cannot start 'C:\\usdx\\ultrastardx.exe': [WinError 216] not compatible",
+    "something entirely new",
+  ]);
+
+  expect(listed.map(({ setting }) => setting)).toEqual([null, null, null]);
+  // The bundled program is put back by the setup, never by a setting.
+  expect(listed[0].sentence).toContain("Run the Wingman setup again");
+  expect(listed[2].sentence).toBe("something entirely new");
+});
+
+test("a folder problem is said under the field that fixes it", () => {
+  // An empty box is a thing to do, said quietly.
+  expect(usdxFieldProblems(NOTHING_SET)).toEqual({
+    "usdx.base_path": {
+      text: "Needed before a song can start.",
+      missing: true,
+    },
+    "songs.directory": {
+      text: "Needed before a song can start.",
+      missing: true,
+    },
+  });
+
+  const wrong = usdxFieldProblems([
+    "'usdx.executable' is not a file: C:\\nope\\ultrastardx.exe",
+    "'songs.directory' is not a directory: C:\\Karaoke\\Sonsg",
+  ]);
+  // A stored value that does not work is an error.
+  expect(wrong["usdx.base_path"]).toEqual({
+    text: expect.stringContaining("no Ultrastar Deluxe program") as string,
+    missing: false,
+  });
+  expect(wrong["songs.directory"].text).toContain("That folder does not exist");
+  // No path of the host's is repeated under the field that already shows it.
+  expect(JSON.stringify(wrong)).not.toContain("Sonsg");
+
+  // A bundled problem and a failed start belong to no field.
+  expect(
+    usdxFieldProblems([
+      "the bundled Ultrastar Deluxe is missing: C:\\x\\ultrastardx.exe",
+      "cannot start 'C:\\usdx\\ultrastardx.exe': nope",
+    ]),
+  ).toEqual({});
+});
+
+test("a problem with no field of its own heads the Ultrastar Deluxe group", () => {
+  // Said under their fields, so the head of the group stays empty.
+  expect(usdxGroupProblems(NOTHING_SET)).toEqual([]);
+
+  const missing =
+    "the bundled Ultrastar Deluxe is missing: C:\\x\\ultrastardx.exe";
+  expect(usdxGroupProblems([missing, "'songs.directory' is not set"])).toEqual([
+    explainUsdxProblem(missing),
+  ]);
 });

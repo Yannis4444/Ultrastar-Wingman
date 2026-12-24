@@ -5,16 +5,20 @@
   color: var(--color-dark);
 }
 
-.run-usdx-button {
-  flex: 0 0 auto;
-  padding: 8px 16px;
+/* Wraps: with text enlarged to 200% the label, the state slot and the button
+   do not fit one line at 390px, and a row that cannot break scrolls the whole
+   page sideways. */
+.run-usdx-row {
+  flex-wrap: wrap;
 }
 
-/* Wider than `.setting-saved`: "Running" does not fit its 3.5em. Fixed, and
-   worn by the empty slot as well, so the Launch button stands still when the
-   word appears — `width: auto` here used to slide it every time. */
-.run-usdx-state {
-  width: 4.5em;
+/* On the row's right edge, where a reset and *Even out* stand. One width for
+   *Open*, *Opening…*, *Started* and *Running*, so the button does not grow
+   under the finger that pressed it. */
+.run-usdx-button {
+  flex: 0 0 auto;
+  min-width: 6.5em;
+  padding: 8px 16px;
 }
 
 .run-usdx-problem {

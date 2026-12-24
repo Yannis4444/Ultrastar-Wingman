@@ -1,8 +1,11 @@
-import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
-import { usdxStatusOptions } from "../api/@tanstack/react-query.gen";
+import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../auth";
-import { BUNDLED_USDX_NOTE, explainUsdxProblem } from "../errors";
+import { explainUsdxProblems } from "../errors";
+import {
+  settingPath,
+  SONGS_FOLDER_SETTING,
+  USDX_FOLDER_SETTING,
+} from "../settings";
 import Modal from "./Modal";
 import "./UsdxSetupGuide.css";
 
@@ -13,55 +16,78 @@ interface UsdxSetupGuideProps {
   onClose: () => void;
 }
 
-/** Why Ultrastar Deluxe cannot be started, and what to do about it. */
+/** What the link to each of the two folder settings says. */
+const FIX_LABELS: Record<string, string> = {
+  [USDX_FOLDER_SETTING]: "Set the Ultrastar Deluxe folder",
+  [SONGS_FOLDER_SETTING]: "Set the songs folder",
+};
+
+/**
+ * Why no song can be started, and the way to each setting that fixes it.
+ *
+ * Titled by the consequence and not by a cause: the same dialog carries a
+ * missing Ultrastar Deluxe folder, a songs folder that is not there and a
+ * program that would not start. A problem a setting fixes gets a link that
+ * lands on that setting's own row (`settingPath`), and the Settings page's
+ * back arrow returns to wherever this dialog was opened (`backLink.ts`). A
+ * problem no setting fixes — the program of a bundled Ultrastar Deluxe gone —
+ * gets its sentence and no link: the Settings page has nothing for it.
+ */
 export default function UsdxSetupGuide({
   problems,
   onClose,
 }: UsdxSetupGuideProps) {
   const auth = useAuth();
-  // The banner's own cache entry, so opening the dialog from there costs
-  // nothing. Read here rather than handed in: Play opens this dialog too, and
-  // a Wingman that brings its own Ultrastar Deluxe has no base path to ask for.
-  const status = useQuery({
-    ...usdxStatusOptions(),
-    enabled: auth.loaded && auth.can("songs.view"),
-  });
-  const bundled = status.data?.bundled === true;
+  const { pathname } = useLocation();
+  const mayManage = auth.can("settings.manage");
+
+  const listed = explainUsdxProblems(problems);
+  // One link per setting, however many problems name it, in their order.
+  const fixes = [
+    ...new Set(
+      listed.flatMap(({ setting }) => (setting === null ? [] : [setting])),
+    ),
+  ];
+  // Where the Settings page's back arrow leads once the host is done there.
+  const back = { back: pathname };
 
   return (
-    <Modal title="Ultrastar Deluxe is not set up" onClose={onClose}>
+    <Modal title="No song can be started yet" onClose={onClose}>
       <div className="usdx-setup-guide">
-        {/* No claim about the cause: the same dialog carries a missing path and a
-            program that would not start. */}
-        <p>Wingman cannot start Ultrastar Deluxe yet.</p>
-
-        {problems.length > 0 && (
+        {listed.length > 0 ? (
           <ul className="usdx-setup-problems">
-            {problems.map((problem) => (
-              <li key={problem}>{explainUsdxProblem(problem)}</li>
+            {listed.map(({ sentence }) => (
+              <li key={sentence}>{sentence}</li>
             ))}
           </ul>
+        ) : (
+          <p>Wingman is not set up to start Ultrastar Deluxe yet.</p>
         )}
 
-        {auth.can("settings.manage") ? (
-          <>
-            {bundled ? (
-              <p>
-                {BUNDLED_USDX_NOTE} The songs directory is in the{" "}
-                <strong>Songs</strong> group of the settings.
-              </p>
-            ) : (
-              <p>
-                All of it lives in the <strong>USDX</strong> and{" "}
-                <strong>Songs</strong> groups of the settings. Fill in the base
-                path and the songs directory first. The rest is derived from
-                them.
-              </p>
+        {mayManage ? (
+          <div className="usdx-setup-fixes">
+            {fixes.map((key, index) => (
+              <Link
+                key={key}
+                // One primary per view: the first thing to do.
+                className={index === 0 ? "button button-primary" : "button"}
+                to={settingPath(key)}
+                state={back}
+              >
+                {FIX_LABELS[key] ?? "Open the settings"}
+              </Link>
+            ))}
+            {/* Nothing reported to this reader, so nothing to point at. */}
+            {listed.length === 0 && (
+              <Link
+                className="button button-primary"
+                to="/settings"
+                state={back}
+              >
+                Open the settings
+              </Link>
             )}
-            <Link className="button button-primary" to="/settings">
-              Open the settings
-            </Link>
-          </>
+          </div>
         ) : (
           <p>
             Ask the host to set it up. Only they can change Wingman's settings.

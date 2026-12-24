@@ -1,7 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
-import { BUNDLED_USDX_NOTE } from "../errors";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { meResponse } from "../test/auth";
 import { FakeSocket } from "../test/fakeSocket";
 import UsdxSetupBanner from "./UsdxSetupBanner";
@@ -87,20 +86,27 @@ test("without songs.view the status is never even asked for", async () => {
   await waitFor(() => expect(usdxStatus).not.toHaveBeenCalled());
 });
 
-test("the guide explains every problem and links to the settings", async () => {
+test("the guide explains every problem and links to the setting that fixes it", async () => {
   renderBanner({ configured: false, problems: PROBLEMS });
   fireEvent.click(await screen.findByRole("button", { name: "Fix it" }));
 
   const guide = await screen.findByRole("dialog", {
-    name: "Ultrastar Deluxe is not set up",
+    name: "No song can be started yet",
   });
   // The raw backend strings are replaced by sentences, one per problem.
   expect(guide).toHaveTextContent(/does not know where Ultrastar Deluxe/);
-  expect(guide).toHaveTextContent(/songs directory does not exist/);
+  expect(guide).toHaveTextContent(/songs folder does not exist/);
   expect(guide).not.toHaveTextContent("usdx.executable");
+  // Each link lands on its own row of the Settings page, never on its top.
   expect(
-    screen.getByRole("link", { name: "Open the settings" }),
-  ).toHaveAttribute("href", "/settings");
+    screen.getByRole("link", { name: "Set the Ultrastar Deluxe folder" }),
+  ).toHaveAttribute("href", "/settings#usdx.base_path");
+  expect(
+    screen.getByRole("link", { name: "Set the songs folder" }),
+  ).toHaveAttribute("href", "/settings#songs.directory");
+  expect(
+    screen.queryByRole("link", { name: "Open the settings" }),
+  ).not.toBeInTheDocument();
 });
 
 test("a problem the frontend does not know is shown as it came", async () => {
@@ -153,12 +159,15 @@ test("a Wingman that brings its own Ultrastar Deluxe never asks for a base path"
   fireEvent.click(await screen.findByRole("button", { name: "Fix it" }));
 
   const guide = await screen.findByRole("dialog", {
-    name: "Ultrastar Deluxe is not set up",
+    name: "No song can be started yet",
   });
-  // The settings page's USDX line, word for word.
-  expect(guide).toHaveTextContent(BUNDLED_USDX_NOTE);
-  expect(guide).toHaveTextContent(/songs directory does not exist/);
-  expect(guide).not.toHaveTextContent(/base path/i);
+  expect(guide).toHaveTextContent(/songs folder does not exist/);
+  // The one thing to fix is the songs folder, so that is the one link.
+  expect(screen.getAllByRole("link")).toHaveLength(1);
+  expect(
+    screen.getByRole("link", { name: "Set the songs folder" }),
+  ).toHaveAttribute("href", "/settings#songs.directory");
+  expect(guide).not.toHaveTextContent(/Ultrastar Deluxe folder/i);
 });
 
 test("a bundled Ultrastar Deluxe gone missing is not blamed on a setting", async () => {
@@ -172,10 +181,79 @@ test("a bundled Ultrastar Deluxe gone missing is not blamed on a setting", async
   fireEvent.click(await screen.findByRole("button", { name: "Fix it" }));
 
   const guide = await screen.findByRole("dialog", {
-    name: "Ultrastar Deluxe is not set up",
+    name: "No song can be started yet",
   });
   expect(guide).toHaveTextContent(
     /Ultrastar Deluxe that comes with this installation is missing/,
   );
-  expect(guide).not.toHaveTextContent(/base path/i);
+  expect(guide).toHaveTextContent(/Run the Wingman setup again/);
+  // Nothing on the Settings page puts the program back: no link there.
+  expect(screen.queryByRole("link")).not.toBeInTheDocument();
+});
+
+/** Where a link of the dialog lands, and what it was told about the way back. */
+function Landed() {
+  const { hash, state } = useLocation();
+  const back = (state as { back?: string } | null)?.back ?? "nothing";
+  return (
+    <p>
+      landed on {hash}, back to {back}
+    </p>
+  );
+}
+
+test("a link of the guide names the page it was opened on as the way back", async () => {
+  getMe.mockResolvedValue(meResponse(HOST));
+  usdxStatus.mockResolvedValue({
+    data: { configured: false, problems: PROBLEMS },
+  });
+  render(
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
+      <MemoryRouter initialEntries={["/songs"]}>
+        <Routes>
+          <Route path="/songs" element={<UsdxSetupBanner />} />
+          <Route path="/settings" element={<Landed />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Fix it" }));
+
+  // The first thing to do is the dialog's one primary.
+  const first = await screen.findByRole("link", {
+    name: "Set the Ultrastar Deluxe folder",
+  });
+  expect(first).toHaveClass("button-primary");
+  const second = screen.getByRole("link", { name: "Set the songs folder" });
+  expect(second).not.toHaveClass("button-primary");
+  fireEvent.click(second);
+
+  expect(
+    await screen.findByText("landed on #songs.directory, back to /songs"),
+  ).toBeInTheDocument();
+});
+
+test("an empty Ultrastar Deluxe folder is one line of the guide, not five", async () => {
+  renderBanner({
+    configured: false,
+    problems: [
+      "'usdx.executable' is not set and cannot be derived from 'usdx.base_path'",
+      "'usdx.config_file' is not set and cannot be derived from 'usdx.base_path'",
+      "'usdx.avatars_dir' is not set and cannot be derived from 'usdx.base_path'",
+      "'usdx.ultrastar_db' is not set and cannot be derived from 'usdx.base_path'",
+      "'usdx.songs_dir' is not set and cannot be derived from 'usdx.base_path'",
+      "'songs.directory' is not set",
+    ],
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Fix it" }));
+
+  const guide = await screen.findByRole("dialog", {
+    name: "No song can be started yet",
+  });
+  expect(guide.querySelectorAll("li")).toHaveLength(2);
+  expect(screen.getAllByRole("link")).toHaveLength(2);
 });

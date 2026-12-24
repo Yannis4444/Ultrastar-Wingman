@@ -34,7 +34,9 @@ function saveError(error: unknown): string {
  * `downloads.video_format` is a yt-dlp format string, which nobody should have
  * to write to pick "1080p". The presets come from the backend and each one is
  * simply a value for this setting, so what is stored stays readable — a preset
- * is recognised by its own format string coming back.
+ * is recognised by its own format string coming back. The string itself is on
+ * screen for *Custom* alone, where it is the thing being typed: under a preset
+ * it was three lines of code in front of a host who picked "1080p".
  */
 export default function VideoQualityField({ setting, readOnly }: Props) {
   const queryClient = useQueryClient();
@@ -180,14 +182,6 @@ export default function VideoQualityField({ setting, readOnly }: Props) {
             For example <code>bestvideo[height&lt;=720]+bestaudio/best</code>.
           </p>
         </div>
-      )}
-
-      {/* What a preset stands for. Not while Custom is on: the box above is
-          already the format string, spelled out and editable. */}
-      {!custom && (
-        <p className="video-quality-effective">
-          yt-dlp format: <code>{stored}</code>
-        </p>
       )}
 
       <p className="setting-description" id={describedBy}>

@@ -662,7 +662,7 @@ test("an unconfigured USDX opens the setup guide instead of an error", async () 
   fireEvent.click(screen.getByRole("button", { name: "Play" }));
 
   const guide = await screen.findByRole("dialog", {
-    name: "Ultrastar Deluxe is not set up",
+    name: "No song can be started yet",
   });
   expect(guide).toHaveTextContent(/does not know where your songs are/);
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
@@ -684,7 +684,7 @@ test("any other failure is still a plain notice", async () => {
     "Could not start the song. Try again.",
   );
   expect(
-    screen.queryByRole("dialog", { name: "Ultrastar Deluxe is not set up" }),
+    screen.queryByRole("dialog", { name: "No song can be started yet" }),
   ).not.toBeInTheDocument();
 });
 

@@ -23,12 +23,3 @@
   flex-direction: column;
   margin-top: 8px;
 }
-
-/* The value the presets write, spelled out: no preset hides what yt-dlp is
-   actually asked for. */
-.video-quality-effective {
-  margin: 8px 0 0 0;
-  color: var(--color-darker);
-  font-size: 0.8em;
-  overflow-wrap: anywhere;
-}

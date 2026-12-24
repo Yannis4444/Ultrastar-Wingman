@@ -31,7 +31,91 @@ const KEY_LABELS: Record<string, string> = {
   "sound.reel_preview": "Song preview",
   "sound.effects": "Sound effects",
   [COOKIES_SETTING]: "Browser cookies",
+  // The rest are the words a host who has never read the keys would use: a
+  // "directory" is a folder, an "executable" a program, and a label has to
+  // mean something without its group heading, because a deep link, a dialog
+  // and the documentation all name it alone.
+  "usdx.base_path": "Ultrastar Deluxe folder",
+  "usdx.executable": "Program file",
+  "usdx.avatars_dir": "Pictures folder",
+  "usdx.songs_dir": "Ultrastar Deluxe's songs folder",
+  "usdx.ultrastar_db": "Scores file",
+  "songs.directory": "Songs folder",
+  "songs.additional_directories": "Other song folders",
+  "usdb.username": "USDB username",
+  "usdb.password": "USDB password",
+  "usdb.base_url": "USDB address",
+  "downloads.video_format": "Video quality",
+  "downloads.normalize_loudness": "Even out loudness",
+  "downloads.parallel": "Downloads at once",
+  "downloads.ffmpeg": "ffmpeg program",
+  "downloads.ytdlp_path": "yt-dlp program",
+  "downloads.ytdlp_arguments": "Extra yt-dlp options",
+  "karaoke.player_colors": "Singers at once",
+  "karaoke.rest_skipped_songs": "Give skipped songs a rest",
+  "sound.preview_volume": "Song preview volume",
+  "sound.effects_volume": "Sound effects volume",
+  "host.join_url": "Address for phones",
+  "auth.oidc_enabled": "Offer single sign-on",
+  "auth.oidc_issuer": "Provider address",
+  "auth.oidc_client_id": "Client ID",
+  "auth.oidc_client_secret": "Client secret",
+  "auth.oidc_display_name": "Login button name",
+  "auth.oidc_scopes": "Scopes",
 };
+
+/** The two folders a song cannot start without. Named here because the setup
+ *  dialog links to them and the page says under each whether it was found. */
+export const USDX_FOLDER_SETTING = "usdx.base_path";
+export const SONGS_FOLDER_SETTING = "songs.directory";
+
+/**
+ * Settings that hold several lines, one entry per line. A key list and not a
+ * word in the description, which is how the page used to tell: rewording a
+ * sentence must never turn a box into another kind of box.
+ */
+const MULTILINE_SETTINGS: ReadonlySet<string> = new Set([
+  "songs.additional_directories",
+]);
+
+export function isMultiline(key: string): boolean {
+  return MULTILINE_SETTINGS.has(key);
+}
+
+/**
+ * Settings that hold a path. A path says the most at its end (the folder's
+ * own name), so its box shows the end of a value that does not fit, where
+ * every other box shows the start.
+ */
+const PATH_SETTINGS: ReadonlySet<string> = new Set([
+  "usdx.base_path",
+  "usdx.executable",
+  "usdx.config_file",
+  "usdx.avatars_dir",
+  "usdx.songs_dir",
+  "usdx.ultrastar_db",
+  "songs.directory",
+  "downloads.ffmpeg",
+  "downloads.ytdlp_path",
+]);
+
+export function isPath(key: string): boolean {
+  return PATH_SETTINGS.has(key);
+}
+
+/**
+ * The last folders of a path, for a line with no room for all of it:
+ * `C:\Karaoke\Ultrastar Wingman\usdx\songs` reads `...\usdx\songs`. A
+ * path that short already is returned whole. Either kind of slash, and the one
+ * the path uses is the one the answer uses.
+ */
+export function pathTail(path: string, folders = 2): string {
+  const trimmed = path.trim().replace(/[\\/]+$/, "");
+  const parts = trimmed.split(/[\\/]+/);
+  if (parts.length <= folders + 1) return trimmed;
+  const slash = trimmed.includes("\\") ? "\\" : "/";
+  return `\u2026${slash}${parts.slice(-folders).join(slash)}`;
+}
 
 /**
  * What the options of a setting with `choices` are called. The backend sends
@@ -94,7 +178,50 @@ export const SETTING_LINKS: Record<string, SettingLink | undefined> = {
   },
   // The account the two USDB settings hold is made on the site itself.
   "usdb.username": { label: "Open usdb.animux.de", href: USDB_SITE },
+  "host.join_url": {
+    label: "Help with connecting phones",
+    href: docsUrl(DOCS_LINKS.joinAddress),
+  },
+  "auth.oidc_enabled": {
+    label: "Help with single sign-on",
+    href: docsUrl(DOCS_LINKS.singleSignOn),
+  },
 };
+
+/** Where the page keeps which folds a reader left open. */
+const FOLDS_KEY = "wingman.settings.folds";
+
+/**
+ * The groups whose fold of seldom-used settings this device left open. Kept
+ * per device like the song list's order (`songSort.ts`): somebody who works in
+ * the Ultrastar Deluxe overrides wants them open next time too. Anything
+ * unreadable is "none".
+ */
+export function readOpenFolds(): Set<string> {
+  try {
+    const stored: unknown = JSON.parse(
+      window.localStorage.getItem(FOLDS_KEY) ?? "[]",
+    );
+    return new Set(
+      Array.isArray(stored)
+        ? stored.filter((one): one is string => typeof one === "string")
+        : [],
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+export function writeOpenFold(group: string, open: boolean): void {
+  const folds = readOpenFolds();
+  if (open) folds.add(group);
+  else folds.delete(group);
+  try {
+    window.localStorage.setItem(FOLDS_KEY, JSON.stringify([...folds].sort()));
+  } catch {
+    // A browser that keeps nothing still folds and unfolds for the visit.
+  }
+}
 
 /**
  * Human label for a setting key, from its last segment:
