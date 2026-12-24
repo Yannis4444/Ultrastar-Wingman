@@ -70,7 +70,7 @@ password lives at the provider, and Wingman has none to forget.
 | *The login provider refused the login.* | Check the account at the provider |
 | *That login came back incomplete. Try again.* | Start again from the button |
 | *That login took too long or was already used. Try again.* | Finish within 10 minutes, in the browser that started |
-| *Wingman could not reach the login provider. Ask the host to check the SSO settings.* | Check **Provider address** and the network |
+| *Wingman could not reach the login provider. Ask the host to check the single sign-on settings.* | Check **Provider address** and the network |
 | *The login provider did not finish the login. Try again.* | Check **Client ID** and the secret |
 | *The login provider's answer could not be trusted, so nobody was logged in.* | Check that the client ID matches the one the token is for |
 | *The login did not work. Try again.* | Read the Wingman console for the reason |
