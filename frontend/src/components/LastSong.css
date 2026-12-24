@@ -209,7 +209,9 @@
 
 .last-song-evaluation {
   overflow: hidden;
-  color: var(--highlight-blue-light);
+  /* Not the accent: on the fill, which is under it on all but the shortest
+     bars, blue is 2.6:1. This is 5.4:1 there and 9.3:1 on the track. */
+  color: var(--color-dark);
   font-size: 0.75em;
   font-weight: 700;
   white-space: nowrap;

@@ -118,7 +118,7 @@
 }
 
 .host-leaderboard-rank {
-  color: var(--color-darkerer);
+  color: var(--color-darker);
   font-size: clamp(14px, 1.8vh, 24px);
   font-variant-numeric: tabular-nums;
 }
