@@ -20,6 +20,7 @@ import {
   type SelectionLostReason,
 } from "../hooks/useSelectionLock";
 import { useSelectorStatus } from "../hooks/useSelectorStatus";
+import { useWingmanEvent } from "../hooks/useWingmanEvents";
 import {
   rememberedAssignment,
   slotBody,
@@ -117,6 +118,11 @@ export default function PlayerSelection({
   // what seeds the very first request.
   const slots = useQuery(listKaraokeSlotsOptions());
   const players = useQuery(listPlayersOptions());
+  // The line under the list sends whoever is missing to the host: once the host
+  // has added them, they are here without the picker being opened again.
+  useWingmanEvent("players.changed", () => {
+    void queryClient.invalidateQueries({ queryKey: listPlayersQueryKey() });
+  });
 
   // An adopted selection is already open: straight to picking on it.
   const [phase, setPhase] = useState<Phase>(adopt ? "picking" : "opening");

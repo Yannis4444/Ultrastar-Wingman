@@ -1560,3 +1560,21 @@ test("a song already playing is something to wait for, without the right to stop
     "Another song is playing. Wait until it is over, or put this one on the wishlist.",
   );
 });
+
+test("a player the host has just added is in the open list, the slots untouched", async () => {
+  renderSelection();
+  await screen.findByRole("button", { name: "Slot blue: empty" });
+  fireEvent.click(screen.getByRole("button", { name: "Alice" }));
+  await waitFor(() =>
+    expect(slot("blue")).toHaveAccessibleName("Slot blue: Alice"),
+  );
+  const writesBefore = setPlayerSelectionSlots.mock.calls.length;
+
+  setRoster([...PLAYERS, { ...PLAYERS[0], id: "new", name: "Zed" }]);
+  act(() => FakeSocket.deliver({ event: "players.changed" }));
+
+  expect(await screen.findByRole("button", { name: "Zed" })).toBeEnabled();
+  expect(slot("blue")).toHaveAccessibleName("Slot blue: Alice");
+  expect(openPlayerSelection).toHaveBeenCalledTimes(1);
+  expect(setPlayerSelectionSlots).toHaveBeenCalledTimes(writesBefore);
+});
