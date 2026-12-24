@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth";
 import {
-  COOKIE_TROUBLE_NOTES,
+  cookieNote,
   COOKIES_SETTING_LABEL,
   cookieTrouble,
   DOWNLOAD_HELP_LABEL,
@@ -66,8 +66,7 @@ export default function DownloadHelp({ error, repair, className }: Props) {
     <div className={className}>
       {trouble !== null && (
         <p className="download-help-note">
-          {COOKIE_TROUBLE_NOTES[trouble]}
-          {!mayManage && " Ask the host."}
+          {cookieNote(trouble, error ?? "", mayManage)}
         </p>
       )}
       <div className="download-help-links">

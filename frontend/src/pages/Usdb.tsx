@@ -286,7 +286,7 @@ export default function Usdb() {
       setDownloadError(
         errorDetail(error) === "already_queued"
           ? "That song is already in the download queue."
-          : errorMessage(error, "Could not start the download."),
+          : errorMessage(error, "Could not start the download.", auth.user),
       ),
   });
 
@@ -304,7 +304,7 @@ export default function Usdb() {
       setDownloadError(
         errorDetail(error) === "still_running"
           ? "That download is still running."
-          : errorMessage(error, "Could not dismiss the download."),
+          : errorMessage(error, "Could not dismiss the download.", auth.user),
       ),
   });
   const clearFinished = useMutation({
@@ -315,7 +315,11 @@ export default function Usdb() {
     },
     onError: (error) =>
       setDownloadError(
-        errorMessage(error, "Could not clear the finished downloads."),
+        errorMessage(
+          error,
+          "Could not clear the finished downloads.",
+          auth.user,
+        ),
       ),
   });
 
@@ -614,6 +618,7 @@ export default function Usdb() {
                   song={song}
                   download={row}
                   repair={repair}
+                  mayManage={mayManageDownloads}
                   onDownload={() => start("usdb", id, row?.status === "failed")}
                   onOpen={local ? () => setSelected(local) : undefined}
                 />

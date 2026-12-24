@@ -1,6 +1,7 @@
 import {
   canRetry,
   failedOnLogin,
+  cookieNote,
   cookieTrouble,
   DOWNLOAD_HELP_URL,
   isRepaired,
@@ -36,6 +37,23 @@ test.each([
   [
     `yt-dlp failed with exit code 2: Usage: yt-dlp [OPTIONS] URL [URL...] yt-dlp: error: no such option: --cookie ${ARGUMENTS_HINT}`,
     "yt-dlp: no such option: --cookie",
+  ],
+  // "Video unavailable" is not why: the sentence behind it is.
+  [
+    "yt-dlp failed with exit code 1: ERROR: [youtube] abc: Video unavailable. The uploader has not made this video available in your country",
+    "yt-dlp: The uploader has not made this video available in your country",
+  ],
+  [
+    "yt-dlp failed with exit code 1: ERROR: [youtube] abc: Video unavailable. This content isn’t available, try again later. The current session has been rate-limited by YouTube for up to an hour. It is recommended to use `-t sleep`",
+    "yt-dlp: This content isn’t available, try again later",
+  ],
+  [
+    "yt-dlp failed with exit code 1: ERROR: [youtube] abc: Video unavailable. This video is no longer available because the YouTube account associated with this video has been terminated.",
+    "yt-dlp: This video is no longer available because the YouTube account associated with this video ha…",
+  ],
+  [
+    "yt-dlp failed with exit code 1: ERROR: [youtube] abc: Video unavailable.",
+    "yt-dlp: Video unavailable",
   ],
   // A period inside a word is no sentence's end; a cause in brackets is noise.
   [
@@ -287,7 +305,6 @@ test.each([
   "ERROR: [youtube] abc: This video is age-restricted",
   "ERROR: [site] abc: Login required. Use --cookies-from-browser or --cookies for the authentication",
   "ERROR: [youtube] abc: Join this channel to get access to members-only content like this video",
-  "ERROR: [youtube] abc: Private video. Sign in if you've been granted access to this video",
 ])("a video that wants a login needs cookies: %s", (said) => {
   expect(cookieTrouble(`yt-dlp failed with exit code 1: ${said}`)).toBe(
     "needed",
@@ -310,12 +327,36 @@ test.each([
 });
 
 test.each([
+  [
+    "ERROR: Could not copy Chrome cookie database.",
+    "yt-dlp could not read the browser's cookies. On Windows, close the browser and try again, or use Firefox.",
+  ],
+  // Never the browser that failed.
+  [
+    "ERROR: could not find firefox cookies database in '***'",
+    "yt-dlp found no cookies of Firefox on the karaoke PC. Choose a browser that is signed in to YouTube there.",
+  ],
+  [
+    "PermissionError: [Errno 13] Permission denied: '***\\Mozilla\\Firefox\\Profiles\\x\\cookies.sqlite'",
+    "yt-dlp could not read the browser's cookies. On Windows, close the browser and try again.",
+  ],
+])("only the host is told what to do with the browser: %s", (error, advice) => {
+  expect(cookieNote("unreadable", error, true)).toBe(advice);
+  expect(cookieNote("unreadable", error, false)).toBe(
+    "yt-dlp could not read the browser's cookies on the karaoke PC. Ask the host.",
+  );
+});
+
+test.each([
   null,
   undefined,
   "",
   "yt-dlp failed with exit code 1: ERROR: [youtube] abc: Video unavailable",
   "yt-dlp failed with exit code 1: ERROR: unable to open for writing: [Errno 13] Permission denied: 'D:\\Songs\\video.mp4.part'",
   "yt-dlp finished but wrote no video.mp4",
+  // Shared with a few accounts, and the browser's is hardly one of them: the
+  // help sends to another version, whatever yt-dlp advises.
+  "yt-dlp failed with exit code 1: ERROR: [youtube] abc: Private video. Sign in if you've been granted access to this video. Use --cookies-from-browser or --cookies for the authentication",
   // Not yt-dlp's words at all.
   "directory_exists — D:\\Songs\\Private Video (1234)",
 ])("any other failure has nothing to do with cookies: %s", (reason) => {

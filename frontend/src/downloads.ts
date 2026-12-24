@@ -31,7 +31,12 @@ const COOKIES_UNREADABLE =
 
 /** yt-dlp's words, and the site's, for a video that wants a login. */
 const COOKIES_NEEDED =
-  /sign in to confirm (?:you.re not a bot|your age)|age[- ]restricted|--cookies-from-browser or --cookies|members[- ]only|private video/i;
+  /sign in to confirm (?:you.re not a bot|your age)|age[- ]restricted|--cookies-from-browser or --cookies|members[- ]only/i;
+
+/** A video its owner shares with a few accounts. yt-dlp advises cookies here
+ *  too, but those of an account it is not shared with change nothing: what
+ *  helps is another version of the song. */
+const PRIVATE_VIDEO = /private video/i;
 
 /**
  * Which cookie trouble a failed download's reason tells of, `null` for none.
@@ -43,16 +48,37 @@ export function cookieTrouble(
 ): CookieTrouble | null {
   if (error == null || !isYtdlpFailure(error)) return null;
   if (COOKIES_UNREADABLE.test(error)) return "unreadable";
+  if (PRIVATE_VIDEO.test(error)) return null;
   return COOKIES_NEEDED.test(error) ? "needed" : null;
 }
 
-/** What a reader is told about it, ahead of the way to the setting. */
-export const COOKIE_TROUBLE_NOTES: Record<CookieTrouble, string> = {
-  needed:
-    "This video needs a login, and a browser's cookies usually provide it.",
-  unreadable:
-    "yt-dlp could not read the browser's cookies. On Windows, close the browser and try again, or use Firefox.",
-};
+/** yt-dlp's words for a browser that was never used on that PC, by its name. */
+const BROWSER_MISSING = /could not find (\w+) cookies database/i;
+
+/**
+ * What a reader is told about it, ahead of the way to the setting. The browser
+ * is the one on the karaoke PC, so only whoever may change the settings hears
+ * what to do with it, and never to use the very browser that failed.
+ */
+export function cookieNote(
+  trouble: CookieTrouble,
+  error: string,
+  maySettings: boolean,
+): string {
+  if (trouble === "needed") {
+    const note =
+      "This video needs a login, and a browser's cookies usually provide it.";
+    return maySettings ? note : `${note} Ask the host.`;
+  }
+  if (!maySettings)
+    return "yt-dlp could not read the browser's cookies on the karaoke PC. Ask the host.";
+  const missing = BROWSER_MISSING.exec(error)?.[1];
+  if (missing !== undefined)
+    return `yt-dlp found no cookies of ${missing[0].toUpperCase()}${missing.slice(1)} on the karaoke PC. Choose a browser that is signed in to YouTube there.`;
+  return /firefox/i.test(error)
+    ? "yt-dlp could not read the browser's cookies. On Windows, close the browser and try again."
+    : "yt-dlp could not read the browser's cookies. On Windows, close the browser and try again, or use Firefox.";
+}
 
 /** The words of the link to the Browser cookies setting. */
 export const COOKIES_SETTING_LABEL = "Open the Browser cookies setting";
@@ -216,7 +242,9 @@ function ellipsed(text: string): string {
  * The part of a yt-dlp failure a person can act on: yt-dlp's last `ERROR:`
  * line (or the command line's `error:`), without the site and the video's id
  * in front of it, and only its first sentence — "Sign in to confirm you're not
- * a bot", never the advice and the links after it. Cut at a sentence's end
+ * a bot", never the advice and the links after it. "Video unavailable" says
+ * nothing yet: a country, a rate limit and a closed account all start with it,
+ * so the sentence behind it takes its place. Cut at a sentence's end
  * and at a parenthesis, never at a bare period, which a file name or an
  * address carries; the parenthesis is where yt-dlp's "(caused by …)" and
  * Wingman's note about the host's own yt-dlp arguments begin. `null` where
@@ -233,7 +261,8 @@ function ytdlpReason(tail: string): string | null {
   const said = tail
     .slice(last + marker.length)
     .trim()
-    .replace(YTDLP_PREFIX, "");
+    .replace(YTDLP_PREFIX, "")
+    .replace(/^Video unavailable\.\s+(?=\p{L})/iu, "");
   const sentence = said
     .split(/\.\s|\s\(/)[0]
     .replace(/\.$/, "")

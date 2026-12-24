@@ -512,7 +512,9 @@ test("a failed row explains itself and retries with force", async () => {
   });
   // Only the first clause: the ffmpeg banner after the colon stays out.
   expect(
-    within(dialog).getByText("ffmpeg failed with exit code 1"),
+    within(dialog).getByText(
+      '"Dancing Queen" by ABBA could not be downloaded. ffmpeg failed with exit code 1',
+    ),
   ).toBeInTheDocument();
   expect(
     within(dialog).queryByRole("link", { name: "Help with failed downloads" }),
@@ -596,7 +598,7 @@ test("a yt-dlp failure's dialog links to the download help", async () => {
   });
   // What yt-dlp said, not the exit code alone.
   expect(
-    within(dialog).getByText("yt-dlp: Sign in to confirm your age"),
+    within(dialog).getByText(/yt-dlp: Sign in to confirm your age$/),
   ).toBeInTheDocument();
   expect(
     within(dialog).getByRole("link", { name: "Help with failed downloads" }),
@@ -664,7 +666,7 @@ test("a download without a songs folder leads to that setting, and offers no ret
   ])) {
     expect(
       within(dialog).getByText(
-        "Wingman does not know where to put songs. Set the songs folder in the settings.",
+        /Wingman does not know where to put songs\. Set the songs folder in the settings\.$/,
       ),
     ).toBeInTheDocument();
     expect(within(dialog).getByRole("link", FOLDER_LINK)).toHaveAttribute(
@@ -694,7 +696,7 @@ test("without the right to change settings a missing songs folder is the host's"
     TRUSTED.filter((capability) => capability !== "settings.manage"),
   )) {
     expect(
-      within(dialog).getByText("The songs folder is not set. Ask the host."),
+      within(dialog).getByText(/The songs folder is not set\. Ask the host\.$/),
     ).toBeInTheDocument();
     expect(within(dialog).queryByRole("link", FOLDER_LINK)).toBeNull();
     expect(
@@ -713,7 +715,7 @@ test("a folder that was set since is not asked for any more", async () => {
     "settings.view",
   ])) {
     expect(
-      await within(dialog).findByText("The songs folder was not set."),
+      await within(dialog).findByText(/The songs folder was not set\.$/),
     ).toBeInTheDocument();
     expect(within(dialog).queryByRole("link", FOLDER_LINK)).toBeNull();
   }
@@ -875,6 +877,18 @@ test("a browser yt-dlp cannot read says what works instead", async () => {
       ),
     ).toBeInTheDocument();
     expect(within(dialog).getByRole("link", COOKIES_LINK)).toBeInTheDocument();
+  }
+});
+
+test("a reader who may not download is offered no second try, in either place", async () => {
+  for (const dialog of await failureSurfaces(
+    "yt-dlp failed with exit code 1: ERROR: [youtube] abc: Video unavailable",
+    ["songs.view", "usdb.search", "downloads.view"],
+  )) {
+    expect(
+      within(dialog).getByText(/yt-dlp: Video unavailable$/),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByRole("button", TRY_AGAIN)).toBeNull();
   }
 });
 
