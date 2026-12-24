@@ -318,6 +318,9 @@ exception). Tests identify glyphs with `iconNames()` from `src/test/icons.ts`.
   is never drawn as an empty state, a *gone* notice is for a 404 alone, and while an answer is
   pending the page says nothing it would have to take back: `Loading`, or no line at all. A
   refetch that fails keeps what is on screen.
+- **`LazyPage`** (`components/LazyPage.tsx`) is how a route's code is fetched on the first
+  visit, never `React.lazy`: a page whose code did not arrive is a `LoadError` in the page's
+  place, with the tab bar under it, and comes by itself when the connection is back.
 - **The keyboard keeps its place through every write.** A control waiting for its own write is
   `aria-busy` and ignores a press, never `disabled`, which drops the focus on the body; a Save
   with nothing left to save stays focusable while it is focused (`SaveButton`). A control that

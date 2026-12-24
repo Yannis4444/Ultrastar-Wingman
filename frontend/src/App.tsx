@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Suspense, lazy, useLayoutEffect } from "react";
+import { useLayoutEffect } from "react";
 import {
   Navigate,
   Route,
@@ -15,9 +15,9 @@ import {
 import { useAuth } from "./auth";
 import { backTarget } from "./backLink";
 import BottomNav from "./components/BottomNav";
-import MusicSink from "./components/MusicSink";
+import LazyPage from "./components/LazyPage";
 import LoadError from "./components/LoadError";
-import Loading from "./components/Loading";
+import MusicSink from "./components/MusicSink";
 import AchievementEditor from "./pages/AchievementEditor";
 import Achievements from "./pages/Achievements";
 import Device from "./pages/Device";
@@ -47,8 +47,8 @@ import { useWingmanEvent } from "./hooks/useWingmanEvents";
 // Split out: the two stats pages carry the chart drawing nothing else needs.
 // echarts is gone — the charts are hand-drawn SVG now — so the chunk is small,
 // but a visitor who never opens a scoreboard still skips it entirely.
-const Scores = lazy(() => import("./pages/Scores"));
-const UserStats = lazy(() => import("./pages/UserStats"));
+const loadScores = () => import("./pages/Scores");
+const loadUserStats = () => import("./pages/UserStats");
 
 /**
  * Every page somebody opens starts at the top of itself.
@@ -133,61 +133,62 @@ export default function App() {
             onRetry={auth.retry}
           />
         ) : (
-          <Suspense fallback={<Loading />}>
-            <Routes>
-              <Route path="/" element={<Home />} />
-              <Route path="/spinner" element={<Spinner />} />
-              <Route path="/songs" element={<Songs />} />
-              <Route path="/songs/playlists" element={<Playlists />} />
-              <Route
-                path="/songs/playlists/:playlistId"
-                element={<Playlist />}
-              />
-              <Route
-                path="/songs/playlists/:playlistId/manage"
-                element={<PlaylistManage />}
-              />
-              <Route
-                path="/songs/playlists/:playlistId/spinner"
-                element={<PlaylistSpinner />}
-              />
-              <Route path="/usdb" element={<Usdb />} />
-              <Route path="/scores" element={<Scores />} />
-              <Route path="/user" element={<User />} />
-              <Route path="/user/accounts" element={<UserAccounts />} />
-              <Route path="/user/stats" element={<UserStats />} />
-              <Route path="/user/groups" element={<Groups />} />
-              {/* Before the id route, so `new` is a new group and not an id. */}
-              <Route path="/user/groups/new" element={<GroupEditor />} />
-              <Route path="/user/groups/:groupId" element={<GroupEditor />} />
-              {/* The page's old address, so a bookmark still lands. */}
-              <Route
-                path="/user/permissions"
-                element={<Navigate to="/user/groups" replace />}
-              />
-              <Route path="/user/achievements" element={<Achievements />} />
-              <Route
-                path="/user/achievements/new"
-                element={<AchievementEditor />}
-              />
-              <Route
-                path="/user/achievements/:achievementId"
-                element={<AchievementEditor />}
-              />
-              <Route path="/user/devices" element={<Devices />} />
-              {/* Before the id route, so `new` is the wizard and not a device. */}
-              <Route path="/user/devices/new" element={<DeviceSetup />} />
-              <Route path="/user/devices/:deviceId" element={<Device />} />
-              <Route path="/user/tags" element={<Tags />} />
-              <Route path="/user/tags/new" element={<TagEditor />} />
-              <Route path="/user/tags/:tagId" element={<TagEditor />} />
-              <Route path="/settings" element={<Settings />} />
-              <Route path="/host" element={<Host />} />
-              <Route path="/host/manage" element={<HostManage />} />
-              {/* A mistyped or an old link says so instead of drawing nothing. */}
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-          </Suspense>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/spinner" element={<Spinner />} />
+            <Route path="/songs" element={<Songs />} />
+            <Route path="/songs/playlists" element={<Playlists />} />
+            <Route path="/songs/playlists/:playlistId" element={<Playlist />} />
+            <Route
+              path="/songs/playlists/:playlistId/manage"
+              element={<PlaylistManage />}
+            />
+            <Route
+              path="/songs/playlists/:playlistId/spinner"
+              element={<PlaylistSpinner />}
+            />
+            <Route path="/usdb" element={<Usdb />} />
+            <Route
+              path="/scores"
+              element={<LazyPage key="scores" load={loadScores} />}
+            />
+            <Route path="/user" element={<User />} />
+            <Route path="/user/accounts" element={<UserAccounts />} />
+            <Route
+              path="/user/stats"
+              element={<LazyPage key="stats" load={loadUserStats} />}
+            />
+            <Route path="/user/groups" element={<Groups />} />
+            {/* Before the id route, so `new` is a new group and not an id. */}
+            <Route path="/user/groups/new" element={<GroupEditor />} />
+            <Route path="/user/groups/:groupId" element={<GroupEditor />} />
+            {/* The page's old address, so a bookmark still lands. */}
+            <Route
+              path="/user/permissions"
+              element={<Navigate to="/user/groups" replace />}
+            />
+            <Route path="/user/achievements" element={<Achievements />} />
+            <Route
+              path="/user/achievements/new"
+              element={<AchievementEditor />}
+            />
+            <Route
+              path="/user/achievements/:achievementId"
+              element={<AchievementEditor />}
+            />
+            <Route path="/user/devices" element={<Devices />} />
+            {/* Before the id route, so `new` is the wizard and not a device. */}
+            <Route path="/user/devices/new" element={<DeviceSetup />} />
+            <Route path="/user/devices/:deviceId" element={<Device />} />
+            <Route path="/user/tags" element={<Tags />} />
+            <Route path="/user/tags/new" element={<TagEditor />} />
+            <Route path="/user/tags/:tagId" element={<TagEditor />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/host" element={<Host />} />
+            <Route path="/host/manage" element={<HostManage />} />
+            {/* A mistyped or an old link says so instead of drawing nothing. */}
+            <Route path="*" element={<NotFound />} />
+          </Routes>
         )}
       </main>
       {/* The screen that makes the background music, at the app root rather than
