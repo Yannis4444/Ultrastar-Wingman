@@ -6,6 +6,7 @@ import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
 import SongSpinner from "../components/SongSpinner";
+import { askForAccess } from "../errors";
 import { playlistGone } from "../playlistAccess";
 import "./Playlists.css";
 
@@ -65,7 +66,7 @@ export default function PlaylistSpinner() {
           </>
         ) : (
           <p className="settings-notice">
-            Playlists are not open to you. Log in or ask the host for access.
+            Playlists are not open to you. {askForAccess(auth.user)}
           </p>
         ))}
     </>

@@ -235,6 +235,13 @@ test("a guest without the right is told who may do this", async () => {
   expect(getPlaylist).not.toHaveBeenCalled();
 });
 
+test("a guest who may look at playlists lands on the playlist itself", async () => {
+  renderManage(detail(), ["songs.view", "playlists.view"], {});
+
+  expect(await screen.findByText("at /songs/playlists/p1")).toBeInTheDocument();
+  expect(getPlaylist).not.toHaveBeenCalled();
+});
+
 test("Save keeps the keyboard when it has nothing left to save", async () => {
   updatePlaylist.mockResolvedValue({ data: detail({ name: "Late shift" }) });
   renderManage();

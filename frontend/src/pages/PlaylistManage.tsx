@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import type { PlaylistUpdate } from "../api";
 import {
   deletePlaylistMutation,
@@ -22,7 +22,7 @@ import PageHeader from "../components/PageHeader";
 import PlayerAvatar from "../components/PlayerAvatar";
 import RowButton from "../components/RowButton";
 import SaveButton from "../components/SaveButton";
-import { errorDetail, errorMessage } from "../errors";
+import { askForAccess, errorDetail, errorMessage } from "../errors";
 import { useUserLookup } from "../hooks/useUserLookup";
 import { useWingmanEvent, type WingmanEvent } from "../hooks/useWingmanEvents";
 import {
@@ -249,6 +249,16 @@ export default function PlaylistManage() {
   );
   const busy = setMember.isPending || dropMember.isPending;
 
+  // A list this reader may look at and never change: it is one address up, and
+  // says itself where it is gone or not theirs.
+  if (auth.loaded && !allowed && auth.can("playlists.view"))
+    return (
+      <Navigate
+        to={`/songs/playlists/${encodeURIComponent(playlistId)}`}
+        replace
+      />
+    );
+
   return (
     <div className="playlists-page">
       <PageHeader
@@ -280,7 +290,7 @@ export default function PlaylistManage() {
 
           {!allowed && (
             <p className="settings-notice">
-              Playlists are not open to you. Log in or ask the host for access.
+              Playlists are not open to you. {askForAccess(auth.user)}
             </p>
           )}
 

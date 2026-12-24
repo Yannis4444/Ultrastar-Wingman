@@ -404,9 +404,9 @@ export default function Usdb() {
       <div className="usdb-page">
         <PageHeader title="USDB" back="/songs" />
         <p className="usdb-notice usdb-muted">
-          Searching and downloading songs needs access the host has to grant.
-          Log in on the User tab, or ask the host to give your account the
-          rights.
+          {auth.user === null
+            ? "Searching and downloading songs needs access the host has to grant. Log in on the User tab, or ask the host to give your account the rights."
+            : "You may not search USDB or download songs. Ask the host for access."}
         </p>
       </div>
     );

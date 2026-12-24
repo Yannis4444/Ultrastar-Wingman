@@ -874,6 +874,17 @@ test("without settings.view the page explains itself instead of asking", async (
   expect(listSettings).not.toHaveBeenCalled();
 });
 
+test("somebody who is logged in is not told to log in", async () => {
+  getMe.mockResolvedValue(meResponse(["songs.view"], { user: userRead() }));
+  renderSettings();
+
+  expect(
+    await screen.findByText(
+      "You may not see Wingman's settings. Ask the host for access.",
+    ),
+  ).toBeInTheDocument();
+});
+
 test("a broadcast from another browser updates the fields", async () => {
   await renderOpen();
   await screen.findByLabelText("Songs folder");

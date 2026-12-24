@@ -8,8 +8,8 @@ import {
   within,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import type { DownloadRead, SongRead, UsdbSong } from "../api";
-import { meResponse } from "../test/auth";
+import type { DownloadRead, MeRead, SongRead, UsdbSong } from "../api";
+import { meResponse, userRead } from "../test/auth";
 import { FakeSocket } from "../test/fakeSocket";
 import Usdb from "./Usdb";
 
@@ -135,8 +135,8 @@ function download(overrides: Partial<DownloadRead> = {}): DownloadRead {
   };
 }
 
-function renderUsdb(capabilities = TRUSTED) {
-  getMe.mockResolvedValue(meResponse(capabilities));
+function renderUsdb(capabilities = TRUSTED, me: Partial<MeRead> = {}) {
+  getMe.mockResolvedValue(meResponse(capabilities, me));
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -717,6 +717,23 @@ test("a folder that was set since is not asked for any more", async () => {
     ).toBeInTheDocument();
     expect(within(dialog).queryByRole("link", FOLDER_LINK)).toBeNull();
   }
+});
+
+test.each([
+  [
+    "a guest",
+    {},
+    /^Searching and downloading songs needs access the host has to grant\. Log in/,
+  ],
+  [
+    "an account",
+    { user: userRead() },
+    "You may not search USDB or download songs. Ask the host for access.",
+  ],
+])("%s without the right is told what helps them", async (_, me, sentence) => {
+  renderUsdb(["songs.view"], me);
+
+  expect(await screen.findByText(sentence)).toBeInTheDocument();
 });
 
 test("a helper's retry comes back the moment the host sets the songs folder", async () => {

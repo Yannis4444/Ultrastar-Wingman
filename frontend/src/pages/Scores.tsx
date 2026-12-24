@@ -31,7 +31,7 @@ import SongDetails from "../components/SongDetails";
 import SpreadRows from "../components/SpreadRows";
 import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
-import { errorMessage } from "../errors";
+import { askForAccess, errorMessage } from "../errors";
 import { usePageTitle } from "../hooks/usePageTitle";
 import { useWingmanEvent } from "../hooks/useWingmanEvents";
 import {
@@ -592,7 +592,7 @@ export default function Scores() {
       <div className="scores-page">
         <h1 className="visually-hidden">Scores</h1>
         <p className="scores-notice">
-          Statistics are not open to you. Log in or ask the host for access.
+          Statistics are not open to you. {askForAccess(auth.user)}
         </p>
       </div>
     );

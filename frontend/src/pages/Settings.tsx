@@ -268,8 +268,9 @@ export default function Settings() {
       <div className="settings-page">
         <PageHeader title="Settings" back="/user" />
         <p className="settings-notice">
-          Wingman's settings are for the host. Log in on the User tab, or ask
-          the host to give your account the rights.
+          {auth.user === null
+            ? "Wingman's settings are for the host. Log in on the User tab, or ask the host to give your account the rights."
+            : "You may not see Wingman's settings. Ask the host for access."}
         </p>
       </div>
     );

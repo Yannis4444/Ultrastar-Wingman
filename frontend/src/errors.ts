@@ -68,6 +68,16 @@ export function errorMessage(error: unknown, fallback: string): string {
 }
 
 /**
+ * The way in, at the end of a page's "not open to you": logging in helps a
+ * guest, and only the host helps somebody who has.
+ */
+export function askForAccess(user: object | null): string {
+  return user === null
+    ? "Log in or ask the host for access."
+    : "Ask the host for access.";
+}
+
+/**
  * The refusals of the groups API and the membership write
  * (permission-groups.md §5, §6), in words. A `missing_permission` from rule 2
  * is worded by `errorMessage`, like every other 403.

@@ -17,6 +17,7 @@ import ScoreStrip from "../components/ScoreStrip";
 import ShareCardPanel, { type ShareTarget } from "../components/ShareCardPanel";
 import SingView from "../components/SingView";
 import SongDetails from "../components/SongDetails";
+import { askForAccess } from "../errors";
 import { playerStatsShareable } from "../shareCard/possible";
 import { groupScores, sortGroups, type Sorting } from "../stats";
 // The rules are the Scores page's; this view is the same list with one singer
@@ -217,7 +218,7 @@ export default function UserStats() {
       {auth.loaded &&
         (!auth.can("stats.view") ? (
           <p className="settings-notice">
-            Statistics are not open to you. Log in or ask the host for access.
+            Statistics are not open to you. {askForAccess(auth.user)}
           </p>
         ) : auth.user === null ? (
           <p className="scores-notice">

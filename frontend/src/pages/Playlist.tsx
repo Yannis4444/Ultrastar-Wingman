@@ -31,7 +31,7 @@ import SongCover from "../components/SongCover";
 import SongDetails from "../components/SongDetails";
 import SongListItem from "../components/SongListItem";
 import { formatTotalDuration } from "../duration";
-import { errorDetail, errorMessage } from "../errors";
+import { askForAccess, errorDetail, errorMessage } from "../errors";
 import { useFavorites } from "../hooks/useFavorites";
 import {
   useReorderFocus,
@@ -649,7 +649,7 @@ export default function Playlist() {
           </>
         ) : (
           <p className="settings-notice">
-            Playlists are not open to you. Log in or ask the host for access.
+            Playlists are not open to you. {askForAccess(auth.user)}
           </p>
         ))}
 

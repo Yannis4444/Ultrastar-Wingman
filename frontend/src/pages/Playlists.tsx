@@ -16,7 +16,7 @@ import Modal from "../components/Modal";
 import PageHeader from "../components/PageHeader";
 import PlaylistCover from "../components/PlaylistCover";
 import { formatTotalDuration } from "../duration";
-import { errorMessage } from "../errors";
+import { askForAccess, errorMessage } from "../errors";
 import { useWingmanEvent } from "../hooks/useWingmanEvents";
 import "./Playlists.css";
 
@@ -269,7 +269,7 @@ export default function Playlists() {
           </>
         ) : (
           <p className="settings-notice">
-            Playlists are not open to you. Log in or ask the host for access.
+            Playlists are not open to you. {askForAccess(auth.user)}
           </p>
         ))}
 
