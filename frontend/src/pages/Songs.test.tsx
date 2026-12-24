@@ -351,7 +351,7 @@ test.each([
     usdxStatus.mockResolvedValue({
       data: { configured: false, problems: [problem] },
     });
-    renderSongs([], [...TRUSTED, "settings.view"]);
+    renderSongs([], [...TRUSTED, "settings.view", "settings.manage"]);
 
     expect(
       await screen.findByRole("heading", { name: title }),
@@ -360,6 +360,28 @@ test.each([
       "href",
       "/settings#songs.directory",
     );
+  },
+);
+
+test.each([
+  [
+    "'songs.directory' is not set",
+    "Wingman does not know where the songs folder is. Ask the host.",
+  ],
+  [
+    "'songs.directory' is not a directory: Z:\\nope",
+    "The songs folder does not exist. Ask the host.",
+  ],
+])(
+  "an empty library over %s sends a reader who may not change it to the host",
+  async (problem, sentence) => {
+    usdxStatus.mockResolvedValue({
+      data: { configured: false, problems: [problem] },
+    });
+    renderSongs([], ["songs.view", "settings.view"]);
+
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /songs folder/ })).toBeNull();
   },
 );
 

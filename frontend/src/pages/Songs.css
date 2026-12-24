@@ -157,9 +157,12 @@
 }
 
 /* The Filter chip beside a pressed Recent: narrowing the list and not the
-   pressed one, so it wears its count and not its word. */
+   pressed one, so it wears its count and not its word. Tight, because with
+   every chip there and Recent pressed a 390px phone has 14px to spare for it:
+   two digits have to fit on the line. */
 .chip.songs-chip-count {
-  padding: 0 9px;
+  gap: 4px;
+  padding: 0 6px;
   color: var(--color);
 }
 
@@ -253,9 +256,12 @@
   margin: 0 8px;
 }
 
-/* Tabbing backwards would park a row under the sticky search: 66px of toolbar,
+/* Tabbing backwards would park whatever takes the focus under the sticky
+   search, a row as well as a chip or the select above them: 66px of toolbar,
    and air for the ring. */
-.songs-list .song-list-item {
+.songs-page
+  > :is(.songs-chips, .songs-count, .songs-list, .empty-state)
+  :is(a, button, select) {
   scroll-margin-top: 74px;
 }
 

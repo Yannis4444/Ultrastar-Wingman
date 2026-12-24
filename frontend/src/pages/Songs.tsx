@@ -429,6 +429,18 @@ export default function Songs() {
   );
   const canRescan = auth.can("songs.rescan");
 
+  // Seeing the settings is not changing them: whoever may only look is told what
+  // is wrong and whom to ask, not sent to a field that is off for them.
+  const folderAction = (label: string): ReactNode =>
+    auth.can("settings.manage") && (
+      <Link
+        className="button button-primary"
+        to={settingPath(SONGS_FOLDER_SETTING)}
+      >
+        {label}
+      </Link>
+    );
+
   /** The library itself is empty: what this reader can do about it. */
   const emptyLibrary = (): ReactNode => {
     if (status.isLoading) return null;
@@ -437,16 +449,11 @@ export default function Songs() {
         <EmptyState
           icon="music"
           title="No songs yet"
-          action={
-            <Link
-              className="button button-primary"
-              to={settingPath(SONGS_FOLDER_SETTING)}
-            >
-              Set the songs folder
-            </Link>
-          }
+          action={folderAction("Set the songs folder")}
         >
-          Wingman does not know where your songs folder is.
+          {auth.can("settings.manage")
+            ? "Wingman does not know where your songs folder is."
+            : "Wingman does not know where the songs folder is. Ask the host."}
         </EmptyState>
       );
     if (folderProblem(FOLDER_MISSING))
@@ -454,17 +461,11 @@ export default function Songs() {
         <EmptyState
           icon="music"
           title="Songs folder not found"
-          action={
-            <Link
-              className="button button-primary"
-              to={settingPath(SONGS_FOLDER_SETTING)}
-            >
-              Check the songs folder
-            </Link>
-          }
+          action={folderAction("Check the songs folder")}
         >
-          The songs folder does not exist. Check the spelling, and whether the
-          drive it is on is connected.
+          {auth.can("settings.manage")
+            ? "The songs folder does not exist. Check the spelling, and whether the drive it is on is connected."
+            : "The songs folder does not exist. Ask the host."}
         </EmptyState>
       );
     if (canAddSongs)
