@@ -288,8 +288,9 @@ exception). Tests identify glyphs with `iconNames()` from `src/test/icons.ts`.
   the bar, never the button, whose focus ring would fade with it — and stays focusable. Its name is the option's (`aria-label` and `title`), never the action. The share
   panel's options row (share-cards §5) is its first user; `eye` / `eye-off` stay glyphs,
   reading a state that is not an option. An `aria-pressed` icon button whose glyph does not
-  change shape when it is on (a playlist's Edit and Follow, the achievements' Arrange) takes no
-  hover fill while it is off, on any device: a pointer lights its glyph to `--color` and
+  change shape when it is on and whose on state is the blue fill (a playlist's Edit and Follow,
+  the achievements' Arrange; not the icon picker's cells, whose chosen cell is `--input-bg`)
+  takes no hover fill while it is off, on any device: a pointer lights its glyph to `--color` and
   nothing else, and on it looks the same under a pointer as at rest.
 - **A link that leaves Wingman from a line of text** is `ExternalLink`
   (`components/ExternalLink.tsx`): the words in the line's own size and colour, underlined,
