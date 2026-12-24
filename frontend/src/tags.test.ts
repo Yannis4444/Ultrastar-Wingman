@@ -26,6 +26,7 @@ import {
   tagColorClass,
   tagGlyph,
   withoutDefaultHiding,
+  withoutDefaults,
 } from "./tags";
 
 /** One song as a listing returns it — the facets read straight off this. */
@@ -345,6 +346,25 @@ it("tells the chips apart by what the reader chose, not by the result", () => {
       { tags: new Map(), facets: new Map([["genre", "Rock"]]) },
     ),
   ).toBe(false);
+});
+
+it("forgets a choice for as long as it is the tag's own default", () => {
+  const chosen = {
+    tags: new Map([
+      ["archive", "any" as const],
+      ["party", "yes" as const],
+    ]),
+    facets: new Map([["genre" as const, "Pop"]]),
+  };
+
+  // The archive tag hides by default, so *Any* is a choice.
+  expect(withoutDefaults([ARCHIVE, PARTY], chosen)).toEqual(chosen);
+  // The host switched that off: the same *Any* asks for nothing.
+  const shown = { ...ARCHIVE, hide_by_default: false };
+  expect(withoutDefaults([shown, PARTY], chosen)).toEqual({
+    ...chosen,
+    tags: new Map([["party", "yes"]]),
+  });
 });
 
 it("lifts only the hiding nobody asked for", () => {

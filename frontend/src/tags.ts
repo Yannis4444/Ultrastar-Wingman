@@ -480,6 +480,28 @@ export function defaultCriterion(tag: TagRead | undefined): TagCriterion {
   return tag !== undefined && tag.hide_by_default ? "no" : "any";
 }
 
+/**
+ * The reader's choices without the ones that ask for no more than a tag's own
+ * default. `CriteriaOverrides` never stores such a choice, but the host can
+ * switch a tag's `hide_by_default` afterwards and make one of it: the panel then
+ * reads as untouched, and so must the chips and their number. Worked out from
+ * the stored choices each time, so it counts again if the default moves back.
+ */
+export function withoutDefaults(
+  tags: readonly TagRead[],
+  overrides: CriteriaOverrides,
+): CriteriaOverrides {
+  const defaults = defaultTagCriteria(tags);
+  return {
+    ...overrides,
+    tags: new Map(
+      [...overrides.tags].filter(
+        ([tagId, criterion]) => criterion !== defaults.get(tagId),
+      ),
+    ),
+  };
+}
+
 /** Which of the two kinds a facet is — the overrides map holds both. */
 export function isBooleanFacet(facet: FacetId): facet is BooleanFacetId {
   return (BOOLEAN_FACET_IDS as readonly string[]).includes(facet);
