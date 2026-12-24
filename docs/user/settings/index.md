@@ -73,7 +73,7 @@ Leave these empty unless your Ultrastar Deluxe keeps a file somewhere else.
 | **Browser cookies** | The browser whose cookies yt-dlp uses, for videos YouTube shows only to a signed-in account. On Windows, choose **Firefox**. A cookie option in **Extra yt-dlp options** replaces it. See [Use a browser's cookies](../help/downloads.md#use-a-browsers-cookies) | Not selected |
 | **Video quality** | *Best available*, *High (1080p)*, *Medium (720p)*, *Small (480p)*, or *Custom* with a yt-dlp format string of your own | High (1080p) |
 | **Even out loudness** | Makes new downloads play at about the same volume in Ultrastar Deluxe. **Even out** below it does the same for songs you already have. See [Even out the volume](../start/ultrastar-deluxe.md#even-out-the-volume) | on |
-| **Downloads at once** | How many songs download at the same time. Restart Wingman after a change | 2 |
+| **Downloads at once** | How many songs download at the same time, from 1 to 10. Restart Wingman after a change | 2 |
 
 ### Advanced
 

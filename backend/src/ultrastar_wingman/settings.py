@@ -22,7 +22,7 @@ from .db import Base
 # import this module back, or the services that do close the circle.
 from .downloads.video_quality import DEFAULT_VIDEO_FORMAT, validate_video_format
 from .downloads.ytdlp_arguments import COOKIE_BROWSERS, validate_ytdlp_args
-from .join_url import validate_join_url
+from .join_url import validate_join_url, validate_web_address
 from .karaoke.slots import DEFAULT_SLOT_COLORS_SETTING, validate_slot_colors
 from .karaoke.weighting import FAIR_WISHES, REST_SKIPPED
 from .sound import (
@@ -42,8 +42,9 @@ logger = logging.getLogger(__name__)
 SettingValue = str | int | bool | float
 
 # Beyond the type: raises `ValueError` when the value is of the right type but still
-# unusable (a color list USDX could not be pointed at). Kept as a plain callable so a
-# domain module owns its own rules and the registry stays domain-agnostic.
+# unusable (a color list USDX could not be pointed at), with a whole sentence saying what
+# to enter instead: the settings page shows it under the field. Kept as a plain callable so
+# a domain module owns its own rules and the registry stays domain-agnostic.
 Validator = Callable[[SettingValue], None]
 
 
@@ -81,14 +82,27 @@ class UnknownSettingError(LookupError):
         self.key = key
 
 
+# What a value of the wrong type is answered with, by the type the setting takes.
+_TYPE_REASONS: dict[type[SettingValue], str] = {
+    int: "Enter a whole number.",
+    float: "Enter a number.",
+    bool: "Choose on or off.",
+    str: "Enter text.",
+}
+
+
 class SettingTypeError(TypeError):
+    """`str()` names the key and the types, for a log; `reason` is for whoever typed it."""
+
     def __init__(self, key: str, expected: type[SettingValue], got: type[object]) -> None:
         super().__init__(f"setting '{key}' expects {expected.__name__}, got {got.__name__}")
         self.key = key
+        self.reason = _TYPE_REASONS[expected]
 
 
 class SettingValueError(ValueError):
-    """Right type, unusable value — the definition's own validator said no."""
+    """Right type, unusable value — the definition's own validator said no. `reason` is its
+    sentence, without the key: what an API answers, because a page shows it under a label."""
 
     def __init__(self, key: str, reason: str) -> None:
         super().__init__(f"setting '{key}': {reason}")
@@ -134,6 +148,16 @@ def compute_default(key: str, computed: ComputedDefault) -> None:
     if key in COMPUTED_DEFAULTS:
         raise ValueError(f"setting '{key}' already has a computed default")
     COMPUTED_DEFAULTS[key] = computed
+
+
+# Every worker runs its own yt-dlp and ffmpeg, and USDB is one small site: more than this
+# at once only makes each of them slower.
+MAX_PARALLEL_DOWNLOADS = 10
+
+
+def _validate_parallel(value: SettingValue) -> None:
+    if not 1 <= int(value) <= MAX_PARALLEL_DOWNLOADS:
+        raise ValueError(f"Enter a whole number from 1 to {MAX_PARALLEL_DOWNLOADS}.")
 
 
 # The groups are named in the words the Settings page heads them with, and the page orders
@@ -323,6 +347,7 @@ register(
             "How many songs download at the same time. Close Wingman and start it again "
             "after a change."
         ),
+        validate=_validate_parallel,
     )
 )
 register(
@@ -332,6 +357,7 @@ register(
         default="https://usdb.animux.de",
         group="Downloads",
         description="Change this only if USDB moves to another address.",
+        validate=validate_web_address,
         advanced=True,
     )
 )
@@ -695,7 +721,7 @@ class SettingsService:
             raise SettingTypeError(definition.key, definition.value_type, type(value))
         if definition.choices is not None and checked not in definition.choices:
             offered = ", ".join(choice or "empty" for choice in definition.choices)
-            raise SettingValueError(definition.key, f"choose one of: {offered}")
+            raise SettingValueError(definition.key, f"Choose one of: {offered}.")
         if definition.validate is not None:
             try:
                 definition.validate(checked)

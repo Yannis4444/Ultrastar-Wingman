@@ -189,8 +189,9 @@ async def update_setting(key: str, update: SettingUpdate, session: SessionDep) -
     except UnknownSettingError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
     except (SettingTypeError, SettingValueError) as error:
-        # The registry's own complaint, verbatim: the settings UI shows it under the field.
-        raise HTTPException(status_code=422, detail=str(error)) from error
+        # The reason alone, a sentence: the settings UI shows it under the field, whose label
+        # says which setting it is about.
+        raise HTTPException(status_code=422, detail=error.reason) from error
     # Asked rather than assumed from the request: a reset stores a computed default.
     result = _read(
         service.definition(key),

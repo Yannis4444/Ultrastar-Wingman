@@ -146,8 +146,8 @@ async def set_music_volume(body: MusicVolumeUpdate, session: SessionDep) -> Musi
         for key, value in named.items():
             await settings.set(key, value)
     except (SettingTypeError, SettingValueError) as error:
-        # The registry's own complaint, verbatim: the page shows it under the field.
-        raise HTTPException(status_code=422, detail=str(error)) from error
+        # The reason alone, a sentence: the page shows it to whoever moved the slider.
+        raise HTTPException(status_code=422, detail=error.reason) from error
     payload = await service.apply_settings(session)
     if named:
         for key, value in named.items():
@@ -194,7 +194,7 @@ async def update_music_settings(body: MusicSettingsUpdate, session: SessionDep) 
         for field, value in named.items():
             await settings.set(f"music.{field}", value)
     except (SettingTypeError, SettingValueError) as error:
-        raise HTTPException(status_code=422, detail=str(error)) from error
+        raise HTTPException(status_code=422, detail=error.reason) from error
     if named:
         # At once, and not at the next restart: a host switching the music on is a host
         # standing in a quiet room.

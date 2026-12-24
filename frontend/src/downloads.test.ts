@@ -102,7 +102,7 @@ const HOST = { maySettings: true, folderSet: false, loggedIn: false };
 
 test.each([
   [
-    "no_songs_directory — set 'songs.directory' in the settings first",
+    "no_songs_directory — set the songs folder in the settings first",
     "Wingman does not know where to put songs. Set the songs folder in the settings.",
     false,
   ],
@@ -156,7 +156,7 @@ const GUEST = { maySettings: false, folderSet: false, loggedIn: false };
 
 test.each([
   [
-    "no_songs_directory — set 'songs.directory' in the settings first",
+    "no_songs_directory — set the songs folder in the settings first",
     "The songs folder is not set. Ask the host.",
     false,
   ],
@@ -205,7 +205,7 @@ test("only the login's own failures make the page ask about it again", () => {
 
 test("a retry is offered again once the songs folder is set", () => {
   const reason =
-    "no_songs_directory — set 'songs.directory' in the settings first";
+    "no_songs_directory — set the songs folder in the settings first";
   expect(needsSongsFolder(reason)).toBe(true);
   expect(canRetry(reason, { ...HOST, folderSet: true })).toBe(true);
   expect(needsSongsFolder("interrupted by restart")).toBe(false);

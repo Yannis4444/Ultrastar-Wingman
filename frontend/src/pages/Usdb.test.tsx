@@ -639,7 +639,7 @@ test("a video that wants a login leads to the Browser cookies setting", async ()
 });
 
 const NO_FOLDER =
-  "no_songs_directory — set 'songs.directory' in the settings first";
+  "no_songs_directory — set the songs folder in the settings first";
 const FOLDER_LINK = { name: "Open the songs folder setting" };
 
 function songsFolder(value: string) {

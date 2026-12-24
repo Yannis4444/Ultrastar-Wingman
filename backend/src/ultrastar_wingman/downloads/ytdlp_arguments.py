@@ -69,7 +69,7 @@ def split_ytdlp_args(value: str) -> list[str]:
         return list(lexer)
     except ValueError as error:
         raise ValueError(
-            "a quote is never closed: end each quoted argument with the quote it starts with"
+            "A quote is never closed. End each quoted option with the quote it starts with."
         ) from error
 
 
@@ -234,20 +234,19 @@ def _asks_for_a_password(args: Sequence[str]) -> bool:
 def validate_ytdlp_args(value: object) -> None:
     text = str(value)
     if len(text) > MAX_LENGTH:
-        raise ValueError(f"the arguments are at most {MAX_LENGTH} characters")
+        raise ValueError(f"The options are at most {MAX_LENGTH} characters long.")
     # A NUL cannot be handed to a program at all (the download would fail on an exception
     # rather than a message), and no other control character is meant either. Whitespace
     # is the separator, so a pasted tab or line break is just that.
     if any(not character.isprintable() and not character.isspace() for character in text):
-        raise ValueError("the arguments must not contain control characters")
+        raise ValueError("Take the control characters out of the options.")
     args = split_ytdlp_args(text)
     if END_OF_OPTIONS in args:
         raise ValueError(
-            "remove the bare --, which would end yt-dlp's options before Wingman's own"
+            "Take out the bare --. It would end yt-dlp's options before Wingman's own."
         )
     if _asks_for_a_password(args):
         raise ValueError(
-            "give the password with the username (--password, or --ap-password for "
-            "--ap-username): yt-dlp would stop to ask for it, and the download would wait "
-            "forever"
+            "Give the password with the username: --password, or --ap-password for "
+            "--ap-username. Without it yt-dlp stops to ask, and the download waits forever."
         )

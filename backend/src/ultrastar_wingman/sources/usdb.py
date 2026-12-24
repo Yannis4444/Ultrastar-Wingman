@@ -284,7 +284,7 @@ async def _download(
     settings = SettingsService(session)
     library = str(await settings.get(SONGS_DIRECTORY)).strip()
     if not library:
-        raise UsdbError("no_songs_directory", "set 'songs.directory' in the settings first")
+        raise UsdbError("no_songs_directory", "set the songs folder in the settings first")
 
     await report(None, TXT_STEP)
     txt = await _get_txt(session, usdb_id)

@@ -260,7 +260,7 @@ async def test_a_setting_with_choices_takes_those_and_nothing_else(session: Asyn
     for choice in ("red", "", "blue"):
         assert await service.set("test.choice", choice) == choice
 
-    with pytest.raises(SettingValueError, match="choose one of: empty, red, blue"):
+    with pytest.raises(SettingValueError, match="Choose one of: empty, red, blue"):
         await service.set("test.choice", "Red")
     with pytest.raises(SettingTypeError):
         await service.set("test.choice", 1)
@@ -296,6 +296,35 @@ async def test_the_cookies_browser_is_a_plain_name_off_the_list(
 ) -> None:
     with pytest.raises(SettingValueError):
         await SettingsService(session).set(COOKIES_SETTING, value)
+
+
+@pytest.mark.parametrize("value", [1, 2, 10])
+async def test_downloads_at_once_takes_what_the_worker_can(
+    session: AsyncSession, value: int
+) -> None:
+    assert await SettingsService(session).set("downloads.parallel", value) == value
+
+
+@pytest.mark.parametrize("value", [0, -3, 11, 999])
+async def test_a_number_of_downloads_out_of_range_is_refused(
+    session: AsyncSession, value: int
+) -> None:
+    with pytest.raises(SettingValueError) as refused:
+        await SettingsService(session).set("downloads.parallel", value)
+    assert refused.value.reason == "Enter a whole number from 1 to 10."
+
+
+async def test_a_number_of_downloads_stored_before_the_rule_reads_as_the_default(
+    session: AsyncSession,
+) -> None:
+    session.add(Setting(key="downloads.parallel", value="-3"))
+    session.add(Setting(key="usdb.base_url", value='"not a url"'))
+    session.add(Setting(key="host.join_url", value='"htp:/bad"'))
+    await session.commit()
+    service = SettingsService(session)
+    assert await service.get("downloads.parallel") == 2
+    assert await service.get("usdb.base_url") == "https://usdb.animux.de"
+    assert (await service.all())["host.join_url"] == ""
 
 
 async def test_two_first_writes_of_one_setting_at_once_both_succeed(

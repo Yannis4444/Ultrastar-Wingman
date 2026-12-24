@@ -98,7 +98,7 @@ def test_an_unusable_line_is_refused_with_a_sentence(value: str, reason: str) ->
 def test_a_login_without_its_password_is_refused(value: str) -> None:
     """yt-dlp 2026.08.19, run with `--username bob` and stdin closed, was still waiting for
     the password after 25 seconds: `getpass` asks the console, not the input."""
-    with pytest.raises(ValueError, match="give the password with the username"):
+    with pytest.raises(ValueError, match="Give the password with the username"):
         validate_ytdlp_args(value)
 
 
@@ -314,7 +314,7 @@ async def test_the_page_is_told_the_browsers_to_offer(client: AsyncClient) -> No
 
     refused = await client.patch(url, json={"value": "netscape"})
     assert refused.status_code == 422
-    assert "choose one of: empty, firefox" in refused.json()["detail"]
+    assert "Choose one of: empty, firefox" in refused.json()["detail"]
 
 
 HOME = r"C:\Users\me"

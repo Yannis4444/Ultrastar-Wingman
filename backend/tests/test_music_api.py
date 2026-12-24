@@ -110,8 +110,8 @@ async def test_a_scope_the_app_does_not_know_is_refused(client: AsyncClient) -> 
 async def test_a_resume_delay_out_of_range_is_refused(client: AsyncClient) -> None:
     response = await client.patch("/api/v1/music/settings", json={"resume_delay_s": 9999})
     assert response.status_code == 422
-    # The registry's own sentence, verbatim, which is what the panel shows under the field.
-    assert response.json()["detail"].endswith("between 0 and 120 seconds")
+    # The registry's own sentence and no key, which is what the panel shows.
+    assert response.json()["detail"] == "Enter a number of seconds from 0 to 120."
 
 
 async def test_the_volume_is_written_without_the_settings_right(

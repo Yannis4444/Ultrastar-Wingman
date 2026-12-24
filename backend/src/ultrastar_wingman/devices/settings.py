@@ -59,38 +59,40 @@ MAX_SELECTION_IDLE = 900
 
 def _validate_delay(value: SettingValue) -> None:
     if not isinstance(value, int) or isinstance(value, bool):
-        raise ValueError("a whole number of seconds")
+        raise ValueError("Enter a whole number of seconds.")
     if value < 0 or value > MAX_AUTO_START_DELAY:
-        raise ValueError(f"between 0 and {MAX_AUTO_START_DELAY} seconds")
+        raise ValueError(f"Enter a number of seconds from 0 to {MAX_AUTO_START_DELAY}.")
 
 
 def _validate_start_mode(value: SettingValue) -> None:
     if not isinstance(value, str) or value not in START_MODES:
-        raise ValueError(f"one of {', '.join(START_MODES)}")
+        raise ValueError(f"Choose one of: {', '.join(START_MODES)}.")
 
 
 def _validate_cancel_mode(value: SettingValue) -> None:
     if not isinstance(value, str) or value not in CANCEL_MODES:
-        raise ValueError(f"one of {', '.join(CANCEL_MODES)}")
+        raise ValueError(f"Choose one of: {', '.join(CANCEL_MODES)}.")
 
 
 def _validate_idle(value: SettingValue) -> None:
     if not isinstance(value, int) or isinstance(value, bool):
-        raise ValueError("a whole number of seconds")
+        raise ValueError("Enter a whole number of seconds.")
     if value < MIN_SELECTION_IDLE or value > MAX_SELECTION_IDLE:
-        raise ValueError(f"between {MIN_SELECTION_IDLE} and {MAX_SELECTION_IDLE} seconds")
+        raise ValueError(
+            f"Enter a number of seconds from {MIN_SELECTION_IDLE} to {MAX_SELECTION_IDLE}."
+        )
 
 
 def _validate_random_scope(value: SettingValue) -> None:
     if not isinstance(value, str) or value not in RANDOM_SCOPES:
-        raise ValueError(f"one of {', '.join(RANDOM_SCOPES)}")
+        raise ValueError(f"Choose one of: {', '.join(RANDOM_SCOPES)}.")
 
 
 def _validate_playlist(value: SettingValue) -> None:
     if not isinstance(value, str):
-        raise ValueError("a playlist id, or nothing")
+        raise ValueError("Choose a playlist, or none.")
     if len(value) > MAX_PLAYLIST_ID_LENGTH:
-        raise ValueError(f"at most {MAX_PLAYLIST_ID_LENGTH} characters")
+        raise ValueError(f"A playlist id is at most {MAX_PLAYLIST_ID_LENGTH} characters long.")
 
 
 # Not `settings.register`-ed on purpose, see the module docstring. `group` and `description`
