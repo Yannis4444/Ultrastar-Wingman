@@ -8,8 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ultrastar_wingman.join_url import (
     MAX_LENGTH,
     normalize_join_url,
+    validate_base_url,
     validate_join_url,
-    validate_web_address,
 )
 from ultrastar_wingman.settings import SettingsService, SettingValueError
 
@@ -26,6 +26,9 @@ SETTING = "host.join_url"
         pytest.param("wingman.local", id="host name alone"),
         pytest.param("http://192.168.0.5:1234/", id="trailing slash"),
         pytest.param("http://192.168.0.5:1234/wingman", id="behind a path"),
+        pytest.param("http://my_pc:1234/?party=1", id="a query and an underscore"),
+        # A browser reads the colon as no port, and Wingman adds none of its own here.
+        pytest.param("https://party.example:", id="typed scheme, lone colon"),
     ],
 )
 def test_an_openable_address_is_accepted(value: str) -> None:
@@ -46,6 +49,10 @@ def test_an_openable_address_is_accepted(value: str) -> None:
         pytest.param("http:/192.168.0.5:1234", "http://", id="one slash"),
         pytest.param("http:192.168.0.5", "http://", id="no slash"),
         pytest.param("http://[::1", "browser can open", id="open bracket"),
+        # Each once came out as `http://192.168.1.5::8080` in the QR code.
+        pytest.param("192.168.1.5:", "port after the colon", id="colon without a port"),
+        pytest.param("192.168.1.5:/", "port after the colon", id="colon and a slash"),
+        pytest.param("[::1]:", "port after the colon", id="ipv6, colon without a port"),
     ],
 )
 def test_an_address_no_phone_could_open_is_refused(value: str, reason: str) -> None:
@@ -54,19 +61,42 @@ def test_an_address_no_phone_could_open_is_refused(value: str, reason: str) -> N
 
 
 @pytest.mark.parametrize(
-    "value", ["https://usdb.animux.de", "https://usdb.animux.de/", "http://127.0.0.1:8092"]
+    "value",
+    [
+        "https://usdb.animux.de",
+        "https://usdb.animux.de/",
+        "http://127.0.0.1:8092",
+        "http://[::1]:8092",
+        "http://my_pc:8092/usdb",
+        "https://bücher.example",
+        "https://xn--bcher-kva.example",
+    ],
 )
 def test_a_whole_web_address_is_accepted(value: str) -> None:
-    validate_web_address(value)
+    validate_base_url(value)
 
 
 @pytest.mark.parametrize(
-    "value", ["", "not a url", "usdb.animux.de", "ftp://usdb.animux.de", "https:/usdb", "http://"]
+    "value",
+    [
+        "",
+        "not a url",
+        "usdb.animux.de",
+        "ftp://usdb.animux.de",
+        "https:/usdb",
+        "http://",
+        # Each request is built behind the address, so these broke every one of them.
+        "https://usdb.animux.de/?link=home",
+        "https://usdb.animux.de/?",
+        "https://usdb.animux.de/#top",
+        "https://xn--",
+        "https://\u200busdb.animux.de",
+    ],
 )
 def test_the_usdb_address_has_to_be_whole(value: str) -> None:
     """No short form is forgiven there: whatever is stored is what every request goes to."""
     with pytest.raises(ValueError, match=r"^[A-Z].*\.$"):
-        validate_web_address(value)
+        validate_base_url(value)
 
 
 @pytest.mark.parametrize(

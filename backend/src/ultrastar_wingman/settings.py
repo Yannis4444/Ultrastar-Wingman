@@ -6,6 +6,7 @@ Definitions are code, values are data: adding a setting means adding one
 
 import json
 import logging
+import re
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 
@@ -22,7 +23,7 @@ from .db import Base
 # import this module back, or the services that do close the circle.
 from .downloads.video_quality import DEFAULT_VIDEO_FORMAT, validate_video_format
 from .downloads.ytdlp_arguments import COOKIE_BROWSERS, validate_ytdlp_args
-from .join_url import validate_join_url, validate_web_address
+from .join_url import validate_base_url, validate_join_url, validate_web_address
 from .karaoke.slots import DEFAULT_SLOT_COLORS_SETTING, validate_slot_colors
 from .karaoke.weighting import FAIR_WISHES, REST_SKIPPED
 from .sound import (
@@ -46,6 +47,9 @@ SettingValue = str | int | bool | float
 # to enter instead: the settings page shows it under the field. Kept as a plain callable so
 # a domain module owns its own rules and the registry stays domain-agnostic.
 Validator = Callable[[SettingValue], None]
+
+# What a typed value is stored as, for one that comes in more forms than its reader takes.
+Normalizer = Callable[[SettingValue], SettingValue]
 
 
 class Setting(Base):
@@ -73,7 +77,13 @@ class SettingDefinition:
     # The only values a `str` setting takes, in the order the UI offers them: it draws a
     # select instead of a text box. Checked before `validate`, which then need not.
     choices: tuple[str, ...] | None = None
+    # The least and the most an `int` setting takes. A stored number outside them, from before
+    # there was a limit, reads as the nearer one; `validate` is what refuses a new one.
+    bounds: tuple[int, int] | None = None
     validate: Validator | None = None
+    # Applied to a written value before the checks, never to a stored one: what it returns is
+    # what is stored, answered and shown.
+    normalize: Normalizer | None = None
 
 
 class UnknownSettingError(LookupError):
@@ -160,6 +170,37 @@ def _validate_parallel(value: SettingValue) -> None:
         raise ValueError(f"Enter a whole number from 1 to {MAX_PARALLEL_DOWNLOADS}.")
 
 
+def _path(value: SettingValue) -> SettingValue:
+    """A path as a program takes it: Explorer's *Copy as path* puts it in quotes."""
+    text = str(value).strip()
+    if len(text) > 1 and text[0] == text[-1] == '"':
+        text = text[1:-1].strip()
+    return text
+
+
+def _paths(value: SettingValue) -> SettingValue:
+    return "\n".join(str(_path(line)) for line in str(value).splitlines())
+
+
+# The program at the end of a path, as a shortcut's target has it.
+_USDX_PROGRAM = re.compile(r"[\\/]+ultrastardx\.exe$", re.IGNORECASE)
+
+
+def _usdx_folder(value: SettingValue) -> SettingValue:
+    """The Ultrastar Deluxe folder, also from the path of the program in it."""
+    text = str(_path(value))
+    folder = _USDX_PROGRAM.sub("", text)
+    if folder != text and (not folder or folder.endswith(":")):
+        # A root keeps its slash: `C:` alone is whatever folder is current on that drive.
+        return text[: len(folder) + 1]
+    return folder
+
+
+def _validate_issuer(value: SettingValue) -> None:
+    if str(value).strip():  # empty is the default: no provider yet
+        validate_web_address(value)
+
+
 # The groups are named in the words the Settings page heads them with, and the page orders
 # them by what a host needs first (`GROUP_ORDER` in `frontend/src/pages/Settings.tsx`).
 # Inside a group the order is the one the settings are registered in below: what a normal
@@ -179,6 +220,7 @@ register(
         description=(
             "The folder that contains ultrastardx.exe. Wingman finds everything else in it."
         ),
+        normalize=_usdx_folder,
     )
 )
 register(
@@ -189,6 +231,7 @@ register(
         group="Ultrastar Deluxe",
         description="The program, if it is not ultrastardx.exe in that folder.",
         advanced=True,
+        normalize=_path,
     )
 )
 register(
@@ -201,6 +244,7 @@ register(
             "config.ini, where Wingman writes the singers, their colors, and their pictures."
         ),
         advanced=True,
+        normalize=_path,
     )
 )
 register(
@@ -211,6 +255,7 @@ register(
         group="Ultrastar Deluxe",
         description="The folder Ultrastar Deluxe reads player pictures from.",
         advanced=True,
+        normalize=_path,
     )
 )
 register(
@@ -226,6 +271,7 @@ register(
             "play it when the song lies outside this folder, or when a folder name on the way "
             "to it has characters beyond plain letters and digits, such as an ä or an "
             "apostrophe."
+        normalize=_path,
         ),
         advanced=True,
     )
@@ -236,6 +282,7 @@ register(
         value_type=str,
         default="",
         group="Ultrastar Deluxe",
+        normalize=_path,
         description="Ultrastar.db, where Wingman reads the scores after a song.",
         advanced=True,
     )
@@ -252,6 +299,7 @@ register(
         # No rescan follows a change (CLAUDE.md, `songs/`), so the sentence says to run one.
         description=(
             "Where Wingman looks for songs and saves downloads. Rescan on the Songs tab "
+        normalize=_path,
             "after a change."
         ),
     )
@@ -265,6 +313,7 @@ register(
         description=(
             "More folders to look for songs in, one per line. Rescan on the Songs tab "
             "after a change."
+        normalize=_paths,
         ),
         advanced=True,
     )
@@ -329,8 +378,9 @@ register(
         value_type=bool,
         default=True,
         group="Downloads",
-        # New downloads only: the songs already there are the row below
-        # (`downloads.loudness_pass`), which a host has to start.
+        # New downloads only: the songs already there are `downloads.loudness_pass`, which a
+        # host has to start, in a row a reader without `settings.manage` does not see. So the
+        # sentence points at no row.
         description=(
             "Evens out how loud each new download is, so downloaded songs play equally loud "
             "in Ultrastar Deluxe. The row below does the songs already in the library."
@@ -344,6 +394,7 @@ register(
         default=2,
         group="Downloads",
         description=(
+        bounds=(1, MAX_PARALLEL_DOWNLOADS),
             "How many songs download at the same time. Close Wingman and start it again "
             "after a change."
         ),
@@ -357,7 +408,7 @@ register(
         default="https://usdb.animux.de",
         group="Downloads",
         description="Change this only if USDB moves to another address.",
-        validate=validate_web_address,
+        validate=validate_base_url,
         advanced=True,
     )
 )
@@ -369,6 +420,7 @@ register(
         group="Downloads",
         description=(
             "The ffmpeg program, which takes the audio out of the video. Left as it is, "
+        normalize=_path,
             "Wingman uses the system's ffmpeg or, on Windows, downloads its own."
         ),
         advanced=True,
@@ -379,6 +431,7 @@ register(
         key="downloads.ytdlp_path",
         value_type=str,
         default="",
+        normalize=_path,
         group="Downloads",
         description="The yt-dlp program. Left empty, Wingman downloads and updates its own.",
         advanced=True,
@@ -560,6 +613,7 @@ register(
     SettingDefinition(
         key="auth.oidc_issuer",
         value_type=str,
+        validate=_validate_issuer,
         default="",
         group="Single sign-on",
         description="The provider's issuer URL, such as https://login.example/realms/party.",
@@ -656,6 +710,8 @@ class SettingsService:
     async def stored_keys(self) -> set[str]:
         """Keys that have a stored value — the rest answer with their default."""
         return set(await self._session.scalars(select(Setting.key)))
+        if definition.normalize is not None and type(value) is definition.value_type:
+            value = definition.normalize(value)
 
     async def set(self, key: str, value: SettingValue) -> SettingValue:
         definition = self.definition(key)
@@ -731,7 +787,11 @@ class SettingsService:
 
     def _decode(self, definition: SettingDefinition, raw: str) -> SettingValue:
         try:
-            return self._check(definition, json.loads(raw))
+            value = json.loads(raw)
+            if definition.bounds is not None and type(value) is int:
+                least, most = definition.bounds
+                value = min(max(value, least), most)
+            return self._check(definition, value)
         except (json.JSONDecodeError, SettingTypeError, SettingValueError):
             logger.warning(
                 "stored value of '%s' does not match its definition, falling back to the default",

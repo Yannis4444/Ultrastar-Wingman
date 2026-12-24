@@ -53,6 +53,7 @@ from ultrastar_wingman.images import MAX_IMAGE_BYTES
 from ultrastar_wingman.library.model import Wish
 from ultrastar_wingman.players import service as players_service
 from ultrastar_wingman.players.model import Player
+from ultrastar_wingman.settings import Setting
 
 OK = "/user?login=ok"
 # Where a subject Wingman has no account for lands: the form that asks what to call it.
@@ -1014,6 +1015,29 @@ async def test_an_unreachable_provider_is_reported(
 
     assert response.status_code == 302
     assert response.headers["location"] == error("discovery_failed")
+
+
+async def test_a_provider_address_without_https_is_refused_and_a_stored_one_offers_no_button(
+    client: AsyncClient,
+    session_factory: async_sessionmaker[AsyncSession],
+    provider: FakeProvider,
+) -> None:
+    """Nobody could log in with it, and the button would have said they can."""
+    await configure(session_factory)
+    url = "/api/v1/settings/auth.oidc_issuer"
+    refused = await client.patch(url, json={"value": "login.example/realms/party"})
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == "The address has to start with http:// or https://."
+    assert (await client.get("/api/v1/auth/oidc/config")).json()["enabled"] is True
+
+    # Stored before the rule: it reads as not set, which is what the settings page then says.
+    async with session_factory() as session:
+        row = await session.get(Setting, "auth.oidc_issuer")
+        assert row is not None
+        row.value = '"login.example/realms/party"'
+        await session.commit()
+    assert (await client.get("/api/v1/auth/oidc/config")).json()["enabled"] is False
+    assert (await client.patch(url, json={"value": ""})).status_code == 200
 
 
 async def test_a_discovery_document_from_another_issuer_is_refused(

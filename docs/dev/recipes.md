@@ -88,6 +88,10 @@ changed `input`. The output is identical to `npm run generate-api`.
    the domain module that knows it through `compute_default(key, …)`: it is
    what `GET /settings` reports as `default` and what a reset stores, after
    its `prepare` has made it usable — never read in place of a missing row.
+   An `int` with limits gets `bounds=(least, most)` beside the `validate` that refuses
+   a new value outside them: a stored one from before the limits reads as the nearer.
+   A value that comes in more forms than its reader takes (a path pasted in quotes) gets
+   `normalize`, run on a write alone, before the checks.
    A `str` that takes one of a fixed list gets `choices=(…)`, in the order to
    offer them and with the default among them: the service refuses anything
    else (422) and the page draws a select. Name the options in

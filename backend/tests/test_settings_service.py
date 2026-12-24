@@ -1,6 +1,8 @@
 import asyncio
+import json
 
 import pytest
+from httpx import AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -314,10 +316,19 @@ async def test_a_number_of_downloads_out_of_range_is_refused(
     assert refused.value.reason == "Enter a whole number from 1 to 10."
 
 
-async def test_a_number_of_downloads_stored_before_the_rule_reads_as_the_default(
-    session: AsyncSession,
+@pytest.mark.parametrize(("stored", "read"), [("16", 10), ("0", 1), ("-3", 1), ("10", 10)])
+async def test_a_number_of_downloads_stored_before_the_rule_reads_as_the_nearest_allowed(
+    session: AsyncSession, stored: str, read: int
 ) -> None:
-    session.add(Setting(key="downloads.parallel", value="-3"))
+    session.add(Setting(key="downloads.parallel", value=stored))
+    await session.commit()
+    service = SettingsService(session)
+    assert await service.get("downloads.parallel") == read
+    assert (await service.all())["downloads.parallel"] == read
+
+
+async def test_a_value_stored_before_its_rule_reads_as_the_default(session: AsyncSession) -> None:
+    session.add(Setting(key="downloads.parallel", value='"many"'))
     session.add(Setting(key="usdb.base_url", value='"not a url"'))
     session.add(Setting(key="host.join_url", value='"htp:/bad"'))
     await session.commit()
@@ -325,6 +336,54 @@ async def test_a_number_of_downloads_stored_before_the_rule_reads_as_the_default
     assert await service.get("downloads.parallel") == 2
     assert await service.get("usdb.base_url") == "https://usdb.animux.de"
     assert (await service.all())["host.join_url"] == ""
+
+
+@pytest.mark.parametrize(
+    ("key", "typed", "stored"),
+    [
+        ("usdx.base_path", r'"C:\Games\UltraStar Deluxe"', r"C:\Games\UltraStar Deluxe"),
+        ("usdx.base_path", r"C:\Games\USDX\ultrastardx.exe", r"C:\Games\USDX"),
+        ("usdx.base_path", r' "C:\Games\USDX\UltraStarDX.EXE" ', r"C:\Games\USDX"),
+        ("usdx.base_path", "C:/Games/USDX/ultrastardx.exe", "C:/Games/USDX"),
+        ("usdx.base_path", r"C:\ultrastardx.exe", "C:\\"),
+        ("usdx.base_path", "/ultrastardx.exe", "/"),
+        ("usdx.base_path", r"C:\Games\my-ultrastardx.exe", r"C:\Games\my-ultrastardx.exe"),
+        ("usdx.base_path", "", ""),
+        # The program is what this one is for.
+        ("usdx.executable", r'"C:\USDX\ultrastardx.exe"', r"C:\USDX\ultrastardx.exe"),
+        ("songs.directory", r'"D:\My Songs" ', r"D:\My Songs"),
+        ("songs.additional_directories", '"D:\\a b"\n E:\\c ', "D:\\a b\nE:\\c"),
+        ("downloads.ytdlp_path", r'"C:\my tools\yt-dlp.exe"', r"C:\my tools\yt-dlp.exe"),
+        ("downloads.ffmpeg", "ffmpeg", "ffmpeg"),
+        # Not a path, so stored as typed.
+        ("usdb.password", ' "quoted" ', ' "quoted" '),
+    ],
+)
+async def test_a_path_is_stored_the_way_a_program_takes_it(
+    session: AsyncSession, key: str, typed: str, stored: str
+) -> None:
+    service = SettingsService(session)
+    assert await service.set(key, typed) == stored
+    assert await service.get(key) == stored
+
+
+async def test_a_path_stored_before_is_read_as_it_is(session: AsyncSession) -> None:
+    session.add(Setting(key="songs.directory", value=json.dumps('"D:/songs"')))
+    await session.commit()
+    assert await SettingsService(session).get("songs.directory") == '"D:/songs"'
+
+
+async def test_the_answer_to_a_write_is_the_path_that_was_stored(client: AsyncClient) -> None:
+    """The settings page puts the answer in the field."""
+    response = await client.patch(
+        "/api/v1/settings/usdx.base_path", json={"value": '"C:/USDX/ultrastardx.exe"'}
+    )
+    assert response.json()["value"] == "C:/USDX"
+
+
+def test_a_description_is_short_enough_to_stand_under_its_field() -> None:
+    """docs/dev/documentation.md section 11 asks for about 90 characters."""
+    assert {key: d.description for key, d in DEFINITIONS.items() if len(d.description) > 120} == {}
 
 
 async def test_two_first_writes_of_one_setting_at_once_both_succeed(
