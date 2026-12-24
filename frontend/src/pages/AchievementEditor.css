@@ -57,7 +57,7 @@
    single class would tie with `.button`'s own `color` and `cursor` and lose to
    whichever stylesheet the bundler happened to put last. */
 .button.achievement-upload-off {
-  color: var(--color-dark);
+  color: var(--color-darkerer);
   cursor: default;
 }
 
