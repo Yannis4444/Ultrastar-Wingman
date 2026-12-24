@@ -1366,6 +1366,38 @@ test("a choice the host has since made the default is no choice any more", async
   expect(screen.getByText("Africa")).toBeInTheDocument();
 });
 
+test.each([
+  ["a tag that is gone", () => withTags([])],
+  [
+    "a facet out of the filter",
+    () =>
+      withTags(
+        [PARTY],
+        [],
+        builtInTagReads().map((row) =>
+          row.id === "video" ? { ...row, show_in_filter: false } : row,
+        ),
+      ),
+  ],
+])("a choice about %s leaves no Filter chip pressed", async (what, change) => {
+  withTags([PARTY]);
+  renderSongs([QUEEN, AFRICA]);
+  await screen.findByText("Dancing Queen");
+  const dialog = await openFilter();
+  setCriterion(dialog, what.includes("tag") ? "party" : "Video", "Yes");
+  const filter = screen.getByRole("button", { name: "Filter" });
+  expect(filter.textContent).toBe("Filter · 1");
+
+  change();
+  act(() => FakeSocket.deliver({ event: "tags.changed" }));
+
+  await waitFor(() => expect(filter.textContent).toBe(""));
+  expect(screen.getByRole("button", { name: "All" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
 test("Reset puts every criterion back, the hidden-by-default ones included", async () => {
   withTags(
     [ARCHIVE, PARTY],

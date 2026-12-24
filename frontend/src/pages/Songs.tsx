@@ -54,13 +54,13 @@ import {
   NO_OVERRIDES,
   passesSongCriteria,
   sameOverrides,
+  standingOverrides,
   SUNG_ONLY,
   type TagCriterion,
   tagColorClass,
   tagGlyph,
   VALUED_FACET_IDS,
   withoutDefaultHiding,
-  withoutDefaults,
 } from "../tags";
 import "./Songs.css";
 
@@ -237,11 +237,11 @@ export default function Songs() {
   // the page with no pressed filter and no way back.
   const showRecent = recent.songs.length > 0 || recentMode;
 
-  // A tag's default can move onto what the reader chose for it, and is then no
-  // choice of theirs any more.
+  // What the reader chose, without what a change to the tags has since emptied
+  // of meaning.
   const overrides = useMemo(
-    () => withoutDefaults(tags.tags, chosen),
-    [tags.tags, chosen],
+    () => standingOverrides(tags.tags, tags.builtIns, chosen),
+    [tags.tags, tags.builtIns, chosen],
   );
   // What the page is actually filtering on: the defaults the tags dictate, with
   // whatever the reader set in the panel laid over them.

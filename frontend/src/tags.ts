@@ -480,28 +480,6 @@ export function defaultCriterion(tag: TagRead | undefined): TagCriterion {
   return tag !== undefined && tag.hide_by_default ? "no" : "any";
 }
 
-/**
- * The reader's choices without the ones that ask for no more than a tag's own
- * default. `CriteriaOverrides` never stores such a choice, but the host can
- * switch a tag's `hide_by_default` afterwards and make one of it: the panel then
- * reads as untouched, and so must the chips and their number. Worked out from
- * the stored choices each time, so it counts again if the default moves back.
- */
-export function withoutDefaults(
-  tags: readonly TagRead[],
-  overrides: CriteriaOverrides,
-): CriteriaOverrides {
-  const defaults = defaultTagCriteria(tags);
-  return {
-    ...overrides,
-    tags: new Map(
-      [...overrides.tags].filter(
-        ([tagId, criterion]) => criterion !== defaults.get(tagId),
-      ),
-    ),
-  };
-}
-
 /** Which of the two kinds a facet is — the overrides map holds both. */
 export function isBooleanFacet(facet: FacetId): facet is BooleanFacetId {
   return (BOOLEAN_FACET_IDS as readonly string[]).includes(facet);
@@ -516,6 +494,34 @@ function isTagCriterion(value: string): value is TagCriterion {
 /** Whether the party offers this facet as a filter chip at all. */
 export function facetShown(builtIns: BuiltInTags, facet: FacetId): boolean {
   return builtIns[facet].show_in_filter;
+}
+
+/**
+ * The reader's choices that still stand. The host can move the ground under a
+ * stored one: switch a tag's `hide_by_default`, so the choice asks for no more
+ * than the default; delete the tag or take it out of the reader's sight; take a
+ * facet out of the filter. The panel then shows nothing chosen, and so must the
+ * chips and their number. Worked out from the stored choices each time, so one
+ * counts again as soon as it means something again.
+ */
+export function standingOverrides(
+  tags: readonly TagRead[],
+  builtIns: BuiltInTags,
+  overrides: CriteriaOverrides,
+): CriteriaOverrides {
+  const defaults = defaultTagCriteria(tags);
+  return {
+    ...overrides,
+    tags: new Map(
+      [...overrides.tags].filter(
+        ([tagId, criterion]) =>
+          defaults.has(tagId) && criterion !== defaults.get(tagId),
+      ),
+    ),
+    facets: new Map(
+      [...overrides.facets].filter(([facet]) => facetShown(builtIns, facet)),
+    ),
+  };
 }
 
 /**
