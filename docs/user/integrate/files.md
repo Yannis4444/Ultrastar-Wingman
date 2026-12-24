@@ -93,9 +93,10 @@ settings of the **Songs** group.
   file name, the title, and the artist stay the same.
 - A song that a scan takes off the list gets its id back when its folder is found
   again, in the old place or, by the same rule, in another. Of several copies,
-  the one whose path fits the old one best gets the id. Scores, wishes, favorites, tags, comments, and playlist entries refer to
-  that id. See [Your song folder](../start/ultrastar-deluxe.md#your-song-folder)
-  for the exceptions.
+  the one whose path fits the old one best gets the id. Scores, wishes,
+  favorites, tags, comments, and playlist entries refer to that id. See
+  [Your song folder](../start/ultrastar-deluxe.md#your-song-folder) for the
+  exceptions.
 
 ## Song txt headers Wingman reads
 
