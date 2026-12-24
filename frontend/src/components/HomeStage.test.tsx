@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -584,3 +585,19 @@ test("the page keeps exactly one heading in every mode", async () => {
   expect(playing).toHaveLength(1);
   expect(playing[0]).toHaveTextContent("Now playing");
 });
+
+test.each([
+  ["on its way", () => new Promise(() => {})],
+  ["failed", () => Promise.reject(new TypeError("Failed to fetch"))],
+])(
+  "the tile claims nothing about the room while the answer is %s",
+  async (_case, answer) => {
+    getCurrentSing.mockImplementation(answer);
+    renderStage();
+    await waitFor(() => expect(getMusic).toHaveBeenCalled());
+    await act(async () => undefined);
+
+    expect(screen.queryByText(/Nothing is playing/)).not.toBeInTheDocument();
+    expect(screen.getByText("Pick a song and tap Sing.")).toBeInTheDocument();
+  },
+);

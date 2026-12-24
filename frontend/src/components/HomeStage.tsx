@@ -200,9 +200,12 @@ export default function HomeStage() {
               {BRAND}
             </h1>
             {/* A reader without `music.view` cannot know whether music is
-                playing, so the tile must not claim it is not. */}
+                playing, and nobody can before both answers are in, or after
+                one failed: the tile must not claim it is not. */}
             <p className="home-stage-hint">
-              {canView ? `${IDLE_TITLE}. ${IDLE_HINT}` : IDLE_HINT}
+              {canView && current.isSuccess && state !== undefined
+                ? `${IDLE_TITLE}. ${IDLE_HINT}`
+                : IDLE_HINT}
             </p>
           </div>
         ) : (

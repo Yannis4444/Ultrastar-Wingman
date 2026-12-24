@@ -166,7 +166,10 @@ export default function Usdb() {
   const maySeeDownloads = auth.can("downloads.view");
   const mayManageDownloads = auth.can("downloads.manage");
 
-  const status = useQuery({ ...usdbStatusOptions(), enabled: maySearch });
+  const status = useQuery({
+    ...usdbStatusOptions(),
+    enabled: auth.loaded && maySearch,
+  });
   const loggedIn = status.data?.logged_in === true;
 
   const sort = SORTS.find((one) => one.value === submitted.sort) ?? SORTS[0];
@@ -188,7 +191,7 @@ export default function Usdb() {
   // like any other song instead of dead-ending in a checkmark.
   const library = useQuery({
     ...listSongsOptions(),
-    enabled: auth.can("songs.view"),
+    enabled: auth.loaded && auth.can("songs.view"),
   });
   const localSongs = useMemo(() => {
     const map = new Map<string, SongRead>();
@@ -200,7 +203,7 @@ export default function Usdb() {
   // still running and the panel has to keep showing it.
   const downloads = useQuery({
     ...listDownloadsOptions(),
-    enabled: maySeeDownloads,
+    enabled: auth.loaded && maySeeDownloads,
   });
   const byKey = useMemo(() => {
     const map = new Map<string, DownloadRead>();
@@ -359,6 +362,17 @@ export default function Usdb() {
   useEffect(() => {
     window.scrollTo({ top: 0 });
   }, [page, submitted]);
+
+  // `can` says yes until /auth/me answered, and a page drawn on that would show
+  // the search to somebody who is about to read that it is not open to them.
+  if (!auth.loaded) {
+    return (
+      <div className="usdb-page">
+        <PageHeader title="USDB" back="/songs" />
+        <Loading />
+      </div>
+    );
+  }
 
   if (!maySearch) {
     return (
@@ -556,7 +570,10 @@ export default function Usdb() {
           // Nothing to say about a search that was never possible: the notice
           // above already reports that the backend could not be asked.
           <p className="usdb-status">
-            {resultLine(loggedIn, search.isPending, results, page)}
+            {/* Not yet known whether Wingman is logged in: nothing to say. */}
+            {status.isPending
+              ? ""
+              : resultLine(loggedIn, search.isPending, results, page)}
           </p>
         )}
 

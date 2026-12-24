@@ -252,6 +252,10 @@ export default function SongSpinner({
   const scope = chosen ?? keptSettled ?? kept;
   const candidates = fixed ?? pool(scope, songs, favorites, wishes);
 
+  // Until then the caption stays empty, its line held: "No songs in the library
+  // yet" over a list that is on its way is wrong a moment later.
+  const arrived =
+    scope === "all" ? !libraryQuery.isPending && !tags.isPending : known(scope);
   /** What the chosen pool could not be read from, `null` for a pool that is
       there: an empty reel over a failed request must not say the library, or
       the wishlist, is empty. */
@@ -495,7 +499,9 @@ export default function SongSpinner({
           <p className="spinner-pool">
             {fixed
               ? count(fixed.length, "song", "songs")
-              : poolCaption(scope, songs, favorites, wishes)}
+              : arrived
+                ? poolCaption(scope, songs, favorites, wishes)
+                : ""}
           </p>
         )}
 

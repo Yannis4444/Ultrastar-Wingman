@@ -2268,3 +2268,19 @@ test("a library that could not be loaded is not an empty one", async () => {
 
   expect(await screen.findByText("2 songs")).toBeInTheDocument();
 });
+
+test("the pool says nothing before the songs are in", async () => {
+  let answer: (songs: unknown) => void = () => {};
+  listSongs.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+  renderSpinner([QUEEN, AFRICA], []);
+  await waitFor(() => expect(listSongs).toHaveBeenCalled());
+  await act(async () => undefined);
+
+  expect(
+    screen.queryByText("No songs in the library yet"),
+  ).not.toBeInTheDocument();
+
+  answer({ data: { songs: [QUEEN, AFRICA] } });
+
+  expect(await screen.findByText("2 songs")).toBeInTheDocument();
+});

@@ -228,7 +228,7 @@ test("the page is a sub-view of Songs with the downloads button in its header", 
     "/songs",
   );
   expect(
-    within(header).getByRole("button", { name: "Downloads" }),
+    await within(header).findByRole("button", { name: "Downloads" }),
   ).toBeInTheDocument();
 });
 
@@ -1069,4 +1069,30 @@ test("downloads that could not be loaded are not an empty history", async () => 
     "Could not load the downloads.",
   );
   expect(within(dialog).queryByText("Nothing downloaded yet.")).toBeNull();
+});
+
+test("nothing is said about the USDB login before it has been checked", async () => {
+  let answer: (status: unknown) => void = () => {};
+  usdbStatus.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  renderUsdb();
+
+  await screen.findByRole("region", { name: "Search results" });
+  expect(
+    screen.queryByText("Log in to USDB to search it."),
+  ).not.toBeInTheDocument();
+
+  answer({ data: { logged_in: false, error: "no_credentials" } });
+  expect(
+    await screen.findByText("Log in to USDB to search it."),
+  ).toBeInTheDocument();
+});
+
+test("the search waits until it is known who is reading", async () => {
+  renderUsdb([]);
+
+  expect(screen.queryByLabelText("Artist")).not.toBeInTheDocument();
+  expect(
+    await screen.findByText(/Searching and downloading songs needs access/),
+  ).toBeInTheDocument();
+  expect(usdbStatus).not.toHaveBeenCalled();
 });

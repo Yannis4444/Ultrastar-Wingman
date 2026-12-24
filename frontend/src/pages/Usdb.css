@@ -176,6 +176,7 @@
 }
 
 .usdb-status {
+  min-height: 1.4em;
   margin: 12px 0;
   font-size: 0.85em;
   color: var(--color-darker);

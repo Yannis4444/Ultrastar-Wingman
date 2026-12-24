@@ -2204,3 +2204,17 @@ test.each([
     expect(screen.queryByText("0 songs")).not.toBeInTheDocument();
   },
 );
+
+test("the favorites still on their way are not an empty list", async () => {
+  let answer: (favorites: unknown) => void = () => {};
+  listFavorites.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  renderSongs([song()], TRUSTED, { user: userRead(), ...AS.trusted });
+  await screen.findByText("Dancing Queen");
+
+  fireEvent.click(screen.getByRole("button", { name: "Favorites" }));
+  expect(screen.getByLabelText("Loading songs")).toBeInTheDocument();
+  expect(screen.queryByText(/No favorites yet/)).not.toBeInTheDocument();
+
+  answer({ data: { song_ids: [] } });
+  expect(await screen.findByText(/No favorites yet/)).toBeInTheDocument();
+});

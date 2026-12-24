@@ -318,6 +318,8 @@ export default function Songs() {
   // Same reason: an empty history in flight would flash "you have not sung
   // anything yet" over a full record — but only when the answer is asked for.
   const waitingForSung = criteria.sung !== "any" && sung.isPending;
+  const waitingForFavorites =
+    criteria.favorite !== "any" && favorites.available && !favorites.loaded;
 
   // What the list is narrowed by and could not be read: an empty list would then
   // claim that nothing was favorited, or sung. The library's own failure has its
@@ -340,7 +342,8 @@ export default function Songs() {
     if (isUnread) return undefined;
     // Until the tags are in, the list would show what a tag is about to hide —
     // a `broken` song flashing past is exactly what the flag exists to prevent.
-    if (tags.isPending || waitingForSung) return undefined;
+    if (tags.isPending || waitingForSung || waitingForFavorites)
+      return undefined;
     const visible = base?.filter((song) =>
       passesSongCriteria(song, tags.bySong, criteria, {
         favorite: favorites.ids.has(song.id),
@@ -361,6 +364,7 @@ export default function Songs() {
     tags.bySong,
     tags.isPending,
     waitingForSung,
+    waitingForFavorites,
     favorites.ids,
     sung.ids,
     recentMode,
@@ -776,7 +780,8 @@ export default function Songs() {
       {/* The recently-played tab has a list of its own, so it waits for that one. */}
       {((recentMode ? recent.isPending : songs.isPending) ||
         tags.isPending ||
-        waitingForSung) && (
+        waitingForSung ||
+        waitingForFavorites) && (
         <div className="songs-skeleton" aria-label="Loading songs">
           {[0, 1, 2, 3, 4].map((row) => (
             <span key={row} />
