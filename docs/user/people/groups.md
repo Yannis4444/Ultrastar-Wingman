@@ -100,9 +100,9 @@ Its members keep their accounts and lose the rights the group gave them. The
 group also disappears from every [tag](../tags/index.md) that named it.
 
 ??? note "Less common cases"
-    - **Guests cannot download songs.** An installation from before guests could
-      download keeps the rights it has. Tick **Search** under **USDB**, and
-      **View** and **Manage** under **Downloads**, in **Guest** and in **User**.
+    - **Guests cannot download songs.** Their group lacks the rights. Tick
+      **Search** under **USDB**, and **View** and **Manage** under
+      **Downloads**, in **Guest** and in **User**.
     - **A helper who may manage accounts or groups** can always take a right
       away, except from Admin. Only an administrator can delete an
       administrator's account.
