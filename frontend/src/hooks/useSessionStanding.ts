@@ -77,7 +77,8 @@ export function useSessionStanding(order: LeaderboardOrder): SessionStanding {
   });
 
   const refresh = () => {
-    // A finished song changes both which party is running and what it holds; a stale standing next to fresh score bars is worse than none.
+    // A finished song changes both which party is running and what it holds; a
+    // stale standing next to fresh score bars is worse than none.
     void queryClient.invalidateQueries({ queryKey: listSessionsQueryKey() });
     if (session !== null) {
       void queryClient.invalidateQueries({
