@@ -858,14 +858,16 @@ test("a modal that simply goes away gives it back too", async () => {
   expectRelease(releases()[0]);
 });
 
-/** A page ending, the way a closing tab or a navigation away announces it. */
-function pageHide(persisted: boolean): void {
-  const event = new Event("pagehide");
+function pageTransition(name: string, persisted: boolean): void {
+  const event = new Event(name);
   Object.defineProperty(event, "persisted", { value: persisted });
   act(() => {
     window.dispatchEvent(event);
   });
 }
+
+/** A page ending, the way a closing tab or a navigation away announces it. */
+const pageHide = (persisted: boolean) => pageTransition("pagehide", persisted);
 
 test("a tab that closes gives the room's selection back", async () => {
   const { unmount } = renderSelection();
@@ -883,17 +885,53 @@ test("a tab that closes gives the room's selection back", async () => {
   expect(releases()).toHaveLength(1);
 });
 
-test("a page put in the back/forward cache keeps its token", async () => {
-  const { unmount } = renderSelection();
+test("a page back out of the back/forward cache offers to pick again", async () => {
+  renderSelection();
   await screen.findByRole("button", { name: "Slot blue: empty" });
 
-  // This page can come back with the modal still on it, and a modal whose token
-  // was given away can no longer move a single slot.
+  // Left for another site: the room is free at once, not in two minutes.
   pageHide(true);
-  expect(releases()).toHaveLength(0);
+  expect(releases()).toHaveLength(1);
+  expectRelease(releases()[0]);
 
-  unmount();
-  await waitFor(() => expect(releases()).toHaveLength(1));
+  // And back: this modal's token is spent, so it says so instead of offering
+  // slots no tap can move.
+  pageTransition("pageshow", true);
+  expect(
+    await screen.findByText("The selection was closed."),
+  ).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Pick again" }));
+  expect(
+    await screen.findByRole("button", { name: "Slot blue: empty" }),
+  ).toBeInTheDocument();
+  expect(openPlayerSelection).toHaveBeenCalledTimes(2);
+});
+
+test("a Play that failed while the page was away leaves nothing to press Play on", async () => {
+  let refuse: (() => void) | null = null;
+  startPlayerSelection.mockImplementationOnce(async () => {
+    await new Promise<void>((resolve) => {
+      refuse = resolve;
+    });
+    throw { detail: "no_selection" };
+  });
+  renderSelection();
+  await screen.findByRole("button", { name: "Slot blue: empty" });
+  fireEvent.click(screen.getByRole("button", { name: "Alice" }));
+  await waitFor(() =>
+    expect(slot("blue")).toHaveAccessibleName("Slot blue: Alice"),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Play" }));
+  await waitFor(() => expect(refuse).not.toBeNull());
+
+  pageHide(true);
+  pageTransition("pageshow", true);
+  await act(async () => refuse?.());
+
+  expect(
+    await screen.findByRole("button", { name: "Pick again" }),
+  ).toBeInTheDocument();
 });
 
 test("the countdown never reads zero", async () => {

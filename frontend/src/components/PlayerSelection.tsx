@@ -299,6 +299,12 @@ export default function PlayerSelection({
       onClose();
     },
     onError: (error) => {
+      // The page was left while this was in flight, and the room given back: there
+      // is no selection to fix or to start again.
+      if (lock.token() === null) {
+        if (phase === "picking") lose("closed");
+        return;
+      }
       if (errorDetail(error) === "already_playing") {
         // Replacing means stopping the running song, which is its own
         // capability. Everybody else waits, as one does.

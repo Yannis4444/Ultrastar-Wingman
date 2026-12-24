@@ -1700,6 +1700,32 @@ test("the TV's landed song opens the song modal, whose Sing is Play's own path",
   const picker = await screen.findByRole("dialog", {
     name: "Player selection",
   });
+test("a page left and come back to holds nothing on the TV any more", async () => {
+  await onHostScreen(LIBRARY, []);
+  await spunOnHost();
+  reelLands();
+  expect(screen.getByRole("button", { name: "Spin again" })).toBeEnabled();
+
+  for (const name of ["pagehide", "pageshow"]) {
+    const event = new Event(name);
+    Object.defineProperty(event, "persisted", { value: true });
+    act(() => {
+      window.dispatchEvent(event);
+    });
+  }
+
+  // Given back when the page went; back on it, SPIN takes the room afresh and
+  // no line says that somebody closed anything.
+  expect(releases()).toHaveLength(1);
+  expect(await screen.findByRole("button", { name: "Spin" })).toBeEnabled();
+  expect(screen.queryByText("Dancing Queen")).not.toBeInTheDocument();
+  expect(screen.queryByText(CLOSED)).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Spin" }));
+  await waitFor(() => expect(openPlayerSelection).toHaveBeenCalledTimes(2));
+  expect(releases()).toHaveLength(1);
+});
+
   expect(picker).toHaveTextContent("Dancing Queen");
   expect(openPlayerSelection).toHaveBeenCalledTimes(1);
   expect(releases()).toHaveLength(0);

@@ -194,6 +194,8 @@ export function useHostSpin({ active }: { active: boolean }): HostSpin {
 
   const lock = useSelectionLock({
     onLost: (reason) => lose(reason),
+    // Back on a page that was left: nobody took anything, the page holds nothing.
+    onReturned: () => release(),
     onChanged: apply,
   });
 

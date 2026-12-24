@@ -106,14 +106,19 @@ function broadcast(next: SelectionRead | null): void {
   );
 }
 
-/** A page ending, the way a closing tab or a navigation away announces it. */
-function pageHide(persisted: boolean): void {
-  const event = new Event("pagehide");
+function pageTransition(name: string, persisted: boolean): void {
+  const event = new Event(name);
   Object.defineProperty(event, "persisted", { value: persisted });
   act(() => {
     window.dispatchEvent(event);
   });
 }
+
+/** A page ending, the way a closing tab or a navigation away announces it. */
+const pageHide = (persisted: boolean) => pageTransition("pagehide", persisted);
+
+/** A page on the screen again, out of the back/forward cache or loaded. */
+const pageShow = (persisted: boolean) => pageTransition("pageshow", persisted);
 
 const press = (name: string) =>
   fireEvent.click(screen.getByRole("button", { name }));
@@ -231,15 +236,41 @@ test("a closing tab gives the room back, and the unmount after it sends nothing"
   expect(releases()).toHaveLength(1);
 });
 
-test("a page put in the back/forward cache keeps its token", async () => {
+test("a page put in the back/forward cache gives the room back at once, and is told when it returns", async () => {
   const { unmount } = render(<Holder />);
   press("hold");
 
+  // It may never come back, and the room must not wait two minutes to find out.
   pageHide(true);
-  expect(releases()).toHaveLength(0);
+  expect(releases()).toHaveLength(1);
+  expectRelease(releases()[0]);
+  expect(onLost).not.toHaveBeenCalled();
 
+  pageShow(true);
+  expect(onLost).toHaveBeenCalledExactlyOnceWith("closed");
+
+  // The token went with the hide: nothing is given back a second time, and a
+  // second trip through the cache has nothing to report.
+  pageHide(true);
+  pageShow(true);
   unmount();
-  await waitFor(() => expect(releases()).toHaveLength(1));
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+  expect(releases()).toHaveLength(1);
+  expect(onLost).toHaveBeenCalledTimes(1);
+});
+
+test("a page that held nothing, or was loaded, lost nothing", () => {
+  render(<Holder />);
+
+  pageHide(true);
+  pageShow(true);
+  press("hold");
+  pageShow(false);
+
+  expect(onLost).not.toHaveBeenCalled();
+  expect(releases()).toHaveLength(0);
 });
 
 test("a broadcast about the held selection is an update", () => {
