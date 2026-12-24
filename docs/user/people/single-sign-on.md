@@ -32,20 +32,20 @@ first.
 
 ## Fill in the settings
 
-1. Open **User** > **Settings** and the **Auth** group.
+1. Open **User** > **Settings** and the **Single sign-on** group.
 2. Fill in the settings below.
-3. Turn **OIDC enabled** on.
+3. Turn **Offer single sign-on** on.
 
 | Setting | What it does | Default |
 |---|---|---|
-| **OIDC issuer** | The provider's issuer URL, such as `https://keycloak.example/realms/party`. Wingman reads the rest from its `/.well-known/openid-configuration` | empty |
-| **OIDC client ID** | The client you registered | empty |
-| **OIDC client secret** | The client's secret. Leave it empty for a public client | empty |
-| **OIDC display name** | The name on the button, after *Sign in with* | `SSO` |
-| **OIDC scopes** (behind **Advanced**) | What Wingman asks the provider for. Add `email` if your provider sends neither a username nor a name | `openid profile` |
+| **Provider address** | The provider's issuer URL, such as `https://keycloak.example/realms/party`. Wingman reads the rest from its `/.well-known/openid-configuration` | empty |
+| **Client ID** | The client you registered | empty |
+| **Client secret** | The client's secret. Leave it empty for a public client | empty |
+| **Login button name** | The name on the button, after *Sign in with* | `SSO` |
+| **Scopes** (behind **Advanced**) | What Wingman asks the provider for. Add `email` if your provider sends neither a username nor a name | `openid profile` |
 
-The button appears under the login form once the switch is on and the issuer and
-the client ID are filled in.
+The button appears under the login form once the switch is on and the provider
+address and the client ID are filled in.
 
 ## What a singer sees
 
@@ -66,12 +66,12 @@ password lives at the provider, and Wingman has none to forget.
 
 | What you read | What to do |
 |---|---|
-| *Single sign-on is switched off. Log in with a name instead.* | Turn **OIDC enabled** back on |
+| *Single sign-on is switched off. Log in with a name instead.* | Turn **Offer single sign-on** back on |
 | *The login provider refused the login.* | Check the account at the provider |
 | *That login came back incomplete. Try again.* | Start again from the button |
 | *That login took too long or was already used. Try again.* | Finish within 10 minutes, in the browser that started |
-| *Wingman could not reach the login provider. Ask the host to check the SSO settings.* | Check **OIDC issuer** and the network |
-| *The login provider did not finish the login. Try again.* | Check **OIDC client ID** and the secret |
+| *Wingman could not reach the login provider. Ask the host to check the SSO settings.* | Check **Provider address** and the network |
+| *The login provider did not finish the login. Try again.* | Check **Client ID** and the secret |
 | *The login provider's answer could not be trusted, so nobody was logged in.* | Check that the client ID matches the one the token is for |
 | *The login did not work. Try again.* | Read the Wingman console for the reason |
 | *That login took too long or was already finished. Try again.* | Pick the name within 10 minutes, in the browser that started |

@@ -215,8 +215,11 @@ search the other pages for it.
 | Cards and the selector's settings | `selector/cards.md` |
 | Environment variables, the data folder, backup, how song folders are read | `integrate/files.md` |
 
-The app links to `help/downloads.md` from the yt-dlp arguments setting and from a failed
-download (`DOCS_LINKS` in `frontend/src/links.ts`).
+The app links to `help/downloads.md` from the **Browser cookies** and **Extra yt-dlp
+options** settings and from a failed download, to `start/join.md` from the **Address for
+phones** setting, and to `people/single-sign-on.md` from the **Offer single sign-on**
+setting (`DOCS_LINKS` in `frontend/src/links.ts`). Keep those pages and the headings the
+links name, or change `DOCS_LINKS` in the same commit: `links.test.ts` fails otherwise.
 
 ### Merged pages and their redirects
 
@@ -510,7 +513,7 @@ section 3 allows, and only in a title, a description, or a first paragraph.
 | the host screen | The Wingman page on the TV | host view, presenter mode |
 | Manage (on the host screen) | The management page behind the host screen | admin panel |
 | Ultrastar Deluxe | The karaoke program itself, in prose | UltraStar, US, the game |
-| USDX | Only where the app spells it that way, such as the **USDX** settings group | a name for Ultrastar Deluxe in prose |
+| USDX | Only in a file, folder, or repository name that is spelled that way, such as `usdx\songs`. The app says Ultrastar Deluxe everywhere, the settings group included | a name for Ultrastar Deluxe in prose |
 | USDB | The song database Wingman downloads from | usdb.animux, the database |
 | the reel | The random song picker | spinner, wheel, slot machine |
 | background music | The songs Wingman plays while nobody is singing | filler, radio, the playlist |
@@ -553,11 +556,12 @@ Only the first row is a party. Write the third column, never "session".
   name comes from the button's `aria-label` in the code. Never call it "the pencil icon".
 - A path through the app is two labels at most, joined by a chevron: **User** > **Tags**.
   Anything longer is a step list.
-- Name a setting by its label and its group: the **Directory** setting in the **Songs**
-  group. The label is the last part of the key, sentence cased, so the group is what makes it
-  unambiguous — except for a key that outgrew its name, which `KEY_LABELS` in
-  `frontend/src/settings.ts` labels in its own words (`sound.reel_preview` is **Song
-  preview**). Say when a setting is behind **Advanced**.
+- Name a setting by its label and its group: the **Songs folder** setting in the **Songs**
+  group. The label is what the settings page prints, and `KEY_LABELS` in
+  `frontend/src/settings.ts` is where almost every one is written in the words of the
+  person setting it (`usdx.base_path` is **Ultrastar Deluxe folder**, `sound.reel_preview`
+  is **Song preview**). A key without an entry there reads as the last part of the key,
+  sentence cased. Say when a setting is behind **Advanced**.
 - File paths and folder names go in code font: `C:\Users\you\AppData\Local\Ultrastar Wingman`.
 - Numbers: numerals for anything the app shows and for measurements. Spell out one to nine in
   ordinary prose. Scores keep their thousands separator: 9,842.
@@ -692,8 +696,8 @@ own library, names, and scores never appear.
   over Wi-Fi. Fry holds no card, which is why the **My cards** block is photographed on
   his page.
 - Ultrastar Deluxe is set up on the scratch instance, so the setup banner on Home stays
-  hidden. Point the **Base path** setting in the **USDX** group at the stand-in launcher's
-  folder before capturing anything.
+  hidden. Point the **Ultrastar Deluxe folder** setting in the **Ultrastar Deluxe** group at
+  the stand-in launcher's folder before capturing anything.
 - No real names, no real email addresses, no real USDB account.
 
 ### The script
@@ -725,8 +729,8 @@ captured PNGs go under `docs/user/assets/screenshots/`.
 Four shots need Ultrastar Deluxe to look like it is running: the stage on a phone, the stage
 on the TV, the results after a song, and a badge earned on the TV. Those are the rows marked
 **launcher** in the manifest. Wingman never launches the real program for a screenshot. The
-script writes a stand-in launcher into the scratch directory and points the **Executable**
-setting in the **USDX** group at it. Model that stand-in on `FAKE_USDX` in
+script writes a stand-in launcher into the scratch directory and points the **Program file**
+setting in the **Ultrastar Deluxe** group at it. Model that stand-in on `FAKE_USDX` in
 `backend/tests/test_karaoke_api.py`, which is a Python source string inside the test module
 rather than a file you can run. Copy the behavior, not the path.
 
@@ -785,7 +789,7 @@ about, and the **Must be visible** column names that part alone.
 | `groups` | `people/groups.md` | `/user/groups` | Trusted and DJs with Bender in both | 390x844 | Every group's row with its line, Admin last without a chevron, and the note over the rows |
 | `group-editor` | `people/groups.md` | `/user/groups/:id` | The DJs group | 390x844 | The name, the first areas of rights with a box ticked and grayed out because User holds it, and the save row |
 | `login` | `people/: unused since the 2026-12 overhaul` | `/user` | Signed out | 390x844 | Name, Password, **Log in**, and the **New account** switch |
-| `settings` | `settings/index.md` | `/settings` | USDX group open, its Advanced line folded | 390x844 | The group header and its icon, the Base path field, the Advanced line |
+| `settings` | `settings/index.md` | `/settings` | Ultrastar Deluxe group open, its Advanced line folded, the other groups closed | 390x844 | The group header and its icon, the Ultrastar Deluxe folder field, the Advanced line, and the closed groups with the line that says how each is set |
 | `host-screen` | `host-screen/index.md, start/index.md` | `/host` | A party going, four wishes, five singers scored | 1280x720 | QR card, join address, standing, most wished |
 | `host-playing` | `host-screen/: unused since the 2026-12 overhaul` | `/host` | **launcher**: a song playing | 1280x720 | The stage with the cover and the singers |
 | `host-results` | `scores/index.md, guides/karaoke-party.md, index.md (landing page)` | `/host` | **launcher**: the song just finished and its scores were written | 1280x720 | The results of the song that finished, the score summary beside its cover |

@@ -50,8 +50,8 @@ Ultrastar Deluxe yet, take the setup that includes it. See
 
 ## Can I keep the songs I already have?
 
-Yes. Point the **Directory** setting at your song folder, or add it to
-**Additional directories**. Wingman reads the same song folders as Ultrastar
+Yes. Point the **Songs folder** setting at your song folder, or add it to
+**Other song folders**. Wingman reads the same song folders as Ultrastar
 Deluxe, on any drive and at any depth. See
 [Your song folder](../start/ultrastar-deluxe.md#your-song-folder).
 
@@ -115,7 +115,7 @@ starts. See [Request a song with the wishlist](../party/wishlist.md).
 ## How many people can sing at once?
 
 Up to six. Wingman starts with four microphone colors, and the host can set 1,
-2, 3, 4, or 6 with **Players** in the **Karaoke** group of the
+2, 3, 4, or 6 with **Singers at once** in the **Karaoke** group of the
 [settings](../settings/index.md). Each singer needs a microphone.
 
 ## How do we sing a duet?

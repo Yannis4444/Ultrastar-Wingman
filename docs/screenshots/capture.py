@@ -518,9 +518,7 @@ class Row:
     launcher: bool = False
     # Seconds between "ready" and the shutter, for the one row that is a choreography.
     settle: float = 0.4
-    # Settings held at another value for this one picture and put back afterwards. The
-    # settings page is the only surface that shows a path, and the scratch directory's real
-    # one carries the name of whoever ran the capture.
+    # Settings held at another value for this one picture and put back afterwards.
     settings: tuple[tuple[str, Any], ...] = field(default_factory=tuple)
     # Rows the player selector has to be online for. A device is online for fifteen seconds
     # after its last report, so the row is captured over a heartbeat; see ``device_online``.
@@ -539,8 +537,14 @@ class Row:
 HOST_IDLE = 'q(".host-page.host-idle")'
 
 # Where Ultrastar Deluxe would be on an ordinary Windows machine. Only the settings page
-# ever shows a path, and only for as long as its picture is being taken.
+# ever shows a path, and its picture shows this one: typed into the field, never saved.
 USDX_SHOWN_PATH = "C:\\Program Files\\UltraStar Deluxe"
+
+# The settings page's Ultrastar Deluxe group, the first on the page (found by the row its
+# folder setting is drawn in, ``settingRowId`` in ``frontend/src/settings.ts``), and that
+# folder's field.
+SETTINGS_USDX_FOLDER = '[id="setting-row-usdx.base_path"] input'
+SETTINGS_USDX_GROUP = '.settings-group:has([id="setting-row-usdx.base_path"])'
 
 # The prefix a ``Row.settings`` key wears when it belongs to the achievements module's own
 # three private settings rather than to the settings registry — and the same for the
@@ -1047,26 +1051,32 @@ ROWS: dict[str, Row] = {
         route="/settings",
         steps=(
             (
-                # Every group is open to begin with, which puts USDX several screens down. The
-                # others are folded away rather than scrolled past, so the group the picture is
-                # about starts at the top with its own header in the shot. Its Advanced line
-                # stays folded, the way the page explains it: with the Sound group above, the
-                # Executable row behind it lands under the bottom nav.
-                '(() => { qa(".settings-group").forEach((group) => {'
-                ' group.open = text(group.querySelector(".settings-group-name")) === "USDX"; });'
-                " return true; })()",
-                'q(".settings-group[open] .settings-advanced:not([open])")',
+                # Every group is closed to begin with, under one line of how it is set. The
+                # first one is opened the way a host opens it, so the picture holds both: an
+                # open group with its field and its folded Advanced line, and the closed
+                # ones under it with their lines.
+                "click(q(" + repr(SETTINGS_USDX_GROUP + " > summary") + "))",
+                "q(" + repr(SETTINGS_USDX_GROUP + "[open] .settings-advanced:not([open])") + ")",
+            ),
+            (
+                # An ordinary Windows installation in the picture. The stand-in launcher
+                # lives in the scratch directory, whose path names the person who ran the
+                # capture, and no picture may carry that. Typed into the field and never
+                # saved (a field saves when it is left, and this one is never entered):
+                # the page says what is wrong with a stored folder that holds no Ultrastar
+                # Deluxe, and the stored one is the stand-in's, which works.
+                "setValue(q("
+                + repr(SETTINGS_USDX_FOLDER)
+                + "), "
+                + json.dumps(USDX_SHOWN_PATH)
+                + ")",
+                "q(" + repr(SETTINGS_USDX_FOLDER) + ").value === " + json.dumps(USDX_SHOWN_PATH),
             ),
         ),
-        ready='q(".settings-group[open] .settings-advanced:not([open])")'
-        ' && byText(".settings-group-name", "USDX")',
-        # An ordinary Windows installation for the length of the shot. The stand-in
-        # launcher lives in the scratch directory, whose path names the person who ran the
-        # capture, and no picture may carry that.
-        settings=(
-            ("usdx.base_path", USDX_SHOWN_PATH),
-            ("usdx.executable", USDX_SHOWN_PATH + "\\ultrastardx.exe"),
-        ),
+        ready="q("
+        + repr(SETTINGS_USDX_GROUP + "[open] .settings-advanced:not([open])")
+        + ") && qa('.settings-group:not([open]) .settings-group-state').length >= 4"
+        " && q(" + repr(SETTINGS_USDX_FOLDER) + ").value === " + json.dumps(USDX_SHOWN_PATH),
     ),
     "host-screen": Row(
         identity="host",

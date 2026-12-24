@@ -1,6 +1,6 @@
 ---
 title: Use your own Ultrastar Deluxe (USDX)
-description: Connect Ultrastar Wingman to an Ultrastar Deluxe you already have. Set the base path and the song folder, and even out the volume of your songs.
+description: Connect Ultrastar Wingman to an Ultrastar Deluxe you already have. Set its folder and the songs folder, and even out the volume of your songs.
 ---
 
 # Use your own Ultrastar Deluxe (USDX)
@@ -21,10 +21,10 @@ Who can do this: administrators, and the browser that shows the host screen.
 
 1. Open **User** > **Settings**. On the host screen, that is
    :wingman-gear: **Manage** > **Settings**.
-2. In the **USDX** group, type the folder that holds `ultrastardx.exe` into
-   **Base path**, and press ++enter++.
+2. In the **Ultrastar Deluxe** group, type the folder that holds
+   `ultrastardx.exe` into **Ultrastar Deluxe folder**, and press ++enter++.
 3. In the **Songs** group, type the folder that holds your songs into
-   **Directory**, and press ++enter++.
+   **Songs folder**, and press ++enter++.
 4. On the **Songs** tab, tap :wingman-refresh: **Rescan**.
 
 Your songs appear in the list on every phone. If **Home** still says that
@@ -33,10 +33,10 @@ Ultrastar Deluxe is not set up, see
 
 ## Your song folder
 
-**Directory** can be any folder on any drive. Wingman looks through it at every
+**Songs folder** can be any folder on any drive. Wingman looks through it at every
 depth, and every folder with a song text file in it is one song. To scan more
-folders, such as the songs of an older installation, add them to **Additional
-directories** behind **Advanced**, one path per line.
+folders, such as the songs of an older installation, add them to **Other song
+folders** behind **Advanced**, one path per line.
 
 A song outside Ultrastar Deluxe's own `songs` folder is copied there while it
 plays. The copy is removed when Ultrastar Deluxe closes.
@@ -47,7 +47,7 @@ Some things are set in Ultrastar Deluxe itself, such as which microphone is
 player one.
 
 1. Move the mouse on the host screen and click :wingman-power: **Open Ultrastar
-   Deluxe**. **Launch** in the **USDX** settings group does the same.
+   Deluxe**. **Open** in the **Ultrastar Deluxe** settings group does the same.
 2. Change what you need.
 3. Close Ultrastar Deluxe. While it is open, a guest cannot start a song, and an
    account has to close it with **Replace**.
@@ -59,7 +59,7 @@ its audio file as a ReplayGain tag. Ultrastar Deluxe and the
 [background music](../party/music.md) use it to play every song at about the
 same volume. This is on by default, so new downloads need nothing from you.
 
-**Normalize loudness** in the **Downloads** group controls it:
+**Even out loudness** in the **Downloads** group controls it:
 
 | | On (default) | Off |
 |---|---|---|
@@ -81,10 +81,11 @@ continue, or to retry songs that failed.
 
 ??? note "Less common cases"
     **The installation is spread over several folders.** Wingman derives the
-    program, `config.ini`, `avatars`, `Ultrastar.db`, and `songs` from **Base
-    path**. Each has its own override behind **Advanced** in the **USDX** group.
+    program, `config.ini`, `avatars`, `Ultrastar.db`, and `songs` from
+    **Ultrastar Deluxe folder**. Each has its own override behind **Advanced**
+    in the **Ultrastar Deluxe** group.
 
-    **You have the setup with Ultrastar Deluxe and changed Directory.**
+    **You have the setup with Ultrastar Deluxe and changed Songs folder.**
     :wingman-refresh: **Reset** on that setting puts the included `songs` folder
     back.
 

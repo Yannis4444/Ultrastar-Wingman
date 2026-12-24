@@ -102,4 +102,4 @@ account there: that ends the host rights of the whole browser.
 
 Each new badge flies in with a whoosh and lands with a thud. Switch that off with
 **Sound effects** in the **Sound** group of the
-[settings](../settings/index.md#sound), or change **Effects volume** there.
+[settings](../settings/index.md#sound), or change **Sound effects volume** there.

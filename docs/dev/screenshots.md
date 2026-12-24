@@ -105,7 +105,7 @@ passwords in `scenario.py`; the guest browser carries no cookie at all.
 Four rows need Ultrastar Deluxe to look like it is running: `home-playing`,
 `host-playing`, `host-results` and `host-achievements`. Wingman never launches the real
 program for a screenshot. `docs/screenshots/standin_usdx.py` takes its place, and the
-**Executable** setting in the **USDX** group points at it.
+**Program file** setting in the **Ultrastar Deluxe** group points at it.
 
 The stand-in holds the song until a sentinel file appears, which is what lets a picture
 be taken of a song that is playing. `capture.py` runs two takes:

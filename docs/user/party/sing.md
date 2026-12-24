@@ -70,5 +70,5 @@ and confirm.
       [Manage players](../people/players.md).
     - **More or fewer microphones.** The host sets the slots and their colors in
       the **Karaoke** group. See [Settings](../settings/index.md).
-    - **Ultrastar Deluxe is not set up.** The dialog says what is missing. See
+    - **No song can be started yet.** The dialog says what is missing. See
       [Ultrastar Deluxe does not start the song](../help/ultrastar-deluxe.md).

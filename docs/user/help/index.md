@@ -60,7 +60,7 @@ logs in to an account there. To make a browser the host again:
 
 ## Songs are missing
 
-- **The list is empty.** Check **Directory** in the **Songs** group of the
+- **The list is empty.** Check **Songs folder** in the **Songs** group of the
   settings. The setup with Ultrastar Deluxe starts with an empty folder. Open
   it with **Ultrastar Wingman songs** in the Start menu and copy songs in.
 - **You copied songs in by hand.** Tap :wingman-refresh: **Rescan** on the

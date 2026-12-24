@@ -68,8 +68,8 @@ The host can turn the song's sound off or change its volume. See
     - **Somebody else is picking singers.** The TV holds one pick at a time. Tap
       **Take over** to end theirs.
     - **A skipped song on the TV.** It comes up less often for the next half
-      hour, unless somebody sings it. The host turns this off with **Rest skipped
-      songs** in the **Karaoke** settings. Spins on a phone are not affected.
+      hour, unless somebody sings it. The host turns this off with **Give
+      skipped songs a rest** in the **Karaoke** settings. Spins on a phone are not affected.
     - **Songs a tag hides.** **All songs** leaves them out. The other choices and
       playlists can still land on them. See
       [Songs you do not see](../songs/index.md#songs-you-do-not-see).

@@ -49,7 +49,8 @@ your PC.
 
 1. Open **User** > **Settings**, or :wingman-gear: **Manage** > **Settings** on
    the host screen.
-2. In the **Host** group, type the right address into **Join URL**, such as
+2. In the **Host screen** group, type the right address into **Address for
+   phones**, such as
    `192.168.1.20`. Wingman adds `http://` and the port.
 
 Behind a reverse proxy, type the whole address, such as

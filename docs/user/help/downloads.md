@@ -30,16 +30,16 @@ first. Often that is all it takes.
 | The video is private, gone, or blocked in your country | Pick another version of the song |
 | *The USDB entry names no YouTube video*, or *The lyrics on USDB name no title or no artist* | Pick another version of the song |
 | *USDB sent no lyrics for this song* | Check [the USDB login](#the-usdb-login-fails), then retry |
-| *Wingman does not know where to put songs*, or *The songs folder is not set* | Set **Directory** in the **Songs** group of the settings, then retry |
+| *Wingman does not know where to put songs*, or *The songs folder is not set* | Set **Songs folder** in the **Songs** group of the settings, then retry |
 | *No supported JavaScript runtime could be found* | [Install Deno](#videos-come-in-low-quality) |
-| *could not download yt-dlp* | Check the internet connection, then retry. If you set **yt-dlp path** yourself, check that the file is there |
-| *could not download ffmpeg* | Check the internet connection, then retry, or type the path of your own copy into **ffmpeg** |
+| *could not download yt-dlp* | Check the internet connection, then retry. If you set **yt-dlp program** yourself, check that the file is there |
+| *could not download ffmpeg* | Check the internet connection, then retry, or type the path of your own copy into **ffmpeg program** |
 | *This song's folder already exists* | The folder is already in your library. [Delete the song](../songs/fix-or-delete.md), or delete the folder if Wingman does not list it. Then retry |
 | *interrupted by restart* | Wingman was closed during the download. Retry |
-| It ends in *check them too* | Your own **yt-dlp arguments** were in use. [Check them for a typo](#pass-your-own-options-to-yt-dlp) |
+| It ends in *check them too* | Your own **Extra yt-dlp options** were in use. [Check them for a typo](#pass-your-own-options-to-yt-dlp) |
 
-**yt-dlp path** and **ffmpeg** are in the **Downloads** group of the settings,
-behind **Advanced**.
+**yt-dlp program** and **ffmpeg program** are in the **Downloads** group of the
+settings, behind **Advanced**.
 
 ## Use a browser's cookies
 
@@ -90,12 +90,12 @@ a video can come in lower quality than you set.
 
 Install Deno. yt-dlp's
 [EJS page](https://github.com/yt-dlp/yt-dlp/wiki/EJS) says where to get it. If
-Node.js is already installed, add `--js-runtimes node` to **yt-dlp arguments**
-instead.
+Node.js is already installed, add `--js-runtimes node` to **Extra yt-dlp
+options** instead.
 
 ## Pass your own options to yt-dlp
 
-**yt-dlp arguments**, in the **Downloads** group behind **Advanced**, adds
+**Extra yt-dlp options**, in the **Downloads** group behind **Advanced**, adds
 options to every download. Type them the way they follow `yt-dlp` on a command
 line.
 
