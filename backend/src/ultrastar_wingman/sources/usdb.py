@@ -155,6 +155,9 @@ _client: httpx.AsyncClient | None = None
 _lock = asyncio.Lock()
 # Set as soon as the login state was established or refuted; None means "never checked".
 _status: UsdbStatus | None = None
+# The username and password the last failed login was tried with: a verdict on these says
+# nothing about the ones the host has typed since.
+_refused: tuple[str, str] | None = None
 _session_factory: async_sessionmaker[AsyncSession] | None = None
 _data_dir: Path | None = None
 # usdb id -> (bytes, content type), or None for "USDB serves no cover for that id". An
@@ -182,9 +185,11 @@ async def aclose() -> None:
 
 async def status(session: AsyncSession, refresh: bool = False) -> UsdbStatus:
     """Whether USDB can be used. Cached — logging in for a search or a download refreshes it
-    as a side effect; `refresh` throws the cache away and asks the site again."""
+    as a side effect; `refresh` throws the cache away and asks the site again. A failed
+    login is also asked about again once the credentials it failed with have been changed:
+    that is how somebody who may not change them learns that the host has."""
     global _status
-    if refresh:
+    if refresh or (_refused is not None and await _credentials(session) != _refused):
         _status = None
     if _status is None:
         try:
@@ -588,12 +593,19 @@ async def _ensure_login(session: AsyncSession) -> None:
         _status = UsdbStatus(logged_in=True)
 
 
+async def _credentials(session: AsyncSession) -> tuple[str, str]:
+    """The username and password as they are set right now."""
+    settings = SettingsService(session)
+    username = str(await settings.get(USERNAME_SETTING)).strip()
+    return username, str(await settings.get(PASSWORD_SETTING))
+
+
 async def _login(session: AsyncSession) -> None:
     """Post the credentials and verify that they worked. Never prompts: bad credentials are
     reported through the status endpoint, not on a console nobody is watching."""
-    settings = SettingsService(session)
-    username = str(await settings.get(USERNAME_SETTING)).strip()
-    password = str(await settings.get(PASSWORD_SETTING))
+    global _refused
+    # Refused until it worked, whichever way it fails.
+    username, password = _refused = await _credentials(session)
     if not username or not password:
         raise UsdbLoginError("no_credentials", "set the USDB username and password first")
     client = await _http(session)
@@ -607,6 +619,7 @@ async def _login(session: AsyncSession) -> None:
         # the anonymous ones. Reading `usdb.username` otherwise needs `settings.view`.
         logger.warning("USDB rejected the login as '%s'", username)
         raise UsdbLoginError("invalid_credentials", "USDB rejected the configured account")
+    _refused = None
     logger.info("Logged in to USDB as '%s'", username)
 
 

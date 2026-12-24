@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -23,6 +24,7 @@ const {
   dismissFinishedDownloads,
   updateSetting,
   listSettings,
+  usdxStatus,
   listSongs,
   getMe,
   listFavorites,
@@ -38,6 +40,7 @@ const {
   dismissFinishedDownloads: vi.fn(),
   updateSetting: vi.fn(),
   listSettings: vi.fn(),
+  usdxStatus: vi.fn(),
   listSongs: vi.fn(),
   getMe: vi.fn(),
   listFavorites: vi.fn(),
@@ -56,6 +59,7 @@ vi.mock("../api/sdk.gen", async (importOriginal) => ({
   dismissFinishedDownloads,
   updateSetting,
   listSettings,
+  usdxStatus,
   listSongs,
   getMe,
   listFavorites,
@@ -159,6 +163,7 @@ beforeEach(() => {
     dismissDownload,
     dismissFinishedDownloads,
     updateSetting,
+    usdxStatus,
     listSongs,
     getMe,
     listFavorites,
@@ -169,6 +174,9 @@ beforeEach(() => {
     mock.mockReset();
   }
   usdbStatus.mockResolvedValue({ data: { logged_in: true, error: null } });
+  usdxStatus.mockResolvedValue({
+    data: { configured: false, problems: [], bundled: false, usdx_dir: null },
+  });
   usdbSearch.mockResolvedValue({
     data: { results: [usdbSong()], page: 1, pages: 3 },
   });
@@ -693,6 +701,86 @@ test("without the right to change settings a missing songs folder is the host's"
       within(dialog).queryByRole("button", { name: /^(Retry|Try again)/ }),
     ).toBeNull();
   }
+});
+
+const HELPER = TRUSTED.filter((capability) => capability !== "settings.manage");
+const TRY_AGAIN = { name: /^(Retry|Try again)/ };
+
+test("a helper's retry comes back the moment the host sets the songs folder", async () => {
+  const surfaces = await failureSurfaces(NO_FOLDER, HELPER);
+
+  // An emptied folder is announced the same way, and is still none.
+  FakeSocket.deliver({
+    event: "setting.changed",
+    key: "songs.directory",
+    value: "",
+  });
+  await act(async () => undefined);
+  for (const dialog of surfaces)
+    expect(within(dialog).queryByRole("button", TRY_AGAIN)).toBeNull();
+
+  FakeSocket.deliver({
+    event: "setting.changed",
+    key: "songs.directory",
+    value: "D:\\Songs",
+  });
+
+  // Looked up again: with a retry the failure is another dialog.
+  for (const name of ["Downloads", "Download failed"])
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("dialog", { name })).getByRole(
+          "button",
+          TRY_AGAIN,
+        ),
+      ).toBeInTheDocument(),
+    );
+});
+
+test("a helper who opens the page after the repair has the retry", async () => {
+  usdxStatus.mockResolvedValue({
+    data: { configured: true, problems: [], bundled: false, usdx_dir: null },
+  });
+
+  for (const dialog of await failureSurfaces(NO_FOLDER, HELPER))
+    expect(
+      await within(dialog).findByRole("button", TRY_AGAIN),
+    ).toBeInTheDocument();
+});
+
+test("a helper's retry comes back once the host has put the login right", async () => {
+  usdbStatus.mockResolvedValue({
+    data: { logged_in: false, error: "invalid_credentials" },
+  });
+  listDownloads.mockResolvedValue({
+    data: {
+      downloads: [
+        download({
+          status: "failed",
+          progress: null,
+          step: null,
+          error: "invalid_credentials — USDB rejected the configured account",
+        }),
+      ],
+    },
+  });
+  renderUsdb(HELPER);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Downloads: 1 failed" }),
+  );
+  const panel = await screen.findByRole("dialog", { name: "Downloads" });
+  expect(within(panel).queryByRole("button", TRY_AGAIN)).toBeNull();
+
+  usdbStatus.mockResolvedValue({ data: { logged_in: true, error: null } });
+  FakeSocket.deliver({
+    event: "setting.changed",
+    key: "usdb.password",
+    value: "********",
+  });
+
+  expect(
+    await within(panel).findByRole("button", TRY_AGAIN),
+  ).toBeInTheDocument();
 });
 
 test("a download that fails on the login brings the login card", async () => {

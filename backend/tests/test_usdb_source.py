@@ -156,6 +156,7 @@ async def site(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[FakeUsdb]:
     async with httpx.AsyncClient(transport=transport, base_url=USDB_URL) as client:
         monkeypatch.setattr(usdb, "_client", client)
         monkeypatch.setattr(usdb, "_status", None)
+        monkeypatch.setattr(usdb, "_refused", None)
         monkeypatch.setattr(usdb, "_lock", asyncio.Lock())
         yield fake
 
@@ -247,6 +248,23 @@ async def test_wrong_credentials_fail_every_operation(
     # The message is stored on the download row and `download.updated` goes to every
     # websocket, anonymous ones included — so it must not name the USDB account.
     assert USERNAME not in str(raised.value)
+
+
+async def test_a_failed_login_is_tried_again_once_the_credentials_change(
+    site: FakeUsdb, session: AsyncSession
+) -> None:
+    settings = SettingsService(session)
+    await settings.set(usdb.USERNAME_SETTING, USERNAME)
+    await settings.set(usdb.PASSWORD_SETTING, "wrong")
+    assert not (await usdb.status(session)).logged_in
+    asked = len(site.requests)
+
+    # The same ones again: the verdict stands, and USDB is left alone.
+    assert not (await usdb.status(session)).logged_in
+    assert len(site.requests) == asked
+
+    await settings.set(usdb.PASSWORD_SETTING, PASSWORD)
+    assert (await usdb.status(session)).logged_in
 
 
 async def test_an_expired_session_is_retried_once(

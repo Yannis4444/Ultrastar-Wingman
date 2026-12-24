@@ -13,6 +13,8 @@ import {
   usdbSearchOptions,
   usdbStatusOptions,
   usdbStatusQueryKey,
+  usdxStatusOptions,
+  usdxStatusQueryKey,
 } from "../api/@tanstack/react-query.gen";
 import { useAuth } from "../auth";
 import DownloadsPanel from "../components/DownloadsPanel";
@@ -49,7 +51,11 @@ const STATUS_MESSAGES: Record<string, string> = {
 
 interface SettingChanged extends WingmanEvent {
   key: string;
+  value: unknown;
 }
+
+/** The settings the USDB login is made with. */
+const LOGIN_SETTINGS = ["usdb.username", "usdb.password"];
 
 interface Sort {
   /** `<order>-<direction>`, the way the old app encoded the pair. */
@@ -217,27 +223,46 @@ export default function Usdb() {
 
   // Asked for only once a download failed for want of a songs folder: a retry
   // is offered when the folder has been set since. A reader who may not see the
-  // settings cannot know, and is sent to the host instead.
+  // settings hears it from the change itself, and on a page opened later from
+  // the USDX status: Wingman that is ready to sing has a songs folder.
   const mayViewSettings = auth.can("settings.view");
+  const folderMissed = (downloads.data?.downloads ?? []).some(
+    (row) => row.status === "failed" && needsSongsFolder(row.error),
+  );
   const settings = useQuery({
     ...listSettingsOptions(),
+    enabled: auth.loaded && mayViewSettings && folderMissed,
+  });
+  const usdx = useQuery({
+    ...usdxStatusOptions(),
     enabled:
-      auth.loaded &&
-      mayViewSettings &&
-      (downloads.data?.downloads ?? []).some(
-        (row) => row.status === "failed" && needsSongsFolder(row.error),
-      ),
+      auth.loaded && !mayViewSettings && auth.can("songs.view") && folderMissed,
   });
-  useWingmanEvent<SettingChanged>("setting.changed", ({ key }) => {
-    if (key === SONGS_FOLDER_SETTING)
+  const [announcedFolder, setAnnouncedFolder] = useState<unknown>();
+  useWingmanEvent<SettingChanged>("setting.changed", ({ key, value }) => {
+    if (key === SONGS_FOLDER_SETTING) {
+      setAnnouncedFolder(value);
       void queryClient.invalidateQueries({ queryKey: listSettingsQueryKey() });
+      void queryClient.invalidateQueries({ queryKey: usdxStatusQueryKey() });
+    }
+    // The host put the login right in the settings: the backend tries the new
+    // one, and the search and *Try again* come back without a reload.
+    if (LOGIN_SETTINGS.includes(key) && maySearch)
+      void queryClient.invalidateQueries({ queryKey: usdbStatusQueryKey() });
   });
-  const songsFolder = settings.data?.find(
-    (setting) => setting.key === SONGS_FOLDER_SETTING,
-  )?.value;
+  // A folder that was named before its drive was there is found by a scan.
+  useWingmanEvent("songs.scan_finished", () => {
+    void queryClient.invalidateQueries({ queryKey: usdxStatusQueryKey() });
+  });
+  const songsFolder = mayViewSettings
+    ? settings.data?.find((setting) => setting.key === SONGS_FOLDER_SETTING)
+        ?.value
+    : announcedFolder;
   const repair: Repair = {
     maySettings: auth.loaded && auth.can("settings.manage"),
-    folderSet: typeof songsFolder === "string" && songsFolder.trim() !== "",
+    folderSet:
+      (typeof songsFolder === "string" && songsFolder.trim() !== "") ||
+      (!mayViewSettings && usdx.data?.configured === true),
     loggedIn,
   };
 
