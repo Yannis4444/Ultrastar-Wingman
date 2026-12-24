@@ -609,6 +609,24 @@ function catalogue(): AchievementRead[] {
   ];
 }
 
+it("drops the word Included while the list is being arranged", async () => {
+  const { container } = renderPage(catalogue());
+  const arrange = await screen.findByRole("button", {
+    name: "Arrange the order",
+  });
+  const included = () => container.querySelectorAll(".achievements-included");
+  const shipped = builtInAchievementReads().length;
+  expect(included()).toHaveLength(shipped);
+
+  // The grip and the arrows take its room; the name is what one sorts by.
+  fireEvent.click(arrange);
+  expect(included()).toHaveLength(0);
+  expect(screen.getByText("Karaoke Hero")).toBeInTheDocument();
+
+  fireEvent.click(arrange);
+  expect(included()).toHaveLength(shipped);
+});
+
 it("arranges the catalogue and sends the whole order", async () => {
   const rows = catalogue();
   renderPage(rows);

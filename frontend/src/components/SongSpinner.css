@@ -234,7 +234,7 @@
 /* On `--bg` the dark fill alone barely lifts off the page, so the chosen pill
    keeps a border too, in the accent its text wears. */
 .spinner-target-pill input:checked ~ .spinner-target-text {
-  color: var(--highlight-blue-light);
+  color: var(--highlight-blue-text);
   background-color: var(--highlight-blue-dark);
   border-color: var(--highlight-blue-light);
 }

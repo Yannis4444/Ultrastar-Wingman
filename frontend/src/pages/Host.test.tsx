@@ -532,18 +532,49 @@ test("a refused full screen says so and the next press tries again", async () =>
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
-test("a refusal goes with the overlay once the mouse rests", async () => {
+test("a refusal outlasts the mouse, and is gone after ten seconds", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   fullscreenApi(vi.fn().mockRejectedValue(new TypeError("refused")));
   renderHost("/host");
 
   fireEvent.click(await screen.findByRole("button", { name: "Full screen" }));
-  await screen.findByRole("alert");
+  // The class the stylesheet leaves out of the fade.
+  expect(await screen.findByRole("alert")).toHaveClass("host-refusal");
 
-  act(() => vi.advanceTimersByTime(3100));
+  act(() => vi.advanceTimersByTime(9000));
+  expect(document.querySelector(".host-page")).toHaveClass("host-idle");
+  expect(screen.getByRole("alert")).toBeInTheDocument();
+
+  act(() => vi.advanceTimersByTime(1100));
   fireEvent.pointerMove(window);
   // The overlay is back for the movement, the refusal of the last press not.
   expect(screen.getByRole("button", { name: "Full screen" })).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a new refusal takes the old one's place and has ten seconds of its own", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  asHost();
+  launchUsdx.mockRejectedValue({ detail: "already_playing" });
+  fullscreenApi(vi.fn().mockRejectedValue(new TypeError("refused")));
+  renderHost("/host");
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Open Ultrastar Deluxe" }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(/is busy with it/);
+
+  act(() => vi.advanceTimersByTime(8000));
+  // The browser's refusal lands inside the act, and its timer with it.
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Full screen" }));
+  });
+  expect(screen.getByRole("alert")).toHaveTextContent(/Press F11 instead/);
+
+  // Past the first one's ten seconds, inside the second one's.
+  act(() => vi.advanceTimersByTime(8000));
+  expect(screen.getByRole("alert")).toHaveTextContent(/Press F11 instead/);
+  act(() => vi.advanceTimersByTime(2100));
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
@@ -824,7 +855,7 @@ function picks(): void {
       event: "selection.changed",
       selection: {
         song: { ...RHAPSODY, id: "usdb:3", title: "Waterloo" },
-        slots: [{ color: "blue", player: null, card_uid: null }],
+        slots: [{ color: "blue", player: null, has_card: false }],
         opened_at: "2026-08-23T20:20:00Z",
         updated_at: "2026-08-23T20:20:00Z",
         auto_start_at: null,
@@ -1491,7 +1522,7 @@ test("the line appears when the server's check finds a release after the page op
   ).toBeInTheDocument();
 });
 
-test("a refused launch says why in the overlay, and goes once the mouse rests", async () => {
+test("a refused launch says why in the overlay for ten seconds", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   asHost();
   launchUsdx.mockRejectedValue({ detail: "already_playing" });
@@ -1507,9 +1538,10 @@ test("a refused launch says why in the overlay, and goes once the mouse rests", 
   expect(alert).toHaveClass("host-error");
   expect(alert.closest(".host-controls")).not.toBeNull();
 
-  act(() => vi.advanceTimersByTime(3100));
-  fireEvent.pointerMove(window);
-  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  act(() => vi.advanceTimersByTime(9000));
+  expect(screen.getByRole("alert")).toBe(alert);
+  act(() => vi.advanceTimersByTime(1100));
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 test("a launch refused for the setup says each problem in words", async () => {
@@ -1530,6 +1562,27 @@ test("a launch refused for the setup says each problem in words", async () => {
   const alert = await screen.findByRole("alert");
   expect(alert).not.toHaveTextContent("C:\\Karaoke");
   expect(alert).toHaveClass("host-error");
+});
+
+test("two setup problems are one notice, short enough to miss the brand", async () => {
+  asHost();
+  launchUsdx.mockRejectedValue({
+    detail: {
+      error: "usdx_not_configured",
+      problems: [
+        "'usdx.executable' is not set and cannot be derived from 'usdx.base_path'",
+        "'songs.directory' is not set",
+      ],
+    },
+  });
+  renderHost("/host");
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Open Ultrastar Deluxe" }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    /ultrastardx\.exe\. Wingman does not know where your songs are\./,
+  );
 });
 
 test("the transport pauses, plays and skips the music, naming its keys", async () => {

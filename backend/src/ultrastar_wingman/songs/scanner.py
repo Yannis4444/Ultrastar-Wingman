@@ -8,6 +8,9 @@ side effect that makes a library un-reproducible.
 The directories are walked at every depth (`folders.walk`): any folder holding a
 song txt is one song, wherever it lies below a root — the root itself included, as
 Ultrastar Deluxe reads it.
+
+A scan runs at startup, when somebody presses rescan, and by itself after one of the two
+folder settings changed (`scan_changed_folders`).
 """
 
 import asyncio
@@ -15,8 +18,11 @@ import contextlib
 import logging
 import re
 from collections import Counter
+from collections.abc import Coroutine
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
+from typing import Any
 
 import mutagen
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -34,6 +40,8 @@ logger = logging.getLogger(__name__)
 
 SONGS_DIRECTORY = "songs.directory"
 ADDITIONAL_DIRECTORIES = "songs.additional_directories"
+# A changed value of either is followed by a scan (`api.update_setting`).
+DIRECTORY_KEYS = frozenset({SONGS_DIRECTORY, ADDITIONAL_DIRECTORIES})
 
 # Old wingman.json ids: "USDB-1234" is usable, "USDB-None" and raw numbers are not.
 _LEGACY_USDB_ID = re.compile(r"USDB-(\d+)")
@@ -60,7 +68,9 @@ class ScanResult:
     total: int
 
 
-_scan_task: asyncio.Task[ScanResult] | None = None
+_scan_task: asyncio.Task[ScanResult | None] | None = None
+# The folders changed while a scan ran, which may have read them before: once more after it.
+_scan_again = False
 
 
 @dataclass(frozen=True)
@@ -92,6 +102,10 @@ async def scan_library(session_factory: async_sessionmaker[AsyncSession]) -> Sca
     if _scan_lock.locked():
         raise ScanBusyError
     # No await between the check and the acquire, so this cannot race on one event loop.
+    return await _scan(session_factory)
+
+
+async def _scan(session_factory: async_sessionmaker[AsyncSession]) -> ScanResult:
     async with _scan_lock:
         result = ScanResult(added=0, removed=0, updated=0, total=0)
         await event_bus.broadcast(SongsScanStarted())
@@ -179,18 +193,83 @@ def library_lock() -> asyncio.Lock:
 
 def start_scan(session_factory: async_sessionmaker[AsyncSession]) -> bool:
     """Kick off a scan in the background. False when one is already running."""
-    global _scan_task
     if _scan_task is not None and not _scan_task.done():
         return False
-    _scan_task = asyncio.create_task(scan_library(session_factory))
-    _scan_task.add_done_callback(_log_failure)
+    _run(scan_library(session_factory), session_factory)
     return True
+
+
+def scan_changed_folders(session_factory: async_sessionmaker[AsyncSession]) -> None:
+    """A folder setting was written with another value: scan in the background (the owner's
+    decision of 2026-12-24). While a scan is running nothing is started beside it; one more
+    follows when it ends, however many changes came in meanwhile."""
+    global _scan_again
+    if _scan_task is not None and not _scan_task.done():
+        _scan_again = True
+        return
+    _run(_scan_new_folders(session_factory), session_factory)
+
+
+async def _scan_new_folders(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> ScanResult | None:
+    """The scan nobody pressed, which therefore never runs over a folder that is not there.
+
+    A scan takes every song it does not find out of the library, and a song that came from no
+    source gets a new id when it is found again: its scores, wishes and favorites stay behind.
+    The settings page saves a path as it is typed, so a typing mistake would cost the whole
+    library that at once. Rescan on the Songs tab still does what the settings say.
+    """
+    async with session_factory() as session:
+        roots = await configured_roots(session)
+    missing = await asyncio.to_thread(_missing, roots)
+    if missing or not roots:
+        logger.warning(
+            "The song library was not scanned: %s",
+            f"the folder {missing[0]} is not there" if missing else "no songs folder is set",
+        )
+        return None
+    # Waits for the lock instead of refusing: a download registering its song holds it for a
+    # moment, and there is nobody to press again.
+    return await _scan(session_factory)
+
+
+def _missing(roots: list[Path]) -> list[Path]:
+    """Blocking: the configured folders that are not there."""
+    missing = []
+    for root in roots:
+        try:
+            if not root.is_dir():
+                missing.append(root)
+        except OSError:
+            missing.append(root)
+    return missing
+
+
+def _run(
+    scan: Coroutine[Any, Any, ScanResult | None],
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    global _scan_task, _scan_again
+    _scan_again = False
+    _scan_task = asyncio.create_task(scan)
+    _scan_task.add_done_callback(partial(_ended, session_factory))
+
+
+def _ended(
+    session_factory: async_sessionmaker[AsyncSession], task: asyncio.Task[ScanResult | None]
+) -> None:
+    _log_failure(task)
+    # `stop_scan` lets go of the task first: nothing follows a shutdown.
+    if _scan_again and task is _scan_task:
+        _run(_scan_new_folders(session_factory), session_factory)
 
 
 async def stop_scan() -> None:
     """Cancel a running scan (shutdown), so it cannot outlive the database engine."""
-    global _scan_task
+    global _scan_task, _scan_again
     task, _scan_task = _scan_task, None
+    _scan_again = False
     if task is None or task.done():
         return
     task.cancel()
@@ -198,7 +277,7 @@ async def stop_scan() -> None:
         await task
 
 
-def _log_failure(task: asyncio.Task[ScanResult]) -> None:
+def _log_failure(task: asyncio.Task[ScanResult | None]) -> None:
     if task.cancelled():
         return
     error = task.exception()

@@ -47,7 +47,7 @@
 
 .bottom-nav a:hover,
 .bottom-nav a.active {
-  color: color-mix(in srgb, var(--highlight-pink-light) 60%, white);
+  color: var(--highlight-pink-text);
 }
 
 .bottom-nav svg {

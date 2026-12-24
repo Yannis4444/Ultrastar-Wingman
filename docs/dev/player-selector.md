@@ -242,6 +242,8 @@ Selection: song (SongRead), slots [SlotState(color, player | None, card_uid | No
            opened_at, updated_at, token (opener's secret, never in an event)
 ```
 
+The card's uid stays in there: `SelectionSlotRead`, what every client reads, says `has_card` alone.
+
 | Route | Does |
 |---|---|
 | `POST /karaoke/selection {song_id, slots?, force?}` (`karaoke.sing`) | opens one; `slots` is the phone's remembered assignment, and a card lying on a `slot:<color>` reader wins over it — but while **any device is online** the remembered assignment is dropped altogether (`devices.service.device_online`): the cards are how that room picks its singers, and slots pre-filled from the last song get in the way of them, whichever way the readers are mapped (the user's decision, 2026-09-06). 409 `selection_open` while another is open, unless `force` — which needs nothing beyond `karaoke.sing`: anybody may take over, the UI asks first (the user's decision, 2026-09-05) |
@@ -412,7 +414,7 @@ nobody requested never arrives.
 - **A card assigned while it lies on a slot moves the slot to the new holder.**
   `selection.card_identified` fills every slot showing that uid — with no player *or with
   another player* — so reassigning Alice's card to Bob mid-selection puts Bob there.
-- **A slot a card holds is not the phone's to clear.** `SelectionSlotRead.card_uid` set →
+- **A slot a card holds is not the phone's to clear.** `SelectionSlotRead.has_card` →
   the phone draws the `card` glyph on the slot, hides its clear button and refuses to
   repoint it (the button is `aria-disabled`, a hint says "held by a card"). The backend
   already keeps the card; this stops the phone from pretending otherwise.

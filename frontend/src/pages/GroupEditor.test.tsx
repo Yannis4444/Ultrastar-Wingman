@@ -127,10 +127,14 @@ test("a group opens on its name and one box per capability", async () => {
   expect(
     screen.getByRole("heading", { level: 1, name: "Edit group" }),
   ).toBeInTheDocument();
-  expect(screen.getByLabelText("music.manage for DJs")).toBeChecked();
-  expect(screen.getByLabelText("wishlist.manage for DJs")).not.toBeChecked();
+  expect(
+    screen.getByLabelText("DJs may set up the background music"),
+  ).toBeChecked();
+  expect(
+    screen.getByLabelText("DJs may take songs off the wishlist for everybody"),
+  ).not.toBeChecked();
   // What User gives is drawn ticked and locked in a group that adds to it.
-  const karaoke = screen.getByLabelText("karaoke.stop for DJs");
+  const karaoke = screen.getByLabelText("DJs may stop the running song");
   expect(karaoke).toBeChecked();
   expect(karaoke).toBeDisabled();
   expect(karaoke).toHaveAttribute(
@@ -138,7 +142,7 @@ test("a group opens on its name and one box per capability", async () => {
     "Every account holds this through User.",
   );
   // An own row User also holds stays live: it is data, and may be taken away.
-  expect(screen.getByLabelText("songs.view for DJs")).toBeEnabled();
+  expect(screen.getByLabelText("DJs may see the songs")).toBeEnabled();
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
 });
 
@@ -148,7 +152,11 @@ test("Save sends the group's own rows alone, never User's", async () => {
   });
   renderEditor(`/user/groups/${DJS}`);
 
-  fireEvent.click(await screen.findByLabelText("wishlist.manage for DJs"));
+  fireEvent.click(
+    await screen.findByLabelText(
+      "DJs may take songs off the wishlist for everybody",
+    ),
+  );
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
   await waitFor(() => expect(updateGroup).toHaveBeenCalled());
@@ -203,9 +211,13 @@ test("a built-in keeps its name: the heading is the name and there is no Delete"
   expect(screen.queryByLabelText("Name")).toBeNull();
   expect(screen.queryByRole("button", { name: "Delete group" })).toBeNull();
   // Guest is a bundle of its own: nothing is drawn on User's behalf.
-  expect(screen.getByLabelText("karaoke.stop for Guest")).toBeEnabled();
+  expect(
+    screen.getByLabelText("Guest may stop the running song"),
+  ).toBeEnabled();
   // And a guest has no account to own a playlist with.
-  expect(screen.getByLabelText("playlists.manage for Guest")).toBeDisabled();
+  expect(
+    screen.getByLabelText("Guest may create or edit playlists"),
+  ).toBeDisabled();
 });
 
 test("a new group is made in one call and the address becomes its own", async () => {
@@ -225,7 +237,11 @@ test("a new group is made in one call and the address becomes its own", async ()
   fireEvent.change(await screen.findByLabelText("Name"), {
     target: { value: " Moderators " },
   });
-  fireEvent.click(screen.getByLabelText("wishlist.manage for Moderators"));
+  fireEvent.click(
+    screen.getByLabelText(
+      "Moderators may take songs off the wishlist for everybody",
+    ),
+  );
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
   await waitFor(() => expect(createGroup).toHaveBeenCalled());
@@ -304,14 +320,18 @@ test("a helper hands out only what they hold, and may take anything away", async
   );
   renderEditor(`/user/groups/${DJS}`);
 
-  const wishlist = await screen.findByLabelText("wishlist.manage for DJs");
+  const wishlist = await screen.findByLabelText(
+    "DJs may take songs off the wishlist for everybody",
+  );
   expect(wishlist).toBeDisabled();
   expect(wishlist).toHaveAttribute(
     "title",
     "You can only hand out a right you hold yourself.",
   );
-  expect(screen.getByLabelText("music.manage for DJs")).toBeEnabled();
-  expect(screen.getByLabelText("users.manage for DJs")).toBeDisabled();
+  expect(
+    screen.getByLabelText("DJs may set up the background music"),
+  ).toBeEnabled();
+  expect(screen.getByLabelText("DJs may manage accounts")).toBeDisabled();
 });
 
 test("without permissions.manage the editor explains itself", async () => {

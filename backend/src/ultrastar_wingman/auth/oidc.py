@@ -117,10 +117,14 @@ class LoginError(Exception):
 
 
 class OidcConfigRead(BaseModel):
-    """What the login page needs to decide whether to offer the button."""
+    """What the login page needs before anybody is logged in: whether to offer the button,
+    and whether the account about to be made is the one that runs Wingman."""
 
     enabled: bool
     display_name: str
+    # No account exists yet, so the next one becomes the administrator, whichever way it is
+    # made. A yes or no, never how many accounts there are.
+    first_account: bool
 
 
 class PendingLoginRead(BaseModel):
@@ -263,9 +267,13 @@ def _text(values: Mapping[str, SettingValue], key: str) -> str:
 @router.get("/auth/oidc/config", response_model=OidcConfigRead)
 async def oidc_config(session: SessionDep) -> OidcConfigRead:
     """Deliberately public: the login page has to know whether to offer the button, and
-    nobody is logged in yet when it asks. Neither field is a secret."""
+    nobody is logged in yet when it asks. No field is a secret."""
     config = await load_config(session)
-    return OidcConfigRead(enabled=config.enabled, display_name=config.display_name)
+    return OidcConfigRead(
+        enabled=config.enabled,
+        display_name=config.display_name,
+        first_account=await service.is_first_account(session),
+    )
 
 
 @router.get(

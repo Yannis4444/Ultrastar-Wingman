@@ -54,6 +54,8 @@ export const DOCS_LINKS = {
     page: "start/join.md",
     anchor: "the-qr-code-has-the-wrong-address",
   },
+  /** The player selector's parts, wiring and the readers to avoid. */
+  selectorBuild: { page: "selector/build.md" },
   /** The whole single sign-on setup, at the provider and in the settings. */
   singleSignOn: { page: "people/single-sign-on.md" },
 } as const satisfies Record<string, DocsLink>;

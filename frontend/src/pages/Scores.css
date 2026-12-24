@@ -78,7 +78,7 @@
 }
 
 .session-row[aria-pressed="true"] .picker-row-title {
-  color: var(--highlight-blue-light);
+  color: var(--highlight-blue-text);
 }
 
 /* A picker row and, in show-all mode, the eye beside it. The eye is its own
@@ -229,7 +229,7 @@
 /* On `--bg` the dark fill alone barely lifts off the page, so the chosen pill
    keeps a border too, in the accent its text wears. */
 .scores-chart-tab input:checked ~ .scores-chart-tab-text {
-  color: var(--highlight-blue-light);
+  color: var(--highlight-blue-text);
   background-color: var(--highlight-blue-dark);
   border-color: var(--highlight-blue-light);
 }

@@ -38,6 +38,10 @@ export interface SelectionLockOptions {
       dropped here: the component decides, because a `closed` broadcast may be
       the answer to its own Play. Call `forget` to drop it. */
   onLost: (reason: SelectionLostReason) => void;
+  /** The page came back out of the back/forward cache, and the selection it
+      held was given back when it was left. The token is gone. `onLost` with
+      `closed` where this is not given. */
+  onReturned?: () => void;
   /** The same selection, updated — a card landed, a slot moved, a respin. */
   onChanged: (next: SelectionRead) => void;
 }
@@ -133,6 +137,7 @@ export function latest(
 export function useSelectionLock({
   adopt,
   onLost,
+  onReturned = () => onLost("closed"),
   onChanged,
 }: SelectionLockOptions): SelectionLock {
   // The opener's secret. A ref, not state: the unmount close reads it from a
@@ -152,6 +157,9 @@ export function useSelectionLock({
   // and its answer is not this component's any more even once `begin` has
   // opened the door again for the next one.
   const generationRef = useRef(0);
+  // The handlers of the effect below outlive the render they were written in.
+  const onReturnedRef = useRef(onReturned);
+  onReturnedRef.current = onReturned;
   // The unmount's release, queued and still cancellable — see the effect below.
   const unmountReleaseRef = useRef<{ cancelled: boolean } | null>(null);
   const isCurrent = (ticket?: number): boolean =>
@@ -181,18 +189,26 @@ export function useSelectionLock({
 
     // `pagehide`, not the effect cleanup: a closing tab, a back gesture and a
     // navigation away all end the page without running one, and the room would
-    // stay locked for the two minutes the selection takes to expire. A
-    // `persisted` hide is the page going into the back/forward cache, which it
-    // can come back out of with this modal still on it — that one keeps its
-    // token, or the singer would return to a selection nothing can write to.
-    const onPageHide = (event: PageTransitionEvent): void => {
-      if (event.persisted) return;
+    // stay locked for the two minutes the selection takes to expire. That goes
+    // for a `persisted` hide too, the page going into the back/forward cache:
+    // it may never come back, and the room must not wait for it. When it does
+    // come back, with this component still on it, it is told what it lost.
+    let gaveBack = false;
+    const onPageHide = (): void => {
+      gaveBack = tokenRef.current !== null;
       void giveBack(tokenRef, openedAtRef);
     };
+    const onPageShow = (event: PageTransitionEvent): void => {
+      if (!event.persisted || !gaveBack) return;
+      gaveBack = false;
+      onReturnedRef.current();
+    };
     window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
 
     return () => {
       window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
       closedRef.current = true;
       const release = { cancelled: false };
       unmountReleaseRef.current = release;

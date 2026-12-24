@@ -17,6 +17,7 @@ from ultrastar_wingman.karaoke import service as karaoke
 from ultrastar_wingman.karaoke.model import KaraokeSession, Score, Sing
 from ultrastar_wingman.karaoke.schema import CurrentSing
 from ultrastar_wingman.library.model import Favorite, Playlist, PlaylistEntry, Wish
+from ultrastar_wingman.settings import SettingsService
 from ultrastar_wingman.songs import scanner, service
 from ultrastar_wingman.songs.model import Song
 from ultrastar_wingman.songs.schema import read_song
@@ -333,10 +334,7 @@ async def test_editing_a_song_writes_the_file_and_answers_with_the_song(
     # And the row the listing reads from says the same thing.
     assert (await client.get("/api/v1/songs/usdb:1234")).json()["year"] == 2015
     updates = [event for event in broadcast_events if event["event"] == "songs.updated"]
-    assert len(updates) == 1
-    broadcast = updates[0]["song"]
-    assert isinstance(broadcast, dict)
-    assert broadcast["genre"] == "Funk"
+    assert updates == [{"event": "songs.updated"}]
 
 
 async def test_an_edit_leaves_every_byte_it_was_not_asked_about(
@@ -744,9 +742,8 @@ async def test_a_song_claiming_a_library_root_is_refused(
     song.directory = str(root)
     session.add(song)
     await session.commit()
-    assert (
-        await client.patch("/api/v1/settings/songs.directory", json={"value": str(root)})
-    ).status_code == 200
+    # Not through the API, whose scan would take the row out of the library again.
+    await SettingsService(session).set("songs.directory", str(root))
 
     response = await client.delete("/api/v1/songs/local:root")
 
@@ -769,9 +766,8 @@ async def test_a_song_directory_holding_the_library_is_refused(
     song.directory = str(above)
     session.add(song)
     await session.commit()
-    assert (
-        await client.patch("/api/v1/settings/songs.directory", json={"value": str(root)})
-    ).status_code == 200
+    # Not through the API, whose scan would take the row out of the library again.
+    await SettingsService(session).set("songs.directory", str(root))
 
     response = await client.delete("/api/v1/songs/local:above")
 
@@ -914,3 +910,143 @@ async def test_a_song_deleted_while_the_request_waited_is_a_404(
     lock.release()
 
     assert (await pending).status_code == 404
+
+
+# --- a changed songs folder is scanned by itself -------------------------------------------
+
+
+def make_library(root: Path, *titles: str) -> Path:
+    for title in titles:
+        directory = root / f"Somebody - {title}"
+        directory.mkdir(parents=True)
+        write_txt(directory / "song.txt", f"#TITLE:{title}\n#ARTIST:Somebody\n: 0 4 0 la\nE\n")
+    return root
+
+
+async def set_folder(client: AsyncClient, value: str | None, key: str = "songs.directory") -> None:
+    response = await client.patch(f"/api/v1/settings/{key}", json={"value": value})
+    assert response.status_code == 200, response.text
+
+
+async def scans_over() -> None:
+    """Every scan the last change set off, the one that follows another included."""
+    done: asyncio.Task[object] | None = None
+    while scanner._scan_task is not None and scanner._scan_task is not done:
+        done = scanner._scan_task
+        await done
+        # The task's callback, which may start the next one, runs on the loop's next pass.
+        await asyncio.sleep(0)
+
+
+async def titles_in_library(client: AsyncClient) -> list[str]:
+    songs = (await client.get("/api/v1/songs")).json()["songs"]
+    return [song["title"] for song in songs]
+
+
+def scans(events: list[dict[str, object]]) -> list[object]:
+    return [event["event"] for event in events if str(event["event"]).startswith("songs.scan")]
+
+
+async def test_a_changed_songs_folder_is_scanned_by_itself(
+    client: AsyncClient, tmp_path: Path, broadcast_events: list[dict[str, object]]
+) -> None:
+    first = make_library(tmp_path / "first", "One")
+    more = make_library(tmp_path / "more", "Two")
+
+    await set_folder(client, str(first))
+    await scans_over()
+    assert await titles_in_library(client) == ["One"]
+    assert scans(broadcast_events) == ["songs.scan_started", "songs.scan_finished"]
+
+    await set_folder(client, str(more), key="songs.additional_directories")
+    await scans_over()
+    assert await titles_in_library(client) == ["One", "Two"]
+
+    # A reset is a change like any other.
+    await set_folder(client, None, key="songs.additional_directories")
+    await scans_over()
+    assert await titles_in_library(client) == ["One"]
+    assert len(scans(broadcast_events)) == 6
+
+
+async def test_a_folder_written_again_unchanged_is_not_scanned(
+    client: AsyncClient, tmp_path: Path, broadcast_events: list[dict[str, object]]
+) -> None:
+    library = make_library(tmp_path / "library", "One")
+    await set_folder(client, str(library))
+    await scans_over()
+    broadcast_events.clear()
+
+    # Quotes are what Explorer's *Copy as path* adds: the same folder all the same.
+    await set_folder(client, f'"{library}"')
+    await set_folder(client, None, key="songs.additional_directories")
+    await scans_over()
+
+    assert scans(broadcast_events) == []
+
+
+async def test_a_folder_that_is_not_there_costs_the_library_nothing(
+    client: AsyncClient,
+    tmp_path: Path,
+    broadcast_events: list[dict[str, object]],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The page saves a path as it is typed. A scan over a mistyped one would take every song
+    out of the library, and a song from no source would come back under a new id, without its
+    scores and wishes."""
+    library = make_library(tmp_path / "library", "One")
+    await set_folder(client, str(library))
+    await scans_over()
+    before = (await client.get("/api/v1/songs")).json()["songs"][0]["id"]
+    broadcast_events.clear()
+
+    await set_folder(client, str(tmp_path / "libary"))
+    await scans_over()
+    await set_folder(client, None)
+    await scans_over()
+
+    assert await titles_in_library(client) == ["One"]
+    assert scans(broadcast_events) == []
+    assert "is not there" in caplog.text
+
+    # Typed right again: the song is the one it was.
+    await set_folder(client, str(library))
+    await scans_over()
+    assert (await client.get("/api/v1/songs")).json()["songs"][0]["id"] == before
+
+
+async def test_folders_changed_during_a_scan_are_scanned_once_after_it(
+    client: AsyncClient, tmp_path: Path, broadcast_events: list[dict[str, object]]
+) -> None:
+    """The scan under way may have read the old folders, so it cannot answer for the new
+    ones; and two changes meanwhile are one more scan, not two beside each other."""
+    await scanner.stop_scan()
+    old = make_library(tmp_path / "old", "Old")
+    new = make_library(tmp_path / "new", "New")
+    async with scanner._scan_lock:
+        await set_folder(client, str(old))
+        await asyncio.sleep(0.05)
+        await set_folder(client, str(new))
+        await set_folder(client, "", key="songs.additional_directories")
+        await set_folder(client, str(old), key="songs.additional_directories")
+        assert scans(broadcast_events) == []
+
+    await scans_over()
+
+    assert await titles_in_library(client) == ["New", "Old"]
+    assert scans(broadcast_events) == ["songs.scan_started", "songs.scan_finished"] * 2
+
+
+async def test_the_scan_waits_for_a_download_registering_its_song(
+    client: AsyncClient, tmp_path: Path
+) -> None:
+    await scanner.stop_scan()
+    library = make_library(tmp_path / "library", "One")
+
+    async with scanner._scan_lock:
+        await set_folder(client, str(library))
+        await asyncio.sleep(0.05)
+        assert await titles_in_library(client) == []
+
+    await scans_over()
+    assert await titles_in_library(client) == ["One"]

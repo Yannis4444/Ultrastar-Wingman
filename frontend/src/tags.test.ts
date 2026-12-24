@@ -295,16 +295,20 @@ it("drops a facet the party took out of the filter, override and all", () => {
   ).toBe(true);
 });
 
-it("counts the criteria off Any — a hidden-by-default tag and a facet", () => {
-  // §7: N is what is narrowing the list, not what the reader touched — the
-  // archive tag is holding songs back whether or not anybody set it.
+it("counts what the reader chose, never a tag's own default", () => {
+  // §7, the owner's decision of 2026-12-24: the archive tag holds songs back
+  // without being asked, so it counts only once the reader moved it.
   const off = (overrides = NO_OVERRIDES) =>
     criteriaOffAny(effectiveCriteria([ARCHIVE, PARTY], BUILT_INS, overrides));
 
-  expect(off()).toBe(1);
-  expect(off(SUNG_ONLY)).toBe(2);
+  expect(off()).toBe(0);
+  expect(off(SUNG_ONLY)).toBe(1);
   expect(
     off({ tags: new Map([["archive", "any" as const]]), facets: new Map() }),
+  ).toBe(1);
+  // A tag the reader may no longer view is no chip, so nothing to count.
+  expect(
+    off({ tags: new Map([["gone", "yes" as const]]), facets: new Map() }),
   ).toBe(0);
   // A facet counts like a tag, whichever kind it is.
   expect(
@@ -315,7 +319,7 @@ it("counts the criteria off Any — a hidden-by-default tag and a facet", () => 
         ["genre" as const, "Pop"],
       ]),
     }),
-  ).toBe(3);
+  ).toBe(2);
 });
 
 it("tells the chips apart by what the reader chose, not by the result", () => {

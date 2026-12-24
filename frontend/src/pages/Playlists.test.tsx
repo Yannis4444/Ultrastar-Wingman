@@ -273,7 +273,7 @@ test("an empty page invites the reader to make the first playlist", async () => 
   ).toBeInTheDocument();
 });
 
-test("a refused create says which capability is missing", async () => {
+test("a refused create says what the reader may not do", async () => {
   // What a 403 from the backend looks like once the generated client has
   // parsed it: the page has to name the capability, not swallow the refusal.
   createPlaylist.mockRejectedValue({
@@ -293,7 +293,7 @@ test("a refused create says which capability is missing", async () => {
   // nobody reads, and the panel stays open with the name still in it.
   const panel = within(screen.getByRole("dialog", { name: "New playlist" }));
   expect(await panel.findByRole("alert")).toHaveTextContent(
-    "You may not do this (playlists.manage)",
+    "You may not create or edit playlists",
   );
 });
 

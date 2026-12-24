@@ -28,7 +28,7 @@ export interface Groups {
 
 /**
  * The permission groups, one `GET /groups` shared by every surface that draws
- * them: the Groups page and its editor, the accounts page's panel and the tag
+ * them: the Permissions page and its editor, the accounts page's panel and the tag
  * editor. Asked only once `/auth/me` answered and the reader holds one of the
  * four capabilities that open it — `can` says yes while it is in flight, and a
  * guest phone must not fire a request that is refused.

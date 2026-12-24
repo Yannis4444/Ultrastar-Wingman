@@ -32,7 +32,8 @@ function RowBody({ group }: { group: GroupRead }) {
 }
 
 /**
- * The permission groups (permission-groups.md §9.1), the tags admin's shape:
+ * *Permissions*, like the manage entry that opens it: the permission groups
+ * (permission-groups.md §9.1), the tags admin's shape:
  * one row per group in the backend's one order — Guest, User, the host's own
  * groups by name, Admin last — each leading into its editor, and the header's
  * `+` starting a new one. Admin's row is no link: it holds every right by rule
@@ -47,7 +48,7 @@ export default function Groups() {
 
   return (
     <div className="tags-page groups-page page-foot">
-      <PageHeader title="Groups" back="/user">
+      <PageHeader title="Permissions" back="/user">
         {allowed && (
           <Link
             className="icon-button"
@@ -82,9 +83,9 @@ export default function Groups() {
             {rows.length > 0 && (
               <>
                 <p className="section-note groups-note">
-                  Every account is in User. A group adds its rights to User's.
-                  Admins hold every right, so nothing here can lock the host
-                  out.
+                  Rights are given through groups. Every account is in User. A
+                  group adds its rights to User's. Admins hold every right, so
+                  nothing here can lock the host out.
                 </p>
                 <ul className="tags-list" aria-label="Groups">
                   {rows.map((group) => (

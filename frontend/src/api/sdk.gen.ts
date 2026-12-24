@@ -22,7 +22,7 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  * Oidc Config
  *
  * Deliberately public: the login page has to know whether to offer the button, and
- * nobody is logged in yet when it asks. Neither field is a secret.
+ * nobody is logged in yet when it asks. No field is a secret.
  */
 export const oidcConfig = <ThrowOnError extends boolean = false>(options?: Options<OidcConfigData, ThrowOnError>): RequestResult<OidcConfigResponses, unknown, ThrowOnError> => (options?.client ?? client).get<OidcConfigResponses, unknown, ThrowOnError>({ url: '/api/v1/auth/oidc/config', ...options });
 

@@ -793,7 +793,9 @@ def _read(selection: _Selection) -> SelectionRead:
     return SelectionRead(
         song=selection.song,
         slots=[
-            SelectionSlotRead(color=slot.color, player=slot.player, card_uid=slot.card_uid)
+            SelectionSlotRead(
+                color=slot.color, player=slot.player, has_card=slot.card_uid is not None
+            )
             for slot in selection.slots
         ],
         opened_at=selection.opened_at,
@@ -805,7 +807,6 @@ def _read(selection: _Selection) -> SelectionRead:
             id=selection.spin.id,
             spun_at=selection.spin.spun_at,
             scope=selection.spin.scope,
-            playlist_id=selection.spin.playlist_id,
             origin=selection.spin.origin,
             revealed=selection.spin.revealed,
         ),

@@ -510,7 +510,7 @@ it("words a refusal, never the slug it came as", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "You may not do this (achievements.manage). Ask the host for access.",
+    "You may not manage achievements. Ask the host for access.",
   );
   // Save can be pressed from anywhere in a long form now, so the row it was
   // pressed in has to say the press went nowhere and where the sentence is.

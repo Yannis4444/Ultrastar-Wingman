@@ -186,7 +186,7 @@ async def register_user(session: AsyncSession, username: str, password: str) -> 
     if await find_by_username(session, username) is not None:
         raise DuplicateUsernameError(username)
 
-    first = await _is_first_account(session)
+    first = await is_first_account(session)
     user = User(
         username=username,
         password_hash=hash_password(password),
@@ -234,7 +234,7 @@ async def upsert_oidc_user(session: AsyncSession, subject: str, username: str) -
     if await find_by_username(session, username) is not None:
         raise DuplicateUsernameError(username)
 
-    first = await _is_first_account(session)
+    first = await is_first_account(session)
     user = User(
         username=username,
         # No password: there is nothing to check locally, ever.
@@ -299,7 +299,8 @@ async def free_username(session: AsyncSession, wanted: str) -> str:
     raise DuplicateUsernameError(wanted)
 
 
-async def _is_first_account(session: AsyncSession) -> bool:
+async def is_first_account(session: AsyncSession) -> bool:
+    """Whether no account exists, so the next one made becomes the administrator."""
     return not await session.scalar(select(func.count()).select_from(User))
 
 

@@ -117,7 +117,8 @@
    chips onto a second line and the link stays anchored top right. Wrapping,
    never sideways scroll (§1.11); `overflow-x` stays only as a backstop for a
    chip wider than the row.
-   At 390 even the five-chip row fits on one line. */
+   At 390 even the five-chip row fits on one line, and under that the rule at
+   the end of the chips' block tightens it so that it does. */
 .songs-chips {
   display: flex;
   /* One line, so the group below is what gives way. With `wrap` here the whole
@@ -208,6 +209,22 @@
 
 .songs-chip-link:not(:first-child) {
   margin-left: auto;
+}
+
+/* Under 390px the five-chip row is up to 25px too wide for one line, and a
+   pressed chip pushed the whole list down by a second one. Half the gap and 4px
+   less beside each label make room for the widest pressed chip and for a
+   number beside `Filter`; the boxes stay 40px, `All` by its `min-width`. */
+@media (max-width: 389px) {
+  .songs-chips,
+  .songs-filters {
+    gap: 4px;
+  }
+
+  .songs-filters .chip:not(.songs-chip-icon, .songs-chip-count) {
+    min-width: 40px;
+    padding: 0 10px;
+  }
 }
 
 /* One line for the library itself: how many songs there are, the way to count

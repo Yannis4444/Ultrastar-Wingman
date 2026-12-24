@@ -9,7 +9,7 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { DownloadRead, MeRead, SongRead, UsdbSong } from "../api";
-import { meResponse, userRead } from "../test/auth";
+import { AS, meResponse, userRead } from "../test/auth";
 import { FakeSocket } from "../test/fakeSocket";
 import Usdb from "./Usdb";
 
@@ -1174,6 +1174,25 @@ test("without a login the credentials form replaces the search", async () => {
   // Nothing is asked of USDB while the login is missing.
   expect(usdbSearch).not.toHaveBeenCalled();
 });
+
+test.each([
+  ["no_credentials", "Wingman has no USDB account yet. Ask the host."],
+  ["invalid_credentials", "USDB rejected the login. Ask the host."],
+  ["login_failed", "The USDB login failed. Ask the host."],
+  ["unreachable", "USDB could not be reached."],
+])(
+  "a guest cannot log Wingman in to USDB, so %s sends them to the host",
+  async (error, sentence) => {
+    usdbStatus.mockResolvedValue({ data: { logged_in: false, error } });
+    renderUsdb(HELPER, AS.guest);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      new RegExp(`^${sentence}$`),
+    );
+    expect(screen.queryByText(/^Log in to USDB/)).toBeNull();
+    expect(screen.queryByLabelText("USDB password")).toBeNull();
+  },
+);
 
 test("saving credentials patches both settings and rechecks the status", async () => {
   usdbStatus.mockResolvedValue({

@@ -511,14 +511,15 @@ export default function Playlist() {
                         <Icon name="pencil" />
                       </button>
                     )}
+                    {/* Drawn as it is, pressed while followed: a toggle keeps
+                        its one name, and the title says what a press does. */}
                     {isMember && (
                       <button
                         type="button"
                         className="icon-button icon-button-bordered"
-                        aria-label={
-                          playlist.data.followed ? "Unfollow" : "Follow"
-                        }
+                        aria-label="Follow"
                         title={playlist.data.followed ? "Unfollow" : "Follow"}
+                        aria-pressed={playlist.data.followed}
                         aria-busy={follow.isPending || unfollow.isPending}
                         onClick={() => {
                           if (follow.isPending || unfollow.isPending) return;
@@ -528,11 +529,7 @@ export default function Playlist() {
                           else follow.mutate({ path });
                         }}
                       >
-                        <Icon
-                          name={
-                            playlist.data.followed ? "bookmark-off" : "bookmark"
-                          }
-                        />
+                        <Icon name="bookmark" />
                       </button>
                     )}
                   </div>

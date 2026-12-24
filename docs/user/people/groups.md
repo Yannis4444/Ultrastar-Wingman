@@ -16,9 +16,9 @@ Who can do this: administrators.
 
 | Group | Who is in it | What it is for |
 |---|---|---|
-| **Guest** | Everybody without an account | Taking part: browse songs, wish, sing, and see tonight's scores |
+| **Guest** | Everybody without an account | Taking part: browse songs, download new ones from USDB, wish, sing, and see tonight's scores |
 | **User** | Every account | Taking part under a name: the same, plus playlists, comments, past parties, the background music, and stopping a song |
-| **Trusted** | The helpers you put in it | Helping you run the evening: download and correct songs, look after players, tags, and wishes, and choose the background music |
+| **Trusted** | The helpers you put in it | Helping you run the evening: rescan and correct songs, look after players, tags, and wishes, and choose the background music |
 | **Admin** | The first account ever created, and whoever an administrator adds | Running Wingman: every right, always. That includes the settings, the groups, deleting songs, and correcting scores |
 
 Two rules protect the host, whatever you tick:
@@ -31,23 +31,23 @@ For the exact rights of a group, open **User** > **Permissions** and tap the
 group. Guest, User, and Admin keep their names and cannot be deleted. Trusted is
 an ordinary group that you may rename, change, or delete.
 
-![The Groups page with Guest, User, DJs, Trusted, and Admin, each with a line saying who is in it and how many rights it adds](../assets/screenshots/people/groups.png){ width="320" loading=lazy }
+![The Permissions page with Guest, User, DJs, Trusted, and Admin, each with a line saying who is in it and how many rights it adds](../assets/screenshots/people/groups.png){ width="320" loading=lazy }
 /// caption
 A group of your own counts only the rights it adds to User's.
 ///
 
 ## Make a group
 
-1. Open **User** > **Permissions**. The page is titled **Groups**.
+1. Open **User** > **Permissions**.
 2. Tap :wingman-plus: **New group**.
 3. Type a **Name** of up to 32 characters.
 4. Tick the rights the group adds.
 5. Tap **Save**.
 
-!!! example "Friends who only download songs"
-    Make a group called *DJs* and tick the rights under **USDB** and
-    **Downloads**. Put two friends in it. They fill the song list during the
-    party and get none of Trusted's other rights.
+!!! example "Friends who look after the music"
+    Make a group called *DJs* and tick **Manage** under **Music** and under
+    **Wishlist**. Put two friends in it. They choose the background music and
+    tidy the wishlist during the party, and get none of Trusted's other rights.
 
 ## Put somebody in a group
 
@@ -78,6 +78,23 @@ keep something for people with an account, tick it in User alone.
 !!! warning
     A right ticked under **Guest** goes to every phone in the room. Keep
     managing accounts and editing groups out of Guest and User.
+
+## Let only helpers download songs
+
+Everybody may search USDB and download songs from the start. If the song list
+grows faster than you like, take the right away:
+
+1. Open **User** > **Permissions** and tap **Guest**.
+2. Untick **Search** under **USDB**, and **View** and **Manage** under
+   **Downloads**.
+3. Tap **Save**, and do the same in **User**.
+
+**Trusted** keeps the rights.
+
+!!! note
+    An installation from before this default keeps the rights it has. If guests
+    cannot download there, tick the same three rights in **Guest** and
+    **User**.
 
 ## Delete a group
 

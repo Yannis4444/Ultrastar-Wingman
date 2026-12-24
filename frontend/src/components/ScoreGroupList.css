@@ -82,7 +82,7 @@
    order actually is a ranking. */
 .score-groups-podium > li:nth-child(-n + 3) .score-group-rank {
   font-weight: bold;
-  color: var(--highlight-pink-light);
+  color: var(--highlight-pink-text);
 }
 
 /* 40px, so the way into the song modal is a full touch target. */

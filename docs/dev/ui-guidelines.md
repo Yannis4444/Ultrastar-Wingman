@@ -60,7 +60,7 @@ request does not override are the accessibility and dependency floors in §1.8�
 ## 2. Tokens, spacing, typography
 
 Tokens live in `frontend/src/index.css` (dark-only, same values as the old app). Do not
-introduce new tokens; compose with `color-mix(in srgb, …)` if a value is missing.
+introduce new tokens; compose with `color-mix(in srgb, …)` if a value is missing. The two accents as text are the exception, because several surfaces share each and one declaration keeps them one colour.
 
 | Token | Use |
 |---|---|
@@ -68,7 +68,7 @@ introduce new tokens; compose with `color-mix(in srgb, …)` if a value is missi
 | `--tile-bg` / `--input-bg` | whitelisted surfaces (rule 1.2) · inputs, buttons, chips, avatar/cover fallback, progress track |
 | `--color` / `--color-dark` / `--color-darker` / `--color-darkerer` | primary text · secondary text and idle icon glyphs · meta/artist lines · disabled and off-state |
 | `--highlight-blue-light` / `-dark` | active/selected accent, focus ring, stat icons, wished mark · hover/active fill, primary button |
-| `--highlight-pink-light` / `-dark` | favorite heart, podium numerals, host accents · score-bar fill |
+| `--highlight-pink-light` / `-dark` · `--highlight-pink-text` / `--highlight-blue-text` | favorite heart, host accents · score-bar fill · the two accents as text, 60% and 85% of the accent in white: podium numerals and the active tab's caption, the words of a chosen pill and a pressed row's name. Like `--color-darker` they are 4.5:1 or more on `--bg`, `--tile-bg`, `--input-bg` and `--highlight-blue-dark` (`contrast.test.ts`; the owner's decision of 2026-12-24) |
 | `--highlight-red-light` / `-dark` · `--highlight-gold-light` | fill/border only · danger fill under white text · scores, trophies, "New Highscore", star fill |
 | `--border-radius` (16px) / `--border-radius-small` (8px) | tiles, modals, buttons, inputs, chips · icon buttons, avatars, hover bands |
 | `--input-border-color` | **all** hairline separators and input borders |
@@ -90,7 +90,7 @@ large titles do the same with 2px, because hinting puts a row of pixels under 1.
 tight leading is for headings that overflow visibly, never for one under `overflow: hidden`. Bottom-nav destinations (`Songs`, `Scores`) show **no page heading** — the tab names
 them, so their `h1` is `visually-hidden`; `Home` and `User` keep theirs. Each destination owns
 an equal share of the bar (`flex: 1 1 0`), and its 12px caption is the accent a step towards
-white (`color-mix`: the blue 90%, the active pink 60%), because on `--footer-bg` the tokens
+white (the blue 90% in a `color-mix`, the active pink `--highlight-pink-text`), because on `--footer-bg` the tokens
 themselves are 4.18:1 and 2.34:1. Every page names the browser tab, "Songs · Ultrastar
 Wingman" (`usePageTitle`, called by `PageHeader`).
 
@@ -102,7 +102,7 @@ parent's `font-size` (`.icon` is 1em). `gradient` swaps that fill for a two-stop
 gradient the caller colours with `stop-color` (`.playlist-spin` only). Read `ICON_PATHS` before
 adding — `dice` is the five, `dice-1`…`dice-4` and `dice-6` the other faces. Never `heart` for a
 wish (favorites own it), never `star` (the winner accent owns it), never a bare `check` as a
-control glyph — but for the account's groups panel, where the user chose `plus` / `check` over
+control glyph — but for the song modal's Tags rows (`plus` off, `check` on, the owner's decision of 2026-12-24) and the account's groups panel, where the user chose `plus` / `check` over
 the list pair (2026-11-09: a person is put in a group, not a song on a list). `clock` is "Recent". **`tag` is the tags feature**: the song modal's action
 bar, the Tags admin entry and its `ManageMenu` row, the tags empty state, the fallback for an
 icon-less tag — so the song modal's fact line takes `music` for the genre instead.
@@ -112,9 +112,9 @@ may wear is the picker's list below, never this table.
 
 | Glyph | Means | Drawing note |
 |---|---|---|
-| `playlist-plus` / `playlist-check` · `list-plus` / `list` / `list-check` | wish off / wish on, `playlist-plus` also heading the wishlist · add to playlist / picker row not in it / already in it, `list` also the "Playlists" link; the account's groups panel draws `plus` / `check` on its rows instead (`PickerRow` `marks`) | solid bars · bulleted rows |
+| `playlist-plus` / `playlist-check` · `list-plus` / `list` / `list-check` | wish off / wish on, `playlist-plus` also heading the wishlist · add to playlist / picker row not in it / already in it, `list` also the "Playlists" link; the account's groups panel (`PickerRow` `marks`) and the song modal's Tags rows draw `plus` / `check` instead | solid bars · bulleted rows |
 | `filter` / `comment` / `drag-handle` / `copy` / `send` / `user-plus` | the Songs Filter chip and its panel · comments: the song modal's action bar, the sub-view, the empty state · reordering — the grip on a row and, on the Achievements admin, the header control that opens the mode · "Save a copy" of a playlist · submit in the comment composer · add a member, add a person to a tag | solid funnel, a wide bar tapering into a short stem · one rounded speech bubble, tail at the bottom left · six dots in two columns of three · two offset rounded squares, the front one solid · a paper plane, one triangle with the fold cut out · the `user` bust with a plus at its shoulder |
-| `lock` / `bookmark` / `bookmark-off` / `eye` / `eye-off` / `layers` | kept back: a tag row nobody assigns here (no `assign`), an achievement that is hidden until it is earned — the masked badge and the mark on its admin row are one glyph — and a built-in achievement's conditions, which are Wingman's own · follow / unfollow a playlist, `bookmark-off` also labelling the collapsed *Hidden* group · a player who is shown / one who is hidden in the people admin, and a party in or out of the session picker's list — the pair reads the state, never the action — with `eye-off` alone also standing in for a Filter chip's glyph on *No* · the session picker's row for every session at once | padlock, solid body under a counter-wound shackle so the nonzero fill leaves the hole · ribbon with a notched foot · the same ribbon behind a diagonal bar · an almond outline around a pupil disc, the almond counter-wound so the white of the eye stays open · the same almond behind a diagonal bar · three stacked lozenges, the top one solid and the two beneath it thin bars |
+| `lock` / `bookmark` / `bookmark-off` / `eye` / `eye-off` / `layers` | kept back: a tag row nobody assigns here (no `assign`), an achievement that is hidden until it is earned — the masked badge and the mark on its admin row are one glyph — and a built-in achievement's conditions, which are Wingman's own · a shared playlist's follow button, `bookmark` in both states and pressed while followed (it draws the state, the owner's decision of 2026-12-24) / the collapsed *Hidden* group of unfollowed playlists · a player who is shown / one who is hidden in the people admin, and a party in or out of the session picker's list — the pair reads the state, never the action — with `eye-off` alone also standing in for a Filter chip's glyph on *No* · the session picker's row for every session at once | padlock, solid body under a counter-wound shackle so the nonzero fill leaves the hole · ribbon with a notched foot · the same ribbon behind a diagonal bar · an almond outline around a pupil disc, the almond counter-wound so the white of the eye stays open · the same almond behind a diagonal bar · three stacked lozenges, the top one solid and the two beneath it thin bars |
 | `archive` / `flame` / `moon` / `snowflake` / `gift` / `cake` / `child` | a tag for put-away songs, and the Achievements admin's *Import and export* heading — that section is about archive files · for party songs · for slow songs and ballads · tags for christmas: the winter half · presents · a tag for birthdays · for songs for kids | a lid bar over a box body, one notch in the lid · one teardrop tongue, notched at the foot · a crescent as one contour, the rim the long way round and back along the cutting circle — a cut-out cannot do it, the cutting disc has to reach past the rim · three crossed bars, a short fork at each of the six tips · a box under a lid bar, one ribbon band down the middle of the box and a two-petal bow on the lid · a slab on a plate, three candles · a round head over a body, arms out and legs apart, never `user` |
 | `guitar` / `crown` / `film` / `gamepad` / `flag` / `skull` / `sun` / `umbrella` | a tag for rock · for the classics everybody knows · for movies and musicals · for game music · for a language or country, which the song modal's fact line takes for the language too · for hard to sing · tags for summer · for rainy songs | two bouts with a waist between them, sound hole cut out of the upper one, neck to the top right · three points over a solid band · an upright strip with a column of sprocket holes down each edge, `video` staying the camera · a lozenge, d-pad cross and two buttons cut out · a triangular pennant on a staff · a cranium over a jaw, the eye sockets and a nose cut out · a disc under eight detached tapered rays, nine subpaths, nothing cut out · a scalloped half-disc canopy over a stem that hooks left at the foot |
 | `beer` / `car` / `plane` / `bolt` / `bell` / `ghost` / `ring` / `graduation-cap` | tags for drinking songs · for road songs · for holidays · for the loud fast ones · for new year · for halloween · for weddings · for school and graduation | a tankard under a three-lobe foam cap, the handle loop counter-wound · a cabin stepped onto a body over two wheel discs, the windows counter-wound · one outline — fuselage, swept wings, tailplane — nose to the top right · a single zigzag contour · a dome on a flared rim over a clapper disc · a dome over a three-lobe hem, the two eyes counter-wound · two concentric circles, the inner one counter-wound, a gem lozenge on top · a rhombus board on a trapezoid cap, a tassel cord down the right |
@@ -127,7 +127,7 @@ may wear is the picker's list below, never this table.
 | `info` | the host corner's link to the documentation, the glyph alone (*Documentation*, §7) | a 2-unit ring, its inside counter-wound, around a solid `i`: a square dot over a bar. Not pickable |
 | `log-out` | *Log out* on the user tile, the glyph alone | a door frame open to the right, one two-unit band with `external-link`'s rounded outside and square inside, and an arrow leaving through the opening, its shaft starting inside the frame and its solid triangular head out past it. Never `power`, which opens Ultrastar Deluxe. Not pickable |
 | `card` | the player selector device: the *Player selector* entry of the manage menu, the admin page's device rows, and the `devices` capability area | a card lying on its side, 20 by 12 with a corner radius of 2, its chip counter-wound out of the upper left. Wider and rounder than `tv`'s case, and the chip sits off centre where a bank card carries one. Not pickable: a card is not a thing a song is about |
-| `shield` · `users` | Admin and the rights behind it: the *Permissions* entry of the manage menu, Admin's 40px square on the Groups page and in the account's groups panel, and the host's square on the user tile · a group of accounts: every other group's square on those two surfaces, a job like the *Players & accounts* entry's ([permission-groups.md](permission-groups.md) §9) | both as drawn. `shield` is not pickable; `users` stays pickable, meaning a song sung by several (the *Duet* facet), and wears the group meaning only as a group's square |
+| `shield` · `users` | Admin and the rights behind it: the *Permissions* entry of the manage menu, Admin's 40px square on the Permissions page and in the account's groups panel, and the host's square on the user tile · a group of accounts: every other group's square on those two surfaces, a job like the *Players & accounts* entry's ([permission-groups.md](permission-groups.md) §9) | both as drawn. `shield` is not pickable; `users` stays pickable, meaning a song sung by several (the *Duet* facet), and wears the group meaning only as a group's square |
 | `format-square` / `format-story` · `image` / `calendar` | the share panel's two formats, 1080×1080 and 1080×1920 · *Change your picture* on the user tile, and the panel's *Other singers' pictures* toggle / the year and decade facets, and the panel's *Party name and date* toggle — jobs there, not meanings (share-cards §5) | a rounded square outline 16 by 16, two units thick, its inside counter-wound · an upright outline 10 by 18 (the story's 9:16) with the same stroke and corner radius, so the pair reads as the two shapes of one picture. Neither format is pickable · `image` and `calendar` as drawn, `calendar` pickable for what a song is about |
 | `brand-spotify` / `brand-applemusic` / `brand-youtubemusic` / `brand-tidal` / `brand-deezer` | the five services in *Open in a streaming service*, each before its name, never alone | from Simple Icons (CC0, no attribution): the 24×24 `d` string as published, checked under the nonzero rule `Icon` draws with — a hole that closes is re-wound, never given a `fill-rule`. Monochrome in the row's `--color-dark`, never the service's colour, which no token carries (§2); with `github` the only brand marks. None is pickable |
 | `thumbs-up` / `hourglass` / `balloon` / `dumbbell` / `tv` | tags for the crowd-pleasers · for the long ones · for carnival · for the gym set · for series and anime — labelling the Host settings group and the Random song page's *Host screen* pill (§7) are jobs, not meanings | a fist block with the thumb up over a separate cuff bar · two triangles meeting at the waist between two cap bars · a teardrop bulb over a short zigzag string · a bar between two pairs of stacked plates · a rounded case, the screen counter-wound, on a stand bar |
@@ -216,7 +216,7 @@ exception). Tests identify glyphs with `iconNames()` from `src/test/icons.ts`.
   could repeat.
 - **Segmented / pill choices** (the tag editor's colour pills): a `.visually-hidden` radio in a
   `<label>` plus a visible `<span>`; checked = `--highlight-blue-dark` fill,
-  `--highlight-blue-light` border/text; focus via `input:focus-visible ~ span`. For 2–4
+  `--highlight-blue-light` border, `--highlight-blue-text` words; focus via `input:focus-visible ~ span`. For 2–4
   exclusive options that must all stay visible. **`CheckOption`** is for the few places where a
   handful of options all fit on screen — download-panel filters, video-quality presets; dense
   matrices of them (permissions, tag flags, settings toggles) keep native checkboxes.
@@ -261,7 +261,7 @@ exception). Tests identify glyphs with `iconNames()` from `src/test/icons.ts`.
   without a mouse: *The gray ticks are rights every account has through User.*; a right the reader may not hand out
   is drawn off and disabled the same way. In a capability list or a grant grid Admin is never
   a column or a row; where the grid has to say so, `.perm-hint` does (the tag editor), and the
-  Groups page lists Admin as a row that is no link (§7). The icon picker is
+  Permissions page lists Admin as a row that is no link (§7). The icon picker is
   40×40 `.icon-button`s in `repeat(auto-fill, minmax(40px, 1fr))`, `aria-pressed` on the chosen
   one, first cell "no icon" (`close`); its glyphs sit idle in `--color-dark` and the chosen cell
   repeats the 40px tag square above — `--input-bg` fill under the tag's colour, the "no icon"
@@ -384,7 +384,7 @@ panel holds (the party picker's *show all*), never for a row's own action.
   Apple Music, YouTube Music, Tidal, Deezer, its `brand-*` mark (§3; a pasted path is no dependency, §1.8) before the name and a trailing
   `external-link` where a chevron would promise a view inside: each a plain `<a>` to the service's search
   for title and artist, `target="_blank" rel="noopener noreferrer"`, with no note over them. Inside
-  Tags, an assignable tag is a toggle row (`aria-pressed`), any other — one nobody assigns here
+  Tags, an assignable tag is a toggle row (`aria-pressed`) ending in `check` while the song wears it and `plus` while not, `PickerRow`'s marks, so the state is never the glyph's colour alone (the owner's decision of 2026-12-24), any other — one nobody assigns here
   — a `lock` row. **Add to playlist** gives `playlists.manage` holders one `aria-pressed` row
   per playlist they may edit (state from the listing's `contains` flag, not a fetch per row) and
   a "New playlist…" row (`plus`). **Edit details** (the fact line's `pencil`) is the one place
@@ -489,7 +489,7 @@ saved) where a jump to the top would throw away the place they were working in.
   suppressing the WebKit search field's own cancel button so there is never a second X. Under it
   the chip row All · Favorites · Recent · Sung · **Filter** · the playlists link. All keeps its
   label, owning no glyph; every other chip is its glyph alone until pressed. Filter reads
-  "Filter · N" pressed, N being the criteria off *Any*. The chips are presets over
+  "Filter · N" pressed, N being the reader's own choices: a `hide_by_default` tag still on its *No* narrows the list and is not counted, one the reader moved is, to *Any* as well (the owner's decision of 2026-12-24; before, every criterion off *Any* counted). Under 390px the gaps are 4px and a label's padding 10px, so the row is one line from 360 up whichever chip is pressed and the list never moves (the owner's decision of 2026-12-24); the boxes stay 40px. The chips are presets over
   that state: Favorites and Sung set exactly their own criterion to *Yes*, All returns to the
   defaults, Filter lights for anything else. Recent is its own exclusive mode (a time-ordered
   list, not a criterion): pressing it clears a Favorites or Sung preset like any other chip
@@ -531,8 +531,8 @@ saved) where a jump to the top would throw away the place they were working in.
   trailing the gradient dice and, for `can_manage`, a `gear` into the manage page. Then a
   summary line (description; "12 songs · 48 min · Global · shared by alice · your access") and
   an action row of at most three `.icon-button-bordered`s: **Add songs** (`list-plus`,
-  `can_edit`), **Edit** (`pencil`, `can_edit`), **Follow/Unfollow** (`bookmark` /
-  `bookmark-off`, members only). Edit mode makes each song row a reorder row — `drag-handle` for
+  `can_edit`), **Edit** (`pencil`, `can_edit`), **Follow/Unfollow** (`bookmark`, named *Follow* in both states, `aria-pressed` and the pressed look while followed, the `title` alone saying what a press does,
+  the owner's decision of 2026-12-24; members only). Edit mode makes each song row a reorder row — `drag-handle` for
   the pointer, `arrow-up` / `arrow-down` for the keyboard (both write the same order), `close`
   to remove — and moves nothing else. **The focus goes back to the arrow that was pressed**
   once the answer lands, or to the row's other arrow where the move used that one up, and a
@@ -673,8 +673,8 @@ saved) where a jump to the top would throw away the place they were working in.
   A row says the name and the description and then only what is unusual: `lock` on the title
   line for one that is hidden until it is earned (the glyph its masked badge wears, so one
   achievement wears one glyph everywhere), a quiet 0.8em *Included* after it for one Wingman
-  ships — a word, never a chip — and, for a switched-off one, the whole row in
-  `--color-darkerer` with the badge on its own off plate and a `visually-hidden` word,
+  ships — a word, never a chip, and left out in reorder mode, where the grip and the arrows leave the name too little room (the owner's decision of 2026-12-24) — and, for a switched-off one, the whole row in
+  `--color-darker` (not the off token, 3.19:1: the host still reads the row; the owner's decision of 2026-12-24) with the badge on its own off plate and a `visually-hidden` word,
   because a state is never a colour alone. Never a count of conditions: what an achievement
   asks for is read in the editor, not compared between rows. A row with no description draws
   no second line at all. The header carries `+` into `/user/achievements/new` and, before
@@ -724,7 +724,7 @@ saved) where a jump to the top would throw away the place they were working in.
   `stats.history`, *All my scores* for a reader who only sees the parties they sang in, over the
   same line for the lot ("3 parties · 60 scores"). The rows are `PickerRow`'s stylesheet, not
   the component (no membership mark), the pressed one the `--highlight-blue-dark` band under a
-  `--highlight-blue-light` name; a party row has no lead, so the head row's `layers` sits in
+  `--highlight-blue-text` name; a party row has no lead, so the head row's `layers` sits in
   the line of its name. The list holds exactly the sessions that reader may open. `stats.hide`
   puts one `aria-pressed` `.icon-button` in the panel's header beside the close (§5),
   switching the list into **show all**: `eye-off` on it while the hidden parties are out,
@@ -738,7 +738,7 @@ saved) where a jump to the top would throw away the place they were working in.
   mark hand-drawn SVG, every axis at the foot, every tick label 11px, raw scores
   `chartTheme.dot` grey, gold for the party's best mark alone, blue for a box alone. §4's
   hidden-radio pills stand where its title would — **All scores · The evening · Spread** — the
-  checked one in `--highlight-blue-light` text on `--highlight-blue-dark` with a
+  checked one in `--highlight-blue-text` words on `--highlight-blue-dark` with a
   `--highlight-blue-light` border, because on `--bg` the fill alone does not show. *The
   evening* is offered for a single party only (a heap of parties is no evening), *Spread*
   while the grouping is on and makes at least two groups; with one view left the switcher
@@ -930,14 +930,14 @@ saved) where a jump to the top would throw away the place they were working in.
   the name, no glyph and no badge): *Signs in with* and the login button's `display_name`, or
   *single sign-on* while that is unknown — the config is asked for only once such an account
   is listed.
-- **Groups** (`/user/groups`, the *Permissions* `ManageMenu` entry, `shield`, gated on
+- **Permissions** (`/user/groups`, titled like its `ManageMenu` entry since the owner's decision of 2026-12-24, its rows the groups; `shield`, gated on
   `permissions.manage`; `/user/permissions` redirects there) is the tags admin's shape, one row
   per group in one fixed order — Guest, User, the host's groups by name, Admin last: the 40px
   square (`users` on `--input-bg` in `--color-darker`, `shield` for Admin), the name, a meta
   line saying who is in it and what it gives — *Everybody without an account · 8 rights*,
   *Every account · 13 rights*, *3 members · adds 11 rights*, *2 members · every right* — and a
   `chevron-right`; Admin's row is no link and has no chevron, its line already saying there is
-  nothing to edit. One `.section-note` over the rows: *Every account is in User. A group adds
+  nothing to edit. One `.section-note` over the rows: *Rights are given through groups. Every account is in User. A group adds
   its rights to User's. Admins hold every right, so nothing here can lock the host out.* The
   header's `+` opens `/user/groups/new`. Never a matrix with a column per group
   ([permission-groups.md](permission-groups.md) §9.1). The **group editor**
@@ -1068,7 +1068,7 @@ saved) where a jump to the top would throw away the place they were working in.
    Update available. Download Wingman 2.0.1 ↗                  <- only while one is out
   ```
   Its window coming to the front is the acknowledgement; a
-  refusal is one more `.host-error` in `explainUsdxProblem`'s words. **The music group**
+  refusal is one more `.host-error` in `explainUsdxProblem`'s words. **A refused press** (this one, or full screen) stands for 10 seconds, whether the mouse moves or not and whatever is on the stage, while the rest of the corner fades around it (`.host-refusal`, the owner's decision of 2026-12-24); a new one takes its place and starts the time over. It is one notice however many reasons it has, as wide as the corner, and covers neither the brand nor a song's title: a results stage starts 160px lower while it stands, and in a takeover it ends 16px beside the next song's cover. **The music group**
   (`music.control`) is one 40px row at the music line's `bottom`, columns `minmax(var(--host-music-side),
   1fr) minmax(0, auto) minmax(var(--host-music-side), 1fr)` (the volume cell's width), 24px gaps, so the
   line in the middle stays centred and ellipses first: the left cell ends in play/pause and skip, the
@@ -1140,7 +1140,7 @@ saved) where a jump to the top would throw away the place they were working in.
   on is a **short box** along the foot of the row (`clamp(40px, 6.5vh, 76px)`), its colour and
   the word *empty*, that grows into the card the moment somebody takes it, so the free slots
   are told apart at a glance (`player-selector.md` §7). Both words are in
-  `--color-dark` (`--color-darker` is 2.7:1 on the darkened yellow, §1.6's reasoning). The cards are the one
+  `--color-dark` (`--color-darker` is 3.4:1 on the darkened yellow, §1.6's reasoning). The cards are the one
   sanctioned departure from §1.1. A spin a **phone** started draws no row at all and centres
   the head in the stage (the slots are the picker's, the next screen); the selector's spin
   keeps the cards, and counts down once the reel has landed. The song plays the way the

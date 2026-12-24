@@ -1099,15 +1099,33 @@ ROWS: dict[str, Row] = {
                 # An ordinary Windows installation in the picture. The stand-in launcher
                 # lives in the scratch directory, whose path names the person who ran the
                 # capture, and no picture may carry that. Typed into the field and never
-                # saved (a field saves when it is left, and this one is never entered):
+                # saved (this one is never entered or left, and ``after`` takes it out again):
                 # the page says what is wrong with a stored folder that holds no Ultrastar
                 # Deluxe, and the stored one is the stand-in's, which works.
-                "setValue(q("
+                "(window.__storedUsdxFolder = q("
+                + repr(SETTINGS_USDX_FOLDER)
+                + ").value, setValue(q("
                 + repr(SETTINGS_USDX_FOLDER)
                 + "), "
                 + json.dumps(USDX_SHOWN_PATH)
-                + ")",
+                + "))",
                 "q(" + repr(SETTINGS_USDX_FOLDER) + ").value === " + json.dumps(USDX_SHOWN_PATH),
+            ),
+        ),
+        after=(
+            (
+                # A field writes what it still holds when its page goes away, and closing
+                # the tab is that: the folder in the picture would be stored, and every
+                # song of the rows after this one would fail to start. So the stored
+                # folder goes back into the box first, and an unchanged box writes nothing.
+                # Only where the step above got as far as reading it: a box nothing was
+                # typed into holds the stored folder already.
+                "typeof window.__storedUsdxFolder === 'string' && setValue(q("
+                + repr(SETTINGS_USDX_FOLDER)
+                + "), window.__storedUsdxFolder)",
+                "typeof window.__storedUsdxFolder !== 'string' || q("
+                + repr(SETTINGS_USDX_FOLDER)
+                + ").value === window.__storedUsdxFolder",
             ),
         ),
         ready="q("

@@ -400,7 +400,7 @@ test("a sing the reader may not open says why, and offers no Share", async () =>
   renderView();
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "You may not do this (stats.history). Ask the host for access.",
+    "You may not see past parties. Ask the host for access.",
   );
   expect(screen.queryByRole("button", { name: "Share" })).toBeNull();
   // The hero still stands: the reader tapped a row they could see.
@@ -435,7 +435,9 @@ test("a read again that is refused takes Share away with the rows", async () => 
 
   FakeSocket.deliver({ event: "scores.changed", sing_id: "sing-1" });
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("stats.history");
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "see past parties",
+  );
   expect(screen.queryByRole("button", { name: "Share" })).toBeNull();
 });
 

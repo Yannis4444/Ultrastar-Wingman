@@ -206,11 +206,13 @@
   cursor: none;
 }
 
-/* The lines and buttons rather than the corner itself, so that the one line
-   that stays (a host link that was refused) can: for as long as the stage is
-   the brand with its scan line, which leaves the corner free. Once a song, its
-   scores, its badges or the next pick is on the stage, that line comes and
-   goes with the mouse like the rest and covers no title for good. */
+/* The lines and buttons rather than the corner itself, so that two lines can
+   outlast the mouse. The answer to a refused press stands for its ten seconds
+   (`Host.tsx`), whatever is on the stage. A refused host link stays for as long
+   as the stage is the brand with its scan line, which leaves the corner free.
+   Once a song, its scores, its badges or the next pick is on the stage, that
+   line comes and goes with the mouse like the rest and covers no title for
+   good. */
 .host-controls > * {
   transition: opacity 200ms ease;
 }
@@ -223,6 +225,7 @@
   opacity: 0;
 }
 
+.host-idle .host-controls > .host-refusal,
 .host-idle:has(.host-scan-hint) .host-controls > .host-link-refused {
   opacity: 1;
 }
@@ -453,6 +456,32 @@
 .host-error {
   margin: 0;
   max-width: 480px;
+}
+
+/* It stands without the mouse, so it stays above what the stage shows: as wide
+   as the corner, which two setup problems fill with two lines where 480px made
+   four and covered the logo of a 720p screen. */
+.host-refusal {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* The scores of four singers and more reach up to it on a short screen: they
+   make room while it stands, as they do for *Turn on sound*. `safe`, so that a
+   list too tall for what is left gives way at its foot and not at its title.
+   Narrower than this the corner is in the flow and covers nothing. */
+@media (min-width: 1101px) {
+  .host-page:not(.host-takeover):has(.host-refusal)
+    .host-stage:has(> .host-results) {
+    justify-content: safe center;
+    margin-top: 160px;
+  }
+
+  /* The next song's cover is at the top of the screen then: beside it, which
+     is half its side (`--host-selection-cover`) short of the middle. */
+  .host-takeover .host-refusal {
+    max-width: calc(50vw - var(--host-controls-inset) - min(14vh, 12vw) - 16px);
+  }
 }
 
 /* Under the brand: one line telling the room what the code on the right is. */

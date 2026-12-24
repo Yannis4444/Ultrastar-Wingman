@@ -82,7 +82,8 @@ type View =
 
 /** One song's comments changed — somebody said something, or one was deleted. */
 interface CommentsChanged extends WingmanEvent {
-  song_id: string;
+  /** `null` for a song a tag hides from guests. */
+  song_id: string | null;
   count: number;
 }
 
@@ -441,7 +442,9 @@ export default function SongDetails({
   // The bodies are not on the bus, so the list refetches itself — which is
   // what moves the count in the action bar as well.
   useWingmanEvent<CommentsChanged>("comments.changed", (message) => {
-    if (message.song_id === song.id) refreshComments();
+    // Without an id it is about a song hidden from guests, which may be this one.
+    if (message.song_id === null || message.song_id === song.id)
+      refreshComments();
   });
 
   // The composer sits under the list, so every row that arrives — your own
@@ -929,8 +932,8 @@ export default function SongDetails({
             {tags.tags.map((tag) => {
               const on = carriedIds.has(tag.id);
               // The §4 song-control idiom: the glyph is the tag's colour when
-              // the song wears it and `--color-darkerer` when it does not, so
-              // one look down the list says which tags are on.
+              // the song wears it and `--color-darkerer` when it does not. The
+              // mark at the row's end says the same without a colour.
               const glyph = (
                 <span className="picker-row-glyph">
                   <Icon
@@ -953,7 +956,7 @@ export default function SongDetails({
                 return (
                   <li key={tag.id}>
                     {/* Not a button: there is nothing to press. The padlock is
-                        what says so, and it is the row's only trailing mark. */}
+                        what says so, where a settable row has its mark. */}
                     <div className="picker-row song-tag-locked">
                       {glyph}
                       {name}
@@ -981,6 +984,14 @@ export default function SongDetails({
                   >
                     {glyph}
                     {name}
+                    <Icon
+                      name={on ? "check" : "plus"}
+                      className={
+                        on
+                          ? "picker-row-mark picker-row-mark-on"
+                          : "picker-row-mark"
+                      }
+                    />
                   </button>
                 </li>
               );

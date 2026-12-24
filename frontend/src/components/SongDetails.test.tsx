@@ -1207,6 +1207,8 @@ test("a tag the reader may set toggles on and off", async () => {
   fireEvent.click(await screen.findByRole("button", { name: /Tags/ }));
   const toggle = screen.getByRole("button", { name: /broken/ });
   expect(toggle).toHaveAttribute("aria-pressed", "false");
+  // The mark at the row's end says on or off without a colour.
+  expect(iconNames(toggle)).toEqual([expect.any(String), "plus"]);
 
   // The refetched assignments are what flips the row, not the click — so the
   // listing answers with the tag on before the toggle is pressed.
@@ -1219,6 +1221,7 @@ test("a tag the reader may set toggles on and off", async () => {
     tag_id: "t-broken",
   });
   await waitFor(() => expect(toggle).toHaveAttribute("aria-pressed", "true"));
+  expect(iconNames(toggle)).toEqual([expect.any(String), "check"]);
 
   fireEvent.click(toggle);
   await waitFor(() => expect(unassignTag).toHaveBeenCalled());
@@ -1606,7 +1609,7 @@ test("a refused comment says so instead of vanishing", async () => {
   fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "You may not do this (comments.write).",
+    "You may not write comments.",
   );
 });
 
@@ -1768,7 +1771,7 @@ test("a delete the backend refuses says which right is missing", async () => {
   );
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "You may not do this (comments.moderate).",
+    "You may not delete other people's comments.",
   );
 });
 
@@ -1790,6 +1793,10 @@ test("somebody else commenting refetches this song's list, and only this song's"
     count: 1,
   });
   await waitFor(() => expect(listSongComments).toHaveBeenCalledTimes(2));
+
+  // A song hidden from guests is not named, and may be this one.
+  FakeSocket.deliver({ event: "comments.changed", song_id: null, count: 2 });
+  await waitFor(() => expect(listSongComments).toHaveBeenCalledTimes(3));
 });
 
 test("no Delete inside the editor without the right", async () => {
@@ -2513,7 +2520,7 @@ test("a wish refused for want of the right keeps its own sentence", async () => 
     await screen.findByRole("button", { name: "Add to wishlist" }),
   );
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "You may not do this (wishlist.add). Ask the host for access.",
+    "You may not wish for songs. Ask the host for access.",
   );
 });
 
@@ -2577,6 +2584,6 @@ test("a heart and a wish refused for the same reason say it once", async () => {
   await act(async () => undefined);
   expect(screen.getAllByRole("alert")).toHaveLength(1);
   expect(screen.getByRole("alert")).toHaveTextContent(
-    "You may not do this (songs.view). Ask the host for access.",
+    "You may not see the songs. Ask the host for access.",
   );
 });

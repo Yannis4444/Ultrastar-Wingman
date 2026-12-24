@@ -138,7 +138,7 @@ async def dismiss_download(download_id: int, session: SessionDep) -> DownloadRea
     "/downloads/loudness",
     response_model=LoudnessPassStatus,
     # The pass rewrites the host's own song files, and its row is on the Settings page:
-    # the host's right, not a helper's (`downloads.manage` is `trusted`'s).
+    # the host's right, not the room's (`downloads.manage` is everybody's by default).
     dependencies=[Depends(require("settings.manage"))],
 )
 async def read_loudness_pass() -> LoudnessPassStatus:

@@ -260,7 +260,7 @@ export default function HostSelection({
       {!solo && (
         <ul className="host-selection-slots">
           {selection.slots.map((slot) => {
-            const unknown = slot.player === null && slot.card_uid !== null;
+            const unknown = slot.player === null && slot.has_card;
             const name =
               slot.player?.name ?? (unknown ? "Unknown card" : "empty");
             return (

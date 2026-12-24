@@ -25,9 +25,9 @@ Who can do this: administrators, and the browser that shows the host screen.
    `ultrastardx.exe` into **Ultrastar Deluxe folder**, and press ++enter++.
 3. In the **Songs** group, type the folder that holds your songs into
    **Songs folder**, and press ++enter++.
-4. On the **Songs** tab, tap :wingman-refresh: **Rescan**.
 
-Your songs appear in the list on every phone. If **Home** still says that
+Wingman scans the folder right away, and your songs appear in the list on every
+phone. If **Home** still says that
 Ultrastar Deluxe is not set up, see
 [Ultrastar Deluxe does not start the song](../help/ultrastar-deluxe.md).
 

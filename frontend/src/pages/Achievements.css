@@ -163,15 +163,12 @@
   color: var(--color-darker);
 }
 
-/* Switched off: the whole row in the off token (§2), badge included — the
-   badge draws its own off plate. A `visually-hidden` word carries the state for
-   a reader who cannot see the colour. */
-.achievements-row-off,
-.achievements-row-off .achievements-description,
-.achievements-row-off .achievements-mark,
-.achievements-row-off .achievements-included,
-.achievements-row-off .achievements-chevron {
-  color: var(--color-darkerer);
+/* Switched off: the name goes as quiet as the line under it, and the badge
+   draws its own off plate. Not the off token: the host still reads the row, and
+   that is 3.19:1. A `visually-hidden` word carries the state for a reader who
+   cannot see the colour. */
+.achievements-row-off {
+  color: var(--color-darker);
 }
 
 /* ------------------------------------------------------------ reorder mode

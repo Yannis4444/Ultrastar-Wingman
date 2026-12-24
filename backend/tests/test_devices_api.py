@@ -26,6 +26,7 @@ from test_karaoke_selection import (
     LANDED,
     TWO_SLOTS,
     add_second_song,
+    card_uids,
     current_slots,
     frozen_clock,
     open_spin,
@@ -555,7 +556,8 @@ async def test_a_card_on_a_slot_reader_puts_its_player_on_that_slot(
     response = await client.get("/api/v1/karaoke/selection")
     slots = response.json()["selection"]["slots"]
     assert player_names(slots) == ["Yannis", None]
-    assert slots[0]["card_uid"] == KNOWN_UID
+    assert slots[0]["has_card"] is True
+    assert card_uids()[0] == KNOWN_UID
 
     # And lifting it empties the slot again.
     await post_report(client, token, readers=[reader(0), reader(1)])
@@ -573,7 +575,8 @@ async def test_a_card_nobody_owns_holds_the_slot_as_an_unknown_card(
 
     slots = await current_slots()
     assert slots[0]["player"] is None
-    assert slots[0]["card_uid"] == OTHER_UID
+    assert slots[0]["has_card"] is True
+    assert card_uids()[0] == OTHER_UID
 
 
 async def test_a_card_swapped_on_one_reader_takes_the_slot_over(
@@ -1141,7 +1144,8 @@ async def test_a_selection_opens_with_the_cards_that_are_already_lying_there(
     assert response.status_code == 201, response.text
     slots = response.json()["selection"]["slots"]
     assert player_names(slots) == ["Alice", None]
-    assert slots[0]["card_uid"] == KNOWN_UID
+    assert slots[0]["has_card"] is True
+    assert card_uids()[0] == KNOWN_UID
 
 
 async def test_an_offline_device_seeds_nothing(
@@ -1253,7 +1257,8 @@ async def test_scanning_in_turn_still_opens_with_the_cards_that_are_lying_there(
     slots = await open_with_remembered(client, song, [{"color": "red", "player_id": bob["id"]}])
 
     assert player_names(slots) == ["Alice", None, None, None]
-    assert slots[0]["card_uid"] == KNOWN_UID
+    assert slots[0]["has_card"] is True
+    assert card_uids()[0] == KNOWN_UID
 
 
 # --- the mapping ------------------------------------------------------------------------
@@ -1514,7 +1519,8 @@ async def test_naming_the_card_on_a_slot_fills_it_without_lifting_the_card(
     read = await client.get("/api/v1/karaoke/selection")
     slots = read.json()["selection"]["slots"]
     assert player_names(slots) == ["Alice", None]
-    assert slots[0]["card_uid"] == OTHER_UID
+    assert slots[0]["has_card"] is True
+    assert card_uids()[0] == OTHER_UID
     assert player_names(selection_events(broadcast_events)[-1]["selection"]["slots"]) == [
         "Alice",
         None,
@@ -1539,7 +1545,8 @@ async def test_giving_the_card_on_a_slot_to_somebody_else_moves_the_slot(
     assert response.status_code == 200, response.text
     slots = await current_slots()
     assert player_names(slots) == ["Bob", None]
-    assert slots[0]["card_uid"] == KNOWN_UID
+    assert slots[0]["has_card"] is True
+    assert card_uids()[0] == KNOWN_UID
 
 
 async def test_giving_a_card_back_to_the_player_already_on_its_slot_says_nothing(
@@ -1578,7 +1585,8 @@ async def test_forgetting_the_card_on_a_slot_makes_it_an_unknown_card_again(
 
     slots = (await client.get("/api/v1/karaoke/selection")).json()["selection"]["slots"]
     assert player_names(slots) == [None, None]
-    assert slots[0]["card_uid"] == KNOWN_UID
+    assert slots[0]["has_card"] is True
+    assert card_uids()[0] == KNOWN_UID
 
 
 # --- the options ------------------------------------------------------------------------
@@ -2411,7 +2419,6 @@ async def test_the_random_scope_and_playlist_come_from_the_settings(
 
     fallen_back = await spun_selection(client)
     assert fallen_back["spin"]["scope"] == "all"
-    assert fallen_back["spin"]["playlist_id"] is None
     assert fallen_back["song"]["id"] == max(song, other)
 
 

@@ -11,7 +11,6 @@ from .achievements.schema import EarnedByPlayer
 from .downloads.schema import DownloadRead, LoudnessPassRead
 from .karaoke.schema import CurrentSing, ScoreRead, SelectionRead
 from .music.schema import MusicRead
-from .songs.schema import SongRead
 
 logger = logging.getLogger(__name__)
 
@@ -53,19 +52,20 @@ class SongsScanFinished(Event):
 
 class SongDeleted(Event):
     """One song was deleted from the library, files and all. The id alone: every listing
-    that carried it has to be fetched again anyway, and the row is gone from all of them."""
+    that carried it has to be fetched again anyway, and the row is gone from all of them.
+    None for a song a tag hid from guests: its id would name it as much as before."""
 
     event: Literal["songs.deleted"] = "songs.deleted"
-    song_id: str
+    song_id: str | None
 
 
 class SongUpdated(Event):
-    """A song's metadata was corrected — a wrong title, a missing year. The whole song
-    rides along: every listing in the app draws it from a `SongRead`, so a listener can put
-    the new one straight where the old one was."""
+    """A song's metadata was corrected — a wrong title, a missing year. No payload: every
+    socket gets this, a guest's included, and a song a tag hides from guests must not ride
+    along, not even as its id, which names the song at its source. A listener fetches
+    `GET /songs` again, which leaves out what the caller may not see."""
 
     event: Literal["songs.updated"] = "songs.updated"
-    song: SongRead
 
 
 class DownloadUpdated(Event):
@@ -109,7 +109,8 @@ class SelectionChanged(Event):
     The whole selection rides along, because both readers of it draw the thing itself: the
     host screen shows the song and the slots filling up, and a phone that reloaded catches
     up without asking. The opener's token stays out of it — the socket is open to anonymous
-    clients, and that token is what may start the song.
+    clients, and that token is what may start the song — and so do the numbers of the cards
+    on the slots and the playlist a spin draws from (`SelectionRead`).
     """
 
     event: Literal["selection.changed"] = "selection.changed"
@@ -213,10 +214,12 @@ class WishlistUpdated(Event):
     in and brought their guest wishes along — or the song started, or was taken off the
     wishlist for everybody, or deleted, which drop every wish for it — or a wisher's player
     was hidden or shown again, which takes their wish out of the count or puts it back.
-    `count` is what everybody's listing counts, and 0 when the last such wish is gone."""
+    `count` is what everybody's listing counts, and 0 when the last such wish is gone.
+    `song_id` is None for a song a tag hides from guests (`tags.service.public_song_id`):
+    every socket gets this, so a listener fetches the wishlist again."""
 
     event: Literal["wishlist.updated"] = "wishlist.updated"
-    song_id: str
+    song_id: str | None
     count: int
     latest: datetime | None = None
 
@@ -250,20 +253,22 @@ class GroupsChanged(Event):
 
 class SongTagsChanged(Event):
     """One song was tagged or untagged. Ids only, for the same reason: a client that may
-    not view the tag learns nothing from the pair it cannot resolve."""
+    not view the tag learns nothing from the pair it cannot resolve. `song_id` is None for
+    a song a tag hides from guests before or after the change."""
 
     event: Literal["song_tags.changed"] = "song_tags.changed"
-    song_id: str
+    song_id: str | None
     tag_id: str
 
 
 class CommentsChanged(Event):
     """One song's comments changed: somebody said something, took it back, or a moderator
     removed it. `count` is what the song's badge shows — the bodies themselves are not on
-    the bus, so a listener refetches the list it happens to have open."""
+    the bus, so a listener refetches the list it happens to have open. `song_id` is None for
+    a song a tag hides from guests."""
 
     event: Literal["comments.changed"] = "comments.changed"
-    song_id: str
+    song_id: str | None
     count: int
 
 

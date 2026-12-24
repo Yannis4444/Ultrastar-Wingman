@@ -66,9 +66,9 @@ const ALICE = {
 };
 
 const SLOTS: SelectionSlotRead[] = [
-  { color: "blue", player: ALICE, card_uid: null },
-  { color: "red", player: null, card_uid: null },
-  { color: "green", player: null, card_uid: "A1B2C3D4" },
+  { color: "blue", player: ALICE, has_card: false },
+  { color: "red", player: null, has_card: false },
+  { color: "green", player: null, has_card: true },
 ];
 
 function selection(extra: Partial<SelectionRead> = {}): SelectionRead {
@@ -245,7 +245,6 @@ test("the head alone, centred, for a spin a phone started", async () => {
           id: 1,
           spun_at: new Date(Date.now() - REVEAL_MS - 1000).toISOString(),
           scope: "all",
-          playlist_id: null,
           origin: "phone",
           revealed: false,
         },
@@ -315,7 +314,7 @@ test("a slot filled at the device redraws the stage", async () => {
         {
           color: "red",
           player: { ...ALICE, id: "bbb", name: "Bob" },
-          card_uid: "B2",
+          has_card: true,
         },
         SLOTS[2],
       ],
@@ -436,7 +435,6 @@ function spun(
       id,
       spun_at: new Date(spunAt).toISOString(),
       scope: "all",
-      playlist_id: null,
       origin: "device",
       revealed,
     },
@@ -562,7 +560,7 @@ test("a TV that comes in mid-spin holds the song back until its own reel lands",
         {
           color: "red",
           player: { ...ALICE, id: "bbb", name: "Bob" },
-          card_uid: "B2",
+          has_card: true,
         },
         SLOTS[2],
       ],
@@ -736,7 +734,6 @@ test("a spun selection taken over by another spun one spins the reel again", asy
         id: 1,
         spun_at: new Date().toISOString(),
         scope: "all",
-        playlist_id: null,
         origin: "phone",
         revealed: false,
       },

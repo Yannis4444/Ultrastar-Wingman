@@ -6,6 +6,7 @@ import {
   registerMutation,
 } from "../api/@tanstack/react-query.gen";
 import { errorDetail } from "../errors";
+import FirstAccountNote from "./FirstAccountNote";
 import "./LoginForm.css";
 
 /** Mirrors the backend's constraints so the obvious mistakes never leave the browser. */
@@ -124,7 +125,9 @@ export default function LoginForm({ ssoError = null }: Props) {
         ))}
       </div>
 
-      {!registering && (
+      {registering ? (
+        <FirstAccountNote />
+      ) : (
         <p className="login-hint">
           Log in so your scores stay yours next time.
         </p>

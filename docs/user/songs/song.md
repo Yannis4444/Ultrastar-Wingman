@@ -36,7 +36,8 @@ have their own chip in [the song list](index.md).
 ## Tag a song
 
 1. Tap :wingman-tag: **Tags**.
-2. Tap a tag to put it on the song. Tap it again to take it off.
+2. Tap a tag with :wingman-plus: to put it on the song. Tap one with
+   :wingman-check: to take it off.
 
 A tag with :wingman-lock: is one you may see but not set. The host decides that
 for each tag. See [Tags](../tags/index.md).

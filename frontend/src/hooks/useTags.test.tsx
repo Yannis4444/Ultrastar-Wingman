@@ -177,6 +177,32 @@ it("reloads the assignments when a song is tagged", async () => {
   expect(result.current.bySong.get("s1")).toBeUndefined();
 });
 
+it("reloads the songs too when the event names no song", async () => {
+  getMe.mockResolvedValue(meResponse(["songs.view"]));
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const { result } = renderHook(
+    () => ({ tags: useTags(), songs: useQuery(listSongsOptions()) }),
+    { wrapper },
+  );
+  await waitFor(() => expect(result.current.tags.isPending).toBe(false));
+  await waitFor(() => expect(result.current.songs.isSuccess).toBe(true));
+  expect(listSongs).toHaveBeenCalledTimes(1);
+
+  FakeSocket.deliver({
+    event: "song_tags.changed",
+    song_id: null,
+    tag_id: "t-broken",
+  });
+
+  await waitFor(() => expect(listSongs).toHaveBeenCalledTimes(2));
+  expect(listTagAssignments).toHaveBeenCalledTimes(2);
+});
+
 it("hands all eight built-ins over as the party configured them", async () => {
   listTags.mockResolvedValue({
     data: {

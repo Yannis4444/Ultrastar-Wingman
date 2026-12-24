@@ -180,7 +180,7 @@ export default function PlayerSelection({
   // points it at somebody else: the backend keeps the card either way, and the
   // phone would only be pretending.
   const heldColors = new Set(
-    drawn.filter((slot) => slot.card_uid !== null).map((slot) => slot.color),
+    drawn.filter((slot) => slot.has_card).map((slot) => slot.color),
   );
   // A card can land on the slot that is picked. It stops being the phone's the
   // moment it does, so the tap on a player that follows fills a free slot
@@ -231,7 +231,7 @@ export default function PlayerSelection({
 
   /** What a refused request says, with whatever it proved stale read again. */
   const refuse = (error: unknown, fallback: string): void => {
-    setNotice(selectionMessage(error, fallback));
+    setNotice(selectionMessage(error, fallback, auth.user));
     if (playerIsGone(error))
       void queryClient.invalidateQueries({ queryKey: listPlayersQueryKey() });
     if (songIsGone(error)) setPhase("gone");
@@ -299,6 +299,12 @@ export default function PlayerSelection({
       onClose();
     },
     onError: (error) => {
+      // The page was left while this was in flight, and the room given back: there
+      // is no selection to fix or to start again.
+      if (lock.token() === null) {
+        if (phase === "picking") lose("closed");
+        return;
+      }
       if (errorDetail(error) === "already_playing") {
         // Replacing means stopping the running song, which is its own
         // capability. Everybody else waits, as one does.
@@ -366,7 +372,7 @@ export default function PlayerSelection({
   const baseAssignment = (): Assignment => {
     const base: Assignment = { ...(desiredRef.current ?? assignment) };
     for (const slot of drawn) {
-      if (slot.card_uid === null) continue;
+      if (!slot.has_card) continue;
       if (slot.player === null) {
         // An unknown card, which the phone can only send back as an empty slot.
         delete base[slot.color];
@@ -478,7 +484,7 @@ export default function PlayerSelection({
   // unknown card holds is as much as a slot somebody stands on.
   const full =
     drawn.length > 0 &&
-    !drawn.some((slot) => slot.player === null && slot.card_uid === null);
+    !drawn.some((slot) => slot.player === null && !slot.has_card);
   const countdown = useSecondsUntil(selection?.auto_start_at ?? null);
   const picking = phase === "picking";
 
@@ -508,10 +514,8 @@ export default function PlayerSelection({
         ? "All slots are full. Tap a slot to change it."
         : "Tap a player to fill the next free slot.";
 
-  const slotName = (
-    player: PlayerRead | null,
-    cardUid: string | null,
-  ): string => player?.name ?? (cardUid !== null ? "Unknown card" : "empty");
+  const slotName = (player: PlayerRead | null, hasCard: boolean): string =>
+    player?.name ?? (hasCard ? "Unknown card" : "empty");
 
   return (
     <>
@@ -568,9 +572,9 @@ export default function PlayerSelection({
             <ul className="player-selection-slots">
               {drawn.map((slot) => {
                 const active = activeColor === slot.color;
-                const held = slot.card_uid !== null;
+                const held = slot.has_card;
                 const unknown = slot.player === null && held;
-                const name = slotName(slot.player, slot.card_uid);
+                const name = slotName(slot.player, slot.has_card);
                 return (
                   <li
                     key={slot.color}

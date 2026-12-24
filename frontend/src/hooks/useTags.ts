@@ -10,7 +10,13 @@ import {
 } from "../api/@tanstack/react-query.gen";
 import { useAuth } from "../auth";
 import { builtInTags, type BuiltInTags } from "../tags";
-import { useWingmanEvent } from "./useWingmanEvents";
+import { useWingmanEvent, type WingmanEvent } from "./useWingmanEvents";
+
+/** A tag was put on a song or taken off. */
+interface SongTagsChanged extends WingmanEvent {
+  /** `null` for a song a tag hides from guests, or hid until now. */
+  song_id: string | null;
+}
 
 export interface Tags {
   /**
@@ -113,10 +119,14 @@ export function useTags(): Tags {
     // A tag whose `view_songs` moved takes its songs with it, in or out.
     void queryClient.invalidateQueries({ queryKey: listSongsQueryKey() });
   });
-  useWingmanEvent("song_tags.changed", () => {
+  useWingmanEvent<SongTagsChanged>("song_tags.changed", ({ song_id }) => {
     void queryClient.invalidateQueries({
       queryKey: listTagAssignmentsQueryKey(),
     });
+    // No id: the tag hides the song from guests, or did, so it may have come
+    // into this reader's list or gone from it.
+    if (song_id === null)
+      void queryClient.invalidateQueries({ queryKey: listSongsQueryKey() });
   });
 
   const allTags = tags.data?.tags ?? NO_TAGS;

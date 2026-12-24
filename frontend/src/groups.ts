@@ -76,7 +76,7 @@ export function addedRights(group: GroupRead): string {
   return `adds ${rights(group.right_count)}`;
 }
 
-/** Who is in a group, for the Groups page's meta line. */
+/** Who is in a group, for the Permissions page's meta line. */
 export function memberWords(group: GroupRead): string {
   if (group.id === GUEST) return "Everybody without an account";
   if (group.id === USER) return "Every account";

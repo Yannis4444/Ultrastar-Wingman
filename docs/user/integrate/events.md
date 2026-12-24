@@ -98,6 +98,11 @@ got. `player_id` can be `null`, so show `player_name`.
 An event marked "Fetch" carries no payload, because the answer depends on who
 asks. Call the endpoint again.
 
+Everybody who is connected gets every event. So the `song_id` of
+`wishlist.updated`, `songs.deleted`, `song_tags.changed`, and
+`comments.changed` is `null` when a tag hides the song from guests. Fetch what
+you show again.
+
 ### The song
 
 | Event | When | Payload |
@@ -127,7 +132,7 @@ Starting a song drops every wish for it, so `wishlist.updated` arrives with a
 |---|---|---|
 | `songs.scan_started` | A library scan started | None |
 | `songs.scan_finished` | The scan ended, failed ones included | `added`, `removed`, `updated`, `total` |
-| `songs.updated` | A song's details were edited | `song`, the whole song |
+| `songs.updated` | A song's details were edited | Fetch `GET /songs` |
 | `songs.deleted` | A song was deleted | `song_id` |
 | `download.updated` | A download changed state or made progress | `download`, as in `GET /downloads` |
 | `loudness.changed` | Evening out the library started, moved on, waits, or ended | `loudness`: `state`, `waiting`, `total`, `done`, `counts`, `ended`, `error` |

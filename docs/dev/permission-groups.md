@@ -553,6 +553,11 @@ WHERE EXISTS (SELECT 1 FROM groups WHERE id = :group_id)
                   WHERE group_id = :group_id AND capability = :capability)
 ```
 
+A changed default for a right that is there already is another matter: an install in use keeps
+what its host set, so such a revision writes only into a **new** database, one without an
+account, a login, a setting or a song. 0040 is the one there is (Guest and User may search USDB
+and download, the owner's decision of 2026-12-24).
+
 Never a row for `admin`. `test_the_migration_seeds_the_module_defaults` compares
 `group_capabilities` against `DEFAULT_GROUP_CAPABILITIES` (no admin entry); recipes.md step 4
 says this (§15.3).
@@ -562,17 +567,17 @@ says this (§15.3).
 What follows is the decision; `docs/dev/ui-guidelines.md` §4 and §7 carry it as the binding
 rule, in that file's words.
 
-### 9.1 The Groups page and the group editor
+### 9.1 The Permissions page and the group editor
 
 The *Permissions* entry of the manage menu (`shield`, gated on `permissions.manage` as before,
-and still called *Permissions* since 2026-11-09, see decision 11) opens `/user/groups`, the shape of the tags admin: one row
+and the page's own title since 2026-12-24, see decision 11) opens `/user/groups`, the shape of the tags admin: one row
 per group in §2.5's order — the 40px square (`users` on `--input-bg`, `shield` for Admin), the
 name, a meta line, a `chevron-right` — and the header's `+` opening `/user/groups/new`. The meta
 line says who is in it and what it gives: *Everybody without an account · 8 rights* (Guest),
 *Every account · 13 rights* (User), *3 members · adds 11 rights* (a group: the capabilities it
 holds beyond User's), *2 members · every right* (Admin). Admin's row is not a link: there is
-nothing to edit, and its line already says why. One `.section-note` over the rows: *Every
-account is in User. A group adds its rights to User's. Admins hold every right, so nothing here
+nothing to edit, and its line already says why. One `.section-note` over the rows: *Rights
+are given through groups. Every account is in User. A group adds its rights to User's. Admins hold every right, so nothing here
 can lock the host out.* `/user/permissions` redirects there (`Navigate replace`), so an old
 bookmark still lands.
 
@@ -841,6 +846,9 @@ Each with what this document builds; the alternative in brackets.
 11. **The page is called *Groups*, at `/user/groups`**, with a redirect from `/user/permissions`
     (§9.1). The manage entry was *Groups* too until 2026-11-09, when the user had it put back
     to **Permissions**: the row on the User page names the right, the page it opens the groups.
+    **Since 2026-12-24 the page is titled *Permissions* too** (the owner's decision: three
+    reviewers stumbled over a row that opens a page of another name). Its rows are still the
+    groups, *New group* and the editor keep their words, and the addresses stay.
 12. **Membership is a panel of `PickerRow`s behind a button that looks like today's select**
     (§9.2). [Checkboxes in the row, or a `<select multiple>`.]
 13. **The tile says *Admin*, or the groups joined by ` · `, or *User*** (§9.3).

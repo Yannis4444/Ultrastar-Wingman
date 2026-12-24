@@ -184,7 +184,7 @@ const EMPTY_PATH_NOTES: Record<string, string | undefined> = {
   [SONGS_FOLDER_SETTING]:
     "This empties the field, and no song can start until you fill it in again.",
   "songs.additional_directories":
-    "This empties the field, and the songs in these folders leave the library with the next rescan.",
+    "This empties the field, and the songs in these folders leave the library.",
 };
 
 /**

@@ -57,8 +57,9 @@ class _Spin:
     viewer: tags.Viewer     # whose hidden tags and (for favorites) whose hearts
 ```
 
-`schema.SelectionRead` gains `spin: SpinRead | None` with `id`, `spun_at`, `scope`,
-`playlist_id` — never the viewer. `selection.changed` carries it like everything else.
+`schema.SelectionRead` gains `spin: SpinRead | None` with `id`, `spun_at` and `scope` —
+never the viewer, and never `playlist_id`, which can name a private playlist (the owner's
+decision of 2026-12-24). `selection.changed` carries it like everything else.
 
 ### 2.2 One picker
 

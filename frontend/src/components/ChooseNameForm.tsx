@@ -5,6 +5,7 @@ import {
   forgetOidcLoginMutation,
 } from "../api/@tanstack/react-query.gen";
 import { errorDetail } from "../errors";
+import FirstAccountNote from "./FirstAccountNote";
 // The same surface in another step: this form stands exactly where the login
 // form stands, so it wears the login form's tile rather than a second one
 // (ui-guidelines.md §1.2 whitelists that tile, and this is it).
@@ -117,6 +118,7 @@ export default function ChooseNameForm({ preset, onCancel, onLost }: Props) {
       <p className="login-hint">
         Your scores are saved under this name, and it cannot be changed later.
       </p>
+      <FirstAccountNote />
 
       {error && (
         <p id={errorId} className="error-notice" role="alert">

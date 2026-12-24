@@ -37,10 +37,10 @@ from ultrastar_wingman.db import migrations_dir
 BROKEN_TAG_ID = "9f95e47cdadc42a59273e16d7b0e5ace"
 TAG_ID = "c0ffee00c0ffee00c0ffee00c0ffee00"
 
-# The host's own edits to the role table before the update: Guest may also read the download
-# queue, User may no longer stop a song, and Trusted lost `karaoke.stop` too — while User
+# The host's own edits to the role table before the update: Guest may also rescan the song
+# folders, User may no longer stop a song, and Trusted lost `karaoke.stop` too — while User
 # keeps `music.control` that Trusted had taken away, which is the non-nested case.
-GUEST_ROWS = DEFAULT_GROUP_CAPABILITIES["guest"] | {"downloads.view"}
+GUEST_ROWS = DEFAULT_GROUP_CAPABILITIES["guest"] | {"songs.rescan"}
 USER_ROWS = DEFAULT_GROUP_CAPABILITIES["user"] - {"karaoke.stop"}
 TRUSTED_ROWS = DEFAULT_GROUP_CAPABILITIES[TRUSTED_GROUP_ID] - {"karaoke.stop", "music.control"}
 
@@ -478,3 +478,51 @@ async def test_the_downgrade_gives_the_roles_back(tmp_path: Path) -> None:
             ("a-admin", "admin"),
             ("a-trusted", TRUSTED_GROUP_ID),
         }
+
+
+# --- 0040: downloading for everybody, in a new database ------------------------------------
+
+DOWNLOADING = {"usdb.search", "downloads.view", "downloads.manage"}
+
+# A row of its own in each table 0040 looks at, as an install in use has them.
+SIGNS_OF_USE = {
+    "account": "INSERT INTO users (id, username, created_at, auth_provider) "
+    "VALUES ('a', 'a', '2026-11-01 20:00:00', 'local')",
+    "host screen": "INSERT INTO sessions "
+    "(token_hash, is_host, created_at, last_seen_at, expires_at) "
+    "VALUES ('x', 1, '2026-11-01', '2026-11-01', '2026-12-01')",
+    "setting": "INSERT INTO settings (key, value) VALUES ('songs.directory', '\"D:/songs\"')",
+}
+
+
+async def _rows_at(database: Path) -> dict[str, set[str]]:
+    with sqlite3.connect(database) as connection:
+        return _group_rows(connection)
+
+
+async def test_a_new_database_lets_guests_and_accounts_download(tmp_path: Path) -> None:
+    database = tmp_path / "new.db"
+    await _alembic(database, "0039")
+    before = await _rows_at(database)
+    assert not before[GUEST] & DOWNLOADING and not before[USER] & DOWNLOADING
+
+    await _alembic(database, "0040")
+
+    after = await _rows_at(database)
+    assert after[GUEST] == before[GUEST] | DOWNLOADING
+    assert after[USER] == before[USER] | DOWNLOADING
+    # Trusted had them already.
+    assert after[TRUSTED_GROUP_ID] == before[TRUSTED_GROUP_ID] >= DOWNLOADING
+
+
+@pytest.mark.parametrize("sign", SIGNS_OF_USE)
+async def test_a_database_in_use_keeps_what_its_host_set(tmp_path: Path, sign: str) -> None:
+    database = tmp_path / "used.db"
+    await _alembic(database, "0039")
+    with sqlite3.connect(database) as connection:
+        connection.execute(SIGNS_OF_USE[sign])
+    before = await _rows_at(database)
+
+    await _alembic(database, "0040")
+
+    assert await _rows_at(database) == before

@@ -156,7 +156,7 @@ function selectionFrom(
       return {
         color: color.name,
         player: roster.find((person) => person.id === id) ?? null,
-        card_uid: null,
+        has_card: false,
       };
     }),
     opened_at: OPENED_AT,
@@ -403,9 +403,9 @@ test("a slot the device filled redraws without a tap", async () => {
 
   broadcast(
     selectionWith([
-      { color: "blue", player: null, card_uid: null },
-      { color: "red", player: PLAYERS[1], card_uid: "A1B2C3D4" },
-      { color: "green", player: null, card_uid: null },
+      { color: "blue", player: null, has_card: false },
+      { color: "red", player: PLAYERS[1], has_card: true },
+      { color: "green", player: null, has_card: false },
     ]),
   );
 
@@ -424,9 +424,9 @@ test("a card nobody owns says so on its slot", async () => {
 
   broadcast(
     selectionWith([
-      { color: "blue", player: null, card_uid: "A1B2C3D4" },
-      { color: "red", player: null, card_uid: null },
-      { color: "green", player: null, card_uid: null },
+      { color: "blue", player: null, has_card: true },
+      { color: "red", player: null, has_card: false },
+      { color: "green", player: null, has_card: false },
     ]),
   );
 
@@ -441,9 +441,9 @@ test("a card nobody owns says so on its slot", async () => {
 /** A selection with one card lying on the blue slot's reader. */
 function withCardOnBlue(player: PlayerRead | null): SelectionRead {
   return selectionWith([
-    { color: "blue", player, card_uid: "A1B2C3D4" },
-    { color: "red", player: null, card_uid: null },
-    { color: "green", player: null, card_uid: null },
+    { color: "blue", player, has_card: true },
+    { color: "red", player: null, has_card: false },
+    { color: "green", player: null, has_card: false },
   ]);
 }
 
@@ -522,9 +522,9 @@ test("a card that lands mid-write rides along in the tap that follows", async ()
   // computed from what this phone asked for last, which knows nothing of it.
   broadcast(
     selectionWith([
-      { color: "blue", player: PLAYERS[0], card_uid: null },
-      { color: "red", player: PLAYERS[1], card_uid: "A1B2C3D4" },
-      { color: "green", player: null, card_uid: null },
+      { color: "blue", player: PLAYERS[0], has_card: false },
+      { color: "red", player: PLAYERS[1], has_card: true },
+      { color: "green", player: null, has_card: false },
     ]),
   );
   fireEvent.click(screen.getByRole("button", { name: "Cara" }));
@@ -560,9 +560,9 @@ test("an older broadcast never overwrites a newer answer", async () => {
   await screen.findByRole("button", { name: "Slot blue: empty" });
 
   const stale = selectionWith([
-    { color: "blue", player: null, card_uid: null },
-    { color: "red", player: null, card_uid: null },
-    { color: "green", player: null, card_uid: null },
+    { color: "blue", player: null, has_card: false },
+    { color: "red", player: null, has_card: false },
+    { color: "green", player: null, has_card: false },
   ]);
   fireEvent.click(screen.getByRole("button", { name: "Alice" }));
   await waitFor(() =>
@@ -695,9 +695,9 @@ test("the automatic start counts down under the slots", async () => {
   broadcast(
     selectionWith(
       [
-        { color: "blue", player: PLAYERS[0], card_uid: "A1B2C3D4" },
-        { color: "red", player: null, card_uid: null },
-        { color: "green", player: null, card_uid: null },
+        { color: "blue", player: PLAYERS[0], has_card: true },
+        { color: "red", player: null, has_card: false },
+        { color: "green", player: null, has_card: false },
       ],
       { auto_start_at: new Date(Date.now() + 3000).toISOString() },
     ),
@@ -708,9 +708,9 @@ test("the automatic start counts down under the slots", async () => {
   // The countdown ends with the selection it belongs to.
   broadcast(
     selectionWith([
-      { color: "blue", player: PLAYERS[0], card_uid: "A1B2C3D4" },
-      { color: "red", player: null, card_uid: null },
-      { color: "green", player: null, card_uid: null },
+      { color: "blue", player: PLAYERS[0], has_card: true },
+      { color: "red", player: null, has_card: false },
+      { color: "green", player: null, has_card: false },
     ]),
   );
   expect(screen.queryByText(/^Starting in/)).not.toBeInTheDocument();
@@ -721,7 +721,7 @@ test("somebody else picking singers is named, and can be taken over", async () =
   getPlayerSelection.mockResolvedValue({
     data: {
       selection: selectionWith([
-        { color: "blue", player: PLAYERS[1], card_uid: null },
+        { color: "blue", player: PLAYERS[1], has_card: false },
       ]),
     },
   });
@@ -783,7 +783,7 @@ test("a selection replaced by another one is treated as taken away", async () =>
   // A take-over is a *new* selection, so the broadcast carries one — with
   // another `opened_at`, which is the only thing that tells them apart.
   broadcast(
-    selectionWith([{ color: "blue", player: PLAYERS[1], card_uid: null }], {
+    selectionWith([{ color: "blue", player: PLAYERS[1], has_card: false }], {
       opened_at: "2026-09-06T20:05:00.000Z",
     }),
   );
@@ -858,14 +858,16 @@ test("a modal that simply goes away gives it back too", async () => {
   expectRelease(releases()[0]);
 });
 
-/** A page ending, the way a closing tab or a navigation away announces it. */
-function pageHide(persisted: boolean): void {
-  const event = new Event("pagehide");
+function pageTransition(name: string, persisted: boolean): void {
+  const event = new Event(name);
   Object.defineProperty(event, "persisted", { value: persisted });
   act(() => {
     window.dispatchEvent(event);
   });
 }
+
+/** A page ending, the way a closing tab or a navigation away announces it. */
+const pageHide = (persisted: boolean) => pageTransition("pagehide", persisted);
 
 test("a tab that closes gives the room's selection back", async () => {
   const { unmount } = renderSelection();
@@ -883,17 +885,53 @@ test("a tab that closes gives the room's selection back", async () => {
   expect(releases()).toHaveLength(1);
 });
 
-test("a page put in the back/forward cache keeps its token", async () => {
-  const { unmount } = renderSelection();
+test("a page back out of the back/forward cache offers to pick again", async () => {
+  renderSelection();
   await screen.findByRole("button", { name: "Slot blue: empty" });
 
-  // This page can come back with the modal still on it, and a modal whose token
-  // was given away can no longer move a single slot.
+  // Left for another site: the room is free at once, not in two minutes.
   pageHide(true);
-  expect(releases()).toHaveLength(0);
+  expect(releases()).toHaveLength(1);
+  expectRelease(releases()[0]);
 
-  unmount();
-  await waitFor(() => expect(releases()).toHaveLength(1));
+  // And back: this modal's token is spent, so it says so instead of offering
+  // slots no tap can move.
+  pageTransition("pageshow", true);
+  expect(
+    await screen.findByText("The selection was closed."),
+  ).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Pick again" }));
+  expect(
+    await screen.findByRole("button", { name: "Slot blue: empty" }),
+  ).toBeInTheDocument();
+  expect(openPlayerSelection).toHaveBeenCalledTimes(2);
+});
+
+test("a Play that failed while the page was away leaves nothing to press Play on", async () => {
+  let refuse: (() => void) | null = null;
+  startPlayerSelection.mockImplementationOnce(async () => {
+    await new Promise<void>((resolve) => {
+      refuse = resolve;
+    });
+    throw { detail: "no_selection" };
+  });
+  renderSelection();
+  await screen.findByRole("button", { name: "Slot blue: empty" });
+  fireEvent.click(screen.getByRole("button", { name: "Alice" }));
+  await waitFor(() =>
+    expect(slot("blue")).toHaveAccessibleName("Slot blue: Alice"),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Play" }));
+  await waitFor(() => expect(refuse).not.toBeNull());
+
+  pageHide(true);
+  pageTransition("pageshow", true);
+  await act(async () => refuse?.());
+
+  expect(
+    await screen.findByRole("button", { name: "Pick again" }),
+  ).toBeInTheDocument();
 });
 
 test("the countdown never reads zero", async () => {
@@ -905,9 +943,9 @@ test("the countdown never reads zero", async () => {
   broadcast(
     selectionWith(
       [
-        { color: "blue", player: PLAYERS[0], card_uid: null },
-        { color: "red", player: PLAYERS[1], card_uid: null },
-        { color: "green", player: null, card_uid: null },
+        { color: "blue", player: PLAYERS[0], has_card: false },
+        { color: "red", player: PLAYERS[1], has_card: false },
+        { color: "green", player: null, has_card: false },
       ],
       { auto_start_at: new Date(Date.now() - 500).toISOString() },
     ),
@@ -1266,9 +1304,9 @@ test("no selector in the room, nothing about one", async () => {
 /** The selection the host spin hands on: its song, Bob already on red. */
 function adopted(): SelectionRead {
   return selectionWith([
-    { color: "blue", player: null, card_uid: null },
-    { color: "red", player: PLAYERS[1], card_uid: null },
-    { color: "green", player: null, card_uid: null },
+    { color: "blue", player: null, has_card: false },
+    { color: "red", player: PLAYERS[1], has_card: false },
+    { color: "green", player: null, has_card: false },
   ]);
 }
 
@@ -1358,7 +1396,7 @@ test("an adopted selection taken over offers a fresh one on its song", async () 
 
   // Another `opened_at`: a take-over, and the handed-on token died with it.
   broadcast(
-    selectionWith([{ color: "blue", player: PLAYERS[0], card_uid: null }], {
+    selectionWith([{ color: "blue", player: PLAYERS[0], has_card: false }], {
       opened_at: "2026-09-06T20:05:00.000Z",
     }),
   );
@@ -1393,7 +1431,6 @@ test("a respin under an adopted selection renames the song the picker is about",
         id,
         spun_at: stamp(),
         scope: "all",
-        playlist_id: null,
         origin: "phone",
         revealed: false,
       },
@@ -1408,9 +1445,9 @@ test("a respin under an adopted selection renames the song the picker is about",
   // *that* song, so the head must say so.
   broadcast(
     spun(2, AFRICA, [
-      { color: "blue", player: null, card_uid: null },
-      { color: "red", player: null, card_uid: null },
-      { color: "green", player: null, card_uid: null },
+      { color: "blue", player: null, has_card: false },
+      { color: "red", player: null, has_card: false },
+      { color: "green", player: null, has_card: false },
     ]),
   );
 
@@ -1464,6 +1501,20 @@ test("a waiting phone hears that nobody is picking any more", async () => {
   expect(
     await screen.findByRole("button", { name: "Slot blue: empty" }),
   ).toBeInTheDocument();
+});
+
+test("a guest who may not start songs is offered to log in", async () => {
+  getMe.mockResolvedValue(meResponse(["songs.view"], AS.guest));
+  openPlayerSelection.mockRejectedValue({
+    detail: "missing_permission:karaoke.sing",
+  });
+  renderSelection();
+  // The first refusal may be worded before `/auth/me` has said who this is.
+  fireEvent.click(await screen.findByRole("button", { name: "Pick again" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "You may not start songs. Log in or ask the host for access.",
+  );
 });
 
 test("a song that has left the library offers no second try", async () => {

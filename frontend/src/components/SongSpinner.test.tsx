@@ -156,7 +156,7 @@ function spunSelection(
       return {
         color: color.name,
         player: PLAYERS.find((person) => person.id === id) ?? null,
-        card_uid: null,
+        has_card: false,
       };
     }),
     opened_at: OPENED_AT,
@@ -166,7 +166,6 @@ function spunSelection(
       id: spinId,
       spun_at: new Date(Date.now()).toISOString(),
       scope,
-      playlist_id: null,
       origin: "phone",
       revealed: false,
     },
@@ -1469,7 +1468,6 @@ test("the wait is capped at REVEAL_MS from the answer, whatever the phone's cloc
           id: 1,
           spun_at: new Date(Date.now() + 10_000).toISOString(),
           scope: "all",
-          playlist_id: null,
           origin: "phone",
           revealed: false,
         },
@@ -1494,7 +1492,6 @@ test("a TV that already landed is shown at once", async () => {
           id: 1,
           spun_at: new Date(Date.now() - REVEAL_MS - 1000).toISOString(),
           scope: "all",
-          playlist_id: null,
           origin: "phone",
           revealed: false,
         },
@@ -1546,7 +1543,6 @@ test("Show it while the TV spins shows the song at once, the same one", async ()
         id: 1,
         spun_at: new Date(Date.now() - 2000).toISOString(),
         scope: "all",
-        playlist_id: null,
         origin: "phone",
         revealed: true,
       },
@@ -1585,7 +1581,6 @@ test("the room's own press that showed the song is read off the broadcast", asyn
         id: 1,
         spun_at: new Date(Date.now()).toISOString(),
         scope: "all",
-        playlist_id: null,
         origin: "phone",
         revealed: true,
       },
@@ -1705,6 +1700,32 @@ test("the TV's landed song opens the song modal, whose Sing is Play's own path",
   expect(releases()).toHaveLength(0);
 });
 
+test("a page left and come back to holds nothing on the TV any more", async () => {
+  await onHostScreen(LIBRARY, []);
+  await spunOnHost();
+  reelLands();
+  expect(screen.getByRole("button", { name: "Spin again" })).toBeEnabled();
+
+  for (const name of ["pagehide", "pageshow"]) {
+    const event = new Event(name);
+    Object.defineProperty(event, "persisted", { value: true });
+    act(() => {
+      window.dispatchEvent(event);
+    });
+  }
+
+  // Given back when the page went; back on it, SPIN takes the room afresh and
+  // no line says that somebody closed anything.
+  expect(releases()).toHaveLength(1);
+  expect(await screen.findByRole("button", { name: "Spin" })).toBeEnabled();
+  expect(screen.queryByText("Dancing Queen")).not.toBeInTheDocument();
+  expect(screen.queryByText(CLOSED)).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Spin" }));
+  await waitFor(() => expect(openPlayerSelection).toHaveBeenCalledTimes(2));
+  expect(releases()).toHaveLength(1);
+});
+
 test("the cover is the TV's song's second door, from the landing on", async () => {
   await onHostScreen(LIBRARY, []);
   await spunOnHost();
@@ -1756,7 +1777,6 @@ test("a respin the room has already revealed puts its own cover in the window", 
         id: 2,
         spun_at: new Date(Date.now()).toISOString(),
         scope: "all",
-        playlist_id: null,
         origin: "device",
         revealed: true,
       },
@@ -1827,8 +1847,8 @@ test("a card that lands is kept for the hand-over", async () => {
   reelLands();
 
   const withBob = [
-    { color: "blue", player: PLAYERS[1], card_uid: "A1B2C3D4" },
-    { color: "red", player: null, card_uid: null },
+    { color: "blue", player: PLAYERS[1], has_card: true },
+    { color: "red", player: null, has_card: false },
   ];
   broadcast(
     spunSelection(QUEEN, [], {
@@ -1837,7 +1857,6 @@ test("a card that lands is kept for the hand-over", async () => {
         id: 1,
         spun_at: new Date(Date.now() - REVEAL_MS).toISOString(),
         scope: "all",
-        playlist_id: null,
         origin: "phone",
         revealed: false,
       },
@@ -2105,6 +2124,20 @@ test("somebody else picking is named, Take over replaces Play, and SPIN tries ag
     force: true,
   });
   expect(await screen.findByText(WAITING)).toBeInTheDocument();
+});
+
+test("a guest whose right to start songs is gone is offered to log in", async () => {
+  openPlayerSelection.mockRejectedValueOnce({
+    detail: "missing_permission:karaoke.sing",
+  });
+  await onHostScreen(LIBRARY, [], [], AS.guest);
+  fireEvent.click(spinButton());
+
+  expect(
+    await screen.findByText(
+      "You may not start songs. Log in or ask the host for access.",
+    ),
+  ).toBeInTheDocument();
 });
 
 test("a blocked SPIN press tries again without forcing", async () => {

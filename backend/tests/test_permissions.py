@@ -480,8 +480,9 @@ def _in_catalogue_order(capabilities: frozenset[str]) -> list[str]:
 
 async def test_the_migration_seeds_the_module_defaults(session: AsyncSession) -> None:
     """Migrations 0006 to 0034 spell the defaults out literally per role, each seeding the
-    capabilities it introduces, and 0039 copies them into groups; this is what keeps them and
-    the module in step. Admin has no rows: it holds every capability by rule."""
+    capabilities it introduces, 0039 copies them into groups and 0040 adds a new database's;
+    this is what keeps them and the module in step. Admin has no rows: it holds every
+    capability by rule."""
     seeded: dict[str, set[str]] = {}
     for row in await session.scalars(select(GroupCapability)):
         seeded.setdefault(row.group_id, set()).add(row.capability)
@@ -565,34 +566,34 @@ async def test_a_membership_change_takes_effect_without_a_restart(
     """Memberships are read on every request, so the account's very next one has the new
     set — no session ended, no cookie changed — and taking it out again is just as quick."""
     user_id = (await clients["user"].get("/api/v1/auth/me")).json()["user"]["id"]
-    assert (await clients["user"].get("/api/v1/downloads")).status_code == 403
+    assert (await clients["user"].get("/api/v1/users")).status_code == 403
 
     put_in = await clients["admin"].put(
         f"/api/v1/users/{user_id}/groups", json={"groups": [TRUSTED_GROUP_ID]}
     )
 
     assert put_in.status_code == 200, put_in.text
-    assert (await clients["user"].get("/api/v1/downloads")).status_code == 200
+    assert (await clients["user"].get("/api/v1/users")).status_code == 200
     me = (await clients["user"].get("/api/v1/auth/me")).json()
     assert [group["name"] for group in me["groups"]] == ["User", "Trusted"]
 
     taken_out = await clients["admin"].put(f"/api/v1/users/{user_id}/groups", json={"groups": []})
 
     assert taken_out.status_code == 200, taken_out.text
-    assert (await clients["user"].get("/api/v1/downloads")).status_code == 403
+    assert (await clients["user"].get("/api/v1/users")).status_code == 403
 
 
 async def test_guest_is_editable(clients: dict[str, AsyncClient]) -> None:
-    assert (await clients["anonymous"].get("/api/v1/downloads")).status_code == 403
+    assert (await clients["anonymous"].get("/api/v1/users")).status_code == 403
 
     granted = await clients["admin"].patch(
-        "/api/v1/groups/guest", json={"capabilities": ["songs.view", "downloads.view"]}
+        "/api/v1/groups/guest", json={"capabilities": ["songs.view", "users.view"]}
     )
 
     assert granted.status_code == 200
-    assert (await clients["anonymous"].get("/api/v1/downloads")).status_code == 200
+    assert (await clients["anonymous"].get("/api/v1/users")).status_code == 200
     # Guest's rights are not an account's: the plain account still may not.
-    assert (await clients["user"].get("/api/v1/downloads")).status_code == 403
+    assert (await clients["user"].get("/api/v1/users")).status_code == 403
 
 
 async def test_admin_is_not_editable(client: AsyncClient) -> None:

@@ -62,7 +62,8 @@ people**. Administrators always see every tag and every song.
 ## Put a tag on a song
 
 1. Open a song and tap :wingman-tag: **Tags**.
-2. Tap a tag to put it on. Tap it again to take it off.
+2. Tap a tag with :wingman-plus: to put it on. Tap one with :wingman-check: to
+   take it off.
 
 You can set a tag here when you hold its **Tag songs** right. See
 [the song's page](../songs/song.md).

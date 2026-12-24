@@ -16,6 +16,7 @@ from ..auth.model import User, as_utc
 from ..events import CommentsChanged, event_bus
 from ..players.model import Player
 from ..players.schema import avatar_version
+from ..tags import service as tags
 from .model import SongComment
 from .schema import CommentAuthor, CommentRead
 
@@ -121,8 +122,9 @@ async def delete_comment(session: AsyncSession, comment: SongComment) -> None:
 
 async def _announce(session: AsyncSession, song_id: str) -> None:
     """After the commit, so the count on the wire is the one a listener would read back."""
+    named = await tags.public_song_id(session, song_id)
     await event_bus.broadcast(
-        CommentsChanged(song_id=song_id, count=await count_for(session, song_id))
+        CommentsChanged(song_id=named, count=await count_for(session, song_id))
     )
 
 

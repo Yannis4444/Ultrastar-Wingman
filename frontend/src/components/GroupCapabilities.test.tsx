@@ -77,7 +77,7 @@ test("the catalogue is grouped into areas, one box per capability, no head", () 
 test("a box User already gives is ticked and locked, with its reason", () => {
   renderList({ inherited: ["songs.view"], own: ["karaoke.stop"] });
 
-  const box = screen.getByLabelText("songs.view for Trusted");
+  const box = screen.getByLabelText("Trusted may see the songs");
   expect(box).toBeChecked();
   expect(box).toBeDisabled();
   expect(box).toHaveAttribute("title", THROUGH_USER);
@@ -85,7 +85,9 @@ test("a box User already gives is ticked and locked, with its reason", () => {
   expect(box).toHaveAccessibleDescription(
     expect.stringContaining(THROUGH_USER),
   );
-  expect(screen.getByLabelText("karaoke.stop for Trusted")).toBeEnabled();
+  expect(
+    screen.getByLabelText("Trusted may stop the running song"),
+  ).toBeEnabled();
 });
 
 test("an own row that User also holds stays a live tick", () => {
@@ -94,7 +96,7 @@ test("an own row that User also holds stays a live tick", () => {
     own: ["songs.view"],
   });
 
-  const box = screen.getByLabelText("songs.view for Trusted");
+  const box = screen.getByLabelText("Trusted may see the songs");
   expect(box).toBeChecked();
   expect(box).toBeEnabled();
   fireEvent.click(box);
@@ -104,7 +106,7 @@ test("an own row that User also holds stays a live tick", () => {
 test("Guest cannot be given a playlist of its own, unless it already has it", () => {
   renderList({ groupId: GUEST, groupName: "Guest" });
 
-  const box = screen.getByLabelText("playlists.manage for Guest");
+  const box = screen.getByLabelText("Guest may create or edit playlists");
   expect(box).toBeDisabled();
   expect(box.getAttribute("title")).toMatch(/A playlist belongs to an account/);
 });
@@ -119,13 +121,13 @@ test("a reader who is no administrator hands out only what they hold", () => {
   });
 
   // Not held and off: refused, with rule 2's sentence.
-  const permissions = screen.getByLabelText("permissions.manage for User");
+  const permissions = screen.getByLabelText("User may manage groups");
   expect(permissions).toBeDisabled();
   expect(permissions).toHaveAttribute("title", NOT_HELD);
   // Held: free to hand out.
-  expect(screen.getByLabelText("songs.view for User")).toBeEnabled();
+  expect(screen.getByLabelText("User may see the songs")).toBeEnabled();
   // Not held but already on: taking away is free.
-  const users = screen.getByLabelText("users.manage for User");
+  const users = screen.getByLabelText("User may manage accounts");
   expect(users).toBeEnabled();
   fireEvent.click(users);
   expect(onToggle).toHaveBeenCalledWith("users.manage", false);
@@ -141,13 +143,13 @@ test("a stored row a helper unticked may be ticked again: putting it back is no 
     stored: ["users.manage"],
   });
 
-  const users = screen.getByLabelText("users.manage for User");
+  const users = screen.getByLabelText("User may manage accounts");
   expect(users).not.toBeChecked();
   expect(users).toBeEnabled();
   fireEvent.click(users);
   expect(onToggle).toHaveBeenCalledWith("users.manage", true);
   // A right the group never had stays out of reach.
-  expect(screen.getByLabelText("permissions.manage for User")).toBeDisabled();
+  expect(screen.getByLabelText("User may manage groups")).toBeDisabled();
 });
 
 test("an administrator may hand out anything", () => {

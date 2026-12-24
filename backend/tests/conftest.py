@@ -291,6 +291,7 @@ def fresh_scan_lock() -> None:
     pytest-asyncio gives every test its own loop — one shared lock would poison every
     later test that contends for it."""
     scanner._scan_lock = asyncio.Lock()
+    scanner._scan_again = False
 
 
 @pytest.fixture(autouse=True)

@@ -12,7 +12,7 @@ Click a group to open it. A group that keeps a song from starting, such as a
 missing songs folder, is open already.
 
 Changes save as you make them. Most apply at once, and the tables name the ones
-that need a restart or a rescan. :wingman-refresh: **Reset** next to a changed
+that need a restart. :wingman-refresh: **Reset** next to a changed
 setting brings its default back. Next to a stored password or another hidden
 value it is called **Clear**, and Wingman asks before it removes the value.
 Wingman also asks before a reset empties a folder or another path.
@@ -58,13 +58,13 @@ Leave these empty unless your Ultrastar Deluxe keeps a file somewhere else.
 
 | Setting | What it does | Default |
 |---|---|---|
-| **Songs folder** | The folder Wingman scans for songs and downloads into. After a change, tap :wingman-refresh: **Rescan** on the **Songs** tab | empty, or the `songs` folder of the Ultrastar Deluxe that came with Wingman |
+| **Songs folder** | The folder Wingman scans for songs and downloads into. A change scans it right away. If the folder does not exist, the song list stays as it is | empty, or the `songs` folder of the Ultrastar Deluxe that came with Wingman |
 
 ### Advanced
 
 | Setting | What it does | Default |
 |---|---|---|
-| **Other song folders** | More folders to scan, one path per line. Rescan after a change | empty |
+| **Other song folders** | More folders to scan, one path per line. A change scans them right away | empty |
 
 ## Downloads
 

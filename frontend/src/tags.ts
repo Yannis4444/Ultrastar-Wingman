@@ -415,6 +415,8 @@ export interface SongCriteria {
   booleans: ReadonlyMap<BooleanFacetId, TagCriterion>;
   values: ReadonlyMap<ValuedFacetId, ValueCriterion>;
   tags: TagCriteria;
+  /** The tags whose criterion is the reader's own choice, not the default. */
+  chosenTags: ReadonlySet<string>;
 }
 
 /**
@@ -507,8 +509,12 @@ export function effectiveCriteria(
   overrides: CriteriaOverrides,
 ): SongCriteria {
   const byTag = defaultTagCriteria(tags);
+  const chosenTags = new Set<string>();
   for (const [tagId, criterion] of overrides.tags)
-    if (byTag.has(tagId)) byTag.set(tagId, criterion);
+    if (byTag.has(tagId)) {
+      byTag.set(tagId, criterion);
+      chosenTags.add(tagId);
+    }
 
   const booleans = new Map<BooleanFacetId, TagCriterion>();
   for (const facet of BOOLEAN_FACET_IDS)
@@ -530,10 +536,16 @@ export function effectiveCriteria(
     booleans,
     values,
     tags: byTag,
+    chosenTags,
   };
 }
 
-/** How many criteria are off *Any* — the N of the Filter chip's label (§7). */
+/**
+ * How many criteria the reader set: the N of the Filter chip's label (§7). A
+ * mark and a facet rest on *Any*, so one off *Any* was set. A tag rests on its
+ * own default, so a `hide_by_default` tag counts only once somebody moved it
+ * (to *Any* as well), and never for the hiding nobody asked for.
+ */
 export function criteriaOffAny(criteria: SongCriteria): number {
   let off = 0;
   if (criteria.favorite !== "any") off += 1;
@@ -542,9 +554,7 @@ export function criteriaOffAny(criteria: SongCriteria): number {
     if (criterion !== "any") off += 1;
   for (const value of criteria.values.values())
     if (value !== ANY_VALUE) off += 1;
-  for (const criterion of criteria.tags.values())
-    if (criterion !== "any") off += 1;
-  return off;
+  return off + criteria.chosenTags.size;
 }
 
 /**

@@ -1,3 +1,5 @@
+import { CAPABILITY_WORDS } from "./capabilities";
+
 /**
  * The generated client throws the parsed error body. FastAPI puts a
  * machine-readable slug in `detail` — except for validation errors and the
@@ -59,7 +61,9 @@ export function missingPermission(error: unknown): string | null {
  * open), everything else falls back to the caller's message. It says "you",
  * never a group: a caller holds rights through several groups at once, so no
  * one of them is "yours". `user` is who is reading, `null` for a guest, whom
- * logging in may help; left out, on a surface only an account reaches.
+ * logging in may help; left out, on a surface only an account reaches. The
+ * right is named in words, never by its code, and a right this frontend has no
+ * words for is not named at all.
  */
 export function errorMessage(
   error: unknown,
@@ -67,9 +71,9 @@ export function errorMessage(
   user?: object | null,
 ): string {
   const capability = missingPermission(error);
-  return capability === null
-    ? fallback
-    : `You may not do this (${capability}). ${askForAccess(user)}`;
+  if (capability === null) return fallback;
+  const may = CAPABILITY_WORDS[capability]?.may ?? "do this";
+  return `You may not ${may}. ${askForAccess(user)}`;
 }
 
 /**

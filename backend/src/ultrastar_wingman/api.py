@@ -33,6 +33,7 @@ from .settings import (
     SettingValueError,
     UnknownSettingError,
 )
+from .songs import scanner
 from .songs.api import router as songs_router
 from .sound import MUSIC_KEYS
 from .sources.api import router as sources_router
@@ -176,12 +177,15 @@ async def list_settings(session: SessionDep) -> list[SettingRead]:
     dependencies=[Depends(require("settings.manage"))],
     responses={409: {"description": "`usdx_bundled`: this Wingman brings its own USDX."}},
 )
-async def update_setting(key: str, update: SettingUpdate, session: SessionDep) -> SettingRead:
+async def update_setting(
+    key: str, update: SettingUpdate, request: Request, session: SessionDep
+) -> SettingRead:
     if key in usdx_paths.KEYS and usdx_paths.bundled_dir() is not None:
         # Accepting it would store a value nothing reads, and say "Saved" about it.
         raise HTTPException(status_code=409, detail="usdx_bundled")
     service = SettingsService(session)
     try:
+        before = await service.get(key)
         if update.value is None:
             value = await service.reset(key)
         else:
@@ -200,6 +204,8 @@ async def update_setting(key: str, update: SettingUpdate, session: SessionDep) -
         is_set=key in await service.stored_keys(),
     )
     await event_bus.broadcast(SettingChanged(key=key))
+    if key in scanner.DIRECTORY_KEYS and value != before:
+        scanner.scan_changed_folders(request.app.state.session_factory)
     if key in MUSIC_KEYS:
         # The music service caches the volumes and the reel switch, and the host screen
         # reads them off the music state: a slider moved here has to reach the speakers

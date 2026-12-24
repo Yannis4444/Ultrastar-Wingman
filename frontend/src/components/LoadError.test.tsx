@@ -54,7 +54,7 @@ test.each([
 
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent(
-        `You may not do this (tags.manage). ${help}`,
+        `You may not manage tags. ${help}`,
       ),
     );
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
