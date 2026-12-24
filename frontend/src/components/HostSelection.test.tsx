@@ -126,6 +126,16 @@ function cards(): HTMLElement[] {
   return within(stage).getAllByRole("listitem");
 }
 
+/**
+ * The reel is running and will land. "Spinning…" alone is a commit too early:
+ * the covers and the timer that lands them come one after it, and a clock moved
+ * in between has no timer to fire.
+ */
+async function reelRuns(): Promise<void> {
+  await screen.findByText("Spinning…");
+  await waitFor(() => expect(reelSongIds().length).toBeGreaterThan(40));
+}
+
 beforeEach(() => {
   vi.stubGlobal("WebSocket", FakeSocket);
   getMe.mockResolvedValue(meResponse(["songs.view"]));
@@ -498,7 +508,7 @@ test("a respin runs the reel again, and so does a fresh selection's first spin",
     data: { selection: spun(1, Date.now()) },
   });
   renderStage();
-  await screen.findByText("Spinning…");
+  await reelRuns();
   act(() => vi.advanceTimersByTime(REVEAL_MS));
   expect(heading()).not.toBeNull();
 
@@ -509,7 +519,7 @@ test("a respin runs the reel again, and so does a fresh selection's first spin",
       updated_at: "2026-09-06T20:00:09.000Z",
     }),
   );
-  expect(await screen.findByText("Spinning…")).toBeInTheDocument();
+  await reelRuns();
   expect(screen.queryByRole("heading", { name: "Africa" })).toBeNull();
   act(() => vi.advanceTimersByTime(REVEAL_MS));
   expect(screen.getByRole("heading", { name: "Africa" })).toBeInTheDocument();
@@ -539,7 +549,7 @@ test("a TV that comes in mid-spin holds the song back until its own reel lands",
     data: { selection: spun(1, spunAt) },
   });
   renderStage();
-  await screen.findByText("Spinning…");
+  await reelRuns();
 
   // Past the server's landing moment but short of this reel's, a card lands
   // and redraws the stage. Read live, the clock would say the spin is over and
@@ -647,7 +657,7 @@ test("the countdown on a spun selection waits for the reel to land", async () =>
   });
   renderStage();
 
-  await screen.findByText("Spinning…");
+  await reelRuns();
   expect(screen.queryByText(/^Starting in/)).not.toBeInTheDocument();
   act(() => vi.advanceTimersByTime(REVEAL_MS - 100));
   expect(screen.queryByText(/^Starting in/)).not.toBeInTheDocument();
@@ -698,15 +708,10 @@ test("a shown spin counts down at once, and a landed one too", async () => {
       updated_at: "2026-09-06T20:00:12.000Z",
     }),
   );
-  expect(await screen.findByText("Spinning…")).toBeInTheDocument();
+  await reelRuns();
   expect(screen.queryByText(/^Starting in/)).not.toBeInTheDocument();
   act(() => vi.advanceTimersByTime(REVEAL_MS));
-  // Found, not got: on a busy machine the landing is still a render away.
-  expect(
-    await screen.findByText(/^Starting in [23]…$/, undefined, {
-      timeout: 4000,
-    }),
-  ).toBeInTheDocument();
+  expect(screen.getByText(/^Starting in [23]…$/)).toBeInTheDocument();
 });
 
 test("a spun selection taken over by another spun one spins the reel again", async () => {
