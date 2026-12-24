@@ -367,6 +367,18 @@ test("an https join URL keeps its scheme in the printed line", async () => {
   expect(await screen.findByText("https://party.example")).toBeInTheDocument();
 });
 
+test("a screen reader gets the page's name, and not a picture without one", async () => {
+  const { container } = renderHost("/host");
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Host screen" }),
+  ).toBeInTheDocument();
+  expect(container.querySelector(".host-join svg")).toHaveAttribute(
+    "aria-hidden",
+    "true",
+  );
+});
+
 test("the overlay opens the host's own manage view, not the user page", async () => {
   getMe.mockResolvedValue(
     meResponse(["settings.view"], { is_host: true, ...AS.host }),

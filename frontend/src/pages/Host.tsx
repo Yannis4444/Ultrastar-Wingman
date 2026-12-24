@@ -710,6 +710,9 @@ export default function Host() {
       className={`host-page${takeover ? " host-takeover" : ""}${idle ? " host-idle" : ""}`}
       onClick={dropClickFocus}
     >
+      {/* The page's name for a screen reader: on the screen the stage says what
+          is going on, and the brand only names the app while it is idle. */}
+      <h1 className="visually-hidden">Host screen</h1>
       {/* The screen's half of the chrome; the music's is at the foot. Hiding
           is opacity-only so the strings stay in the DOM and Tab still reaches
           the buttons. First in the page, as it is first on the screen: Tab
@@ -878,7 +881,10 @@ export default function Host() {
           {/* First in the rail because it is the one thing a guest is looking
               for — nothing below it may push it off the top. */}
           <div className="host-join">
+            {/* Hidden from a screen reader: a picture it can do nothing with,
+                and the address it holds is printed under it. */}
             <QRCode
+              aria-hidden="true"
               value={joinUrl}
               size={512}
               viewBox="0 0 512 512"
