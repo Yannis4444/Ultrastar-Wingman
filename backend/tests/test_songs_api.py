@@ -1437,3 +1437,51 @@ async def test_a_move_that_could_be_either_of_two_gone_songs_is_no_move(
 
     (song,) = (await client.get("/api/v1/songs")).json()["songs"]
     assert song["id"] not in before
+
+
+@pytest.mark.parametrize("how", ["junction", "case"])
+async def test_a_move_the_old_path_still_leads_to_is_a_move_all_the_same(
+    client: AsyncClient, session: AsyncSession, tmp_path: Path, how: str
+) -> None:
+    library, _, own = await backup_once_listed(client, tmp_path)
+
+    moved = relocate(library, how)
+    await set_folder(client, str(moved))
+    await scans_over()
+    await rescan(client)
+
+    assert await directories_in_library(session) == {str(moved / "Somebody - One"): own}
+
+
+@pytest.mark.parametrize("how", ["junction", "case"])
+async def test_a_gone_copy_does_not_take_the_place_of_the_song_that_moved(
+    client: AsyncClient, session: AsyncSession, tmp_path: Path, how: str
+) -> None:
+    """Neither file is where it was, so which row the new folder is cannot be told: a new
+    song, never the copy's id."""
+    library, backup, _ = await backup_once_listed(client, tmp_path)
+    before = set((await directories_in_library(session)).values())
+
+    moved = relocate(library, how)
+    shutil.rmtree(backup)
+    await set_folder(client, str(moved))
+    await scans_over()
+    await rescan(client)
+
+    rows = await directories_in_library(session)
+    assert list(rows) == [str(moved / "Somebody - One")]
+    assert not before & set(rows.values())
+
+
+async def test_a_move_beside_a_copy_that_stayed_is_recognised_by_a_rescan_alone(
+    client: AsyncClient, session: AsyncSession, tmp_path: Path
+) -> None:
+    library, _, own = await backup_once_listed(client, tmp_path)
+
+    moved = tmp_path / "c"
+    shutil.move(library, moved)
+    # Not through the API, whose scan would come first.
+    await SettingsService(session).set("songs.directory", str(moved))
+    await rescan(client)
+
+    assert await directories_in_library(session) == {str(moved / "Somebody - One"): own}

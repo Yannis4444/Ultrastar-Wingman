@@ -342,7 +342,10 @@ def _moves(
 
     Of several vanished rows, those whose txt is `still_there` (a second copy in a folder that
     is no longer configured) did not move, so the one left over is the song that did. A single
-    row is not asked: a library copied to another drive keeps its history.
+    row is not asked, so a library that was *copied* to another drive keeps its history too —
+    but only while no second row of the song is left over. Beside one, the original counts as
+    still there like any copy: the new folder is a new song, or goes to the second row when that
+    one's files are gone, and the original's history goes with the next scan that removes.
 
     Without all this a moved song came back under a fresh id — a `usdb:` one included, its old
     id still being taken while the new row was added — and lost every score, wish and favorite
@@ -366,11 +369,13 @@ def _moves(
 
 
 def _files_on_disk(paths: list[str]) -> frozenset[str]:
-    """Blocking. Which of the files are there; one that cannot be asked about is not."""
+    """Blocking. Which of the files are where they were recorded; one that cannot be asked
+    about is not. A path that leads elsewhere by now, through a junction left at the old place
+    or because only the case of a folder changed, is the moved file and not one that stayed."""
     found = set()
     for path in paths:
         with contextlib.suppress(OSError):
-            if Path(path).is_file():
+            if Path(path).is_file() and str(Path(path).resolve()) == path:
                 found.add(path)
     return frozenset(found)
 
