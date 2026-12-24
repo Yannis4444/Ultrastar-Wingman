@@ -44,6 +44,15 @@ test("the field opens on the name the provider would have given", () => {
   expect(screen.getByText(/cannot be changed later/)).toBeInTheDocument();
 });
 
+test("a phone's keyboard leaves the name as it is typed", () => {
+  renderForm();
+
+  const name = screen.getByLabelText("Your name");
+  expect(name).toHaveAttribute("autocapitalize", "none");
+  expect(name).toHaveAttribute("autocorrect", "off");
+  expect(name).toHaveAttribute("spellcheck", "false");
+});
+
 test("another name is what the account is created under", async () => {
   const { onLost } = renderForm();
 

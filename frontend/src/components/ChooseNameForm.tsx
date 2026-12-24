@@ -100,6 +100,10 @@ export default function ChooseNameForm({ preset, onCancel, onLost }: Props) {
         placeholder="Name"
         aria-label="Your name"
         autoComplete="username"
+        // As in `LoginForm`: a name is typed as it is spelled.
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
         maxLength={MAX_USERNAME_LENGTH}
         onChange={(event) => {
           setUsername(event.target.value);
