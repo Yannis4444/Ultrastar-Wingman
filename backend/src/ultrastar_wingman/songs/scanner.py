@@ -287,7 +287,15 @@ async def _reconcile(
         for directory, row in existing.items()
         if directory not in found_directories and not _below_any(directory, unreadable)
     ]
-    moved = _moves(vanished, [song for song in scanned if str(song.directory) not in existing])
+    new = [song for song in scanned if str(song.directory) not in existing]
+    # Only a song with several vanished rows needs the disk asked, which is next to none.
+    keys = Counter(_row_key(row) for row in vanished)
+    wanted = {_song_key(song) for song in new}
+    unclear = [
+        row.txt_file for row in vanished if keys[(key := _row_key(row))] > 1 and key in wanted
+    ]
+    still_there = await asyncio.to_thread(_files_on_disk, unclear) if unclear else frozenset()
+    moved = _moves(vanished, new, still_there)
 
     for song in scanned:
         directory = str(song.directory)
@@ -319,7 +327,9 @@ async def _reconcile(
     return ScanResult(added=added, removed=removed, updated=updated, total=total)
 
 
-def _moves(vanished: list[Song], new: list[ScannedSong]) -> dict[str, Song]:
+def _moves(
+    vanished: list[Song], new: list[ScannedSong], still_there: frozenset[str]
+) -> dict[str, Song]:
     """The new folders that are a vanished row's song moved elsewhere, by new directory.
 
     A song moved into a subfolder (or the whole library onto another drive) keeps its folder
@@ -327,18 +337,42 @@ def _moves(vanished: list[Song], new: list[ScannedSong]) -> dict[str, Song]:
     row is matched by its directory, which is exactly what moved. Those three together are
     the key, and only a key that names exactly one vanished row and exactly one new folder
     is a move: two copies of one song, or two rows that could be either, stay what they
-    would have been without this, a removal and an addition. Without it a moved song came
-    back under a fresh id — a `usdb:` one included, its old id still being taken while the
-    new row was added — and lost every score, wish and favorite hanging off the old one.
+    would have been without this, an addition and a removal — the latter only in a scan that
+    removes; after a changed folder the old row stays listed beside the new one until then.
+
+    Of several vanished rows, those whose txt is `still_there` (a second copy in a folder that
+    is no longer configured) did not move, so the one left over is the song that did. A single
+    row is not asked: a library copied to another drive keeps its history.
+
+    Without all this a moved song came back under a fresh id — a `usdb:` one included, its old
+    id still being taken while the new row was added — and lost every score, wish and favorite
+    hanging off the old one.
     """
-    rows = Counter(_row_key(row) for row in vanished)
     songs = Counter(_song_key(song) for song in new)
-    by_key = {_row_key(row): row for row in vanished if rows[_row_key(row)] == 1}
+    rows: dict[tuple[str, str, str], list[Song]] = {}
+    for row in vanished:
+        rows.setdefault(_row_key(row), []).append(row)
+    by_key: dict[tuple[str, str, str], Song] = {}
+    for key, candidates in rows.items():
+        if len(candidates) > 1:
+            candidates = [row for row in candidates if row.txt_file not in still_there]
+        if len(candidates) == 1:
+            by_key[key] = candidates[0]
     return {
         str(song.directory): by_key[key]
         for song in new
         if (key := _song_key(song)) in by_key and songs[key] == 1
     }
+
+
+def _files_on_disk(paths: list[str]) -> frozenset[str]:
+    """Blocking. Which of the files are there; one that cannot be asked about is not."""
+    found = set()
+    for path in paths:
+        with contextlib.suppress(OSError):
+            if Path(path).is_file():
+                found.add(path)
+    return frozenset(found)
 
 
 def _row_key(row: Song) -> tuple[str, str, str]:

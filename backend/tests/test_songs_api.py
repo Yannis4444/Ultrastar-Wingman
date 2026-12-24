@@ -1262,3 +1262,53 @@ async def test_a_folder_the_walk_cannot_reach_is_left(
 
     assert await titles_in_library(client) == []
     assert on_disk(elsewhere / "Somebody - One")
+
+
+async def backup_once_listed(client: AsyncClient, tmp_path: Path) -> tuple[Path, Path, str]:
+    """A library, a backup of it that was a songs folder for a moment and whose song is
+    therefore still listed, and the id of the library's own song."""
+    library = make_library(tmp_path / "a", "One")
+    backup = make_library(tmp_path / "backup", "One")
+    await set_folder(client, str(library))
+    await scans_over()
+    own = (await ids_in_library(client))["One"]
+    await set_folder(client, str(backup), key="songs.additional_directories")
+    await scans_over()
+    await set_folder(client, None, key="songs.additional_directories")
+    await scans_over()
+    assert await titles_in_library(client) == ["One", "One"]
+    return library, backup, own
+
+
+async def test_a_move_is_recognised_beside_a_copy_that_stayed(
+    client: AsyncClient, tmp_path: Path
+) -> None:
+    """The backup's row vanished from the scan as well, but its files are where they were:
+    the song that moved is the other one."""
+    library, _, own = await backup_once_listed(client, tmp_path)
+
+    shutil.move(library, tmp_path / "c")
+    await set_folder(client, str(tmp_path / "c"))
+    await scans_over()
+    assert await titles_in_library(client) == ["One", "One"]
+    await rescan(client)
+
+    songs = (await client.get("/api/v1/songs")).json()["songs"]
+    assert [song["id"] for song in songs] == [own]
+
+
+async def test_a_move_that_could_be_either_of_two_gone_songs_is_no_move(
+    client: AsyncClient, tmp_path: Path
+) -> None:
+    library, backup, _ = await backup_once_listed(client, tmp_path)
+    before = {song["id"] for song in (await client.get("/api/v1/songs")).json()["songs"]}
+
+    shutil.move(library, tmp_path / "c")
+    shutil.rmtree(backup)
+    await set_folder(client, str(tmp_path / "c"))
+    await scans_over()
+    assert await titles_in_library(client) == ["One", "One", "One"]
+    await rescan(client)
+
+    (song,) = (await client.get("/api/v1/songs")).json()["songs"]
+    assert song["id"] not in before
