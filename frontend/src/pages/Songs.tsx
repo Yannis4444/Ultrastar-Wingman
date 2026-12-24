@@ -675,8 +675,7 @@ export default function Songs() {
                 />
               )}
               {/* The way into everything the four presets cannot say. It counts
-                  what is off *Any*, the hidden-by-default tags included: those
-                  are narrowing the list as much as anything the reader set. */}
+                  what the reader set, never the hiding a tag does by default. */}
               {canOpenFilter && (
                 <FilterChip
                   label="Filter"
