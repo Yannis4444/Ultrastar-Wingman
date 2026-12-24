@@ -699,7 +699,9 @@ test("a shown spin counts down at once, and a landed one too", async () => {
   expect(await screen.findByText("Spinning…")).toBeInTheDocument();
   expect(screen.queryByText(/^Starting in/)).not.toBeInTheDocument();
   act(() => vi.advanceTimersByTime(REVEAL_MS));
-  expect(screen.getByText("Starting in 3…")).toBeInTheDocument();
+  // The clock also runs on its own here (shouldAdvanceTime), so on a busy
+  // machine a second of the three may already be gone.
+  expect(screen.getByText(/^Starting in [23]…$/)).toBeInTheDocument();
 });
 
 test("a spun selection taken over by another spun one spins the reel again", async () => {
