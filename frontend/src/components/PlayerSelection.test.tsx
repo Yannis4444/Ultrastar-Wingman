@@ -1453,7 +1453,12 @@ test("a waiting phone hears that nobody is picking any more", async () => {
   expect(screen.queryByRole("dialog", { name: /Take over/ })).toBeNull();
 
   broadcast(null);
-  fireEvent.click(await screen.findByRole("button", { name: "Pick singers" }));
+  const pick = await screen.findByRole("button", { name: "Pick singers" });
+  // Beside Cancel, where Play is.
+  expect(pick.parentElement).toBe(
+    screen.getByRole("button", { name: "Cancel" }).parentElement,
+  );
+  fireEvent.click(pick);
   await waitFor(() => expect(openPlayerSelection).toHaveBeenCalledTimes(2));
   expect(openPlayerSelection.mock.calls[1][0].body.force).toBe(false);
   expect(

@@ -551,29 +551,13 @@ export default function PlayerSelection({
                 <p className="player-selection-taken-line" role="status">
                   Nobody else is picking singers any more.
                 </p>
-                <button
-                  type="button"
-                  className="button button-primary"
-                  onClick={() => reopen(false)}
-                >
-                  Pick singers
-                </button>
               </div>
             )}
-            {phase === "lost" && (
+            {phase === "lost" && notice === null && (
               <div className="player-selection-taken">
-                {notice === null && (
-                  <p className="player-selection-taken-line">
-                    {LOST_LINES[lostBy]}
-                  </p>
-                )}
-                <button
-                  type="button"
-                  className="button button-primary"
-                  onClick={() => reopen(false)}
-                >
-                  Pick again
-                </button>
+                <p className="player-selection-taken-line">
+                  {LOST_LINES[lostBy]}
+                </p>
               </div>
             )}
           </div>
@@ -772,6 +756,15 @@ export default function PlayerSelection({
               <button type="button" className="button" onClick={cancel}>
                 Cancel
               </button>
+              {((phase === "blocked" && other.gone) || phase === "lost") && (
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={() => reopen(false)}
+                >
+                  {phase === "lost" ? "Pick again" : "Pick singers"}
+                </button>
+              )}
               {picking && (
                 <button
                   type="button"

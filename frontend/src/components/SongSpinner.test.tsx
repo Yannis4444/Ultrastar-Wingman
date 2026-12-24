@@ -494,16 +494,39 @@ test("a kept Favorites with nothing hearted opens on all songs and stays kept", 
   expect(window.localStorage.getItem("wingman.spinScope")).toBe("favorites");
 });
 
-test("a kept pool whose listing fails opens on all songs without a word", async () => {
-  window.localStorage.setItem("wingman.spinScope", "favorites");
+test.each([
+  ["favorites", listFavorites, "Could not load your favorites.", "1 favorite"],
+  ["wishlist", listWishlist, "Could not load the wishlist.", "1 wished song"],
+])(
+  "a kept %s that fails to load says so and stands once it is there",
+  async (scope, listing, message, caption) => {
+    window.localStorage.setItem("wingman.spinScope", scope);
+    renderSpinner([QUEEN, AFRICA], [wish(AFRICA)], ["usdb:2"]);
+    listing.mockRejectedValueOnce(new Error("offline"));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    // Not settled on every song behind the reader's back; that stays a pick.
+    expect(pickFrom()).toHaveValue(scope);
+    expect(pickFrom()).toBeEnabled();
+    expect(spinButton()).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByText(caption)).toBeInTheDocument();
+    expect(pickFrom()).toHaveValue(scope);
+    expect(spinButton()).toBeEnabled();
+  },
+);
+
+test("a kept pool that fails to load and is empty then opens on all songs", async () => {
+  window.localStorage.setItem("wingman.spinScope", "wishlist");
   renderSpinner([QUEEN, AFRICA], []);
-  listFavorites.mockReset();
-  listFavorites.mockRejectedValue(new Error("offline"));
+  listWishlist.mockRejectedValueOnce(new Error("offline"));
+
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
 
   expect(await screen.findByText("2 songs")).toBeInTheDocument();
   expect(pickFrom()).toHaveValue("all");
-  expect(pickFrom()).toBeEnabled();
-  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
 test("a playlist's reel never reads the library reel's kept pool", async () => {

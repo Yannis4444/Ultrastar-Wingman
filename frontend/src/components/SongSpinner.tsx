@@ -231,16 +231,24 @@ export default function SongSpinner({
     (value === "favorites"
       ? !libraryQuery.isPending && favoriteList.loaded
       : !wishlist.isPending);
+  /** Whether this pool could not be read, so that its being empty says nothing. */
+  const failed = (value: SpinScope): boolean =>
+    (value === "favorites" &&
+      ((libraryQuery.isError && library === undefined) ||
+        favoriteList.loadError !== null)) ||
+    (isWishScope(value) && wishlist.loadError !== null);
   // A kept pool the page cannot offer — not the reader's, or empty once it has
   // arrived, which the select would draw disabled — is a first visit's *All
   // songs*. Only for this visit: the stored choice stays for the one that can.
+  // One that could not be read is neither: the page says so and settles nothing
+  // until it has been.
   // Nothing is decided before /auth/me has answered: until then there is no
   // account, and a kept *Favorites* would be settled away from its owner.
   const keptSettled: SpinScope | null = !auth.loaded
     ? null
     : !allowed(kept)
       ? DEFAULT_SPIN_SCOPE
-      : !known(kept)
+      : !known(kept) || failed(kept)
         ? null
         : empty(kept)
           ? DEFAULT_SPIN_SCOPE

@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import type { SelectionRead } from "../api";
 import {
   getPlayerSelectionOptions,
@@ -38,9 +39,13 @@ export function useOtherSelection(blocked: boolean): OtherSelection {
     queryClient.setQueryData(queryKey, { selection: message.selection });
   });
 
-  return {
-    title: other.data?.selection?.song.title,
-    // Never out of the cache alone: the last wait may have ended in `null`.
-    gone: blocked && !other.isFetching && other.data?.selection === null,
-  };
+  // Never out of the cache alone: the last wait may have ended in `null`. Once
+  // this wait has heard it, it holds until another selection is seen: a phone
+  // back from a pocket asks again, and has nothing new to say meanwhile.
+  const [over, setOver] = useState(false);
+  const none = blocked && other.data?.selection === null;
+  const gone = none && (over || !other.isFetching);
+  if (over !== gone) setOver(gone);
+
+  return { title: other.data?.selection?.song.title, gone };
 }
