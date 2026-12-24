@@ -841,7 +841,7 @@ test("a saved join URL refetches the address the QR code will carry", async () =
   FakeSocket.deliver({
     event: "setting.changed",
     key: "host.join_url",
-    value: "http://party.local:1234",
+    value: null,
   });
 
   expect(
@@ -913,10 +913,16 @@ test("a broadcast from another browser updates the fields", async () => {
   await renderOpen();
   await screen.findByLabelText("Songs folder");
 
+  // The event names the setting alone: the page asks for the value.
+  listSettings.mockResolvedValue({
+    data: SETTINGS.map((row) =>
+      row.key === "songs.directory" ? { ...row, value: "D:/other" } : row,
+    ),
+  });
   FakeSocket.deliver({
     event: "setting.changed",
     key: "songs.directory",
-    value: "D:/other",
+    value: null,
   });
 
   expect(await screen.findByDisplayValue("D:/other")).toBeInTheDocument();
@@ -1581,14 +1587,20 @@ test("a folder that was saved and is not there is said under its own field", asy
   usdxStatus.mockResolvedValue({
     data: { configured: true, problems: [], bundled: false, usdx_dir: null },
   });
+  const { data } = await listSettings();
+  listSettings.mockResolvedValue({
+    data: data.map((row: SettingRead) =>
+      row.key === "songs.directory" ? { ...row, value: "D:/songs" } : row,
+    ),
+  });
   FakeSocket.deliver({
     event: "setting.changed",
     key: "songs.directory",
-    value: "D:/songs",
+    value: null,
   });
 
   await waitFor(() => expect(field?.querySelector(".error-notice")).toBeNull());
-  expect(stateOf("Songs")).toBe("D:/songs");
+  await waitFor(() => expect(stateOf("Songs")).toBe("D:/songs"));
   // Not snapped shut under the reader who just fixed it.
   expect(group("Songs").open).toBe(true);
 });
@@ -1598,10 +1610,16 @@ test("an unrelated setting does not ask again whether a song can start", async (
   await renderOpen();
   await waitFor(() => expect(usdxStatus).toHaveBeenCalledTimes(1));
 
+  const { data } = await listSettings();
+  listSettings.mockResolvedValue({
+    data: data.map((row: SettingRead) =>
+      row.key === "usdb.username" ? { ...row, value: "bob" } : row,
+    ),
+  });
   FakeSocket.deliver({
     event: "setting.changed",
     key: "usdb.username",
-    value: "bob",
+    value: null,
   });
 
   expect(await screen.findByDisplayValue("bob")).toBeInTheDocument();
@@ -2100,10 +2118,16 @@ test("a reset somebody else's broadcast finishes still ends in its field", async
   reset.focus();
   fireEvent.click(reset);
 
+  const { data } = await listSettings();
+  listSettings.mockResolvedValue({
+    data: data.map((row: SettingRead) =>
+      row.key === "downloads.parallel" ? { ...row, value: 2 } : row,
+    ),
+  });
   FakeSocket.deliver({
     event: "setting.changed",
     key: "downloads.parallel",
-    value: 2,
+    value: null,
   });
 
   await waitFor(() =>
@@ -2313,7 +2337,7 @@ test("a fold a problem opened stays open once the problem is fixed in it", async
   FakeSocket.deliver({
     event: "setting.changed",
     key: "usdx.executable",
-    value: "",
+    value: null,
   });
 
   await waitFor(() => expect(stateOf("Ultrastar Deluxe")).not.toMatch(/found/));

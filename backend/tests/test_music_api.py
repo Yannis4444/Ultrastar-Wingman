@@ -127,7 +127,7 @@ async def test_the_volume_is_written_without_the_settings_right(
 
     # And a Settings page somebody has open is told, as well as every player.
     changed = events_named(broadcast_events, "setting.changed")
-    assert [event["key"] for event in changed] == ["sound.music_volume"]
+    assert [(event["key"], event["value"]) for event in changed] == [("sound.music_volume", None)]
     assert events_named(broadcast_events, "music.changed")
 
 

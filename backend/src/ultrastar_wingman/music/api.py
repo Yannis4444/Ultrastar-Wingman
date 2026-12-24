@@ -150,8 +150,8 @@ async def set_music_volume(body: MusicVolumeUpdate, session: SessionDep) -> Musi
         raise HTTPException(status_code=422, detail=error.reason) from error
     payload = await service.apply_settings(session)
     if named:
-        for key, value in named.items():
-            await event_bus.broadcast(SettingChanged(key=key, value=value))
+        for key in named:
+            await event_bus.broadcast(SettingChanged(key=key))
         await service.broadcast(payload)
     return payload
 

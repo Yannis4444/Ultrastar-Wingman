@@ -51,7 +51,6 @@ const STATUS_MESSAGES: Record<string, string> = {
 
 interface SettingChanged extends WingmanEvent {
   key: string;
-  value: unknown;
 }
 
 /** The settings the USDB login is made with. */
@@ -223,8 +222,8 @@ export default function Usdb() {
 
   // Asked for only once a download failed for want of a songs folder: a retry
   // is offered when the folder has been set since. A reader who may not see the
-  // settings hears it from the change itself, and on a page opened later from
-  // the USDX status: Wingman that is ready to sing has a songs folder.
+  // settings has the USDX status alone to tell it by: Wingman that is ready to
+  // sing has a songs folder. Both are asked again when the folder changes.
   const mayViewSettings = auth.can("settings.view");
   const folderMissed = (downloads.data?.downloads ?? []).some(
     (row) => row.status === "failed" && needsSongsFolder(row.error),
@@ -238,10 +237,8 @@ export default function Usdb() {
     enabled:
       auth.loaded && !mayViewSettings && auth.can("songs.view") && folderMissed,
   });
-  const [announcedFolder, setAnnouncedFolder] = useState<unknown>();
-  useWingmanEvent<SettingChanged>("setting.changed", ({ key, value }) => {
+  useWingmanEvent<SettingChanged>("setting.changed", ({ key }) => {
     if (key === SONGS_FOLDER_SETTING) {
-      setAnnouncedFolder(value);
       void queryClient.invalidateQueries({ queryKey: listSettingsQueryKey() });
       void queryClient.invalidateQueries({ queryKey: usdxStatusQueryKey() });
     }
@@ -254,10 +251,9 @@ export default function Usdb() {
   useWingmanEvent("songs.scan_finished", () => {
     void queryClient.invalidateQueries({ queryKey: usdxStatusQueryKey() });
   });
-  const songsFolder = mayViewSettings
-    ? settings.data?.find((setting) => setting.key === SONGS_FOLDER_SETTING)
-        ?.value
-    : announcedFolder;
+  const songsFolder = settings.data?.find(
+    (setting) => setting.key === SONGS_FOLDER_SETTING,
+  )?.value;
   const repair: Repair = {
     maySettings: auth.loaded && auth.can("settings.manage"),
     folderSet:

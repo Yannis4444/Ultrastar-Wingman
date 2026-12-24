@@ -28,9 +28,15 @@ class ServerReady(Event):
 
 
 class SettingChanged(Event):
+    """A setting was changed or reset. `value` is always null, for every setting: the socket is
+    open to anonymous clients, while reading a setting takes `settings.view`, and a folder names
+    the host's Windows account as surely as `usdb.username` names their USDB one. A listener
+    asks again for what it may read. The field stays because it is documented; its type is what
+    keeps a value from ever being put in it."""
+
     event: Literal["setting.changed"] = "setting.changed"
     key: str
-    value: str | int | bool | float | None = None
+    value: None = None
 
 
 class SongsScanStarted(Event):

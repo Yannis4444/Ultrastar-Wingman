@@ -742,22 +742,57 @@ test("a helper's retry comes back the moment the host sets the songs folder", as
   const surfaces = await failureSurfaces(NO_FOLDER, HELPER);
 
   // An emptied folder is announced the same way, and is still none.
+  const asked = usdxStatus.mock.calls.length;
   FakeSocket.deliver({
     event: "setting.changed",
     key: "songs.directory",
-    value: "",
+    value: null,
   });
+  await waitFor(() =>
+    expect(usdxStatus.mock.calls.length).toBeGreaterThan(asked),
+  );
   await act(async () => undefined);
   for (const dialog of surfaces)
     expect(within(dialog).queryByRole("button", TRY_AGAIN)).toBeNull();
 
+  // The event never says what was set: the status does.
+  usdxStatus.mockResolvedValue({
+    data: { configured: true, problems: [], bundled: false, usdx_dir: null },
+  });
   FakeSocket.deliver({
     event: "setting.changed",
     key: "songs.directory",
-    value: "D:\\Songs",
+    value: null,
   });
 
   // Looked up again: with a retry the failure is another dialog.
+  for (const name of ["Downloads", "Download failed"])
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("dialog", { name })).getByRole(
+          "button",
+          TRY_AGAIN,
+        ),
+      ).toBeInTheDocument(),
+    );
+});
+
+test("the retry of a reader who sees the settings comes back with the folder too", async () => {
+  songsFolder("");
+  const surfaces = await failureSurfaces(NO_FOLDER, [
+    ...HELPER,
+    "settings.view",
+  ]);
+  for (const dialog of surfaces)
+    expect(within(dialog).queryByRole("button", TRY_AGAIN)).toBeNull();
+
+  songsFolder("D:\\Songs");
+  FakeSocket.deliver({
+    event: "setting.changed",
+    key: "songs.directory",
+    value: null,
+  });
+
   for (const name of ["Downloads", "Download failed"])
     await waitFor(() =>
       expect(
@@ -807,7 +842,7 @@ test("a helper's retry comes back once the host has put the login right", async 
   FakeSocket.deliver({
     event: "setting.changed",
     key: "usdb.password",
-    value: "********",
+    value: null,
   });
 
   expect(

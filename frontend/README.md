@@ -50,6 +50,6 @@ The theme is dark-only; the design tokens (`--bg`, `--tile-bg`, the
 
 Server to client only. Each message is flat JSON with an `event` discriminator
 and its payload fields alongside — `{"event": "server.ready", "version": "…"}`
-on connect, `{"event": "setting.changed", "key": …, "value": …}` on a settings
+on connect, `{"event": "setting.changed", "key": …, "value": null}` on a settings
 change. The handler receives the whole message and narrows it by event name.
 Anything a client sends is dropped by the backend.

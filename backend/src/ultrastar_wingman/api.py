@@ -199,9 +199,7 @@ async def update_setting(key: str, update: SettingUpdate, session: SessionDep) -
         service.default(key),
         is_set=key in await service.stored_keys(),
     )
-    # `result.value`, never `value`: the websocket is open to anonymous clients, so a secret
-    # setting (usdb.password) must reach it masked exactly like the GET response masks it.
-    await event_bus.broadcast(SettingChanged(key=key, value=result.value))
+    await event_bus.broadcast(SettingChanged(key=key))
     if key in MUSIC_KEYS:
         # The music service caches the volumes and the reel switch, and the host screen
         # reads them off the music state: a slider moved here has to reach the speakers
@@ -215,7 +213,7 @@ async def update_setting(key: str, update: SettingUpdate, session: SessionDep) -
 
 
 # Deliberately open to anonymous clients: a guest's song list has to stay live too. Nothing
-# secret goes over the bus — see the masking above.
+# secret goes over the bus, and no setting's value at all (`SettingChanged`).
 @router.websocket("/ws")
 async def websocket_events(websocket: WebSocket) -> None:
     await event_bus.connect(websocket)

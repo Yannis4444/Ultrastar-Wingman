@@ -45,7 +45,6 @@ import "./Settings.css";
 
 interface SettingChanged extends WingmanEvent {
   key: string;
-  value: SettingRead["value"];
 }
 
 /** The group a Wingman that brings its own Ultrastar Deluxe has no settings
@@ -172,20 +171,14 @@ export default function Settings() {
 
   const openedByLink = useSettingFromHash(settings.data !== undefined);
 
-  useWingmanEvent<SettingChanged>("setting.changed", ({ key, value }) => {
+  useWingmanEvent<SettingChanged>("setting.changed", ({ key }) => {
     // A folder that was just saved may not exist: ask again whether a song
     // can start, so the field says so itself.
     if (movesStatus(key))
       void queryClient.invalidateQueries({ queryKey: usdxStatusQueryKey() });
-    // A secret arrives masked as null: refetch instead of writing that mask
-    // (and a guessed `is_set`) into the cache.
-    if (value === null) {
-      void queryClient.invalidateQueries({ queryKey: listSettingsQueryKey() });
-      return;
-    }
-    queryClient.setQueryData<SettingRead[]>(listSettingsQueryKey(), (old) =>
-      old?.map((row) => (row.key === key ? { ...row, value } : row)),
-    );
+    // The event names the setting and never carries its value: guests hear it
+    // too.
+    void queryClient.invalidateQueries({ queryKey: listSettingsQueryKey() });
   });
 
   // A group's settings stay in the order the backend declares them; only the
