@@ -262,9 +262,10 @@ What it holds and what it looks like was decided with the owner:
 - **What your guests get**, a plain list, beside a share picture.
 - **Set it up**: what you need (the PC, the microphones, the Wi-Fi), then three steps.
 - **FAQ**, five to seven questions a host would ask before installing.
-- **Download** at the end, and short: the heading, one line, the button, and beside it
-  **Star on GitHub** as a second button in the hero's quiet style. No star count, no
-  widget. Three short lines stand beside them: which file to take, that Windows asks before
+- **Download** at the end, and short: the heading, one line, and the button. **Star on
+  GitHub** is not here: it is the hero's second, quiet button, beside **Download for
+  Windows**, with no star count and no widget. Three short lines stand beside the download
+  button: which file to take, that Windows asks before
   it runs the unsigned setup, and the beta note. Everything else about a download is on
   `start/install.md`, which owns those facts.
 - Section headings are plain words a visitor scans for.
