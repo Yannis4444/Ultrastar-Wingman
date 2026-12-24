@@ -313,6 +313,16 @@ const USDX_EXPLANATIONS: UsdxExplanation[] = [
   },
 ];
 
+/**
+ * Whether Ultrastar Deluxe is set up and the program did not start: a launch
+ * that failed, and nothing to set. The one problem the backend tells every
+ * reader (`usdx_paths.UsdxStartError`), without the path and the Windows error
+ * to one who may not see the settings.
+ */
+export function startFailed(problems: string[]): boolean {
+  return problems.some((problem) => problem.startsWith("cannot start "));
+}
+
 function explanationOf(problem: string): UsdxExplanation | undefined {
   return USDX_EXPLANATIONS.find(({ pattern }) => pattern.test(problem));
 }
@@ -378,6 +388,8 @@ export function explainUsdxProblems(problems: string[]): UsdxProblem[] {
 
 /** What is wrong, for a reader who is told no more than that. */
 export const NOT_SET_UP = "Ultrastar Deluxe is not set up yet.";
+/** The same for a program that is set up and did not start. */
+export const NOT_STARTED = "Ultrastar Deluxe could not be started.";
 
 /**
  * The setup banner's one line: the problem, named. The dialog its button opens

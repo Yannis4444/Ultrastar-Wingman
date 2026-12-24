@@ -34,7 +34,7 @@ from .model import SESSION_GAP, KaraokeSession, Score, Sing, placements
 from .schema import CurrentSing, ScoreRead, SlotRead, read_score
 from .slots import parse_slot_colors
 from .usdx import EMPTY_SLOT_NAME, UsdxLauncher
-from .usdx_paths import UsdxPathsError, resolve_usdx_paths
+from .usdx_paths import UsdxStartError, resolve_usdx_paths
 
 logger = logging.getLogger(__name__)
 
@@ -243,8 +243,7 @@ async def start_sing(
                 await session.delete(karaoke_session)
             await session.commit()
             logger.warning("Ultrastar Deluxe could not be started: %s", error)
-            # Same shape as a misconfigured path: the user has to fix a setting.
-            raise UsdxPathsError([f"cannot start '{paths.executable}': {error}"]) from error
+            raise UsdxStartError(paths.executable, error) from error
 
         logger.info(
             "Singing %s: %s",
@@ -290,8 +289,7 @@ async def open_usdx(session: AsyncSession) -> bool:
             await launcher.start_standalone()
         except OSError as error:
             logger.warning("Ultrastar Deluxe could not be started: %s", error)
-            # Same shape as a misconfigured path: the user has to fix a setting.
-            raise UsdxPathsError([f"cannot start '{paths.executable}': {error}"]) from error
+            raise UsdxStartError(paths.executable, error) from error
         logger.info("Ultrastar Deluxe opened for its own settings")
         _standalone = standalone
         # USDX makes its own noise in its own menus, so the speakers are its for as long

@@ -1098,6 +1098,37 @@ async def test_only_a_caller_who_may_see_the_settings_reads_what_is_missing(
     assert bool(status["problems"]) is (who in ("viewer", "admin"))
 
 
+@pytest.mark.parametrize("who", ["guest", "admin"])
+async def test_a_program_that_did_not_start_is_not_told_as_one_that_is_not_set_up(
+    client: AsyncClient, session: AsyncSession, configured: FakeUsdx, song: str, who: str
+) -> None:
+    """A guest learns that it did not start, which an empty list would hide, and neither the
+    path nor what Windows said."""
+    broken = configured.base / "not-an-executable.exe"
+    broken.write_bytes(b"")
+    await SettingsService(session).set("usdx.executable", str(broken))
+    player = await add_player(client, "Yannis")
+
+    async with AsyncClient(
+        transport=client._transport,
+        base_url=client.base_url,
+        cookies={COOKIE_NAME: ADMIN_TOKEN} if who == "admin" else {},
+    ) as caller:
+        response = await caller.post(
+            "/api/v1/karaoke/sing",
+            json={"song_id": song, "slots": [{"color": "blue", "player_id": player["id"]}]},
+        )
+
+    assert response.status_code == 400
+    detail = response.json()["detail"]
+    assert detail["error"] == "usdx_not_configured"
+    if who == "guest":
+        assert detail["problems"] == ["cannot start Ultrastar Deluxe"]
+        assert broken.name not in response.text
+    else:
+        assert detail["problems"][0].startswith(f"cannot start '{broken}': ")
+
+
 async def test_the_status_of_a_configured_usdx_is_clean(
     client: AsyncClient, configured: FakeUsdx
 ) -> None:

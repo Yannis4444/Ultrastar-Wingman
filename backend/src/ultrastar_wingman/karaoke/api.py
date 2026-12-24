@@ -24,7 +24,7 @@ from .schema import (
     SelectionRead,
 )
 from .slots import PLAYER_COUNTS
-from .usdx_paths import UsdxPathsError, bundled_dir, resolve_usdx_paths
+from .usdx_paths import UsdxPathsError, UsdxStartError, bundled_dir, resolve_usdx_paths
 
 logger = logging.getLogger(__name__)
 
@@ -34,8 +34,11 @@ router = APIRouter(tags=["karaoke"])
 def _problems_for(principal: Principal, error: UsdxPathsError) -> list[str]:
     """What of a setup report a caller gets: these strings name settings and paths on the
     host's file system, which is nobody's business without `settings.view`. Everybody else
-    learns that nothing can be sung, and to ask the host."""
-    return error.problems if "settings.view" in principal.capabilities else []
+    learns that nothing can be sung, whether the program did not start or is not set up, and to
+    ask the host."""
+    if "settings.view" in principal.capabilities:
+        return error.problems
+    return [UsdxStartError.PUBLIC_PROBLEM] if isinstance(error, UsdxStartError) else []
 
 
 @contextlib.contextmanager

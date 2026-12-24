@@ -1,6 +1,11 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../auth";
-import { explainUsdxProblems, NOT_SET_UP } from "../errors";
+import {
+  explainUsdxProblems,
+  NOT_SET_UP,
+  NOT_STARTED,
+  startFailed,
+} from "../errors";
 import {
   settingPath,
   SONGS_FOLDER_SETTING,
@@ -10,8 +15,8 @@ import Modal from "./Modal";
 import "./UsdxSetupGuide.css";
 
 interface UsdxSetupGuideProps {
-  /** What the backend reported: empty for a caller who may not see the
-      settings. */
+  /** What the backend reported. A caller who may not see the settings gets an
+      empty list, or the bare word that the program did not start. */
   problems: string[];
   onClose: () => void;
 }
@@ -37,8 +42,9 @@ const FIX_LABELS: Record<string, string> = {
  * gets its sentence and no link: the Settings page has nothing for it.
  *
  * The links are for `settings.manage`. A reader who may only see the settings
- * reads what is wrong and to ask the host, and everybody else one line: a list
- * of repairs is no help to somebody who cannot make one.
+ * reads what is wrong and to ask the host, and everybody else one line, which
+ * tells a program that did not start from one that is not set up: a list of
+ * repairs is no help to somebody who cannot make one.
  */
 export default function UsdxSetupGuide({
   problems,
@@ -49,9 +55,11 @@ export default function UsdxSetupGuide({
   const mayView = auth.can("settings.view");
   const mayFix = mayView && auth.can("settings.manage");
 
-  // Not left to the backend alone, which sends an empty list to the same
-  // readers.
+  // Not left to the backend alone, which names no setting and no path to the
+  // same readers.
   const listed = mayView ? explainUsdxProblems(problems) : [];
+  // Nothing the host has to set up: "not set up yet" would send them looking.
+  const notStarted = startFailed(problems);
   // One link per setting, however many problems name it, in their order.
   const fixes = [
     ...new Set(
@@ -100,7 +108,8 @@ export default function UsdxSetupGuide({
           </div>
         ) : (
           <p>
-            {listed.length === 0 && `${NOT_SET_UP} `}Ask the host to set it up.
+            {listed.length === 0 && `${notStarted ? NOT_STARTED : NOT_SET_UP} `}
+            {notStarted ? "Tell the host." : "Ask the host to set it up."}
           </p>
         )}
       </div>

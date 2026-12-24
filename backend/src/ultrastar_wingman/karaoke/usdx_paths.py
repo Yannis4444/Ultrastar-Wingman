@@ -95,6 +95,18 @@ class UsdxPathsError(RuntimeError):
         self.problems = problems
 
 
+class UsdxStartError(UsdxPathsError):
+    """Every path is right and the program still did not start. Reported like a problem with a
+    path, because the host has to look at it all the same."""
+
+    # What a caller without `settings.view` reads instead of the path and the OS error. It
+    # starts the same way, which is what the frontend knows a failed start by (`errors.ts`).
+    PUBLIC_PROBLEM = "cannot start Ultrastar Deluxe"
+
+    def __init__(self, executable: Path, error: OSError) -> None:
+        super().__init__([f"cannot start '{executable}': {error}"])
+
+
 async def resolve_usdx_paths(session: AsyncSession) -> UsdxPaths:
     """Raises `UsdxPathsError` listing everything that is missing or wrong."""
     settings = SettingsService(session)

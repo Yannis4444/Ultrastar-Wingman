@@ -41,6 +41,32 @@ test("a singer reads one line, and no repair they cannot make", async () => {
   expect(screen.queryByRole("link")).not.toBeInTheDocument();
 });
 
+test("a singer reads that the program did not start, and not that it is not set up", async () => {
+  renderGuide(
+    ["songs.view", "karaoke.sing"],
+    ["cannot start Ultrastar Deluxe"],
+  );
+
+  expect(
+    await screen.findByText(
+      "Ultrastar Deluxe could not be started. Tell the host.",
+    ),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+});
+
+test("a reader of the settings is not told to have a program that did not start set up", async () => {
+  renderGuide(
+    ["songs.view", "settings.view"],
+    ["cannot start 'C:\\usdx\\ultrastardx.exe': [WinError 216] not compatible"],
+  );
+
+  expect(await screen.findByText("Tell the host.")).toBeInTheDocument();
+  expect(screen.getByRole("listitem")).toHaveTextContent(
+    /the program refused to start/,
+  );
+});
+
 test("a reader who may only see the settings reads the problem and to ask the host", async () => {
   renderGuide(["songs.view", "settings.view"]);
 
