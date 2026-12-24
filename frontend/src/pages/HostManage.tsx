@@ -1,6 +1,7 @@
 import { useAuth } from "../auth";
 import ManageMenu from "../components/ManageMenu";
 import PageHeader from "../components/PageHeader";
+import { HOST_LINK_RECOVERY } from "../hostLink";
 import { manageEntries } from "../manage";
 import "./HostManage.css";
 
@@ -28,8 +29,7 @@ export default function HostManage() {
           <ManageMenu entries={entries} linkState={BACK_TO_HERE} />
         ) : (
           <p className="settings-notice">
-            This browser has no management rights. Open the host link from the
-            server log to run the party from this screen.
+            This browser has no management rights. {HOST_LINK_RECOVERY}
           </p>
         ))}
     </div>

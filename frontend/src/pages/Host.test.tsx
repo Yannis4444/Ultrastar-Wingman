@@ -330,13 +330,49 @@ test("no token in the URL means no exchange", async () => {
   expect(exchangeHostToken).not.toHaveBeenCalled();
 });
 
-test("a used token says so and points at the server log", async () => {
+test("a used token says how to get a new one, and stays when the corner fades", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   exchangeHostToken.mockRejectedValue({ detail: "invalid_host_token" });
   renderHost("/host?hostToken=already-used");
 
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "can only be used once",
+  const refusal = await screen.findByRole("alert");
+  expect(refusal).toHaveTextContent(
+    "That host link does not work any more: each one works once. Close " +
+      "Wingman, start it again, and open the new link from the Host UI line " +
+      "in its console window.",
   );
+  // The class the stylesheet leaves out of the fade.
+  expect(refusal).toHaveClass("host-link-refused");
+  // It says everything the quiet line says, so that one is not there twice.
+  expect(screen.queryByText(/This browser is not the host/)).toBeNull();
+
+  act(() => vi.advanceTimersByTime(3100));
+  expect(document.querySelector(".host-page")).toHaveClass("host-idle");
+  expect(screen.getByRole("alert")).toBe(refusal);
+});
+
+test("a used token in a browser that is the host already is nothing to report", async () => {
+  getMe.mockResolvedValue(
+    meResponse(["settings.view"], { is_host: true, ...AS.host }),
+  );
+  exchangeHostToken.mockRejectedValue({ detail: "invalid_host_token" });
+  renderHost("/host?hostToken=already-used");
+
+  await screen.findByRole("link", { name: "Manage" });
+  await waitFor(() => expect(exchangeHostToken).toHaveBeenCalled());
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a browser that is not the host says so in the corner, and what to do", async () => {
+  renderHost("/host");
+
+  const line = await screen.findByText(
+    "This browser is not the host. Close Wingman, start it again, and open " +
+      "the new link from the Host UI line in its console window.",
+  );
+  expect(document.querySelector(".host-controls")).toContainElement(line);
+  // A line in the corner's own voice, not a fault.
+  expect(line).not.toHaveClass("error-notice");
 });
 
 test("the host's own browser carries no line about host rights", async () => {
@@ -348,6 +384,8 @@ test("the host's own browser carries no line about host rights", async () => {
   // Drawn only where it is true, the line would say nothing (§7).
   await screen.findByText("Scan to join");
   expect(screen.queryByText(/host rights/i)).toBeNull();
+  // Nor the line for everybody else, which would be wrong here.
+  expect(screen.queryByText(/not the host/i)).toBeNull();
 });
 
 test("the QR encodes the server's join URL and prints it readably", async () => {

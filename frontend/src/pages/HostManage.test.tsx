@@ -91,6 +91,9 @@ test("a browser without any rights is told why the view is empty", async () => {
   getMe.mockResolvedValue(meResponse(["songs.view"]));
   renderPage();
 
-  expect(await screen.findByText(/no management rights/)).toBeInTheDocument();
+  expect(await screen.findByText(/no management rights/)).toHaveTextContent(
+    "This browser has no management rights. Close Wingman, start it again, " +
+      "and open the new link from the Host UI line in its console window.",
+  );
   expect(screen.queryByRole("navigation")).toBeNull();
 });

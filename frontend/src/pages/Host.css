@@ -178,7 +178,6 @@
     100vw - var(--host-controls-inset) - clamp(300px, 24vw, 440px) -
       clamp(24px, 3vh, 56px) - 12px
   );
-  transition: opacity 200ms ease;
 }
 
 /* Top-aligned: the Ultrastar Deluxe slot is taller than the rest by its
@@ -203,9 +202,18 @@
   cursor: none;
 }
 
+/* The lines and buttons rather than the corner itself, so that the one line
+   that stays (a host link that was refused) can. */
+.host-controls > * {
+  transition: opacity 200ms ease;
+}
+
 .host-idle .host-controls {
-  opacity: 0;
   pointer-events: none;
+}
+
+.host-idle .host-controls > :not(.host-link-refused) {
+  opacity: 0;
 }
 
 /* Tab still reaches the controls: pointer-events does not block focus.
@@ -218,7 +226,7 @@
    together, as they are revealed together: Tab moving from the corner to the
    volume at the foot must not fade the half it left. */
 .host-page:has(.host-controls :focus-visible, .host-music :focus-visible)
-  :is(.host-controls, .host-music .host-reveal) {
+  :is(.host-controls, .host-controls > *, .host-music .host-reveal) {
   opacity: 1 !important;
   pointer-events: auto;
 }
@@ -244,7 +252,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .host-controls,
+  .host-controls > *,
   .host-reveal {
     transition: none;
   }
@@ -272,8 +280,10 @@
 
 /* A newer Wingman is out: the legend's voice, under it, with the release's
    page as an `ExternalLink` in the same colour. No fill, no banner: the corner
-   is the host's, and the TV across the room is the party's. */
-.host-update {
+   is the host's, and the TV across the room is the party's. The line that says
+   this browser is not the host speaks the same way. */
+.host-update,
+.host-note {
   margin: 0;
   color: var(--color-darker);
   font-size: 14px;
