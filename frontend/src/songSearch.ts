@@ -36,6 +36,11 @@ function joined(folded: string): string {
   return folded.replace(/[^\p{L}\p{N}\s]+/gu, "");
 }
 
+/** "Simon & Garfunkel" and "Simon and Garfunkel" are the same two people. */
+function ampersandsSpelled(folded: string): string {
+  return folded.replace(/&/g, " and ");
+}
+
 /** What a song is found by, in both readings of its punctuation. */
 interface Words {
   spaced: string;
@@ -49,8 +54,7 @@ const FOLDED = new WeakMap<SongRead, Words>();
 function wordsOf(song: SongRead): Words {
   const known = FOLDED.get(song);
   if (known !== undefined) return known;
-  // "Simon & Garfunkel" and "Simon and Garfunkel" are the same two people.
-  const folded = fold(`${song.title} ${song.artist}`).replace(/&/g, " and ");
+  const folded = ampersandsSpelled(fold(`${song.title} ${song.artist}`));
   const words = { spaced: spaced(folded), joined: joined(folded) };
   FOLDED.set(song, words);
   return words;
@@ -71,11 +75,11 @@ export function songMatcher(query: string): (song: SongRead) => boolean {
 
   const words = typed
     .split(/\s+/)
-    .map((word) => ({
-      spaced: spaced(fold(word)),
-      joined: joined(fold(word)),
-    }))
-    .filter((word) => word.joined !== "");
+    .map(fold)
+    // An "&" between two spaces is a word of its own and names nothing.
+    .filter((word) => joined(word) !== "")
+    .map(ampersandsSpelled)
+    .map((word) => ({ spaced: spaced(word), joined: joined(word) }));
 
   // Punctuation alone, which a title may well be ("???"): taken as it stands.
   if (words.length === 0)

@@ -31,6 +31,7 @@ const LIBRARY = [
   song("Déjà Vu", "Beyoncé"),
   song("Straße der Lieder", "Øystein"),
   song("A Hard Day's Night", "The Beatles"),
+  song("R&B Junkie", "Janet Jackson"),
   song("???", "Nobody", "usdb:1403"),
 ];
 
@@ -62,6 +63,11 @@ test.each([
   ["sonny & cher", "I Got You Babe"],
   ["simon and garfunkel", "The Sound of Silence"],
   ["simon & garfunkel", "The Sound of Silence"],
+  // Without spaces around it too, on either side.
+  ["simon&garfunkel", "The Sound of Silence"],
+  ["sonny&cher", "I Got You Babe"],
+  ["r&b", "R&B Junkie"],
+  ["junkie r&", "R&B Junkie"],
   // Accents, and the letters Unicode does not take apart.
   ["deja vu beyonce", "Déjà Vu"],
   ["strasse oystein", "Straße der Lieder"],

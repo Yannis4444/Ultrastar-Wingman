@@ -63,7 +63,10 @@ export function useFavorites({
 
   const flip = (songId: string, wanted: boolean): FavoritesRead | undefined => {
     const previous = queryClient.getQueryData<FavoritesRead>(key);
-    const kept = (previous?.song_ids ?? []).filter((id) => id !== songId);
+    // Without a listing there is nothing to flip: one made up here would hold
+    // this song alone and pass for all the favorites there are.
+    if (previous === undefined) return undefined;
+    const kept = previous.song_ids.filter((id) => id !== songId);
     queryClient.setQueryData<FavoritesRead>(key, {
       song_ids: wanted ? [...kept, songId] : kept,
     });
@@ -71,16 +74,23 @@ export function useFavorites({
   };
   const rollback = (previous: FavoritesRead | undefined) =>
     queryClient.setQueryData(key, previous);
+  /** Nothing was flipped, so the listing itself has to say what became of it. */
+  const askAgain = (previous: FavoritesRead | undefined) => {
+    if (previous === undefined)
+      void queryClient.invalidateQueries({ queryKey: key });
+  };
 
   const add = useMutation({
     ...addFavoriteMutation(),
     onMutate: (options) => flip(options.path.song_id, true),
     onError: (_error, _options, previous) => rollback(previous),
+    onSettled: (_data, _error, _options, previous) => askAgain(previous),
   });
   const remove = useMutation({
     ...removeFavoriteMutation(),
     onMutate: (options) => flip(options.path.song_id, false),
     onError: (_error, _options, previous) => rollback(previous),
+    onSettled: (_data, _error, _options, previous) => askAgain(previous),
   });
 
   return {
