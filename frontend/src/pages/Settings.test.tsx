@@ -233,6 +233,19 @@ test("the page has a back link to the user page", async () => {
   expect(screen.getByRole("heading", { name: "Settings" })).toBeVisible();
 });
 
+test("settings that did not load say so, with a way to ask again", async () => {
+  listSettings.mockRejectedValueOnce(new Error("offline"));
+  renderSettings();
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not load the settings.",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+  expect(await screen.findAllByRole("group")).not.toHaveLength(0);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
 test("the back link returns to the page that sent the host here", async () => {
   // What the setup dialog and a failed download's help link pass along
   // (`backLink.ts`): the host fixes one setting and is back where they were.

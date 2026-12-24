@@ -12,6 +12,7 @@ import { useAuth } from "../auth";
 import { Icon, type IconName } from "../components/icons";
 import JoinUrlField from "../components/JoinUrlField";
 import KaraokeSlotsField from "../components/KaraokeSlotsField";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import LoudnessPassRow from "../components/LoudnessPassRow";
 import PageHeader from "../components/PageHeader";
@@ -285,9 +286,12 @@ export default function Settings() {
       )}
 
       {settings.isError && (
-        <p className="error-notice settings-notice" role="alert">
-          Could not load the settings.
-        </p>
+        <LoadError
+          className="settings-notice"
+          message="Could not load the settings."
+          error={settings.error}
+          onRetry={() => void settings.refetch()}
+        />
       )}
 
       {/* Said once for the page: no field has a Save button to look for. */}
