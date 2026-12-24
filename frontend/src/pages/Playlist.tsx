@@ -41,21 +41,13 @@ import { useSungSongs } from "../hooks/useSungSongs";
 import { useTags } from "../hooks/useTags";
 import { useWingmanEvent, type WingmanEvent } from "../hooks/useWingmanEvents";
 import { ACCESS_LABELS, playlistGone } from "../playlistAccess";
+import { songMatcher } from "../songSearch";
 import { markTags } from "../tags";
 import "./Playlists.css";
 
 interface PlaylistsChanged extends WingmanEvent {
   /** Null when several lists changed at once (an account was deleted). */
   playlist_id: string | null;
-}
-
-/** The same needle the songs page matches on. */
-function matches(song: SongRead, needle: string): boolean {
-  return (
-    song.id === needle ||
-    song.title.toLowerCase().includes(needle) ||
-    song.artist.toLowerCase().includes(needle)
-  );
 }
 
 /** The array with the item at `from` put at `to`. */
@@ -400,10 +392,7 @@ export default function Playlist() {
       ? removeEntry.variables.path.song_id
       : null;
 
-  const needle = search.trim().toLowerCase();
-  const found = (library.data?.songs ?? []).filter(
-    (song) => needle === "" || matches(song, needle),
-  );
+  const found = (library.data?.songs ?? []).filter(songMatcher(search));
 
   return (
     <div className="playlists-page playlist-page page-foot">

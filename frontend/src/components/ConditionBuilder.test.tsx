@@ -299,6 +299,19 @@ describe("choosing songs", () => {
     expect(emitted(onChange).songs).toEqual({ ids: ["local:def"] });
   });
 
+  it("finds a song the way the Songs page does", async () => {
+    renderBuilder([condition({ songs: { ids: [] } })]);
+
+    // The artist and the title together, which no substring of either is.
+    fireEvent.change(screen.getByLabelText("Search songs"), {
+      target: { value: "beatles jude" },
+    });
+
+    expect(
+      await screen.findByRole("button", { name: /Hey Jude/ }),
+    ).toBeVisible();
+  });
+
   it("takes a chosen song off the list again", async () => {
     const onChange = renderBuilder([
       condition({ songs: { ids: ["local:abc"] } }),

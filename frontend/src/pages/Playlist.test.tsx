@@ -959,3 +959,26 @@ test("the add-songs search says when the library could not be loaded", async () 
   );
   expect(screen.queryByText("No song matches that.")).not.toBeInTheDocument();
 });
+
+test("the add-songs search finds a song the way the Songs page does", async () => {
+  listSongs.mockResolvedValue({
+    data: {
+      songs: [
+        song({ id: "local:dq", title: "Dancing Queen", artist: "ABBA" }),
+        song({ id: "local:beyonce", title: "Halo", artist: "Beyoncé" }),
+      ],
+    },
+  });
+  renderPlaylist(detail());
+  fireEvent.click(await screen.findByRole("button", { name: "Add songs" }));
+  const view = within(await screen.findByRole("dialog"));
+  const search = view.getByLabelText("Search songs");
+
+  // Words of the artist and the title in any order, and no accents needed.
+  fireEvent.change(search, { target: { value: "abba dancing" } });
+  expect(await view.findByText("Dancing Queen")).toBeInTheDocument();
+  expect(view.queryByText("Halo")).not.toBeInTheDocument();
+
+  fireEvent.change(search, { target: { value: "beyonce" } });
+  expect(view.getByText("Halo")).toBeInTheDocument();
+});
