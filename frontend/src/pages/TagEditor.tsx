@@ -30,7 +30,12 @@ import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
 import PlayerAvatar from "../components/PlayerAvatar";
 import RowButton from "../components/RowButton";
-import { errorDetail, errorMessage, groupMessage } from "../errors";
+import {
+  askForAccess,
+  errorDetail,
+  errorMessage,
+  groupMessage,
+} from "../errors";
 import { ADMIN, GUEST, TRUSTED_GROUP_ID, USER, isBuiltIn } from "../groups";
 import { useGroups } from "../hooks/useGroups";
 import { useUserLookup } from "../hooks/useUserLookup";
@@ -587,8 +592,8 @@ function RealTagEditor() {
         <>
           {!allowed && (
             <p className="settings-notice">
-              Tags are set up by trusted accounts and the host. Ask the host for
-              access.
+              Tags are set up by trusted accounts and the host.{" "}
+              {askForAccess(auth.user)}
             </p>
           )}
 
@@ -1262,8 +1267,8 @@ function BuiltInTagEditor({ builtInId }: { builtInId: BuiltInTagId }) {
         <>
           {!allowed && (
             <p className="settings-notice">
-              Tags are set up by trusted accounts and the host. Ask the host for
-              access.
+              Tags are set up by trusted accounts and the host.{" "}
+              {askForAccess(auth.user)}
             </p>
           )}
 

@@ -11,6 +11,7 @@ import { Icon } from "../components/icons";
 import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
+import { askForAccess } from "../errors";
 import { useWingmanEvent } from "../hooks/useWingmanEvents";
 import {
   type BuiltInTag,
@@ -92,8 +93,8 @@ export default function Tags() {
         <>
           {!allowed && (
             <p className="settings-notice">
-              Tags are set up by trusted accounts and the host. Ask the host for
-              access.
+              Tags are set up by trusted accounts and the host.{" "}
+              {askForAccess(auth.user)}
             </p>
           )}
 

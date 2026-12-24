@@ -1,6 +1,7 @@
 import { useAuth } from "../auth";
 import PageHeader from "../components/PageHeader";
 import PeopleAdmin from "../components/PeopleAdmin";
+import { askForAccess } from "../errors";
 
 /**
  * Everybody in the party on one page: the accounts and the guests who sing
@@ -27,8 +28,7 @@ export default function UserAccounts() {
           <PeopleAdmin />
         ) : (
           <p className="settings-notice">
-            Players and accounts are for the host. Ask the host to give your
-            account the rights.
+            Players and accounts are for the host. {askForAccess(auth.user)}
           </p>
         ))}
     </div>

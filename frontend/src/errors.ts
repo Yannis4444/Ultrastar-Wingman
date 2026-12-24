@@ -58,20 +58,25 @@ export function missingPermission(error: unknown): string | null {
  * UI hides most of them, but somebody's groups can change while a page is
  * open), everything else falls back to the caller's message. It says "you",
  * never a group: a caller holds rights through several groups at once, so no
- * one of them is "yours".
+ * one of them is "yours". `user` is who is reading, `null` for a guest, whom
+ * logging in may help; left out, on a surface only an account reaches.
  */
-export function errorMessage(error: unknown, fallback: string): string {
+export function errorMessage(
+  error: unknown,
+  fallback: string,
+  user?: object | null,
+): string {
   const capability = missingPermission(error);
   return capability === null
     ? fallback
-    : `You may not do this (${capability}). Ask the host for access.`;
+    : `You may not do this (${capability}). ${askForAccess(user)}`;
 }
 
 /**
  * The way in, at the end of a page's "not open to you": logging in helps a
  * guest, and only the host helps somebody who has.
  */
-export function askForAccess(user: object | null): string {
+export function askForAccess(user: object | null | undefined): string {
   return user === null
     ? "Log in or ask the host for access."
     : "Ask the host for access.";

@@ -46,7 +46,7 @@ import {
   serverAddress,
   serverAddressProblem,
 } from "../deviceSetup";
-import { errorDetail, errorMessage } from "../errors";
+import { askForAccess, errorDetail, errorMessage } from "../errors";
 import { useWingmanEvent } from "../hooks/useWingmanEvents";
 import "./Devices.css";
 import "./Device.css";
@@ -768,7 +768,7 @@ export default function DeviceSetup() {
       {/* Nothing until /auth/me answered: `can` says yes while it is in flight. */}
       {auth.loaded && !allowed && (
         <p className="settings-notice">
-          The player selector is set up by the host. Ask the host for access.
+          The player selector is set up by the host. {askForAccess(auth.user)}
         </p>
       )}
 

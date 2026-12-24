@@ -30,7 +30,7 @@ import {
   updateLine,
   updateRefusal,
 } from "../devices";
-import { errorMessage } from "../errors";
+import { askForAccess, errorMessage } from "../errors";
 import { useWingmanEvent } from "../hooks/useWingmanEvents";
 import { leaveDeleted } from "../leaveDeleted";
 import "./Devices.css";
@@ -295,8 +295,8 @@ export default function Device() {
         <>
           {!allowed && (
             <p className="settings-notice">
-              The player selector is set up by the host. Ask the host for
-              access.
+              The player selector is set up by the host.{" "}
+              {askForAccess(auth.user)}
             </p>
           )}
 

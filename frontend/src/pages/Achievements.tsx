@@ -33,7 +33,12 @@ import Modal from "../components/Modal";
 import PageHeader from "../components/PageHeader";
 import PickerRow from "../components/PickerRow";
 import { SettingSaved } from "../components/SettingField";
-import { errorDetail, errorMessage, missingPermission } from "../errors";
+import {
+  askForAccess,
+  errorDetail,
+  errorMessage,
+  missingPermission,
+} from "../errors";
 import {
   useReorderFocus,
   type ReorderDirection,
@@ -831,8 +836,8 @@ export default function Achievements() {
         <>
           {!allowed && (
             <p className="settings-notice">
-              Achievements are looked after by the host. Ask the host for
-              access.
+              Achievements are looked after by the host.{" "}
+              {askForAccess(auth.user)}
             </p>
           )}
 

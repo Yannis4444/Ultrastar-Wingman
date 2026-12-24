@@ -61,7 +61,7 @@ const SSO_MESSAGES: Record<string, string> = {
   invalid_request: "That login came back incomplete. Try again.",
   invalid_state: "That login took too long or was already used. Try again.",
   discovery_failed:
-    "Wingman could not reach the login provider. Ask the host to check the SSO settings.",
+    "Wingman could not reach the login provider. Ask the host to check the single sign-on settings.",
   token_failed: "The login provider did not finish the login. Try again.",
   invalid_token:
     "The login provider's answer could not be trusted, so nobody was logged in.",

@@ -34,7 +34,12 @@ import { Icon, PICKER_ICON_NAMES } from "../components/icons";
 import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
-import { errorDetail, errorMessage, validationMessage } from "../errors";
+import {
+  askForAccess,
+  errorDetail,
+  errorMessage,
+  validationMessage,
+} from "../errors";
 import { useWingmanEvent } from "../hooks/useWingmanEvents";
 import { leaveDeleted } from "../leaveDeleted";
 import { tagColorClass, TAG_COLORS, type TagColor } from "../tags";
@@ -558,8 +563,8 @@ export default function AchievementEditor() {
         <>
           {!allowed && (
             <p className="settings-notice">
-              Achievements are looked after by the host. Ask the host for
-              access.
+              Achievements are looked after by the host.{" "}
+              {askForAccess(auth.user)}
             </p>
           )}
 

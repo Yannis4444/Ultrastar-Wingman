@@ -59,7 +59,11 @@ export default function WishlistTile() {
 
         {wishlist.error !== null && (
           <p className="error-notice wishlist-notice" role="alert">
-            {errorMessage(wishlist.error, "Could not change the wishlist.")}
+            {errorMessage(
+              wishlist.error,
+              "Could not change the wishlist.",
+              auth.user,
+            )}
           </p>
         )}
 

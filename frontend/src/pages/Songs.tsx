@@ -201,7 +201,7 @@ export default function Songs() {
       setNotice(
         error?.status === "running"
           ? "A scan is already running."
-          : errorMessage(error, "Could not start the scan."),
+          : errorMessage(error, "Could not start the scan.", auth.user),
       ),
   });
 

@@ -50,6 +50,12 @@ test("a string detail is passed through, a permission denial is named", () => {
   expect(
     errorMessage({ detail: "missing_permission:karaoke.stop" }, "Nope."),
   ).toBe("You may not do this (karaoke.stop). Ask the host for access.");
+  // A guest has a way of their own.
+  expect(
+    errorMessage({ detail: "missing_permission:karaoke.stop" }, "Nope.", null),
+  ).toBe(
+    "You may not do this (karaoke.stop). Log in or ask the host for access.",
+  );
 });
 
 test("every refusal of the groups API has its own sentence", () => {

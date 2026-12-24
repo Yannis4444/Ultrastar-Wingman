@@ -6,6 +6,7 @@ import { Icon } from "../components/icons";
 import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
+import { askForAccess } from "../errors";
 import { ADMIN, addedRights, memberWords } from "../groups";
 import { useGroups } from "../hooks/useGroups";
 import "./Tags.css";
@@ -63,7 +64,7 @@ export default function Groups() {
       {auth.loaded &&
         (!allowed ? (
           <p className="settings-notice">
-            Groups are the host's to set up. Ask the host for access.
+            Groups are the host's to set up. {askForAccess(auth.user)}
           </p>
         ) : (
           <>

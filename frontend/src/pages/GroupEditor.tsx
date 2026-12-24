@@ -23,7 +23,7 @@ import GroupCapabilities, {
 import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
-import { errorDetail, groupMessage } from "../errors";
+import { askForAccess, errorDetail, groupMessage } from "../errors";
 import { ADMIN, GUEST, USER, isBuiltIn } from "../groups";
 import { useGroups } from "../hooks/useGroups";
 import { leaveDeleted } from "../leaveDeleted";
@@ -245,7 +245,7 @@ function Editor({ groupId }: { groupId: string | undefined }) {
         <>
           {!allowed && (
             <p className="settings-notice">
-              Groups are the host's to set up. Ask the host for access.
+              Groups are the host's to set up. {askForAccess(auth.user)}
             </p>
           )}
 

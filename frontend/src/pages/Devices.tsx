@@ -43,7 +43,12 @@ import {
   RANDOM_SCOPES,
   START_WITHOUT_SELECTION,
 } from "../devices";
-import { errorDetail, errorMessage, missingPermission } from "../errors";
+import {
+  askForAccess,
+  errorDetail,
+  errorMessage,
+  missingPermission,
+} from "../errors";
 import { useWingmanEvent } from "../hooks/useWingmanEvents";
 import "./Devices.css";
 
@@ -311,8 +316,8 @@ export default function Devices() {
         <>
           {!allowed && (
             <p className="settings-notice">
-              The player selector is set up by the host. Ask the host for
-              access.
+              The player selector is set up by the host.{" "}
+              {askForAccess(auth.user)}
             </p>
           )}
 
