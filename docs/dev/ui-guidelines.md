@@ -308,11 +308,12 @@ exception). Tests identify glyphs with `iconNames()` from `src/test/icons.ts`.
   (`no_songs_directory`, `no_video`, …) reads as a sentence saying what to do, never as the code;
   for a missing songs folder the link is the router one to that setting; a reader without
   `settings.manage` reads *Ask the host.* in the sentence where only the host can put it right; and
-  *Try again* is not there where a second try can only fail the same way. Both draw it through
+  *Try again* is not there where a second try can only fail the same way, or for a reader without `downloads.manage`; the dialog names its song first (*"Mamma Mia" by ABBA could not be downloaded.*). Both draw it through
   `DownloadHelp`, which for a failure over cookies puts one line above the links and, for
   `settings.manage`, a link to the *Browser cookies* setting before the help: a router
   `Link` in `.external-link`'s look **without** the glyph, because it stays in Wingman.
-  Everybody else reads *Ask the host.* at the end of the line.
+  Everybody else reads *Ask the host.* at the end of the line. *Log in* on *Your scores* for
+  a guest wears the same look, for the same reason.
 - **`Loading`** (`components/Loading.tsx`) is the only loading indicator — every `Suspense`
   fallback and `isPending` branch uses it. `SongSpinner` is the reel, not a loader.
 - **`LoadError`** (`components/LoadError.tsx`) is what stands where a load failed: *Could not
@@ -553,7 +554,8 @@ saved) where a jump to the top would throw away the place they were working in.
   the pool caption, never a bank of pills. An empty option is `disabled`; a playlist's reel
   drops the select and keeps the caption. The pool is kept per device (`spinScope.ts`, a hand
   pick alone writes it); a kept pool the page cannot offer on entry — not the reader's, or
-  empty once it has arrived — opens on *All songs* for that visit, settled once so nothing
+  empty once it has arrived (one that failed to load is neither: the page says so) — opens on
+  *All songs* for that visit, settled once so nothing
   arriving later moves the select. Only *All songs* is filtered by the
   `hide_by_default` tags: a favorite, a wish and a playlist are the reader's own choice.
   **Where the reel runs** is the column's first row: §4's pills, *This screen* · *Host
@@ -974,8 +976,10 @@ saved) where a jump to the top would throw away the place they were working in.
   section being scrolled stays named (the nested *Advanced* summary is not sticky). A control is
   busy (`aria-busy`), never `disabled`, while its change is being saved, because a disabled
   control drops the keyboard's focus. A reset that goes away with its own press hands the focus to
-  the field it reset. A plain reset is one tap; clearing a **secret**, which nothing can show
-  again, asks first (`ConfirmModal`, danger, the consequence in its words). A refusal is a
+  the field it reset. A plain reset is one tap; clearing a **secret**, and a reset
+  that would empty a path, which nothing can bring back, ask first (`ConfirmModal`, danger, the
+  consequence in its words). What a field still holds when the page goes away (Back, a closing
+  tab) is saved then. A refusal is a
   sentence saying what to enter, under the field, never the setting's key. A description wraps anywhere, its link with it, so the
   page does not scroll sideways at 200% text. Fields are flat `.setting-field` rows of two lines:
   label, *Saved* and the reset `.icon-button-bordered` on the first, the quiet input alone on
