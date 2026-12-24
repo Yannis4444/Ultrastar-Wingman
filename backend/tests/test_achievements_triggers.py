@@ -30,7 +30,8 @@ from ultrastar_wingman.karaoke import service as karaoke
 from ultrastar_wingman.karaoke.model import Score, Sing
 from ultrastar_wingman.players.model import Player
 from ultrastar_wingman.settings import SettingsService
-from ultrastar_wingman.songs.model import Song
+from ultrastar_wingman.songs.model import RemovedSong, Song
+from ultrastar_wingman.songs.scanner import remember
 
 # The fake-USDX fixtures, bound here so pytest can resolve them by name: the finished-sing
 # trigger sits on the launcher's exit path, so the only honest way to test it is to let a
@@ -178,6 +179,58 @@ async def test_a_finished_sing_awards_and_announces(
 
     assert await earned_of(session, str(yannis["id"])) == {"golden"}
     assert await earned_of(session, str(alex["id"])) == set()
+
+
+async def test_a_badge_is_not_announced_again_once_its_song_is_back(
+    client: AsyncClient,
+    session: AsyncSession,
+    configured: FakeUsdx,
+    song: str,
+    broadcast_events: list[dict[str, object]],
+) -> None:
+    """Sung while the drive with the badge's song is unplugged, and again with it back."""
+    abba = [{"field": "artist", "op": "equals", "value": "ABBA"}]
+    await add_achievement(
+        session,
+        "abba-fan",
+        [
+            {
+                "metric": "number_of_sings",
+                "comparator": ">=",
+                "value": 1,
+                "match": {"clauses": abba},
+            }
+        ],
+    )
+    yannis = await add_player(client, "Yannis")
+    await add_song(session, "usdb:1", "ABBA")
+    await add_score(
+        session,
+        sing_id="earlier",
+        song_id="usdb:1",
+        session_id=None,
+        player_id=str(yannis["id"]),
+        score=5000,
+        at=START,
+    )
+    assert await service.evaluate_player(session, str(yannis["id"])) == ["abba-fan"]
+    away = await session.get(Song, "usdb:1")
+    assert away is not None
+    await remember(session, [away])
+    await session.delete(away)
+    await session.commit()
+    configured.behave(scores=[("Yannis" + NUL * 10, 8500, 2000, 3)])
+
+    await sing(client, song, [{"color": "blue", "player_id": yannis["id"]}])
+    await karaoke.wait_for_sing_end()
+    assert await earned_of(session, str(yannis["id"])) == {"abba-fan"}
+
+    await session.execute(delete(RemovedSong))
+    await add_song(session, "usdb:1", "ABBA")
+    await sing(client, song, [{"color": "blue", "player_id": yannis["id"]}])
+    await karaoke.wait_for_sing_end()
+    assert await earned_of(session, str(yannis["id"])) == {"abba-fan"}
+    assert "achievements.earned" not in [event["event"] for event in broadcast_events]
 
 
 async def test_the_event_names_a_singer_s_badges_in_the_catalogue_s_order(

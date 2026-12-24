@@ -13,12 +13,15 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from conftest import make_link
+from ultrastar_wingman.achievements import service as achievements
+from ultrastar_wingman.achievements.model import Achievement, PlayerAchievement
 from ultrastar_wingman.comments.model import SongComment
 from ultrastar_wingman.db import Base
 from ultrastar_wingman.karaoke import service as karaoke
 from ultrastar_wingman.karaoke.model import KaraokeSession, Score, Sing
 from ultrastar_wingman.karaoke.schema import CurrentSing
 from ultrastar_wingman.library.model import Favorite, Playlist, PlaylistEntry, Wish
+from ultrastar_wingman.players.model import Player
 from ultrastar_wingman.settings import SettingsService
 from ultrastar_wingman.songs import folders, scanner, service
 from ultrastar_wingman.songs.model import RemovedSong, Song
@@ -1647,3 +1650,82 @@ async def test_a_song_deleted_while_its_drive_was_away_comes_back_with_it(
     await rescan(client)
 
     assert await ids_in_library(client) == {"One": own}
+
+
+# --- badges while a song is away -----------------------------------------------------------
+
+
+async def badge_for_song_one(client: AsyncClient, session: AsyncSession, library: Path) -> str:
+    """A badge for singing "One", earned at `EARNED` by the player whose id is answered."""
+    make_library(library, "One")
+    await set_folder(client, str(library))
+    await scans_over()
+    player = Player(name="Alice")
+    title_is_one = {"field": "title", "op": "equals", "value": "One"}
+    session.add_all(
+        [
+            player,
+            Achievement(
+                id="sang-one",
+                name="Sang One",
+                color="gold",
+                definition=[
+                    {
+                        "metric": "number_of_sings",
+                        "comparator": ">=",
+                        "value": 1,
+                        "match": {"clauses": [title_is_one]},
+                    }
+                ],
+            ),
+            Sing(id="s-1", song_id=(await ids_in_library(client))["One"]),
+        ]
+    )
+    await session.flush()
+    player_id = player.id
+    session.add(Score(sing_id="s-1", player_id=player_id, player_name="Alice", score=9000))
+    await session.commit()
+    assert "sang-one" in await achievements.evaluate_player(session, player_id, now=EARNED)
+    return player_id
+
+
+EARNED = datetime(2026, 9, 1, 20, 0, tzinfo=UTC)
+
+
+async def earned_at(session: AsyncSession, player_id: str) -> datetime | None:
+    session.expire_all()
+    row = await session.get(PlayerAchievement, ("sang-one", player_id))
+    assert row is not None
+    return None if row.earned_at is None else row.earned_at.replace(tzinfo=UTC)
+
+
+async def test_a_badge_outlasts_the_time_its_song_is_away(
+    client: AsyncClient, session: AsyncSession, tmp_path: Path
+) -> None:
+    library = tmp_path / "library"
+    alice = await badge_for_song_one(client, session, library)
+    later = datetime(2026, 9, 8, 20, 0, tzinfo=UTC)
+
+    library.rename(tmp_path / "unplugged")
+    await rescan(client)
+    assert await titles_in_library(client) == []
+    assert await achievements.evaluate_player(session, alice, now=later) == []
+    assert await earned_at(session, alice) == EARNED
+
+    (tmp_path / "unplugged").rename(library)
+    await rescan(client)
+    # Nothing newly earned is nothing `achievements.earned` could say a second time.
+    assert await achievements.evaluate_player(session, alice, now=later) == []
+    assert await earned_at(session, alice) == EARNED
+
+
+async def test_a_song_deleted_with_its_files_still_costs_the_badge(
+    client: AsyncClient, session: AsyncSession, tmp_path: Path
+) -> None:
+    alice = await badge_for_song_one(client, session, tmp_path / "library")
+    song = (await ids_in_library(client))["One"]
+
+    assert (await client.delete(f"/api/v1/songs/{song}")).status_code == 204
+    await achievements.evaluate_player(session, alice)
+
+    assert await earned_at(session, alice) is None
