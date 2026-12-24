@@ -190,19 +190,15 @@
 
 .user-achievement-description {
   font-size: 0.85em;
-  color: var(--color-darker);
+  color: var(--color-dark);
   overflow-wrap: anywhere;
 }
 
-/* Not earned: the app's off state, the same step down the badge beside it
-   takes. Never greyed out to the point of being unreadable — the list is there
-   to be read for what is still out there. */
-.user-achievement-off .user-achievement-name {
+/* Not earned: a step down, as the badge beside it takes, and never past the
+   quiet gray — the list is there to be read for what is still out there. */
+.user-achievement-off
+  :is(.user-achievement-name, .user-achievement-description) {
   color: var(--color-darker);
-}
-
-.user-achievement-off .user-achievement-description {
-  color: var(--color-darkerer);
 }
 
 .user-achievement-meta {

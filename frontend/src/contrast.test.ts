@@ -11,6 +11,13 @@ const css = Object.values(
     eager: true,
   }),
 )[0];
+const achievementsCss = Object.values(
+  import.meta.glob<string>("./components/UserAchievements.css", {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  }),
+)[0];
 
 /** A token's channels, 0 to 255: a hex colour, or a mix of one with white. */
 function token(name: string): number[] {
@@ -20,7 +27,8 @@ function token(name: string): number[] {
     const share = Number(mix[2]) / 100;
     return token(mix[1]).map((channel) => channel * share + 255 * (1 - share));
   }
-  return [1, 3, 5].map((at) => parseInt(value.slice(at, at + 2), 16));
+  const hex = value.length === 4 ? value.replace(/\w/g, "$&$&") : value;
+  return [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
 }
 
 function luminance(color: number[]): number {
@@ -55,6 +63,20 @@ test("the TV's podium numerals outshine the ranks under them", () => {
   expect(ratio("--highlight-pink-text", "--bg")).toBeGreaterThan(
     ratio("--color-darker", "--bg"),
   );
+});
+
+test("what is still to be earned reads, a step under what is", () => {
+  const colors = [
+    ...achievementsCss.matchAll(
+      /([^{}]*user-achievement-description[^{}]*)\{[^}]*?\scolor: var\((--[\w-]+)\)/g,
+    ),
+  ];
+  const [earned, open] = colors.map((match) => match[2]);
+  expect(colors[1][1]).toContain(".user-achievement-off");
+  for (const surface of ["--bg", "--highlight-blue-dark"]) {
+    expect(ratio(open, surface)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(earned, surface)).toBeGreaterThan(ratio(open, surface));
+  }
 });
 
 test("the charts' tick labels are the quiet gray", () => {
