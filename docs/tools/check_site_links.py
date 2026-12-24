@@ -4,7 +4,10 @@
 (``docs/overrides/home.html``) and the 404 page (``docs/overrides/404.html``) are
 templates, so a link in them can break without a word. This script reads both out
 of the built site and fails with a list when an ``href`` or ``src`` names a file
-that is not there, or a ``#fragment`` that no element of the target carries.
+that is not there, or a ``#fragment`` that no element of the target carries. Every
+picture of a ``srcset`` is checked the same way, on an ``<img>``, on a ``<source>``,
+and as the ``imagesrcset`` of a preload link: the browser picks one of them by the
+screen, so a missing one shows on some devices only.
 
 An address with a host is external and is not checked, except one below the site's
 own address, which counts as internal. That address is the landing page's canonical
@@ -23,6 +26,14 @@ from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
 
 PAGES = ("index.html", "404.html")
+# One address each, and a list of them with a width or a density after each address.
+SINGLE = ("href", "src")
+LISTS = ("srcset", "imagesrcset")
+
+
+def candidates(value: str) -> list[str]:
+    """The addresses of a ``srcset``: one per comma, each before its descriptor."""
+    return [parts[0] for candidate in value.split(",") if (parts := candidate.split())]
 
 
 class Page(HTMLParser):
@@ -41,7 +52,9 @@ class Page(HTMLParser):
             self.ids.add(identifier)
         if tag == "link" and values.get("rel") == "canonical":
             self.canonical = values.get("href")
-        self.links += [link for name in ("href", "src") if (link := values.get(name))]
+        self.links += [link for name in SINGLE if (link := values.get(name))]
+        for name in LISTS:
+            self.links += candidates(values.get(name) or "")
 
 
 def problem(link: str, page: Path, site: Path, base: str) -> str | None:

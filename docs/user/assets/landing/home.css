@@ -2,20 +2,29 @@
 
    The colors are the app's own tokens from frontend/src/index.css. Headings are
    white, and the brand blue is for links and the primary button alone. No web
-   fonts: the page asks nobody but this site for anything. */
+   fonts: the page asks nobody but this site for anything.
+
+   Three widths decide the layout: up to 559px is a phone (one column), up to 1040px
+   a tablet (two columns), and everything above is the desktop. Text and padding get
+   smaller at 680px already. The bar at the top has its own steps, which the
+   documentation pages share. */
 
 :root {
   --bg: #021720; /* --bg */
   --card: #0b2433; /* between --bg and --tile-bg, so a screenshot stands out on it */
   --line: #1b3a4d;
-  --border: #384a59; /* --input-border-color */
+  --line-strong: #5b7183; /* 3.6:1 on --bg: the edge of a control */
   --text: #fff; /* --color */
-  --text-dim: #ccc; /* --color-dark, 11.4:1 */
-  --text-quiet: #9fb0bc; /* 8.1:1 */
+  --text-dim: #c8d3da; /* 11.9:1 */
+  --text-quiet: #9fb0bc; /* 8.1:1, and 6.9:1 on a card */
   --blue: #4b92cd; /* --highlight-blue-light */
   --blue-pale: #8cc0ee;
-  --bezel: #06090c;
-  --radius: 16px; /* --border-radius */
+  --bezel: #05090d;
+  --ring: #3f566a; /* the hairline around a device, so its edge shows on a dark picture */
+  --edge: #2c4a5f; /* the hairline around a piece of a screen on a card */
+  --radius: 20px;
+  --gap: clamp(72px, 9vw, 128px); /* between two sections */
+  --bar: 64px; /* the height of the bar at the top */
   color-scheme: dark;
 }
 
@@ -26,8 +35,10 @@
 }
 
 html {
-  scroll-padding-top: 88px;
+  background: var(--bg);
+  scroll-padding-top: calc(var(--bar) + 16px);
   -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
@@ -38,8 +49,8 @@ body {
   font-family:
     -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu",
     "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
-  font-size: 17px;
-  line-height: 1.55;
+  font-size: 1.0625rem;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   overflow-wrap: break-word;
 }
@@ -47,9 +58,11 @@ body {
 h1,
 h2,
 h3,
+h4,
 p,
 ul,
-ol {
+ol,
+figure {
   margin: 0;
   padding: 0;
 }
@@ -59,26 +72,54 @@ ol {
   list-style: none;
 }
 
+/* 700 and 600 are faces that Segoe UI and San Francisco both have. Anything heavier
+   falls to Segoe UI Black on Windows. */
 h1,
-h2,
-h3 {
-  line-height: 1.15;
+h2 {
+  font-weight: 700;
+  line-height: 1.1;
   text-wrap: balance;
 }
 
-img {
+h3,
+h4 {
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+h1 {
+  font-size: clamp(2rem, 1.1rem + 3.6vw, 3.5rem);
+  letter-spacing: -0.022em;
+}
+
+h2 {
+  font-size: clamp(1.75rem, 1.3rem + 1.7vw, 2.5rem);
+  letter-spacing: -0.018em;
+}
+
+h3 {
+  font-size: 1.25rem;
+  letter-spacing: -0.005em;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+img,
+svg {
   display: block;
+}
+
+img {
   max-width: 100%;
   height: auto;
 }
 
 a {
   color: var(--blue-pale);
-  text-underline-offset: 0.2em;
-}
-
-a:hover {
-  color: var(--text);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
 }
 
 :focus-visible {
@@ -87,54 +128,62 @@ a:hover {
   border-radius: 6px;
 }
 
+::selection {
+  background: var(--blue);
+  color: var(--bg);
+}
+
+strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
 code {
   font-family: Menlo, Monaco, Consolas, "Courier New", monospace;
-  font-size: 0.92em;
+  font-size: 0.9em;
+  color: var(--text);
 }
 
 .wrap {
   width: 100%;
   max-width: 1200px;
   margin: 0 auto;
-  padding: 0 24px;
-}
-
-.wrap--text {
-  max-width: 808px;
+  padding-inline: 24px;
 }
 
 .section {
-  padding-top: 112px;
+  padding-top: var(--gap);
+  /* A link to a section lands with its heading a little under the bar. */
+  scroll-margin-top: calc(16px - var(--gap));
 }
 
-h2 {
-  font-size: clamp(30px, 4.4vw, 46px);
-  font-weight: 800;
-  letter-spacing: -0.015em;
-  text-align: center;
+.head {
+  max-width: 720px;
+  margin-bottom: 40px;
 }
 
-.section__lead {
-  max-width: 660px;
-  margin: 16px auto 0;
-  font-size: 19px;
+.lead {
+  margin-top: 14px;
+  font-size: 1.1875rem;
+  line-height: 1.5;
   color: var(--text-dim);
-  text-align: center;
-  text-wrap: balance;
-}
-
-.center {
-  margin-top: 32px;
-  text-align: center;
-}
-
-.quiet {
-  font-size: 15px;
-  color: var(--text-quiet);
 }
 
 .nowrap {
   white-space: nowrap;
+}
+
+.icon {
+  display: inline-block;
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.icon svg {
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
 }
 
 .skip {
@@ -154,51 +203,40 @@ h2 {
 /* Buttons and links that lead on. */
 
 .button {
-  display: inline-block;
-  padding: 15px 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 12px 26px;
   border: 1px solid var(--blue);
   border-radius: 12px;
   background: var(--blue);
   color: #021720; /* 5.5:1 on the blue */
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 1.3;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.2;
   text-align: center;
   text-decoration: none;
 }
 
-.button:hover {
-  background: var(--blue-pale);
-  border-color: var(--blue-pale);
-  color: #021720;
-}
-
 .button--quiet {
   background: transparent;
-  border-color: var(--border);
-  color: var(--text);
-}
-
-.button--quiet:hover {
-  background: var(--card);
-  border-color: var(--blue);
+  border-color: var(--line-strong);
   color: var(--text);
 }
 
 .button--small {
-  padding: 12px 18px;
+  min-height: 40px;
+  padding: 8px 16px;
   border-radius: 10px;
-  font-size: 15px;
-}
-
-.more,
-.final__links a,
-.foot nav a {
-  display: inline-block;
-  padding: 11px 0; /* a finger's worth of link */
+  font-size: 0.9375rem;
+  font-weight: 700;
 }
 
 .more {
+  display: inline-block;
+  padding: 10px 0; /* a finger's worth of link */
   font-weight: 600;
 }
 
@@ -207,7 +245,45 @@ h2 {
   content: "\00a0\2192" / "";
 }
 
-/* The bar at the top. */
+/* A link that leaves the site. */
+.out::after {
+  content: "\00a0\2197";
+  content: "\00a0\2197" / "";
+}
+
+/* Hover is for a pointer that hovers: after a tap, nothing stays lit. */
+@media (hover: hover) {
+  a:hover {
+    color: var(--text);
+  }
+
+  .button:hover {
+    background: var(--blue-pale);
+    border-color: var(--blue-pale);
+    color: #021720;
+  }
+
+  .button--quiet:hover {
+    background: var(--card);
+    border-color: var(--blue-pale);
+    color: var(--text);
+  }
+
+  .card:hover {
+    border-color: var(--blue);
+  }
+
+  .questions summary:hover h3 {
+    color: var(--blue-pale);
+  }
+
+  .top__nav a:not(.button):hover {
+    color: var(--text);
+  }
+}
+
+/* The bar at the top. Its numbers are the header contract with the documentation
+   pages: change them in both places. */
 
 .top {
   position: sticky;
@@ -222,169 +298,367 @@ h2 {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  min-height: 68px;
+  height: var(--bar);
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
   min-height: 44px;
   color: var(--text);
-  font-size: 19px;
-  font-weight: 800;
-  line-height: 1.1;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
   text-decoration: none;
+}
+
+.brand img {
+  flex: none;
 }
 
 .top__nav {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 28px;
 }
 
 .top__nav a:not(.button) {
-  padding: 10px 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  padding: 0 4px;
   color: var(--text-dim);
-  font-size: 16px;
+  font-size: 0.9375rem;
+  font-weight: 500;
   text-decoration: none;
 }
 
-.top__nav a:not(.button):hover {
-  color: var(--text);
+@media (max-width: 899px) {
+  .top__nav a.top__far {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  :root {
+    --bar: 56px;
+  }
+
+  .top__nav a.top__mid {
+    display: none;
+  }
+
+  .top__nav {
+    gap: 16px;
+  }
+
+  .brand {
+    font-size: 1rem;
+  }
+
+  .button--small {
+    min-height: 44px;
+    padding: 8px 14px;
+    font-size: 0.875rem;
+  }
+}
+
+@media (max-width: 379px) {
+  .top__nav a.top__docs {
+    display: none;
+  }
+}
+
+/* A phone or a TV around a screenshot, in the first screen alone. The frame is the picture's own border, in
+   units of the device's width, so the bezel and the corner are right at every size
+   and the browser clips the screenshot to the inner corner by itself. The pixel
+   values are for a browser without container units. */
+
+.device {
+  display: block;
+  container-type: inline-size;
+}
+
+.device > img {
+  width: 100%;
+  background: var(--bezel);
+  border: 6px solid var(--bezel);
+  border-radius: 30px;
+  box-shadow:
+    0 0 0 1px var(--ring),
+    0 28px 56px -24px #000c;
+}
+
+.device--tv > img {
+  border-width: 7px;
+  border-radius: 10px;
+}
+
+@supports (width: 1cqw) {
+  .device--phone > img {
+    border-width: 2.9cqw;
+    border-radius: 12.5cqw;
+  }
+
+  .device--tv > img {
+    border-width: 1.15cqw;
+    border-radius: 1.7cqw;
+  }
 }
 
 /* The first screen. */
 
 .hero {
-  padding-top: 56px;
+  padding-top: clamp(32px, 4.4vw, 56px);
   text-align: center;
+  overflow: hidden; /* the shadows of the stage */
 }
 
-h1 {
-  font-size: clamp(38px, 6vw, 70px);
-  font-weight: 800;
-  line-height: 1.06;
-  letter-spacing: -0.025em;
-}
-
-.hero__line {
-  display: block;
+.hero h1 {
+  max-width: 17em;
+  margin: 0 auto;
 }
 
 .hero__lead {
-  max-width: 760px;
-  margin: 22px auto 30px;
-  font-size: 20px;
+  max-width: 43em;
+  margin: 20px auto 28px;
+  font-size: clamp(1.0625rem, 0.95rem + 0.5vw, 1.25rem);
+  line-height: 1.5;
   color: var(--text-dim);
-  text-wrap: pretty;
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 14px;
+  gap: 12px;
 }
 
-.hero .quiet {
+.hero__note {
   margin-top: 18px;
+  font-size: 0.9375rem;
+  color: var(--text-quiet);
 }
 
+/* The TV on its foot and the phone beside it, standing on one line. Everything is a
+   share of the stage's width, so the pair keeps the page's margins at every width. */
 .stage {
-  position: relative;
-  max-width: 880px;
-  margin: 52px auto 0;
-  padding-bottom: 72px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 3.4%;
+  flex-wrap: wrap;
+  max-width: 1100px;
+  margin: clamp(32px, 4vw, 48px) auto 0;
+}
+
+.stage figcaption {
+  flex: 0 0 100%;
+  margin-top: 28px;
+  font-size: 0.875rem;
+  color: var(--text-quiet);
+  text-wrap: balance;
 }
 
 .stage__tv {
-  position: relative;
-  border: 12px solid var(--bezel);
-  border-radius: 16px;
-  background: var(--bezel);
-  box-shadow:
-    0 0 0 1px #2a3b4a,
-    0 30px 80px #0009;
-}
-
-.stage__tv img {
-  width: 100%;
-  border-radius: 4px;
+  flex: 0 1 75.5%;
+  min-width: 0;
 }
 
 /* The foot of the TV. */
 .stage__tv::after {
   content: "";
-  position: absolute;
-  left: 50%;
-  top: calc(100% + 13px);
-  width: 34%;
-  height: 26px;
-  background: linear-gradient(#0d1a24, #16252f);
-  clip-path: polygon(38% 0, 62% 0, 66% 70%, 100% 82%, 100% 100%, 0 100%, 0 82%, 34% 70%);
-  transform: translateX(-50%);
+  display: block;
+  width: 30%;
+  aspect-ratio: 11 / 1;
+  margin: 0 auto;
+  background: linear-gradient(#0c1820, #1c2c38);
+  clip-path: polygon(40% 0, 60% 0, 63% 62%, 100% 78%, 100% 100%, 0 100%, 0 78%, 37% 62%);
 }
 
-.phone {
-  width: 210px;
-  border: 7px solid var(--bezel);
-  border-radius: 30px;
-  background: var(--bezel);
-  box-shadow:
-    0 0 0 1px #2f4354,
-    0 18px 44px #0008;
-}
-
-/* Over the corner of the picture that holds the least. The QR code stays whole. */
 .stage__phone {
-  position: absolute;
-  left: -112px;
-  bottom: 0;
-  width: 190px;
+  flex: 0 1 19%;
+  min-width: 0;
 }
 
-/* The cards. */
+/* Section: how it works. Three stations and the two connections between them. */
 
-.bento {
+.flow {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  grid-auto-flow: dense;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 48px;
+}
+
+.flow__node {
+  position: relative;
+}
+
+.flow__art {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 100px;
+  margin-bottom: 16px;
+}
+
+.flow__art svg {
+  fill: none;
+  stroke: var(--blue-pale);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The line to the next station, and its arrowhead. */
+.flow__node:not(:last-child) .flow__art::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: -30px;
+  left: 174px;
+  border-top: 2px solid var(--line-strong);
+}
+
+.flow__node:not(:first-child) .flow__art::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -23px;
+  width: 9px;
+  height: 9px;
+  border: solid var(--line-strong);
+  border-width: 2px 2px 0 0;
+  transform: translate(-50%, calc(-50% + 1px)) rotate(45deg);
+}
+
+/* What a connection is, written on its line. */
+.flow__via {
+  position: absolute;
+  z-index: 1;
+  top: 50px;
+  left: calc((100% - 108px) / -2);
+  padding: 0 12px;
+  background: var(--bg);
+  color: var(--text-quiet);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  transform: translate(-50%, -50%);
+}
+
+.flow__text h3 {
+  margin-bottom: 8px;
+}
+
+.flow__text p {
+  max-width: 36em;
+  color: var(--text-dim);
+}
+
+/* The two projects Wingman builds on. */
+.credit {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr 1fr;
+  gap: 24px 48px;
+  margin-top: 64px;
+  padding: 32px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.credit h4 {
+  margin-bottom: 6px;
+  font-size: 1.125rem;
+}
+
+.credit h3 {
+  margin-bottom: 8px;
+}
+
+.credit p {
+  font-size: 1rem;
+  color: var(--text-dim);
+}
+
+.credit .credit__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  margin-top: 4px;
+  font-weight: 600;
+}
+
+.credit__links a {
+  padding: 10px 0;
+}
+
+.credit__item {
+  padding-left: 24px;
+  border-left: 1px solid var(--line);
+}
+
+/* Section: the cards. */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 20px;
-  margin-top: 48px;
 }
 
 .card {
   position: relative;
-  grid-column: span 2;
+  grid-column: span 4;
   display: flex;
   flex-direction: column;
-  gap: 28px;
-  padding: 30px 30px 0;
   overflow: hidden;
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 20px;
-  text-align: left;
+  border-radius: var(--radius);
 }
 
-.card--half {
+/* A TV card takes the row: its text beside the TV, and every second one turned. */
+.card--tv {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+}
+
+.card--flip {
+  flex-direction: row-reverse;
+}
+
+.card--plain {
   grid-column: span 3;
 }
 
-.card--wide {
-  grid-column: span 4;
+.card__text {
+  padding: 28px 28px 0;
 }
 
-.card--full {
-  grid-column: 1 / -1;
+.card--plain .card__text {
+  padding: 24px;
 }
 
 .card h3 {
-  margin-bottom: 10px;
-  font-size: 25px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  margin-bottom: 8px;
+  font-size: 1.3125rem;
+}
+
+.card--plain h3 {
+  font-size: 1.125rem;
+}
+
+.card p {
+  font-size: 1rem;
+  color: var(--text-dim);
 }
 
 /* The heading's link covers the card, so the whole card leads to its page. */
@@ -397,7 +671,8 @@ h1 {
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: 20px;
+  z-index: 1;
+  border-radius: var(--radius);
 }
 
 .card h3 a:focus-visible {
@@ -409,220 +684,263 @@ h1 {
   outline-offset: -4px;
 }
 
-.card:hover {
-  border-color: var(--blue);
+/* A second link inside a card stands above the one that covers it. */
+.card__link {
+  position: relative;
+  z-index: 2;
 }
 
-.card p {
-  color: var(--text-dim);
-  text-wrap: pretty;
-}
-
-/* A picture runs out of its card at the foot. */
 .card__art {
+  margin-top: auto;
+  padding: 26px 28px 28px;
+}
+
+/* The pictures of a card are pieces of the app's screens, close to their real size:
+   no device around them, a hairline and a corner as the app's own panels have, and
+   every piece whole. Nothing is cut by the card and nothing fades out. The first piece
+   is as wide as the card. A second one stands in front of its lower right corner and
+   covers `--lap` of it, which each card sets so that the edge falls between two rows.
+   Every measure is a share of the card's width, so a card looks the same at any size. */
+.pieces {
   display: flex;
-  justify-content: center;
-  height: 290px;
-  margin: auto -30px 0;
-  padding-top: 2px;
-  overflow: hidden;
+  flex-direction: column;
+  max-width: 400px;
+  margin: 0 auto;
 }
 
-.card__art .phone {
-  flex: none;
-  align-self: flex-start;
-}
-
-.tv {
-  border: 8px solid var(--bezel);
-  border-radius: 12px;
-  background: var(--bezel);
-  box-shadow: 0 0 0 1px #2f4354;
-}
-
-/* A piece of the TV's picture, enlarged: the cover and the title. */
-.tv--close {
-  flex: none;
-  align-self: flex-start;
-  width: 380px;
-  overflow: hidden;
-}
-
-.tv--close img {
-  transform: scale(1.7);
-  transform-origin: 50% 0;
-}
-
-.card__art--mixed .phone {
-  position: relative;
-  margin: 72px 0 0 -84px;
-}
-
-.card__art--pair .phone--low {
-  position: relative;
-  margin: 56px 0 0 -28px;
-}
-
-/* `.card` in front keeps this height over the ones the smaller screens set. */
-.card .card__art--tv {
-  height: auto;
-  aspect-ratio: 16 / 8.2;
-  padding: 2px 30px 0;
-}
-
-.card__art--tv .tv {
+.piece {
+  display: block;
   width: 100%;
-  align-self: flex-start;
+  background: var(--bg);
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 20px 40px -18px #000d;
 }
 
-.card--plain {
-  padding-bottom: 30px;
-  gap: 18px;
+.piece--narrow {
+  width: 78%;
 }
 
+.piece--front {
+  position: relative;
+  align-self: flex-end;
+  width: 88%;
+  margin: calc(var(--lap, 12%) * -1) -3.5% 0 0;
+  border-radius: 16px;
+  box-shadow:
+    0 0 0 1px var(--ring),
+    0 24px 48px -14px #000;
+}
+
+/* A narrower panel, where the piece behind it is tall. */
+.piece--slim {
+  width: 78%;
+}
+
+/* A part of the TV in front of a piece of the phone. */
+.piece--mid {
+  width: 82%;
+  border-radius: 10px;
+}
+
+.piece--small {
+  width: 66%;
+  border-radius: 10px;
+}
+
+/* Its left edge falls in the gap between the reel's two buttons, so Spin is whole. */
+.piece--tiny {
+  width: 47%;
+  border-radius: 10px;
+}
+
+.card--tv .card__text {
+  flex: 1 1 0;
+  padding: 40px 8px 40px 44px;
+}
+
+.card--flip .card__text {
+  padding: 40px 44px 40px 8px;
+}
+
+.card--tv h3 {
+  font-size: 1.625rem;
+}
+
+.card--tv p {
+  max-width: 30em;
+  font-size: 1.0625rem;
+}
+
+.card--tv .card__art {
+  flex: 0 0 56%;
+  margin: 0;
+  padding: 32px;
+}
+
+.card--tv .piece {
+  border-radius: 12px;
+}
+
+/* A few of the badges, in the app's own corner. */
 .badges {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 14px;
-  margin-top: auto;
-  padding-bottom: 30px;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 10px;
+  max-width: 440px;
+  margin-top: 24px;
 }
 
 .badges img {
   width: 100%;
-  border-radius: 20%; /* the app's own badge corner */
+  border-radius: 20%;
 }
 
-@media (min-width: 961px) {
-  /* Text beside its pictures. */
-  .card--wide,
-  .card--full {
-    flex-direction: row;
-  }
+/* Section: the guests. */
 
-  .card--wide .card__text,
-  .card--full .card__text {
-    flex: 1 1 0;
-    min-width: 0;
-    padding-bottom: 30px;
-  }
-
-  .card--wide h3,
-  .card--full h3 {
-    font-size: 30px;
-  }
-
-  .card--wide .card__art {
-    flex: 0 0 61%;
-    justify-content: flex-start;
-    height: auto;
-    min-height: 430px;
-    margin: 0;
-    padding: 2px 2px 0;
-  }
-
-  /* As tall as the card, whatever the phones would like. */
-  .card--wide .card__art > * {
-    margin-bottom: -200px;
-  }
-
-  .card--wide .phone {
-    width: 53%;
-  }
-
-  .card--wide .phone--low {
-    margin-left: -6%;
-  }
-
-  .card--wide .tv--close {
-    width: 82%;
-    margin-top: 84px;
-  }
-
-  .card__art--mixed .phone {
-    width: 46%;
-    margin-top: 0;
-    margin-left: -28%;
-  }
-
-  .card--full {
-    align-items: center;
-    gap: 48px;
-  }
-
-  .badges {
-    flex: none;
-    width: 58%;
-    margin: 0;
-  }
-}
-
-/* The guests. */
-
-.guests__list {
+.guests {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 32px 40px;
-  margin-top: 48px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+  gap: 40px 72px;
+  align-items: center;
 }
 
-.guests__list li {
-  padding-top: 18px;
-  border-top: 1px solid var(--border);
+.guests .head {
+  margin-bottom: 28px;
 }
 
-.guests__list h3 {
-  margin-bottom: 6px;
-  font-size: 19px;
-  font-weight: 700;
+.plain li {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
 }
 
-.guests__list p {
+.plain li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.plain h3 {
+  margin-bottom: 2px;
+  font-size: 1.0625rem;
+}
+
+.plain p {
+  font-size: 1rem;
   color: var(--text-dim);
 }
 
-/* The steps. */
+.guests__picture img {
+  width: 100%;
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 1px var(--ring),
+    0 28px 56px -24px #000c;
+}
+
+.guests__picture figcaption {
+  margin-top: 14px;
+  font-size: 0.875rem;
+  color: var(--text-quiet);
+}
+
+/* Section: set it up. */
+
+.needs {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 12px 40px;
+  padding: 22px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.needs h3 {
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+.needs ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 32px;
+}
+
+.needs li {
+  font-size: 1rem;
+  color: var(--text-dim);
+}
 
 .steps {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
-  margin-top: 48px;
+  margin-top: 32px;
   counter-reset: step;
 }
 
 .steps li {
-  padding: 28px 30px 30px;
+  padding: 24px 28px 28px;
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 20px;
+  border-radius: var(--radius);
   counter-increment: step;
 }
 
 .steps li::before {
   content: counter(step);
   display: block;
-  margin-bottom: 14px;
-  color: var(--text-quiet);
-  font-size: 34px;
-  font-weight: 800;
+  margin-bottom: 12px;
+  color: var(--blue-pale);
+  font-size: 2rem;
+  font-weight: 700;
   line-height: 1;
 }
 
 .steps h3 {
   margin-bottom: 8px;
-  font-size: 22px;
-  font-weight: 800;
 }
 
 .steps p {
+  font-size: 1rem;
   color: var(--text-dim);
 }
 
-/* The questions. */
+.after {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 40px;
+  margin-top: 28px;
+}
+
+.after p {
+  max-width: 44em;
+  font-size: 1rem;
+  color: var(--text-dim);
+}
+
+.after .more {
+  flex: none;
+}
+
+/* Section: the questions. */
+
+.faq {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 16px 72px;
+  align-items: start;
+}
+
+.faq .head {
+  margin: 0;
+}
+
+.faq .head .more {
+  margin-top: 8px;
+}
 
 .questions {
-  margin-top: 40px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -635,7 +953,8 @@ h1 {
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding: 20px 4px;
+  min-height: 60px;
+  padding: 14px 4px;
   cursor: pointer;
   list-style: none;
 }
@@ -647,29 +966,25 @@ h1 {
 .questions summary::after {
   content: "";
   flex: none;
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
   margin-right: 6px;
   border: solid var(--blue-pale);
-  border-width: 0 2.5px 2.5px 0;
+  border-width: 0 2px 2px 0;
   transform: translateY(-3px) rotate(45deg);
 }
 
 .questions details[open] summary::after {
-  transform: translateY(3px) rotate(225deg);
-}
-
-.questions summary:hover h3 {
-  color: var(--blue-pale);
+  transform: translateY(2px) rotate(225deg);
 }
 
 .questions h3 {
-  font-size: 20px;
-  font-weight: 700;
+  font-size: 1.125rem;
 }
 
 .questions details p {
-  padding: 0 48px 22px 4px;
+  max-width: 40em;
+  padding: 0 4px 18px;
   color: var(--text-dim);
 }
 
@@ -677,42 +992,82 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   gap: 0 28px;
-  margin-top: -18px;
-  padding-bottom: 12px;
+  margin-top: -14px;
+  padding-bottom: 10px;
 }
 
-/* The end. */
+/* Section: the download. */
 
-.final {
-  padding-bottom: 104px;
-  text-align: center;
+.get {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
+  gap: 40px 72px;
+  padding: clamp(28px, 5vw, 56px);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 24px;
 }
 
-.final .button {
-  margin: 30px 0 22px;
+.get__main .button {
+  margin-top: 28px;
 }
 
-.final .quiet {
-  max-width: 620px;
-  margin: 6px auto 0;
-  text-wrap: balance;
+.get__main .icon {
+  width: 1.25em;
+  height: 1.25em;
 }
 
-.final__links {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0 32px;
-  margin-top: 20px;
+.get__phone {
+  display: none;
+  margin-top: 16px;
+  font-size: 1rem;
+  color: var(--text-dim);
+}
+
+.get__star {
+  margin-top: 28px;
+  font-size: 1rem;
+  color: var(--text-dim);
+}
+
+.star {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
   font-weight: 600;
 }
 
+.star .icon {
+  color: #faa636; /* --trophy-color: the star of the app's favorites */
+}
+
+.get__notes h3 {
+  margin: 24px 0 6px;
+  font-size: 1.0625rem;
+}
+
+.get__notes h3:first-child {
+  margin-top: 0;
+}
+
+.get__notes p {
+  font-size: 1rem;
+  color: var(--text-dim);
+}
+
+.get__notes p + p {
+  margin-top: 10px;
+}
+
+/* The foot. */
+
 .foot {
+  margin-top: var(--gap);
   padding: 28px 0;
-  background: #0a2130;
   border-top: 1px solid var(--line);
   color: var(--text-quiet);
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
 .foot__row {
@@ -720,7 +1075,7 @@ h1 {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px 32px;
+  gap: 12px 40px;
 }
 
 .foot nav {
@@ -729,189 +1084,300 @@ h1 {
   gap: 0 28px;
 }
 
-/* Smaller screens. */
-
-@media (max-width: 1180px) {
-  .stage {
-    max-width: 78vw;
-  }
-
-  .stage__phone {
-    left: -10vw;
-    width: 17vw;
-  }
-
-  .card--wide h3,
-  .card--full h3 {
-    font-size: 26px;
-  }
-
-  /* The phones of a wide card get smaller here, so the row does too. */
-  .card__art {
-    height: 230px;
-  }
-
-  .card--wide .card__art {
-    min-height: 380px;
-  }
+.foot nav a {
+  display: inline-block;
+  padding: 11px 0;
 }
 
-@media (max-width: 960px) {
-  .card__art,
-  .card--wide .card__art {
-    height: 290px;
-    min-height: 0;
+/* A tablet: two columns. */
+
+@media (max-width: 1040px) {
+  .card--phone,
+  .card--plain {
+    grid-column: span 6;
   }
 
-  .card,
-  .card--half {
-    grid-column: span 3;
+  /* The fourth phone moves up beside the third, so no card stands alone. */
+  .grid {
+    grid-auto-flow: dense;
   }
 
-  .card--wide,
-  .card--plain:last-child {
+  .card--tv .card__text,
+  .card--flip .card__text {
+    padding: 28px 0 28px 28px;
+  }
+
+  .card--flip {
+    flex-direction: row;
+  }
+
+  .card--tv h3 {
+    font-size: 1.3125rem;
+  }
+
+  .card--tv p {
+    font-size: 1rem;
+  }
+
+  .card--tv .card__art {
+    flex-basis: 55%;
+    padding: 28px;
+  }
+
+  .badges {
+    gap: 8px;
+    margin-top: 18px;
+  }
+
+  .credit {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .credit__lead {
     grid-column: 1 / -1;
   }
 
-  .guests__list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .credit__lead + .credit__item {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .guests {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
+    gap: 40px;
+  }
+
+  .needs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .faq,
+  .get {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .faq .head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 24px;
+  }
+
+  .faq .head .more {
+    margin: 0;
   }
 }
 
-@media (max-width: 720px) {
-  body {
-    font-size: 16px;
+@media (max-width: 860px) {
+  .flow {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .wrap {
-    padding: 0 16px;
+  /* The stations stand under each other, the drawing beside its text, and the line
+     runs down from one drawing to the next. */
+  .flow__node {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 24px;
+    padding-bottom: 48px;
   }
 
-  .section {
-    padding-top: 80px;
-  }
-
-  .top__wide {
-    display: none;
-  }
-
-  .top__nav {
-    gap: 18px;
-  }
-
-  .hero {
-    padding-top: 40px;
-  }
-
-  .hero__lead,
-  .section__lead {
-    font-size: 17px;
-  }
-
-  .stage {
-    max-width: none;
-    margin-top: 40px;
+  .flow__node:last-child {
     padding-bottom: 0;
   }
 
-  .stage__tv {
-    border-width: 7px;
-    border-radius: 11px;
+  .flow__art {
+    align-items: flex-start;
+    height: auto;
+    margin: 0;
+  }
+
+  .flow__art svg {
+    width: 96px;
+    height: 58px;
+  }
+
+  .flow__node:not(:last-child) .flow__art::after {
+    top: 70px;
+    right: auto;
+    bottom: -36px;
+    left: 47px;
+    border-top: 0;
+    border-left: 2px solid var(--line-strong);
+  }
+
+  .flow__node:not(:first-child) .flow__art::before {
+    top: -12px;
+    left: 48px;
+    transform: translate(-50%, -100%) rotate(135deg);
+  }
+
+  .flow__via {
+    top: -30px;
+    left: 48px;
+    padding: 2px 0;
+  }
+
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .steps li {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    padding: 20px 24px 22px;
+  }
+
+  .steps li::before {
+    grid-row: 1 / span 2;
+    margin: 0;
+    line-height: 1.25rem;
+    padding-top: 3px;
+  }
+
+  .steps h3,
+  .steps p {
+    grid-column: 2;
+  }
+
+  .after {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* Smaller text and tighter boxes, still in two columns. */
+
+@media (max-width: 680px) {
+  body {
+    font-size: 1rem;
+  }
+
+  .wrap {
+    padding-inline: 16px;
+  }
+
+  .head {
+    margin-bottom: 28px;
+  }
+
+  .lead {
+    font-size: 1.0625rem;
+  }
+
+  .hero__note {
+    text-wrap: balance;
+  }
+
+  .grid {
+    gap: 12px;
+  }
+
+  /* A TV card puts its text over the TV. */
+  .grid > .card--tv {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .card__text,
+  .card--tv .card__text,
+  .card--flip .card__text {
+    flex: none;
+    padding: 22px 20px 0;
+  }
+
+  .card--plain .card__text {
+    padding: 20px;
+  }
+
+  .card__art,
+  .card--tv .card__art {
+    flex: none;
+    padding: 20px 20px 22px;
+  }
+
+  .card--tv .piece {
+    border-radius: 8px;
+  }
+
+  .credit {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 48px;
+    padding: 22px 20px;
+  }
+
+  .credit__item {
+    padding: 20px 0 0;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+
+  .guests {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .guests__picture {
+    max-width: 420px;
+  }
+
+  .needs ul {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .get__phone {
+    display: block;
+  }
+
+  .questions h3 {
+    font-size: 1.0625rem;
+  }
+
+  .foot__row,
+  .foot nav {
+    display: block;
+  }
+
+  .foot nav {
+    margin-top: 12px;
+    columns: 2;
+  }
+
+  .foot nav a {
+    display: block;
+  }
+}
+
+/* A phone: one column. */
+
+@media (max-width: 559px) {
+  .actions .button,
+  .get__main .button {
+    width: 100%;
+  }
+
+  /* The TV fills the row, and the phone stands in front of the empty foot of its
+     picture. */
+  .stage {
+    display: block;
   }
 
   .stage__tv::after {
     display: none;
   }
 
-  /* In the middle, over the empty foot of the picture. */
   .stage__phone {
     position: relative;
-    left: auto;
-    width: 46%;
-    max-width: 210px;
-    margin: -14% auto 0;
+    width: 42%;
+    margin: -15% auto 0;
   }
 
-  .bento,
-  .steps,
-  .guests__list {
-    margin-top: 32px;
+  .stage figcaption {
+    margin-top: 20px;
   }
 
-  .bento > .card {
+  .grid > .card {
     grid-column: 1 / -1;
-  }
-
-  .card {
-    padding: 24px 22px 0;
-  }
-
-  .card__art {
-    margin-right: -22px;
-    margin-left: -22px;
-  }
-
-  .card .card__art--tv {
-    padding-right: 22px;
-    padding-left: 22px;
-  }
-
-  .card--plain,
-  .badges {
-    padding-bottom: 24px;
-  }
-
-  .steps {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .questions details p {
-    padding-right: 4px;
-  }
-
-  .final {
-    padding-bottom: 72px;
-  }
-}
-
-@media (max-width: 520px) {
-  .brand {
-    font-size: 16px;
-  }
-
-  .brand > span > span {
-    display: block;
-  }
-
-  .guests__list {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
-  }
-
-  .actions .button,
-  .final .button {
-    width: 100%;
-  }
-
-  /* One picture of a pair is enough on a phone. The song list already stands in the
-     first screen, so its card keeps the filters. */
-  .card__art--pair .phone--low:not(.phone--solo),
-  .card__art--pair .phone--twin,
-  .card__art--mixed .phone {
-    display: none;
-  }
-
-  .card--wide .card__art--mixed {
-    height: auto;
-    padding: 2px 22px 24px;
-  }
-
-  .card__art--pair .phone--solo {
-    margin: 0;
-  }
-
-  .tv--close {
-    width: 100%;
   }
 }
 
@@ -925,16 +1391,18 @@ h1 {
 
   .card,
   .button {
-    transition: border-color 0.2s ease;
+    transition:
+      border-color 0.2s ease,
+      background-color 0.2s ease;
   }
 
   .reveal {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(12px);
   }
 
   .revealed {
-    animation: reveal 0.45s ease-out backwards;
+    animation: reveal 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
     animation-delay: var(--reveal-delay, 0s);
   }
 }
@@ -942,13 +1410,80 @@ h1 {
 @keyframes reveal {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(12px);
   }
 }
 
+/* Forced colors drop backgrounds and shadows: every edge that matters is a border. */
+@media (forced-colors: active) {
+  .device > img {
+    border-color: CanvasText;
+  }
+
+  .piece {
+    outline: 1px solid CanvasText;
+  }
+
+  .stage__tv::after {
+    background: CanvasText;
+  }
+
+  .flow__art svg {
+    stroke: CanvasText;
+  }
+}
+
+/* On paper: dark text on white, nothing sticky, nothing hidden. */
 @media print {
+  :root {
+    --bg: #fff;
+    --card: #fff;
+    --line: #bbb;
+    --line-strong: #777;
+    --text: #000;
+    --text-dim: #222;
+    --text-quiet: #444;
+    --blue-pale: #1a5a94;
+    --ring: #999;
+    --edge: #999;
+  }
+
+  * {
+    transition: none !important;
+  }
+
+  .top {
+    position: static;
+  }
+
+  .top__nav,
+  .skip {
+    display: none;
+  }
+
   .reveal {
     opacity: 1;
     transform: none;
+  }
+
+  .device > img,
+  .piece,
+  .guests__picture img {
+    box-shadow: 0 0 0 1px var(--ring);
+  }
+
+  .card,
+  .steps li,
+  .questions details,
+  .credit,
+  .guests,
+  .needs {
+    break-inside: avoid;
+  }
+
+  .button {
+    background: none;
+    color: #000;
+    border-color: #000;
   }
 }

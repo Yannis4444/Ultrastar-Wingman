@@ -7,7 +7,7 @@
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
   const blocks = document.querySelectorAll(
-    ".section > h2, .section__lead, .card, .guests__list > li, .steps > li, .questions",
+    ".head, .flow__node, .credit, .card, .plain > li, .guests__picture, .needs, .steps > li, .after, .questions, .get",
   );
 
   const observer = new IntersectionObserver(
@@ -23,7 +23,7 @@
       }
     },
     // Everything above the screen counts as seen: a link to a section jumps over it.
-    { rootMargin: "100000px 0px -8% 0px" },
+    { rootMargin: "100000px 0px -6% 0px" },
   );
 
   const arm = () => {
