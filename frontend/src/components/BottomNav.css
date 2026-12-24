@@ -1,6 +1,6 @@
 /* The nav is exactly `--bottom-nav-height` tall, declared and not grown into:
    three other rules reserve that term (`#root`'s bottom padding, the sticky
-   editor action row and the scroll-margin under it), and a nav that measured
+   editor action row and `html`'s `scroll-padding-bottom`), and a nav that measured
    itself would make all three a guess. It measured itself before, and the guess
    was off by the caption: `line-height: normal` is derived from the font's own
    metrics, so a 12px label is 16px tall in Segoe UI but 14–14.7px in Roboto,

@@ -387,10 +387,10 @@ test("a visitor without an account is not shown someone else's history", async (
   expect(await screen.findByText(/to see your scores\./)).toHaveTextContent(
     "Log in to see your scores.",
   );
-  expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute(
-    "href",
-    "/user",
-  );
+  const link = screen.getByRole("link", { name: "Log in" });
+  expect(link).toHaveAttribute("href", "/user");
+  // Never the browser's own violet.
+  expect(link).toHaveClass("external-link");
   expect(screen.queryByText(/not linked to a player/)).toBeNull();
   expect(listPlayerScores).not.toHaveBeenCalled();
 });

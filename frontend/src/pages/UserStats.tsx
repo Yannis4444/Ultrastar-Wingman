@@ -20,6 +20,8 @@ import SongDetails from "../components/SongDetails";
 import { askForAccess } from "../errors";
 import { playerStatsShareable } from "../shareCard/possible";
 import { groupScores, sortGroups, type Sorting } from "../stats";
+// The look of a link in a line of text, here for one that stays in Wingman.
+import "../components/ExternalLink.css";
 // The rules are the Scores page's; this view is the same list with one singer
 // in it, so it shares the stylesheet instead of restating it.
 import "./Scores.css";
@@ -222,7 +224,10 @@ export default function UserStats() {
           </p>
         ) : auth.user === null ? (
           <p className="scores-notice">
-            <Link to="/user">Log in</Link> to see your scores.
+            <Link to="/user" className="external-link">
+              Log in
+            </Link>{" "}
+            to see your scores.
           </p>
         ) : playerId === null ? (
           <p className="settings-notice">
