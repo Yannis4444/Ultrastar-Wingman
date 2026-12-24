@@ -688,7 +688,9 @@
 @media (max-width: 1100px) {
   .host-page {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto;
+    /* The corner's row is its content's; the stage and the rail share what a
+       tall window has left over. */
+    grid-template-rows: min-content auto auto;
     gap: clamp(16px, 2.5vh, 40px);
     overflow-y: auto;
   }
@@ -721,11 +723,28 @@
     align-self: start;
   }
 
-  /* The rail is under the stage and the music in the flow here, so nothing
-     stands to the overlay's right. */
+  /* The corner is in the flow too, over the stage: fixed, its lines ran
+     through the song's title. It keeps its place while it is faded, so the
+     stage does not jump with the mouse. */
   .host-controls,
   .host-takeover .host-controls {
-    max-width: calc(100vw - 2 * var(--host-controls-inset));
+    position: static;
+    max-width: 100%;
+  }
+
+  /* The cards wrap here and the page scrolls under anything fixed, so the
+     button takes a row of its own, between the corner and the song. */
+  .host-page:has(.host-selection-slots)
+    :is(.host-controls, .button.host-sound-on) {
+    order: -1;
+  }
+
+  .host-page:has(.host-selection-slots) .button.host-sound-on {
+    position: static;
+    /* `auto` for the reason the music row gives above. */
+    min-height: auto;
+    justify-self: center;
+    transform: none;
   }
 
   .host-join {
