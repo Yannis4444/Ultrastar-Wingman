@@ -285,6 +285,12 @@ textarea.text-input-quiet {
   outline-offset: 2px;
 }
 
+/* The whole page takes the focus only from a control that left it without a
+   heading to go to (`focus.ts`): a ring round everything points at nothing. */
+main:focus {
+  outline: none;
+}
+
 /* A `.button` that is a `<label>` over a hidden file input: the input holds the
    focus and nobody sees it, so the label wears its ring. */
 label.button:has(input:focus-visible) {

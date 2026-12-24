@@ -143,11 +143,13 @@ function renderEditor({
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/user/tags" element={<p>the tag list</p>} />
-          <Route path="/user/tags/new" element={<TagEditor />} />
-          <Route path="/user/tags/:tagId" element={<TagEditor />} />
-        </Routes>
+        <main>
+          <Routes>
+            <Route path="/user/tags" element={<p>the tag list</p>} />
+            <Route path="/user/tags/new" element={<TagEditor />} />
+            <Route path="/user/tags/:tagId" element={<TagEditor />} />
+          </Routes>
+        </main>
         <Probe />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -611,6 +613,41 @@ it("keeps Enter in the people search away from the form's Save", async () => {
   expect(
     fireEvent.keyDown(screen.getByLabelText("Name"), { key: "Enter" }),
   ).toBe(true);
+});
+
+it("keeps the keyboard on Save, in the search after an add and on the heading after a removal", async () => {
+  lookupUsers.mockResolvedValue({
+    data: {
+      users: [
+        { id: "u-bob", username: "Bob", player_id: null, avatar_version: 0 },
+      ],
+    },
+  });
+  replaceTagPermissions.mockResolvedValue({ data: tag() });
+  renderEditor();
+  const search = await screen.findByLabelText("Add people");
+  fireEvent.change(search, { target: { value: "Bob" } });
+  const add = await screen.findByRole("button", { name: "Add Bob" });
+  add.focus();
+  fireEvent.click(add);
+  await waitFor(() => expect(search).toHaveFocus());
+
+  const save = screen.getByRole("button", { name: "Save" });
+  save.focus();
+  fireEvent.click(save);
+  await screen.findByText("Saved");
+  expect(save).toHaveFocus();
+
+  fireEvent.change(search, { target: { value: "Bob" } });
+  fireEvent.click(await screen.findByRole("button", { name: "Add Bob" }));
+  const remove = screen.getByRole("button", { name: "Remove Bob" });
+  remove.focus();
+  fireEvent.click(remove);
+  await waitFor(() =>
+    expect(
+      screen.getByRole("heading", { name: "Specific people" }),
+    ).toHaveFocus(),
+  );
 });
 
 it("drops every right of a person who is removed", async () => {

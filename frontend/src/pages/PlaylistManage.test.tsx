@@ -235,6 +235,57 @@ test("a guest without the right is told who may do this", async () => {
   expect(getPlaylist).not.toHaveBeenCalled();
 });
 
+test("Save keeps the keyboard when it has nothing left to save", async () => {
+  updatePlaylist.mockResolvedValue({ data: detail({ name: "Late shift" }) });
+  renderManage();
+  fireEvent.change(await screen.findByLabelText("Name"), {
+    target: { value: "Late shift" },
+  });
+  const save = screen.getByRole("button", { name: "Save" });
+  save.focus();
+  fireEvent.click(save);
+
+  await screen.findByText("Saved");
+  expect(save).toHaveFocus();
+  expect(save).toHaveAttribute("aria-disabled", "true");
+});
+
+test("sharing with somebody ends in the search, for the next name", async () => {
+  lookupUsers.mockResolvedValue({
+    data: {
+      users: [
+        { id: "u-c", username: "Carol", player_id: "ccc", avatar_version: 7 },
+      ],
+    },
+  });
+  setPlaylistMember.mockResolvedValue({ data: { members: [] } });
+  renderManage();
+  const search = await screen.findByLabelText("Add people");
+  fireEvent.change(search, { target: { value: "Car" } });
+  const add = await screen.findByRole("button", { name: "Share with Carol" });
+  add.focus();
+  fireEvent.click(add);
+
+  await waitFor(() => expect(search).toHaveFocus());
+});
+
+test("a member taken off hands the keyboard to the next one", async () => {
+  const carol = member({ user_id: "u-carol", username: "Carol" });
+  listPlaylistMembers.mockResolvedValueOnce({
+    data: { members: [member(), carol] },
+  });
+  listPlaylistMembers.mockResolvedValue({ data: { members: [carol] } });
+  removePlaylistMember.mockResolvedValue({ data: undefined });
+  renderManage();
+  const remove = await screen.findByRole("button", { name: "Remove Bob" });
+  remove.focus();
+  fireEvent.click(remove);
+
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Remove Carol" })).toHaveFocus(),
+  );
+});
+
 test("an unknown playlist is gone, with the way back to the list", async () => {
   renderManage(
     Object.assign(new Error("404"), { detail: "unknown playlist 'p1'" }),

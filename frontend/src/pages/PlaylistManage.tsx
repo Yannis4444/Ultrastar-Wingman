@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { PlaylistUpdate } from "../api";
 import {
@@ -16,11 +16,12 @@ import {
 import { useAuth } from "../auth";
 import { asPlayer } from "../avatars";
 import ConfirmModal from "../components/ConfirmModal";
-import { Icon } from "../components/icons";
 import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
 import PlayerAvatar from "../components/PlayerAvatar";
+import RowButton from "../components/RowButton";
+import SaveButton from "../components/SaveButton";
 import { errorDetail, errorMessage } from "../errors";
 import { useUserLookup } from "../hooks/useUserLookup";
 import { useWingmanEvent, type WingmanEvent } from "../hooks/useWingmanEvents";
@@ -137,6 +138,8 @@ export default function PlaylistManage() {
 
   const { search, setSearch, searching, suggestions, clear } =
     useUserLookup(canManage);
+  /** Where the keyboard goes on once somebody was picked from the matches. */
+  const searchField = useRef<HTMLInputElement>(null);
 
   const playlistKey = getPlaylistQueryKey({
     path: { playlist_id: playlistId },
@@ -343,13 +346,9 @@ export default function PlaylistManage() {
                   <span>Global: everyone can see it</span>
                 </label>
                 <div className="playlist-manage-save">
-                  <button
-                    type="submit"
-                    className="button button-primary"
+                  <SaveButton
                     disabled={name.trim() === "" || !pending || save.isPending}
-                  >
-                    Save
-                  </button>
+                  />
                   {/* An acknowledgement, not a state: the page stays where it
                       is after a save, so something has to say it happened. */}
                   {saved && (
@@ -369,6 +368,7 @@ export default function PlaylistManage() {
               <label className="playlists-field playlist-manage-search">
                 <span>Add people</span>
                 <input
+                  ref={searchField}
                   className="text-input text-input-quiet"
                   type="search"
                   placeholder="Search by username"
@@ -431,11 +431,11 @@ export default function PlaylistManage() {
                               <span className="playlist-manage-name">
                                 {user.username}
                               </span>
-                              <button
-                                type="button"
-                                className="icon-button"
-                                aria-label={`Share with ${user.username}`}
-                                disabled={busy}
+                              <RowButton
+                                icon="user-plus"
+                                label={`Share with ${user.username}`}
+                                busy={busy}
+                                field={searchField}
                                 onClick={() => {
                                   setMemberError(null);
                                   setMember.mutate({
@@ -446,9 +446,7 @@ export default function PlaylistManage() {
                                     },
                                   });
                                 }}
-                              >
-                                <Icon name="user-plus" />
-                              </button>
+                              />
                             </div>
                           </li>
                         ))}
@@ -491,8 +489,9 @@ export default function PlaylistManage() {
                         className="text-input text-input-quiet"
                         aria-label={`Access of ${member.username}`}
                         value={member.access}
-                        disabled={busy}
+                        aria-busy={busy}
                         onChange={(event) => {
+                          if (busy) return;
                           setMemberError(null);
                           setMember.mutate({
                             path: { playlist_id: playlistId },
@@ -509,11 +508,11 @@ export default function PlaylistManage() {
                           </option>
                         ))}
                       </select>
-                      <button
-                        type="button"
-                        className="icon-button icon-button-danger"
-                        aria-label={`Remove ${member.username}`}
-                        disabled={busy}
+                      <RowButton
+                        icon="close"
+                        label={`Remove ${member.username}`}
+                        danger
+                        busy={busy}
                         onClick={() => {
                           setMemberError(null);
                           dropMember.mutate({
@@ -523,9 +522,7 @@ export default function PlaylistManage() {
                             },
                           });
                         }}
-                      >
-                        <Icon name="close" />
-                      </button>
+                      />
                     </div>
                   </li>
                 ))}

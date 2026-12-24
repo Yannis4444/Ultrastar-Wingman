@@ -49,6 +49,7 @@ import PlayerSelection from "./PlayerSelection";
 import PlaylistCover from "./PlaylistCover";
 import RankedScoreList from "./RankedScoreList";
 import ScoreStrip from "./ScoreStrip";
+import RowButton from "./RowButton";
 import ScoreOverview from "./ScoreOverview";
 import SongCover from "./SongCover";
 // The control row is shared with the Home stage.
@@ -756,7 +757,7 @@ export default function SongDetails({
               // The listing filled this in for the song the picker is about; a
               // row never asks for the playlist itself to find out.
               pressed={list.contains === true}
-              disabled={busy}
+              busy={busy}
               onClick={() => {
                 setNotice(null);
                 if (list.contains === true) {
@@ -944,8 +945,9 @@ export default function SongDetails({
                     type="button"
                     className="picker-row"
                     aria-pressed={on}
-                    disabled={busy}
+                    aria-busy={busy}
                     onClick={() => {
+                      if (busy) return;
                       setNotice(null);
                       const path = { song_id: song.id, tag_id: tag.id };
                       if (on) clearTag.mutate({ path });
@@ -1024,18 +1026,16 @@ export default function SongDetails({
                   {/* Your own words are always yours; anybody else's takes
                       `comments.moderate`, which is what `can_delete` says. */}
                   {comment.can_delete && (
-                    <button
-                      type="button"
-                      className="icon-button icon-button-danger"
-                      aria-label={`Delete ${authorName(comment.author)}'s comment`}
-                      disabled={unsay.isPending}
+                    <RowButton
+                      icon="trash"
+                      label={`Delete ${authorName(comment.author)}'s comment`}
+                      danger
+                      busy={unsay.isPending}
                       onClick={() => {
                         setNotice(null);
                         setDeleting(comment);
                       }}
-                    >
-                      <Icon name="trash" />
-                    </button>
+                    />
                   )}
                 </li>
               ))}

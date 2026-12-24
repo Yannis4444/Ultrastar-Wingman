@@ -1223,6 +1223,22 @@ test("a tag the reader may set toggles on and off", async () => {
   });
 });
 
+test("a tag keeps the keyboard while it is being set, and writes once", async () => {
+  withTags([BROKEN]);
+  assignTag.mockReturnValue(new Promise(() => {}));
+  renderDetails();
+  fireEvent.click(await screen.findByRole("button", { name: /Tags/ }));
+  const toggle = screen.getByRole("button", { name: /broken/ });
+  toggle.focus();
+
+  fireEvent.click(toggle);
+  await waitFor(() => expect(toggle).toHaveAttribute("aria-busy", "true"));
+  fireEvent.click(toggle);
+
+  expect(toggle).toHaveFocus();
+  expect(assignTag).toHaveBeenCalledTimes(1);
+});
+
 test("a tag the reader may see but not set is a padlock row", async () => {
   withTags([ARCHIVE], ["t-archive"]);
   renderDetails();
@@ -1695,6 +1711,34 @@ test("a moderator may take anybody's comment away", async () => {
       }),
     ),
   );
+});
+
+test("a deleted comment hands the keyboard to the next one", async () => {
+  asAccount(["comments.write", "comments.moderate"]);
+  const amy = comment(10, "Amy", "Hers", { can_delete: true });
+  listSongComments.mockResolvedValue({
+    data: { comments: [comment(9, "Bob", "His", { can_delete: true }), amy] },
+  });
+  deleteSongComment.mockResolvedValue({ data: undefined });
+  renderDetails();
+  const dialog = await openComments();
+  const trash = within(dialog).getByRole("button", {
+    name: "Delete Bob's comment",
+  });
+  trash.focus();
+  fireEvent.click(trash);
+  listSongComments.mockResolvedValue({ data: { comments: [amy] } });
+  fireEvent.click(
+    within(screen.getByRole("dialog", { name: "Delete comment" })).getByRole(
+      "button",
+      { name: "Delete" },
+    ),
+  );
+
+  await waitFor(() => expect(trash).not.toBeInTheDocument());
+  expect(
+    within(dialog).getByRole("button", { name: "Delete Amy's comment" }),
+  ).toHaveFocus();
 });
 
 test("a delete the backend refuses says which right is missing", async () => {

@@ -103,17 +103,17 @@ test("every row waits for a round trip, so a second tap cannot undo the first", 
       groups: [TRUSTED_GROUP_ID, DJS],
     }),
   );
-  expect(screen.getByRole("button", { name: /DJs/ })).toBeDisabled();
+  const busy = (name: RegExp) =>
+    screen.getByRole("button", { name }).getAttribute("aria-busy");
+  expect(busy(/DJs/)).toBe("true");
   // The second body would be built from the set before the first flip.
-  expect(screen.getByRole("button", { name: /Trusted/ })).toBeDisabled();
+  expect(busy(/Trusted/)).toBe("true");
   fireEvent.click(screen.getByRole("button", { name: /Trusted/ }));
   expect(setUserGroups).toHaveBeenCalledTimes(1);
 
   answer({ data: userRead({ groups: [TRUSTED_GROUP_ID, DJS] }) });
-  await waitFor(() =>
-    expect(screen.getByRole("button", { name: /DJs/ })).toBeEnabled(),
-  );
-  expect(screen.getByRole("button", { name: /Trusted/ })).toBeEnabled();
+  await waitFor(() => expect(busy(/DJs/)).toBe("false"));
+  expect(busy(/Trusted/)).toBe("false");
 });
 
 test("a refusal is one notice in the panel", async () => {

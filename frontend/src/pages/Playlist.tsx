@@ -519,8 +519,9 @@ export default function Playlist() {
                           playlist.data.followed ? "Unfollow" : "Follow"
                         }
                         title={playlist.data.followed ? "Unfollow" : "Follow"}
-                        disabled={follow.isPending || unfollow.isPending}
+                        aria-busy={follow.isPending || unfollow.isPending}
                         onClick={() => {
+                          if (follow.isPending || unfollow.isPending) return;
                           setError(null);
                           const path = { playlist_id: playlistId };
                           if (playlist.data.followed) unfollow.mutate({ path });
@@ -682,7 +683,7 @@ export default function Playlist() {
                 title={song.title}
                 meta={song.artist}
                 pressed={holds.has(song.id)}
-                disabled={busySong === song.id}
+                busy={busySong === song.id}
                 onClick={() => toggleMembership(song)}
               />
             ))}

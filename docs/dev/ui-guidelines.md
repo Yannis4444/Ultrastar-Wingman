@@ -318,6 +318,12 @@ exception). Tests identify glyphs with `iconNames()` from `src/test/icons.ts`.
   is never drawn as an empty state, a *gone* notice is for a 404 alone, and while an answer is
   pending the page says nothing it would have to take back: `Loading`, or no line at all. A
   refetch that fails keeps what is on screen.
+- **The keyboard keeps its place through every write.** A control waiting for its own write is
+  `aria-busy` and ignores a press, never `disabled`, which drops the focus on the body; a Save
+  with nothing left to save stays focusable while it is focused (`SaveButton`). A control that
+  leaves with its own press hands the focus on (`focus.ts`): a row's to the next row's same
+  button, else the previous one's, else the list's heading (`RowButton`; a match that was added
+  leads back to the search field), *Try again* to the heading of what arrived.
 
 ## 5. Modals
 

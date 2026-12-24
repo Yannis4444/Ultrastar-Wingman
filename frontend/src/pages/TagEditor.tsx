@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import type {
   BuiltInTagUpdate,
@@ -29,6 +29,7 @@ import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
 import PlayerAvatar from "../components/PlayerAvatar";
+import RowButton from "../components/RowButton";
 import { errorDetail, errorMessage, groupMessage } from "../errors";
 import { ADMIN, GUEST, TRUSTED_GROUP_ID, USER, isBuiltIn } from "../groups";
 import { useGroups } from "../hooks/useGroups";
@@ -327,6 +328,8 @@ function RealTagEditor() {
 
   const { search, setSearch, searching, suggestions, clear } =
     useUserLookup(allowed);
+  /** Where the keyboard goes on once somebody was picked from the matches. */
+  const searchField = useRef<HTMLInputElement>(null);
 
   const create = useMutation(createTagMutation());
   const update = useMutation(updateTagMutation());
@@ -883,6 +886,7 @@ function RealTagEditor() {
                     <label className="tag-editor-field">
                       <span>Add people</span>
                       <input
+                        ref={searchField}
                         className="text-input text-input-quiet"
                         type="search"
                         placeholder="Search by username"
@@ -930,10 +934,10 @@ function RealTagEditor() {
                                   <span className="tag-person-name">
                                     {user.username}
                                   </span>
-                                  <button
-                                    type="button"
-                                    className="icon-button"
-                                    aria-label={`Add ${user.username}`}
+                                  <RowButton
+                                    icon="user-plus"
+                                    label={`Add ${user.username}`}
+                                    field={searchField}
                                     onClick={() => {
                                       setSaved(false);
                                       setPeople((old) => [
@@ -955,9 +959,7 @@ function RealTagEditor() {
                                       );
                                       clear();
                                     }}
-                                  >
-                                    <Icon name="user-plus" />
-                                  </button>
+                                  />
                                 </div>
                               </li>
                             ))}
@@ -1038,10 +1040,10 @@ function RealTagEditor() {
                                     </label>
                                   );
                                 })}
-                                <button
-                                  type="button"
-                                  className="icon-button icon-button-danger"
-                                  aria-label={`Remove ${who}`}
+                                <RowButton
+                                  icon="close"
+                                  label={`Remove ${who}`}
+                                  danger
                                   onClick={() => {
                                     setSaved(false);
                                     setPeople((old) =>
@@ -1058,9 +1060,7 @@ function RealTagEditor() {
                                       return next;
                                     });
                                   }}
-                                >
-                                  <Icon name="close" />
-                                </button>
+                                />
                               </li>
                             );
                           })}

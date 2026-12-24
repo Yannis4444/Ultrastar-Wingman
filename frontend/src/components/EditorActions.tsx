@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import SaveButton from "./SaveButton";
 import "./EditorActions.css";
 
 interface EditorActionsProps {
@@ -56,13 +57,7 @@ export default function EditorActions({
         {line}
       </p>
       <div className="editor-actions-row">
-        <button
-          type="submit"
-          className="button button-primary"
-          disabled={saveDisabled}
-        >
-          {saveLabel}
-        </button>
+        <SaveButton disabled={saveDisabled} label={saveLabel} />
         {children}
       </div>
     </div>

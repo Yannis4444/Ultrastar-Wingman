@@ -1,4 +1,11 @@
+import { useEffect, useRef } from "react";
 import { errorMessage, missingPermission } from "../errors";
+import {
+  focusIsInherited,
+  headingBefore,
+  surfaceOf,
+  useFocusHeir,
+} from "../focus";
 import "./LoadError.css";
 
 interface LoadErrorProps {
@@ -17,6 +24,10 @@ interface LoadErrorProps {
  * Something the page is about could not be fetched: the sentence that says so
  * and *Try again* beside it. It stands where the content would, so a failed
  * request is never drawn as an empty list.
+ *
+ * *Try again* goes away with the notice, so whoever pressed it goes on from the
+ * heading of what arrives: the one the notice stands under, else the page's
+ * first, else the page itself. A second try that failed too gives it back.
  */
 export default function LoadError({
   message,
@@ -24,11 +35,24 @@ export default function LoadError({
   onRetry,
   className = "",
 }: LoadErrorProps) {
+  const box = useRef<HTMLDivElement>(null);
+  const button = useFocusHeir<HTMLButtonElement>((leaving) => {
+    const surface = surfaceOf(leaving);
+    return [
+      headingBefore(leaving),
+      () => surface?.querySelector<HTMLElement>("h1, h2") ?? null,
+      surface,
+    ];
+  });
+  useEffect(() => {
+    if (focusIsInherited()) box.current?.querySelector("button")?.focus();
+  }, []);
+
   return (
-    <div className={`error-notice load-error ${className}`.trimEnd()}>
+    <div ref={box} className={`error-notice load-error ${className}`.trimEnd()}>
       <p role="alert">{errorMessage(error, message)}</p>
       {missingPermission(error) === null && (
-        <button type="button" className="button" onClick={onRetry}>
+        <button ref={button} type="button" className="button" onClick={onRetry}>
           Try again
         </button>
       )}

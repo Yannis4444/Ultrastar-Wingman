@@ -619,20 +619,26 @@ test("Add songs blames the search once the library holds songs", async () => {
   expect(view.queryByText(/The library is empty/)).not.toBeInTheDocument();
 });
 
-test("one song being added does not lock the rest of the library", async () => {
+test("one song being added keeps the keyboard and does not lock the rest of the library", async () => {
   // Filling a playlist is a run of taps: only the row waiting for its answer
-  // goes quiet.
+  // ignores the next one.
   addPlaylistEntry.mockReturnValue(new Promise(() => {}));
   renderPlaylist(detail());
 
   fireEvent.click(await screen.findByRole("button", { name: "Add songs" }));
   const view = within(await screen.findByRole("dialog", { name: "Add songs" }));
-  fireEvent.click(await view.findByRole("button", { name: /Hey Jude/ }));
+  const row = await view.findByRole("button", { name: /Hey Jude/ });
+  row.focus();
+  fireEvent.click(row);
 
-  await waitFor(() =>
-    expect(view.getByRole("button", { name: /Hey Jude/ })).toBeDisabled(),
+  await waitFor(() => expect(row).toHaveAttribute("aria-busy", "true"));
+  expect(row).toHaveFocus();
+  fireEvent.click(row);
+  expect(addPlaylistEntry).toHaveBeenCalledTimes(1);
+  expect(view.getByRole("button", { name: /Africa/ })).toHaveAttribute(
+    "aria-busy",
+    "false",
   );
-  expect(view.getByRole("button", { name: /Africa/ })).toBeEnabled();
 });
 
 test("tapping a song that is already on the list takes it off", async () => {
