@@ -1118,8 +1118,14 @@ ROWS: dict[str, Row] = {
                 # the tab is that: the folder in the picture would be stored, and every
                 # song of the rows after this one would fail to start. So the stored
                 # folder goes back into the box first, and an unchanged box writes nothing.
-                "setValue(q(" + repr(SETTINGS_USDX_FOLDER) + "), window.__storedUsdxFolder)",
-                "q(" + repr(SETTINGS_USDX_FOLDER) + ").value === window.__storedUsdxFolder",
+                # Only where the step above got as far as reading it: a box nothing was
+                # typed into holds the stored folder already.
+                "typeof window.__storedUsdxFolder === 'string' && setValue(q("
+                + repr(SETTINGS_USDX_FOLDER)
+                + "), window.__storedUsdxFolder)",
+                "typeof window.__storedUsdxFolder !== 'string' || q("
+                + repr(SETTINGS_USDX_FOLDER)
+                + ").value === window.__storedUsdxFolder",
             ),
         ),
         ready="q("
