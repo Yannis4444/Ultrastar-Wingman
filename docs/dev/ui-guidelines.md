@@ -928,15 +928,42 @@ saved) where a jump to the top would throw away the place they were working in.
   then `EditorActions`: Save, and for a group that is not built in a danger Delete whose
   `ConfirmModal` says *Its 3 members lose the rights it gives them. Their accounts stay.*
   Membership is never edited here: the accounts page is its one place.
-- **Settings** groups are `<details class="settings-group" open>` with a section icon, the
-  `summary` `position: sticky; top: 0` on `--bg` so the section being scrolled stays named (the
-  nested *Advanced* summary is not sticky). Fields are flat `.setting-field` rows of two lines:
+- **Settings** is a status list: seven groups, each a `<details class="settings-group">`
+  **closed under one line of state** (`.settings-group-name` over `.settings-group-state`, the
+  description's 13.6px in `--color-darker`, two lines at most, a path cut to its last folders),
+  in the order a party needs them: Ultrastar Deluxe, Songs, Downloads, Karaoke, Sound, Host
+  screen, Single sign-on. Why: the owner's request of 2026-12-24 that the page not overwhelm a
+  host who is no technician, with every option kept. So the page is seven rows on one phone
+  screen, a row says how its group is set without being opened, and one line under the header
+  says *Changes save as you make them.* **A group that keeps a song from starting opens
+  itself**, and closed it would say so in white under the gold `alert`: the one thing on the
+  page that has to be done never waits behind a tap. A group that is switched on and not
+  finished (single sign-on without its provider) wears the same mark and stays closed: no
+  song waits for it. **A line never claims what the page cannot know** (with the host's own
+  yt-dlp options set, a secret, it says *own yt-dlp options* and nothing about cookies) **and
+  gives way in a name, never in its state**: a path is cut at its start, an account or a
+  provider at its end, and *2 more folders*, *no password* and *On* stay whole, on a second
+  line where one is not enough. A problem stands under the field that fixes it, an override's
+  under the override, whose *Advanced* fold opens for it. What the backend reports stands where it is
+  fixed, under the field: quiet words and `alert` for a field that is only empty (*Needed
+  before a song can start.*), the red `.error-notice` for a stored value that is wrong, never
+  two red notices on a fresh install. Nothing else on a state line is marked (*no browser
+  cookies* is said, not flagged: it is no fault the backend reports). What a reader opens or
+  closes holds for the visit and is not remembered, so the page always opens the same way; the
+  *Advanced* folds are remembered per device. A closed group's row is 56px and static; an open
+  group's `summary` is `position: sticky; top: 0` on `--bg` with its section icon, so the
+  section being scrolled stays named (the nested *Advanced* summary is not sticky). A control is
+  busy (`aria-busy`), never `disabled`, while its change is being saved, because a disabled
+  control drops the keyboard's focus. A description wraps anywhere, its link with it, so the
+  page does not scroll sideways at 200% text. Fields are flat `.setting-field` rows of two lines:
   label, *Saved* and the reset `.icon-button-bordered` on the first, the quiet input alone on
   the second, which makes every input on the page one width. A `bool` is the exception — its
   checkbox ends the label's line and there is no second. A setting that takes one of a fixed
   list (`choices`) is a quiet `<select>` in the input's place, saved on the change.
   `/settings#<key>` unfolds the groups around that setting, scrolls its row below the sticky
-  summary and focuses its control, without an animation. Every field keeps its 0.85em
+  summary and focuses its control (of a list of radios the chosen one), without an animation;
+  a link that leads there from a dialog or a banner hands over where it came from, and the
+  page's back arrow returns to it. Every field keeps its 0.85em
   description, ending in the setting's `ExternalLink` where it has one (§4); complex settings get their own sub-page, not an inline block. A group's
   `advanced=True` settings follow its ordinary ones in a nested
   `<details class="settings-advanced">` labelled *Advanced*, closed by default — never a section
