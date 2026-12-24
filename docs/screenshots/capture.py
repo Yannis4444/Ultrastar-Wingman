@@ -191,6 +191,14 @@ const show = (element, block) => {
   element.scrollIntoView({ block: block || "start" });
   return true;
 };
+// The same with the element at the very top. `scrollIntoView` stops 74px short of it (the
+// app's `scroll-padding-top`, room for a sticky bar), which on a page without such a bar
+// pushes the last row the picture is about under the tab bar.
+const showAtTop = (element) => {
+  if (!element) throw new Error("nothing to scroll to");
+  window.scrollBy(0, element.getBoundingClientRect().top);
+  return true;
+};
 // Scroll just far enough that the element's foot clears the bottom tab bar. For a row that
 // is one line below the fold, this moves far less of the page than `scrollIntoView` would.
 const showAbove = (element, margin) => {
@@ -981,8 +989,10 @@ ROWS: dict[str, Row] = {
             ),
         ),
         ready='q(".user-achievements[open]") && q(".user-achievements-strip")'
-        ' && q(".user-achievements-count") && q(".achievement-progress-bar")',
-        scroll='show(q(".user-achievements"))',
+        ' && q(".user-achievements-count") && q(".achievement-progress-bar")'
+        # The score overview stands above, so it has to be in before anything is scrolled.
+        ' && qa(".user-stats .score-overview-mark").length === 3',
+        scroll='showAtTop(q(".user-achievements"))',
     ),
     "achievement-modal": Row(
         # Fry again: the strip is in the summary, so the picture is taken with the list
@@ -1226,8 +1236,11 @@ ROWS: dict[str, Row] = {
         device=True,
         ready='q(".my-cards-title") && qa(".my-cards-row").length === 2'
         ' && byText(".my-cards-row .button", "This is mine")'
-        ' && q(".my-cards-square-lying")',
-        scroll='show(q(".my-cards-title"))',
+        ' && q(".my-cards-square-lying")'
+        # Both stand above the block, so both have to be in before anything is scrolled.
+        # Leela has too few scores for the chart Fry's and Bender's pages wait for.
+        ' && q(".user-stats") && q(".user-achievements")',
+        scroll='showAtTop(q(".my-cards-title"))',
     ),
     "host-picking": Row(
         identity="host",
