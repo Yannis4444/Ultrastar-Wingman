@@ -30,13 +30,15 @@
    title (`.currently-playing-title`) already wraps this way. */
 .last-song-title {
   display: -webkit-box;
-  margin: 0;
+  margin: 0 0 -2px;
+  padding-bottom: 2px;
   overflow: hidden;
   color: var(--color);
   font-size: clamp(28px, 4.4vh, 64px);
   font-weight: 700;
   /* 1.3 under a clamp, not 1.1: the box clips, and a tighter line cut the
-     descenders off the second line. */
+     descenders off the second line. The 2px hold the row of pixels hinting
+     adds at some sizes, and the margin takes them back. */
   line-height: 1.3;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;

@@ -159,9 +159,12 @@
 
 /* At most two lines. Nothing is reserved for the second: the text column is
    centred beside the art, so a one-line title sits with its artist under it
-   and a two-line one fills the head. */
+   and a two-line one fills the head. The head has no room for 1.3 lines, so
+   the clipping box reaches 2px under its last line for the descenders, and
+   the margin takes the 2px back. */
 .home-stage-title {
-  margin: 0;
+  margin: 0 0 -2px;
+  padding-bottom: 2px;
   font-size: 1.15em;
   line-height: 22px;
   display: -webkit-box;

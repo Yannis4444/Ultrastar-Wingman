@@ -124,11 +124,13 @@
 
 /* Clamped to two lines. The line height holds the glyphs: the clamp clips at
    the box, and on Segoe UI (the stack's face on Windows) 1.3 is what keeps a
-   descender on the last line whole. */
+   descender on the last line whole. All but one row of pixels at 56px, a 1080p
+   TV: the 2px hold that, and the margin takes them back. */
 .host-page .host-selection-title {
   display: -webkit-box;
   max-width: 100%;
-  margin: 0;
+  margin: 0 0 -2px;
+  padding-bottom: 2px;
   overflow: hidden;
   overflow-wrap: anywhere;
   font-size: clamp(32px, 5.2vh, 84px);
