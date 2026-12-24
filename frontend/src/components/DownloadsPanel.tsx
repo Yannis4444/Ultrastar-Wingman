@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { DownloadRead } from "../api";
-import { canRetry, shortError } from "../downloads";
+import { canRetry, type Repair, shortError } from "../downloads";
 import CheckOption from "./CheckOption";
 import DownloadHelp from "./DownloadHelp";
 import { Icon } from "./icons";
@@ -18,9 +18,9 @@ interface DownloadsPanelProps {
    * `downloads.manage` — the panel only reports without it.
    */
   mayManage: boolean;
-  /** Whether the songs folder is set, as far as the reader can see: without it
-   *  no retry of a download that failed for want of it is offered. */
-  folderSet: boolean;
+  /** What the reader can put right, and what has been: a retry that can only
+   *  fail the same way is not offered. */
+  repair: Repair;
   /** What went wrong with the last action started from here, if anything. */
   error: string | null;
 }
@@ -79,7 +79,7 @@ export default function DownloadsPanel({
   onDismiss,
   onClearFinished,
   mayManage,
-  folderSet,
+  repair,
   error,
 }: DownloadsPanelProps) {
   const [sessionOnly, setSessionOnly] = useState(true);
@@ -142,7 +142,7 @@ export default function DownloadsPanel({
                     fail the same way. */}
                 {mayManage &&
                   download.status === "failed" &&
-                  canRetry(download.error, folderSet) && (
+                  canRetry(download.error, repair) && (
                     <button
                       type="button"
                       className="icon-button icon-button-bordered downloads-retry"
@@ -182,7 +182,9 @@ export default function DownloadsPanel({
               )}
               {download.error && (
                 <details className="downloads-error">
-                  <summary>{shortError(download.error)}</summary>
+                  <summary>
+                    {shortError(download.error, repair.maySettings)}
+                  </summary>
                   <pre>{download.error}</pre>
                 </details>
               )}

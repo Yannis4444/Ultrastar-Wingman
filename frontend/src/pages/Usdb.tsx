@@ -22,7 +22,12 @@ import Modal from "../components/Modal";
 import PageHeader from "../components/PageHeader";
 import SongDetails from "../components/SongDetails";
 import UsdbSongItem, { Ring } from "../components/UsdbSongItem";
-import { needsSongsFolder, SONGS_FOLDER_SETTING } from "../downloads";
+import {
+  failedOnLogin,
+  needsSongsFolder,
+  type Repair,
+  SONGS_FOLDER_SETTING,
+} from "../downloads";
 import { errorDetail, errorMessage } from "../errors";
 import {
   applyDownload,
@@ -207,7 +212,7 @@ export default function Usdb() {
 
   // Asked for only once a download failed for want of a songs folder: a retry
   // is offered when the folder has been set since. A reader who may not see the
-  // settings cannot know, so they keep the button.
+  // settings cannot know, and is sent to the host instead.
   const mayViewSettings = auth.can("settings.view");
   const settings = useQuery({
     ...listSettingsOptions(),
@@ -225,9 +230,24 @@ export default function Usdb() {
   const songsFolder = settings.data?.find(
     (setting) => setting.key === SONGS_FOLDER_SETTING,
   )?.value;
-  const folderSet =
-    !mayViewSettings ||
-    (typeof songsFolder === "string" && songsFolder.trim() !== "");
+  const repair: Repair = {
+    maySettings: auth.loaded && auth.can("settings.manage"),
+    folderSet: typeof songsFolder === "string" && songsFolder.trim() !== "",
+    loggedIn,
+  };
+
+  // A download that failed on the USDB login is newer word about it than what
+  // this page asked for when it opened: asked again, the login card stands
+  // where "Log in to USDB" points.
+  const loginFailure = (downloads.data?.downloads ?? []).find(
+    (row) => row.status === "failed" && failedOnLogin(row.error),
+  );
+  const loginFailedAt =
+    loginFailure && `${loginFailure.id} ${loginFailure.updated_at}`;
+  useEffect(() => {
+    if (loginFailedAt !== undefined && maySearch)
+      void queryClient.invalidateQueries({ queryKey: usdbStatusQueryKey() });
+  }, [loginFailedAt, maySearch, queryClient]);
 
   const startDownload = useMutation({
     ...createDownloadMutation(),
@@ -543,7 +563,7 @@ export default function Usdb() {
                   key={song.usdb_id}
                   song={song}
                   download={row}
-                  folderSet={folderSet}
+                  repair={repair}
                   onDownload={() => start("usdb", id, row?.status === "failed")}
                   onOpen={local ? () => setSelected(local) : undefined}
                 />
@@ -594,7 +614,7 @@ export default function Usdb() {
             }
             onClearFinished={() => clearFinished.mutate({})}
             mayManage={mayManageDownloads}
-            folderSet={folderSet}
+            repair={repair}
             error={downloadError}
           />
         </Modal>

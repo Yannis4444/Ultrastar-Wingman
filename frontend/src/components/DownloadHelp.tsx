@@ -27,8 +27,8 @@ interface Props {
  * cookies have to do with, one line saying so and the way to that setting (or
  * to the host, for a reader who may not change it), and for every yt-dlp
  * failure the link to the download help. Without a songs folder, the way to
- * that setting, or to the host, alone: the reason says the rest. Nothing for
- * any other failure.
+ * that setting alone, for whoever may change it: the reason says the rest, the
+ * host included. Nothing for any other failure.
  */
 export default function DownloadHelp({ error, className }: Props) {
   const auth = useAuth();
@@ -48,17 +48,13 @@ export default function DownloadHelp({ error, className }: Props) {
   );
 
   if (needsSongsFolder(error))
-    return (
+    return mayManage ? (
       <div className={className}>
-        {mayManage ? (
-          <div className="download-help-links">
-            {settingLink(SONGS_FOLDER_SETTING, SONGS_FOLDER_LABEL)}
-          </div>
-        ) : (
-          <p className="download-help-note">Ask the host.</p>
-        )}
+        <div className="download-help-links">
+          {settingLink(SONGS_FOLDER_SETTING, SONGS_FOLDER_LABEL)}
+        </div>
       </div>
-    );
+    ) : null;
   if (!isYtdlpFailure(error)) return null;
   const trouble = cookieTrouble(error);
 

@@ -61,9 +61,13 @@ export const COOKIES_SETTING_LABEL = "Open the Browser cookies setting";
 interface SourceFailure {
   /** What happened and what to do about it. */
   message: string;
+  /** The same for a reader who may not change the settings, where only the
+   *  host can put it right. */
+  asking?: string;
   /** `never`: the song's entry on the source is what is wrong, so a second try
-   *  ends the same way. `folder`: not before the songs folder is set. */
-  retry: "always" | "never" | "folder";
+   *  ends the same way. `folder`: not before the songs folder is set. `login`:
+   *  not before the USDB login works. */
+  retry: "always" | "never" | "folder" | "login";
 }
 
 /**
@@ -75,16 +79,21 @@ const SOURCE_FAILURES: Record<string, SourceFailure | undefined> = {
   no_songs_directory: {
     message:
       "Wingman does not know where to put songs. Set the songs folder in the settings.",
+    asking: "The songs folder is not set. Ask the host.",
     retry: "folder",
   },
   directory_exists: {
     message:
       "This song's folder already exists. Delete the song, or its folder if Wingman does not list it. Then try again.",
+    asking:
+      "This song's folder already exists. Ask the host to delete it, then try again.",
     retry: "always",
   },
   txt_not_found: {
     message:
       "USDB sent no lyrics for this song. Check the USDB login, then try again.",
+    asking:
+      "USDB sent no lyrics for this song. Ask the host to check the USDB login.",
     retry: "always",
   },
   incomplete_txt: {
@@ -99,12 +108,14 @@ const SOURCE_FAILURES: Record<string, SourceFailure | undefined> = {
   },
   no_credentials: {
     message: "Wingman has no USDB account yet. Log in to USDB, then try again.",
-    retry: "always",
+    asking: "Wingman has no USDB account yet. Ask the host.",
+    retry: "login",
   },
   invalid_credentials: {
     message:
       "USDB rejected the login. Check the username and the password, then try again.",
-    retry: "always",
+    asking: "USDB rejected the login. Ask the host.",
+    retry: "login",
   },
   login_failed: {
     message: "USDB dropped the login. Try again in a minute.",
@@ -129,14 +140,40 @@ export function needsSongsFolder(error: string | null | undefined): boolean {
   return sourceFailure(error)?.retry === "folder";
 }
 
-/** Whether a second try can end any better than the first. `folderSet` is
- *  whether the songs folder is set by now, as far as the reader can see. */
+/** Whether a download failed on the USDB login itself, so that what the page
+ *  knows about the login is out of date. */
+export function failedOnLogin(error: string | null | undefined): boolean {
+  return sourceFailure(error)?.retry === "login";
+}
+
+/** What the reader can do about a failed download, and what is known to be put
+ *  right since. */
+export interface Repair {
+  /** They may change the settings: they are who the others are sent to. */
+  maySettings: boolean;
+  /** The songs folder is known to be set by now. */
+  folderSet: boolean;
+  /** The USDB login is known to work by now. */
+  loggedIn: boolean;
+}
+
+/** Whether a second try can end any better than the first. */
 export function canRetry(
   error: string | null | undefined,
-  folderSet: boolean,
+  { maySettings, folderSet, loggedIn }: Repair,
 ): boolean {
-  const retry = sourceFailure(error)?.retry ?? "always";
-  return retry === "folder" ? folderSet : retry === "always";
+  switch (sourceFailure(error)?.retry) {
+    case "never":
+      return false;
+    case "folder":
+      return folderSet;
+    case "login":
+      // Whoever may change the settings may have corrected the login there,
+      // which the page's cached verdict does not know; a try logs in anew.
+      return loggedIn || maySettings;
+    default:
+      return true;
+  }
 }
 
 /** The setting that names the songs folder, and the words of the link to it. */
@@ -199,13 +236,18 @@ function ytdlpReason(tail: string): string | null {
  * drive letter or an address keeps its own. A yt-dlp run that failed reads
  * `yt-dlp: ` and what yt-dlp said instead (`ytdlpReason`), where the exit
  * code alone would tell nobody anything; the full reason stays where the
- * panel shows it.
+ * panel shows it. Without `maySettings` a reason only the host can put right
+ * sends the reader to the host.
  */
-export function shortError(error: string | null | undefined): string {
+export function shortError(
+  error: string | null | undefined,
+  maySettings = true,
+): string {
   const text = (error ?? "").trim();
   if (text === "") return "Download failed";
   const refused = sourceFailure(text);
-  if (refused !== undefined) return refused.message;
+  if (refused !== undefined)
+    return maySettings ? refused.message : (refused.asking ?? refused.message);
   const ytdlp = YTDLP_EXIT.exec(text);
   if (ytdlp !== null) {
     const reason = ytdlpReason(ytdlp[2]);

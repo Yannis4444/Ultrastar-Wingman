@@ -685,9 +685,38 @@ test("without the right to change settings a missing songs folder is the host's"
     NO_FOLDER,
     TRUSTED.filter((capability) => capability !== "settings.manage"),
   )) {
-    expect(within(dialog).getByText("Ask the host.")).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("The songs folder is not set. Ask the host."),
+    ).toBeInTheDocument();
     expect(within(dialog).queryByRole("link", FOLDER_LINK)).toBeNull();
+    expect(
+      within(dialog).queryByRole("button", { name: /^(Retry|Try again)/ }),
+    ).toBeNull();
   }
+});
+
+test("a download that fails on the login brings the login card", async () => {
+  renderUsdb();
+  await screen.findByText("Dancing Queen");
+  expect(screen.queryByLabelText("USDB password")).toBeNull();
+
+  usdbStatus.mockResolvedValue({
+    data: { logged_in: false, error: "invalid_credentials" },
+  });
+  FakeSocket.deliver({
+    event: "download.updated",
+    download: download({
+      status: "failed",
+      progress: null,
+      step: null,
+      error: "invalid_credentials — USDB rejected the configured account",
+    }),
+  });
+
+  expect(await screen.findByLabelText("USDB password")).toBeInTheDocument();
+  expect(
+    screen.getByText("USDB rejected those credentials."),
+  ).toBeInTheDocument();
 });
 
 test("a song USDB cannot give is explained, with nothing to try again", async () => {

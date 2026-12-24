@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from "react";
 import type { DownloadRead, UsdbSong } from "../api";
-import { canRetry, shortError } from "../downloads";
+import { canRetry, type Repair, shortError } from "../downloads";
 import ConfirmModal from "./ConfirmModal";
 import CoverImage from "./CoverImage";
 import DownloadHelp from "./DownloadHelp";
@@ -13,8 +13,8 @@ interface UsdbSongItemProps {
   song: UsdbSong;
   /** The row for this song, live from the downloads cache; absent = never tried. */
   download: DownloadRead | undefined;
-  /** Whether the songs folder is set, as far as the reader can see. */
-  folderSet: boolean;
+  /** What the reader can put right about a failure, and what has been. */
+  repair: Repair;
   onDownload: () => void;
   /**
    * Opens the song's details. Only passed once the song really is in the local
@@ -81,7 +81,7 @@ export function Ring({ progress }: { progress: number | null }) {
 export default function UsdbSongItem({
   song,
   download,
-  folderSet,
+  repair,
   onDownload,
   onOpen,
 }: UsdbSongItemProps) {
@@ -193,18 +193,20 @@ export default function UsdbSongItem({
   return (
     <div className="song-list-item usdb-item">
       {content}
-      {showError && !canRetry(download?.error, folderSet) && (
+      {showError && !canRetry(download?.error, repair) && (
         // Nothing to confirm: a second try would only fail the same way, so the
         // header's close is the one way out.
         <Modal title="Download failed" onClose={() => setShowError(false)}>
-          <p className="confirm-message">{shortError(download?.error)}</p>
+          <p className="confirm-message">
+            {shortError(download?.error, repair.maySettings)}
+          </p>
           <DownloadHelp error={download?.error} className="usdb-error-help" />
         </Modal>
       )}
-      {showError && canRetry(download?.error, folderSet) && (
+      {showError && canRetry(download?.error, repair) && (
         <ConfirmModal
           title="Download failed"
-          message={shortError(download?.error ?? null)}
+          message={shortError(download?.error, repair.maySettings)}
           confirmLabel="Try again"
           onConfirm={() => {
             // `onDownload` already forces on a failed row (see Usdb.tsx).

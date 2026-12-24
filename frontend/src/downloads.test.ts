@@ -1,5 +1,6 @@
 import {
   canRetry,
+  failedOnLogin,
   cookieTrouble,
   DOWNLOAD_HELP_URL,
   isYtdlpFailure,
@@ -97,6 +98,8 @@ test.each([
 });
 
 /** Every code of `sources/usdb.py`'s `UsdbError`, as the backend words it. */
+const HOST = { maySettings: true, folderSet: false, loggedIn: false };
+
 test.each([
   [
     "no_songs_directory — set 'songs.directory' in the settings first",
@@ -146,17 +149,68 @@ test.each([
 ])("a code of the song source is a sentence: %s", (reason, short, retry) => {
   expect(shortError(reason)).toBe(short);
   // Without a songs folder, as far as anybody can see.
-  expect(canRetry(reason, false)).toBe(retry);
+  expect(canRetry(reason, HOST)).toBe(retry);
+});
+
+const GUEST = { maySettings: false, folderSet: false, loggedIn: false };
+
+test.each([
+  [
+    "no_songs_directory — set 'songs.directory' in the settings first",
+    "The songs folder is not set. Ask the host.",
+    false,
+  ],
+  [
+    "directory_exists — D:\\Songs\\ABBA - Dancing Queen (1234)",
+    "This song's folder already exists. Ask the host to delete it, then try again.",
+    true,
+  ],
+  [
+    "txt_not_found — check the USDB login",
+    "USDB sent no lyrics for this song. Ask the host to check the USDB login.",
+    true,
+  ],
+  [
+    "no_credentials — set the USDB username and password first",
+    "Wingman has no USDB account yet. Ask the host.",
+    false,
+  ],
+  [
+    "invalid_credentials — USDB rejected the configured account",
+    "USDB rejected the login. Ask the host.",
+    false,
+  ],
+  [
+    "login_failed — USDB keeps answering as logged out",
+    "USDB dropped the login. Try again in a minute.",
+    true,
+  ],
+])(
+  "what only the host can put right sends to the host: %s",
+  (reason, short, retry) => {
+    expect(shortError(reason, false)).toBe(short);
+    expect(canRetry(reason, GUEST)).toBe(retry);
+    expect(
+      canRetry(reason, { maySettings: false, folderSet: true, loggedIn: true }),
+    ).toBe(true);
+  },
+);
+
+test("only the login's own failures make the page ask about it again", () => {
+  expect(failedOnLogin("invalid_credentials — no")).toBe(true);
+  expect(failedOnLogin("no_credentials")).toBe(true);
+  expect(failedOnLogin("no_video — none")).toBe(false);
+  expect(failedOnLogin(null)).toBe(false);
 });
 
 test("a retry is offered again once the songs folder is set", () => {
   const reason =
     "no_songs_directory — set 'songs.directory' in the settings first";
   expect(needsSongsFolder(reason)).toBe(true);
-  expect(canRetry(reason, true)).toBe(true);
+  expect(canRetry(reason, { ...HOST, folderSet: true })).toBe(true);
   expect(needsSongsFolder("interrupted by restart")).toBe(false);
-  expect(canRetry("interrupted by restart", false)).toBe(true);
-  expect(canRetry(null, false)).toBe(true);
+  expect(canRetry("interrupted by restart", HOST)).toBe(true);
+  expect(canRetry(null, HOST)).toBe(true);
 });
 
 test("a failure with no reason says so, and a long one ends in an ellipsis", () => {

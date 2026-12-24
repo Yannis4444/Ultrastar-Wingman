@@ -30,7 +30,7 @@ first. Often that is all it takes.
 | The video is private, gone, or blocked in your country | Pick another version of the song |
 | *The USDB entry names no YouTube video*, or *The lyrics on USDB name no title or no artist* | Pick another version of the song |
 | *USDB sent no lyrics for this song* | Check [the USDB login](#the-usdb-login-fails), then retry |
-| *Wingman does not know where to put songs* | Set **Directory** in the **Songs** group of the settings, then retry |
+| *Wingman does not know where to put songs*, or *The songs folder is not set* | Set **Directory** in the **Songs** group of the settings, then retry |
 | *No supported JavaScript runtime could be found* | [Install Deno](#videos-come-in-low-quality) |
 | *could not download yt-dlp* | Check the internet connection, then retry. If you set **yt-dlp path** yourself, check that the file is there |
 | *could not download ffmpeg* | Check the internet connection, then retry, or type the path of your own copy into **ffmpeg** |
