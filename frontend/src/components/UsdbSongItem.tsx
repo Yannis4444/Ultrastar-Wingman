@@ -1,10 +1,11 @@
 import { useState, type CSSProperties } from "react";
 import type { DownloadRead, UsdbSong } from "../api";
-import { shortError } from "../downloads";
+import { canRetry, shortError } from "../downloads";
 import ConfirmModal from "./ConfirmModal";
 import CoverImage from "./CoverImage";
 import DownloadHelp from "./DownloadHelp";
 import { Icon } from "./icons";
+import Modal from "./Modal";
 import "./SongListItem.css";
 import "./UsdbSongItem.css";
 
@@ -12,6 +13,8 @@ interface UsdbSongItemProps {
   song: UsdbSong;
   /** The row for this song, live from the downloads cache; absent = never tried. */
   download: DownloadRead | undefined;
+  /** Whether the songs folder is set, as far as the reader can see. */
+  folderSet: boolean;
   onDownload: () => void;
   /**
    * Opens the song's details. Only passed once the song really is in the local
@@ -78,6 +81,7 @@ export function Ring({ progress }: { progress: number | null }) {
 export default function UsdbSongItem({
   song,
   download,
+  folderSet,
   onDownload,
   onOpen,
 }: UsdbSongItemProps) {
@@ -189,7 +193,15 @@ export default function UsdbSongItem({
   return (
     <div className="song-list-item usdb-item">
       {content}
-      {showError && (
+      {showError && !canRetry(download?.error, folderSet) && (
+        // Nothing to confirm: a second try would only fail the same way, so the
+        // header's close is the one way out.
+        <Modal title="Download failed" onClose={() => setShowError(false)}>
+          <p className="confirm-message">{shortError(download?.error)}</p>
+          <DownloadHelp error={download?.error} className="usdb-error-help" />
+        </Modal>
+      )}
+      {showError && canRetry(download?.error, folderSet) && (
         <ConfirmModal
           title="Download failed"
           message={shortError(download?.error ?? null)}

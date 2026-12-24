@@ -6,6 +6,8 @@ import {
   dismissDownloadMutation,
   dismissFinishedDownloadsMutation,
   listDownloadsOptions,
+  listSettingsOptions,
+  listSettingsQueryKey,
   listSongsOptions,
   updateSettingMutation,
   usdbSearchOptions,
@@ -14,17 +16,21 @@ import {
 } from "../api/@tanstack/react-query.gen";
 import { useAuth } from "../auth";
 import DownloadsPanel from "../components/DownloadsPanel";
+import ExternalLink from "../components/ExternalLink";
 import { Icon } from "../components/icons";
 import Modal from "../components/Modal";
 import PageHeader from "../components/PageHeader";
 import SongDetails from "../components/SongDetails";
 import UsdbSongItem, { Ring } from "../components/UsdbSongItem";
+import { needsSongsFolder, SONGS_FOLDER_SETTING } from "../downloads";
 import { errorDetail, errorMessage } from "../errors";
 import {
   applyDownload,
   downloadKey,
   useDownloadEvents,
 } from "../hooks/useDownloadEvents";
+import { useWingmanEvent, type WingmanEvent } from "../hooks/useWingmanEvents";
+import { USDB_SITE } from "../songSources";
 import "./Usdb.css";
 
 const STATUS_MESSAGES: Record<string, string> = {
@@ -32,8 +38,11 @@ const STATUS_MESSAGES: Record<string, string> = {
   invalid_credentials: "USDB rejected those credentials.",
   login_failed: "The USDB login failed.",
   unreachable: "USDB could not be reached.",
-  no_songs_directory: "The song library directory is not configured yet.",
 };
+
+interface SettingChanged extends WingmanEvent {
+  key: string;
+}
 
 interface Sort {
   /** `<order>-<direction>`, the way the old app encoded the pair. */
@@ -196,6 +205,30 @@ export default function Usdb() {
     return map;
   }, [downloads.data]);
 
+  // Asked for only once a download failed for want of a songs folder: a retry
+  // is offered when the folder has been set since. A reader who may not see the
+  // settings cannot know, so they keep the button.
+  const mayViewSettings = auth.can("settings.view");
+  const settings = useQuery({
+    ...listSettingsOptions(),
+    enabled:
+      auth.loaded &&
+      mayViewSettings &&
+      (downloads.data?.downloads ?? []).some(
+        (row) => row.status === "failed" && needsSongsFolder(row.error),
+      ),
+  });
+  useWingmanEvent<SettingChanged>("setting.changed", ({ key }) => {
+    if (key === SONGS_FOLDER_SETTING)
+      void queryClient.invalidateQueries({ queryKey: listSettingsQueryKey() });
+  });
+  const songsFolder = settings.data?.find(
+    (setting) => setting.key === SONGS_FOLDER_SETTING,
+  )?.value;
+  const folderSet =
+    !mayViewSettings ||
+    (typeof songsFolder === "string" && songsFolder.trim() !== "");
+
   const startDownload = useMutation({
     ...createDownloadMutation(),
     onSuccess: () => setDownloadError(null),
@@ -345,7 +378,7 @@ export default function Usdb() {
 
       {status.isError && (
         <p className="error-notice usdb-notice" role="alert">
-          Could not ask the backend about USDB.
+          Could not check the USDB login. Reload the page to try again.
         </p>
       )}
 
@@ -354,6 +387,16 @@ export default function Usdb() {
           <p className="usdb-login-message" role="alert">
             {statusMessage(status.data.error)}
           </p>
+          {/* USDB is a site of its own, and a host adding a first song may
+              never have heard of it. */}
+          {status.data.error === "no_credentials" &&
+            auth.can("settings.manage") && (
+              <p className="usdb-login-hint">
+                Create a free account on{" "}
+                <ExternalLink href={USDB_SITE}>usdb.animux.de</ExternalLink>,
+                then log in here.
+              </p>
+            )}
           {/* The credentials are settings, so only who may change settings
               gets the form — everybody else just sees why USDB is unusable. */}
           {auth.can("settings.manage") && (
@@ -500,6 +543,7 @@ export default function Usdb() {
                   key={song.usdb_id}
                   song={song}
                   download={row}
+                  folderSet={folderSet}
                   onDownload={() => start("usdb", id, row?.status === "failed")}
                   onOpen={local ? () => setSelected(local) : undefined}
                 />
@@ -550,6 +594,7 @@ export default function Usdb() {
             }
             onClearFinished={() => clearFinished.mutate({})}
             mayManage={mayManageDownloads}
+            folderSet={folderSet}
             error={downloadError}
           />
         </Modal>

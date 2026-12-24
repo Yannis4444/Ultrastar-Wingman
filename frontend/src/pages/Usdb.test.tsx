@@ -22,6 +22,7 @@ const {
   dismissDownload,
   dismissFinishedDownloads,
   updateSetting,
+  listSettings,
   listSongs,
   getMe,
   listFavorites,
@@ -36,6 +37,7 @@ const {
   dismissDownload: vi.fn(),
   dismissFinishedDownloads: vi.fn(),
   updateSetting: vi.fn(),
+  listSettings: vi.fn(),
   listSongs: vi.fn(),
   getMe: vi.fn(),
   listFavorites: vi.fn(),
@@ -53,6 +55,7 @@ vi.mock("../api/sdk.gen", async (importOriginal) => ({
   dismissDownload,
   dismissFinishedDownloads,
   updateSetting,
+  listSettings,
   listSongs,
   getMe,
   listFavorites,
@@ -414,7 +417,7 @@ test("clicking download posts it and a progress event turns it into a badge", as
   expect(screen.getByText("downloading the video · 42%")).toBeInTheDocument();
   expect(
     screen.getByRole("progressbar", {
-      name: "Progress of ABBA – Dancing Queen",
+      name: "Progress of Dancing Queen by ABBA",
     }),
   ).toHaveValue(42.4);
   expect(screen.queryByRole("button", { name: /Dancing Queen/ })).toBeNull();
@@ -438,7 +441,7 @@ test("the downloads modal shows a failure and retries it with force", async () =
           status: "failed",
           progress: null,
           step: null,
-          error: "no_video — the song has no video link",
+          error: "interrupted by restart",
         }),
       ],
     },
@@ -453,7 +456,7 @@ test("the downloads modal shows a failure and retries it with force", async () =
   // The reason in the summary, the raw dump behind the disclosure — the
   // message has no colon to strip, so it appears in both.
   expect(
-    within(dialog).getAllByText("no_video — the song has no video link").length,
+    within(dialog).getAllByText("interrupted by restart").length,
   ).toBeGreaterThan(0);
   // Not yt-dlp's failure: the download help has nothing to say about it.
   expect(
@@ -462,7 +465,7 @@ test("the downloads modal shows a failure and retries it with force", async () =
 
   fireEvent.click(
     within(dialog).getByRole("button", {
-      name: "Retry download of ABBA – Dancing Queen",
+      name: "Retry download of Dancing Queen by ABBA",
     }),
   );
 
@@ -635,6 +638,71 @@ test("a video that wants a login leads to the Browser cookies setting", async ()
   }
 });
 
+const NO_FOLDER =
+  "no_songs_directory — set 'songs.directory' in the settings first";
+const FOLDER_LINK = { name: "Open the songs folder setting" };
+
+function songsFolder(value: string) {
+  listSettings.mockResolvedValue({
+    data: [{ key: "songs.directory", value }],
+  });
+}
+
+test("a download without a songs folder leads to that setting, and offers no retry", async () => {
+  songsFolder("");
+  for (const dialog of await failureSurfaces(NO_FOLDER, [
+    ...TRUSTED,
+    "settings.view",
+  ])) {
+    expect(
+      within(dialog).getByText(
+        "Wingman does not know where to put songs. Set the songs folder in the settings.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", FOLDER_LINK)).toHaveAttribute(
+      "href",
+      "/settings#songs.directory",
+    );
+    expect(
+      within(dialog).queryByRole("button", { name: /^(Retry|Try again)/ }),
+    ).toBeNull();
+  }
+});
+
+test("the retry is back once the songs folder is set", async () => {
+  songsFolder("D:\\Songs");
+  for (const dialog of await failureSurfaces(NO_FOLDER, [
+    ...TRUSTED,
+    "settings.view",
+  ]))
+    expect(
+      await within(dialog).findByRole("button", { name: /^(Retry|Try again)/ }),
+    ).toBeInTheDocument();
+});
+
+test("without the right to change settings a missing songs folder is the host's", async () => {
+  for (const dialog of await failureSurfaces(
+    NO_FOLDER,
+    TRUSTED.filter((capability) => capability !== "settings.manage"),
+  )) {
+    expect(within(dialog).getByText("Ask the host.")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("link", FOLDER_LINK)).toBeNull();
+  }
+});
+
+test("a song USDB cannot give is explained, with nothing to try again", async () => {
+  const [panel, dialog] = await failureSurfaces(
+    "no_video — the USDB entry names no YouTube video",
+    TRUSTED,
+  );
+  expect(within(panel).queryByRole("button", { name: /^Retry/ })).toBeNull();
+  expect(
+    within(dialog).queryByRole("button", { name: "Try again" }),
+  ).toBeNull();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+  expect(screen.queryByRole("dialog", { name: "Download failed" })).toBeNull();
+});
+
 test("without the right to change settings the line sends to the host", async () => {
   for (const dialog of await failureSurfaces(
     YTDLP_FAILURE,
@@ -722,12 +790,12 @@ test("the panel shows this run and keeps the older history one click away", asyn
   fireEvent.click(button);
 
   const dialog = await screen.findByRole("dialog", { name: "Downloads" });
-  expect(within(dialog).getByText("Toto – Africa")).toBeInTheDocument();
-  expect(within(dialog).queryByText("ABBA – Waterloo")).toBeNull();
+  expect(within(dialog).getByText("Africa by Toto")).toBeInTheDocument();
+  expect(within(dialog).queryByText("Waterloo by ABBA")).toBeNull();
 
   // Hidden, not gone.
   fireEvent.click(within(dialog).getByLabelText("Since Wingman started"));
-  expect(within(dialog).getByText("ABBA – Waterloo")).toBeInTheDocument();
+  expect(within(dialog).getByText("Waterloo by ABBA")).toBeInTheDocument();
 });
 
 test("dismissing a failed download takes it off the panel", async () => {
@@ -749,7 +817,7 @@ test("dismissing a failed download takes it off the panel", async () => {
   const dialog = await screen.findByRole("dialog", { name: "Downloads" });
   fireEvent.click(
     within(dialog).getByRole("button", {
-      name: "Dismiss ABBA – Dancing Queen",
+      name: "Dismiss Dancing Queen by ABBA",
     }),
   );
 
@@ -794,9 +862,9 @@ test("clearing the finished downloads leaves the failures alone", async () => {
   );
 
   await waitFor(() =>
-    expect(within(dialog).queryByText("Toto – Africa")).toBeNull(),
+    expect(within(dialog).queryByText("Africa by Toto")).toBeNull(),
   );
-  expect(within(dialog).getByText("ABBA – Dancing Queen")).toBeInTheDocument();
+  expect(within(dialog).getByText("Dancing Queen by ABBA")).toBeInTheDocument();
 });
 
 test("a dismiss the backend refuses is reported inside the panel", async () => {
@@ -817,7 +885,7 @@ test("a dismiss the backend refuses is reported inside the panel", async () => {
   const dialog = await screen.findByRole("dialog", { name: "Downloads" });
   fireEvent.click(
     within(dialog).getByRole("button", {
-      name: "Dismiss ABBA – Dancing Queen",
+      name: "Dismiss Dancing Queen by ABBA",
     }),
   );
 
@@ -825,7 +893,7 @@ test("a dismiss the backend refuses is reported inside the panel", async () => {
   expect(await within(dialog).findByRole("alert")).toHaveTextContent(
     "Could not dismiss the download.",
   );
-  expect(within(dialog).getByText("ABBA – Dancing Queen")).toBeInTheDocument();
+  expect(within(dialog).getByText("Dancing Queen by ABBA")).toBeInTheDocument();
 });
 
 test("without the right to manage downloads the panel only reports", async () => {
@@ -851,7 +919,7 @@ test("without the right to manage downloads the panel only reports", async () =>
     await screen.findByRole("button", { name: "Downloads: 1 failed" }),
   );
   const dialog = await screen.findByRole("dialog", { name: "Downloads" });
-  expect(within(dialog).getByText("ABBA – Dancing Queen")).toBeInTheDocument();
+  expect(within(dialog).getByText("Dancing Queen by ABBA")).toBeInTheDocument();
   expect(within(dialog).queryByRole("button", { name: /^Dismiss/ })).toBeNull();
   expect(
     within(dialog).queryByRole("button", { name: "Clear finished" }),
@@ -861,10 +929,13 @@ test("without the right to manage downloads the panel only reports", async () =>
   expect(within(dialog).queryByRole("button", { name: /^Retry/ })).toBeNull();
   // The failure still reports itself — summary and raw dump — it just cannot be
   // acted on.
-  expect(within(dialog).getByText("Toto – Africa")).toBeInTheDocument();
+  expect(within(dialog).getByText("Africa by Toto")).toBeInTheDocument();
   expect(
-    within(dialog).getAllByText("no_video — the song has no video link"),
-  ).toHaveLength(2);
+    within(dialog).getByText(/The USDB entry names no YouTube video/),
+  ).toBeInTheDocument();
+  expect(
+    within(dialog).getByText("no_video — the song has no video link"),
+  ).toBeInTheDocument();
 });
 
 test("a download that is already queued is reported", async () => {
@@ -891,6 +962,14 @@ test("without a login the credentials form replaces the search", async () => {
   expect(
     await screen.findByText("Wingman has no USDB account yet."),
   ).toBeInTheDocument();
+  // Where that account comes from, for a host who never heard of USDB.
+  expect(screen.getByText(/Create a free account on/)).toHaveTextContent(
+    "Create a free account on usdb.animux.de, then log in here.",
+  );
+  expect(screen.getByRole("link", { name: "usdb.animux.de" })).toHaveAttribute(
+    "href",
+    "https://usdb.animux.de/",
+  );
   expect(screen.getByRole("button", { name: "Search" })).toBeDisabled();
   // Nothing is asked of USDB while the login is missing.
   expect(usdbSearch).not.toHaveBeenCalled();

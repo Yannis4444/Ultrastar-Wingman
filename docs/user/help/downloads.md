@@ -28,11 +28,13 @@ first. Often that is all it takes.
 | The video is for members only | Pick another version of the song, or [use the cookies](#use-a-browsers-cookies) of an account that is a member |
 | *This content isn't available, try again later* | YouTube limits how many videos you fetch in an hour. Wait, then retry |
 | The video is private, gone, or blocked in your country | Pick another version of the song |
-| *the USDB entry names no YouTube video* | Pick another version of the song |
+| *The USDB entry names no YouTube video*, or *The lyrics on USDB name no title or no artist* | Pick another version of the song |
+| *USDB sent no lyrics for this song* | Check [the USDB login](#the-usdb-login-fails), then retry |
+| *Wingman does not know where to put songs* | Set **Directory** in the **Songs** group of the settings, then retry |
 | *No supported JavaScript runtime could be found* | [Install Deno](#videos-come-in-low-quality) |
 | *could not download yt-dlp* | Check the internet connection, then retry. If you set **yt-dlp path** yourself, check that the file is there |
 | *could not download ffmpeg* | Check the internet connection, then retry, or type the path of your own copy into **ffmpeg** |
-| *directory_exists* | The folder is already in your library. [Delete the song](../songs/fix-or-delete.md), or delete the folder if Wingman does not list it. Then retry |
+| *This song's folder already exists* | The folder is already in your library. [Delete the song](../songs/fix-or-delete.md), or delete the folder if Wingman does not list it. Then retry |
 | *interrupted by restart* | Wingman was closed during the download. Retry |
 | It ends in *check them too* | Your own **yt-dlp arguments** were in use. [Check them for a typo](#pass-your-own-options-to-yt-dlp) |
 
@@ -78,7 +80,6 @@ cookie source, Wingman ignores **Browser cookies**.
 | *USDB rejected those credentials* | The username or the password is wrong. Try the same login on usdb.animux.de in a browser |
 | *The USDB login failed* | USDB dropped the login right after accepting it. Try again in a minute |
 | *USDB could not be reached* | Check the internet connection. USDB itself may be down |
-| *The song library directory is not configured yet* | Set **Directory** in the **Songs** group of the settings |
 
 When a USDB login expires during a party, Wingman logs in again by itself.
 

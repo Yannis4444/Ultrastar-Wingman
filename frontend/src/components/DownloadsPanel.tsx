@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { DownloadRead } from "../api";
-import { shortError } from "../downloads";
+import { canRetry, shortError } from "../downloads";
 import CheckOption from "./CheckOption";
 import DownloadHelp from "./DownloadHelp";
 import { Icon } from "./icons";
@@ -18,6 +18,9 @@ interface DownloadsPanelProps {
    * `downloads.manage` — the panel only reports without it.
    */
   mayManage: boolean;
+  /** Whether the songs folder is set, as far as the reader can see: without it
+   *  no retry of a download that failed for want of it is offered. */
+  folderSet: boolean;
   /** What went wrong with the last action started from here, if anything. */
   error: string | null;
 }
@@ -26,7 +29,10 @@ const RUNNING = new Set(["queued", "running"]);
 
 function name(download: DownloadRead): string {
   // Title and artist only exist once the song text was parsed.
-  if (download.title) return `${download.artist ?? "?"} – ${download.title}`;
+  if (download.title)
+    return download.artist
+      ? `${download.title} by ${download.artist}`
+      : download.title;
   return `${download.source.toUpperCase()} #${download.source_song_id}`;
 }
 
@@ -73,6 +79,7 @@ export default function DownloadsPanel({
   onDismiss,
   onClearFinished,
   mayManage,
+  folderSet,
   error,
 }: DownloadsPanelProps) {
   const [sessionOnly, setSessionOnly] = useState(true);
@@ -131,17 +138,20 @@ export default function DownloadsPanel({
                 <span className="downloads-name">{name(download)}</span>
                 {/* Retrying queues a new download, which is `downloads.manage`
                     like everything else here: without it the button could only
-                    ever answer 403. */}
-                {mayManage && download.status === "failed" && (
-                  <button
-                    type="button"
-                    className="icon-button icon-button-bordered downloads-retry"
-                    aria-label={`Retry download of ${name(download)}`}
-                    onClick={() => onRetry(download)}
-                  >
-                    <Icon name="refresh" />
-                  </button>
-                )}
+                    ever answer 403. Nor is it there where a second try can only
+                    fail the same way. */}
+                {mayManage &&
+                  download.status === "failed" &&
+                  canRetry(download.error, folderSet) && (
+                    <button
+                      type="button"
+                      className="icon-button icon-button-bordered downloads-retry"
+                      aria-label={`Retry download of ${name(download)}`}
+                      onClick={() => onRetry(download)}
+                    >
+                      <Icon name="refresh" />
+                    </button>
+                  )}
                 {mayManage && !RUNNING.has(download.status) && (
                   <button
                     type="button"

@@ -23,6 +23,11 @@
   margin: 0 16px 8px 16px;
 }
 
+/* Straight under the sticky header, with the air every page leaves there. */
+.usdb-page > .usdb-notice {
+  margin-top: 16px;
+}
+
 .usdb-muted {
   color: var(--color-darker);
 }
@@ -36,6 +41,13 @@
 
 .usdb-login-message {
   margin: 0 0 12px 0;
+}
+
+/* Where the account comes from, 4px under the line saying there is none. */
+.usdb-login-hint {
+  margin: -8px 0 12px 0;
+  font-size: 0.85em;
+  color: var(--color-dark);
 }
 
 .usdb-login form {

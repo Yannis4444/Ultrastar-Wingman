@@ -57,6 +57,92 @@ export const COOKIE_TROUBLE_NOTES: Record<CookieTrouble, string> = {
 /** The words of the link to the Browser cookies setting. */
 export const COOKIES_SETTING_LABEL = "Open the Browser cookies setting";
 
+/** What a failure of the song source's own is about. */
+interface SourceFailure {
+  /** What happened and what to do about it. */
+  message: string;
+  /** `never`: the song's entry on the source is what is wrong, so a second try
+   *  ends the same way. `folder`: not before the songs folder is set. */
+  retry: "always" | "never" | "folder";
+}
+
+/**
+ * The codes the USDB source refuses a download with (`UsdbError` in the
+ * backend's `sources/usdb.py`), in a host's words. The reason reads
+ * "code — detail"; the panel still unfolds it whole.
+ */
+const SOURCE_FAILURES: Record<string, SourceFailure | undefined> = {
+  no_songs_directory: {
+    message:
+      "Wingman does not know where to put songs. Set the songs folder in the settings.",
+    retry: "folder",
+  },
+  directory_exists: {
+    message:
+      "This song's folder already exists. Delete the song, or its folder if Wingman does not list it. Then try again.",
+    retry: "always",
+  },
+  txt_not_found: {
+    message:
+      "USDB sent no lyrics for this song. Check the USDB login, then try again.",
+    retry: "always",
+  },
+  incomplete_txt: {
+    message:
+      "The lyrics on USDB name no title or no artist. Pick another version of the song.",
+    retry: "never",
+  },
+  no_video: {
+    message:
+      "The USDB entry names no YouTube video. Pick another version of the song.",
+    retry: "never",
+  },
+  no_credentials: {
+    message: "Wingman has no USDB account yet. Log in to USDB, then try again.",
+    retry: "always",
+  },
+  invalid_credentials: {
+    message:
+      "USDB rejected the login. Check the username and the password, then try again.",
+    retry: "always",
+  },
+  login_failed: {
+    message: "USDB dropped the login. Try again in a minute.",
+    retry: "always",
+  },
+  unreachable: {
+    message:
+      "USDB could not be reached. Check the internet connection, then try again.",
+    retry: "always",
+  },
+};
+
+function sourceFailure(
+  error: string | null | undefined,
+): SourceFailure | undefined {
+  const code = /^([a-z_]+)(?: — |$)/.exec((error ?? "").trim())?.[1];
+  return code === undefined ? undefined : SOURCE_FAILURES[code];
+}
+
+/** Whether a download failed because no songs folder is set. */
+export function needsSongsFolder(error: string | null | undefined): boolean {
+  return sourceFailure(error)?.retry === "folder";
+}
+
+/** Whether a second try can end any better than the first. `folderSet` is
+ *  whether the songs folder is set by now, as far as the reader can see. */
+export function canRetry(
+  error: string | null | undefined,
+  folderSet: boolean,
+): boolean {
+  const retry = sourceFailure(error)?.retry ?? "always";
+  return retry === "folder" ? folderSet : retry === "always";
+}
+
+/** The setting that names the songs folder, and the words of the link to it. */
+export const SONGS_FOLDER_SETTING = "songs.directory";
+export const SONGS_FOLDER_LABEL = "Open the songs folder setting";
+
 /** How long a reason may be on its one line before it ends in an ellipsis. */
 const SHORT_ERROR_LENGTH = 100;
 
@@ -105,9 +191,10 @@ function ytdlpReason(tail: string): string | null {
 }
 
 /**
- * A failed download's reason on one line, for a row's summary and the
- * *Download failed* dialog: the first clause of the backend's message, which
- * reads "code — message" or "what failed: why" — an ffmpeg failure dumps its
+ * A failed download's reason, short, for a row's summary and the *Download
+ * failed* dialog. One of the song source's own codes is its sentence
+ * (`SOURCE_FAILURES`); anything else is one line, the first clause of the
+ * backend's message, which reads "what failed: why" — an ffmpeg failure dumps its
  * whole version banner after that colon. A colon followed by a space, so a
  * drive letter or an address keeps its own. A yt-dlp run that failed reads
  * `yt-dlp: ` and what yt-dlp said instead (`ytdlpReason`), where the exit
@@ -117,6 +204,8 @@ function ytdlpReason(tail: string): string | null {
 export function shortError(error: string | null | undefined): string {
   const text = (error ?? "").trim();
   if (text === "") return "Download failed";
+  const refused = sourceFailure(text);
+  if (refused !== undefined) return refused.message;
   const ytdlp = YTDLP_EXIT.exec(text);
   if (ytdlp !== null) {
     const reason = ytdlpReason(ytdlp[2]);

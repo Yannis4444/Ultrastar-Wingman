@@ -1,7 +1,9 @@
 import {
+  canRetry,
   cookieTrouble,
   DOWNLOAD_HELP_URL,
   isYtdlpFailure,
+  needsSongsFolder,
   shortError,
 } from "./downloads";
 
@@ -86,20 +88,75 @@ test.each([
     "cannot run yt-dlp 'C:\\Tools\\ytdl.exe'",
   ],
   [
-    "directory_exists — D:\\Songs\\ABBA - Dancing Queen (1234)",
-    "directory_exists — D:\\Songs\\ABBA - Dancing Queen (1234)",
-  ],
-  [
-    "unreachable — https://usdb.animux.de/: [Errno 11001] getaddrinfo failed",
-    "unreachable — https://usdb.animux.de/",
-  ],
-  [
     "yt-dlp finished but wrote no video.mp4",
     "yt-dlp finished but wrote no video.mp4",
   ],
   ["interrupted by restart", "interrupted by restart"],
 ])("any other failure is its first clause: %s", (reason, short) => {
   expect(shortError(reason)).toBe(short);
+});
+
+/** Every code of `sources/usdb.py`'s `UsdbError`, as the backend words it. */
+test.each([
+  [
+    "no_songs_directory — set 'songs.directory' in the settings first",
+    "Wingman does not know where to put songs. Set the songs folder in the settings.",
+    false,
+  ],
+  [
+    "directory_exists — D:\\Songs\\ABBA - Dancing Queen (1234)",
+    "This song's folder already exists. Delete the song, or its folder if Wingman does not list it. Then try again.",
+    true,
+  ],
+  [
+    "txt_not_found — check the USDB login",
+    "USDB sent no lyrics for this song. Check the USDB login, then try again.",
+    true,
+  ],
+  [
+    "incomplete_txt — song txt without a TITLE and ARTIST tag",
+    "The lyrics on USDB name no title or no artist. Pick another version of the song.",
+    false,
+  ],
+  [
+    "no_video — the USDB entry names no YouTube video",
+    "The USDB entry names no YouTube video. Pick another version of the song.",
+    false,
+  ],
+  [
+    "no_credentials — set the USDB username and password first",
+    "Wingman has no USDB account yet. Log in to USDB, then try again.",
+    true,
+  ],
+  [
+    "invalid_credentials — USDB rejected the configured account",
+    "USDB rejected the login. Check the username and the password, then try again.",
+    true,
+  ],
+  [
+    "login_failed — USDB keeps answering as logged out",
+    "USDB dropped the login. Try again in a minute.",
+    true,
+  ],
+  [
+    "unreachable — https://usdb.animux.de/: [Errno 11001] getaddrinfo failed",
+    "USDB could not be reached. Check the internet connection, then try again.",
+    true,
+  ],
+])("a code of the song source is a sentence: %s", (reason, short, retry) => {
+  expect(shortError(reason)).toBe(short);
+  // Without a songs folder, as far as anybody can see.
+  expect(canRetry(reason, false)).toBe(retry);
+});
+
+test("a retry is offered again once the songs folder is set", () => {
+  const reason =
+    "no_songs_directory — set 'songs.directory' in the settings first";
+  expect(needsSongsFolder(reason)).toBe(true);
+  expect(canRetry(reason, true)).toBe(true);
+  expect(needsSongsFolder("interrupted by restart")).toBe(false);
+  expect(canRetry("interrupted by restart", false)).toBe(true);
+  expect(canRetry(null, false)).toBe(true);
 });
 
 test("a failure with no reason says so, and a long one ends in an ellipsis", () => {
