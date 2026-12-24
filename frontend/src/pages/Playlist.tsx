@@ -103,6 +103,10 @@ export default function Playlist() {
    *  the keyboard goes once the button it pressed is gone with its row. */
   const removers = useRef(new Map<string, HTMLButtonElement>());
   const pencil = useRef<HTMLButtonElement>(null);
+  /** Edit mode was just left over an empty list, whose pencil would go in the
+   *  same press and drop the keyboard at the top of the page: it stays until
+   *  the focus has moved on. */
+  const [pencilHeld, setPencilHeld] = useState(false);
   /** The song whose remove button takes the focus next, `null` when there is
    *  no row left. A new object per removal, so each one is answered once. */
   const [focusAfter, setFocusAfter] = useState<{ id: string | null } | null>(
@@ -136,6 +140,7 @@ export default function Playlist() {
     setOrder(null);
     setAnnounced("");
     setFocusAfter(null);
+    setPencilHeld(false);
     setDragged(null);
     setAdding(false);
     setSearch("");
@@ -483,8 +488,9 @@ export default function Playlist() {
                     {/* Nothing to reorder or take out of an empty list — the
                         same reason the dice waits for a first song. It stays
                         while edit mode is open, so emptying the list from
-                        inside it still has a way out. */}
-                    {canEdit && (songs.length > 0 || editing) && (
+                        inside it still has a way out, and after that while it
+                        holds the keyboard. */}
+                    {canEdit && (songs.length > 0 || editing || pencilHeld) && (
                       <button
                         ref={pencil}
                         type="button"
@@ -496,7 +502,11 @@ export default function Playlist() {
                           setError(null);
                           setAnnounced("");
                           setOrder(editing ? null : stored);
+                          setPencilHeld(
+                            document.activeElement === pencil.current,
+                          );
                         }}
+                        onBlur={() => setPencilHeld(false)}
                       >
                         <Icon name="pencil" />
                       </button>

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -981,4 +982,33 @@ test("the add-songs search finds a song the way the Songs page does", async () =
 
   fireEvent.change(search, { target: { value: "beyonce" } });
   expect(view.getByText("Halo")).toBeInTheDocument();
+});
+
+test("an empty playlist offers no edit mode", async () => {
+  renderPlaylist(detail({ entries: [], song_count: 0 }));
+  await screen.findByRole("heading", { name: "No songs yet" });
+  // Nothing to edit, so there is no pencil to begin with.
+  expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+});
+
+test("Done on a list emptied in edit mode leaves the focus on Edit until it moves on", async () => {
+  removePlaylistEntry.mockResolvedValue({ data: undefined });
+  const one = detail({ entries: [detail().entries[0]], song_count: 1 });
+  renderPlaylist(one);
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  getPlaylist.mockResolvedValue({
+    data: detail({ entries: [], song_count: 0 }),
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: /^Remove .* from the playlist$/ }),
+  );
+  const done = await screen.findByRole("button", { name: "Done" });
+  await waitFor(() => expect(done).toHaveFocus());
+
+  fireEvent.click(done);
+
+  const edit = screen.getByRole("button", { name: "Edit" });
+  expect(edit).toHaveFocus();
+  act(() => edit.blur());
+  expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
 });
