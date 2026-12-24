@@ -7,8 +7,8 @@ by ``docs/screenshots/capture.py`` against the same seeded party, with the same 
 pictures out of ``docs/screenshots/avatars/`` — all ten of them, or nothing is taken. Two
 things differ: the address printed under the TV's QR code is ``JOIN_URL`` below, an
 address of the documentation range (RFC 5737) that leads nowhere on anybody's network,
-instead of the seeded LAN address; and the scores after the song, which come out of the
-scratch directory (``DEFAULT_DATA_DIR``). The code itself encodes
+instead of the seeded LAN address; and the scores after the song, which are the card's
+own (``RESULTS_SCORES``). The code itself encodes
 ``capture.SCANNED_QR_LINK``, as on every documentation picture of the TV, because
 ``capture.py`` swaps it on every capture.
 
@@ -39,10 +39,13 @@ JOIN_URL = "http://192.0.2.10:8080"
 SHOTS = {"host-results": "tv.png", "songs-list": "phone.png"}
 
 # Not the documentation run's directory or ports: that run reuses an instance it finds
-# standing, and one seeded here would hand it the wrong join URL. A directory of its own
-# also gives the card's song scores of its own, because the stand-in launcher derives them
-# from the song folder's full path: keep this default, or the card's numbers move.
+# standing, and one seeded here would hand it the wrong join URL.
 DEFAULT_DATA_DIR = Path(tempfile.gettempdir()) / "wingman-social-preview"
+# What the two singers score on the card. Named here because the stand-in launcher would
+# otherwise derive them from the song folder's full path, which holds the temporary
+# directory and so differs from one machine to the next: the card's numbers moved with
+# whoever rendered it.
+RESULTS_SCORES = {"Leela": 8011, "Fry": 5437}
 DEFAULT_PORT = 8093
 DEFAULT_USDB_PORT = 8094
 DEFAULT_CDP_PORT = 9348
@@ -105,6 +108,7 @@ def main() -> int:
                         all=False,
                         id=identifier,
                         keep=True,
+                        results_scores=RESULTS_SCORES,
                     )
                 )
         except (capture.CaptureError, seed.SeedError) as error:

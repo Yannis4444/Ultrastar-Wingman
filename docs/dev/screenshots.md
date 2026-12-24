@@ -304,8 +304,9 @@ leads nowhere. The script refuses to start unless all ten pictures are there, be
 card with some initials among the pictures is a mix nobody chose. Take the two screens
 again when the host screen or the song list changes, then render.
 
-The card runs on its own scratch directory and ports, so the scores after its song are not
-the documentation's: the stand-in launcher derives them from the song folder's full path.
+The card runs on its own scratch directory and ports, and the scores after its song are its
+own, named in `capture_inputs.py` (`RESULTS_SCORES`) so that the card's numbers are the same
+on every machine.
 
 ```powershell
 venv\Scripts\python.exe docs\social-preview\capture_inputs.py
