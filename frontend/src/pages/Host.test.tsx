@@ -330,7 +330,7 @@ test("no token in the URL means no exchange", async () => {
   expect(exchangeHostToken).not.toHaveBeenCalled();
 });
 
-test("a used token says how to get a new one, and stays when the corner fades", async () => {
+test("a used token says how to get a new one, and keeps the class the fade asks for", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   exchangeHostToken.mockRejectedValue({ detail: "invalid_host_token" });
   renderHost("/host?hostToken=already-used");
@@ -341,7 +341,7 @@ test("a used token says how to get a new one, and stays when the corner fades", 
       "Wingman, start it again, and open the new link from the Host UI line " +
       "in its console window.",
   );
-  // The class the stylesheet leaves out of the fade.
+  // The class the stylesheet leaves out of the fade while the stage is the brand.
   expect(refusal).toHaveClass("host-link-refused");
   // It says everything the quiet line says, so that one is not there twice.
   expect(screen.queryByText(/This browser is not the host/)).toBeNull();
