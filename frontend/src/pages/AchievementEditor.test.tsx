@@ -175,6 +175,23 @@ it("says so when the achievement is not in the listing", async () => {
   );
 });
 
+it("says so when it was deleted elsewhere before the save", async () => {
+  updateAchievement.mockRejectedValue({
+    detail: "unknown achievement 'a-golden'",
+  });
+  renderEditor();
+
+  await screen.findByDisplayValue("Golden Voice");
+  fireEvent.change(screen.getByLabelText("Name"), {
+    target: { value: "Silver Voice" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "This achievement is gone. Back to the achievements",
+  );
+});
+
 it("seeds the form from the achievement it is editing", async () => {
   renderEditor({
     achievements: [
@@ -444,7 +461,7 @@ it("keeps the action row to Save and Reset on a built-in", async () => {
   // The line that says what a built-in is has not been orphaned by the buttons
   // leaving the flow: it still ends the form.
   expect(
-    screen.getByText(/one of the achievements Wingman brings with it/),
+    screen.getByText(/Wingman includes this achievement/),
   ).toBeInTheDocument();
 });
 
@@ -461,9 +478,9 @@ it("keeps the action row to Save and Delete on an achievement the party made", a
   ).not.toBeInTheDocument();
 });
 
-it("shows what the backend refused", async () => {
+it("words a refusal, never the slug it came as", async () => {
   updateAchievement.mockRejectedValue({
-    detail: "value is not a valid integer",
+    detail: "missing_permission:achievements.manage",
   });
   renderEditor();
 
@@ -474,7 +491,7 @@ it("shows what the backend refused", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "value is not a valid integer",
+    "You may not do this (achievements.manage). Ask the host for access.",
   );
   // Save can be pressed from anywhere in a long form now, so the row it was
   // pressed in has to say the press went nowhere and where the sentence is.
@@ -547,7 +564,7 @@ it("lets a built-in be edited but never deleted", async () => {
     screen.queryByRole("button", { name: "Delete achievement" }),
   ).not.toBeInTheDocument();
   expect(
-    screen.getByText(/one of the achievements Wingman brings with it/),
+    screen.getByText(/Wingman includes this achievement/),
   ).toBeInTheDocument();
 
   // Everything else is the same form: it can be renamed and switched off.
@@ -839,7 +856,7 @@ it("keeps an oversized picture in the browser", async () => {
   });
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "That image is larger than 5 MB.",
+    "That picture is larger than 5 MB.",
   );
   expect(setAchievementIcon).not.toHaveBeenCalled();
 });
@@ -854,7 +871,7 @@ it("says what the backend refused about a picture", async () => {
   });
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Only jpeg, png, and webp images work",
+    "Only jpeg, png, and webp pictures work",
   );
 });
 

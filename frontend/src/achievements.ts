@@ -529,7 +529,8 @@ function patternProblem(pattern: string): string | null {
 /**
  * What is wrong with a condition, in a sentence, or `null` when nothing is —
  * the same refusals the backend's models make, so the editor can say so beside
- * the box rather than letting Save come back a 422.
+ * the box rather than letting Save come back a 422, and a song rule whose value
+ * was forgotten, which the backend takes and every song would match.
  *
  * Not a full validator: an empty song list and a value of zero are legal, if
  * unsatisfiable, and the summary sentence is what says so.
@@ -550,9 +551,16 @@ export function conditionProblem(condition: Condition): string | null {
   if (condition.songs && condition.match)
     return "A condition picks songs by a list or by a match, never both.";
   for (const clause of condition.match?.clauses ?? []) {
-    if (clause.op !== "regex") continue;
-    const problem = patternProblem(String(clause.value));
-    if (problem) return problem;
+    if (clause.op === "regex") {
+      const problem = patternProblem(String(clause.value));
+      if (problem) return problem;
+    } else if (
+      SELECTOR_FIELD_KINDS[clause.field] === "text" &&
+      String(clause.value).trim() === ""
+    )
+      // The backend takes it, and it is never what was meant: every title
+      // contains nothing at all.
+      return "A song rule has no value yet. Type one, or remove the rule.";
   }
   return null;
 }

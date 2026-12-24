@@ -120,6 +120,17 @@ it("draws one block per condition, each with the way out of it", () => {
   ).toBeVisible();
 });
 
+it("keeps Enter in the song search away from the editor's Save", async () => {
+  renderBuilder([condition({ songs: { ids: [] } })]);
+
+  // `fireEvent` answers whether the default, a submit here, was left to happen.
+  expect(
+    fireEvent.keyDown(await screen.findByLabelText("Search songs"), {
+      key: "Enter",
+    }),
+  ).toBe(false);
+});
+
 it("says what each condition means in a sentence", () => {
   renderBuilder([
     condition({

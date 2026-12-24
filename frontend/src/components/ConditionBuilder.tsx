@@ -179,6 +179,11 @@ function SongPicker({
           placeholder="Title or artist"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
+          // The list below follows the typing. Enter would be the editor
+          // form's Save.
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.preventDefault();
+          }}
         />
       </label>
 

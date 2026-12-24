@@ -51,12 +51,24 @@ const MAX_ICON_BYTES = 5 * 1024 * 1024;
 /** The three refusals `PUT /achievements/{id}/icon` names, in the singer's
  *  words. Same rules as a player's avatar — the same module does both. */
 const ICON_MESSAGES: Record<string, string> = {
-  icon_too_large: "That image is larger than 5 MB.",
+  icon_too_large: "That picture is larger than 5 MB.",
   icon_too_many_pixels:
     "That picture has far too many pixels. Scale it down and try again.",
   unsupported_icon_type:
-    "Only jpeg, png, and webp images work, and the file has to really be one.",
+    "Only jpeg, png, and webp pictures work, and the file has to really be one.",
 };
+
+/** The 404 of every write here (`achievements/api.py`): it was deleted in
+ *  another browser while this editor stood open. */
+const UNKNOWN_ACHIEVEMENT = /^unknown achievement /;
+
+const GONE = "This achievement is gone.";
+
+/** Why a write was refused, in words and never a raw slug. */
+function refusal(cause: unknown, fallback: string): string {
+  if (UNKNOWN_ACHIEVEMENT.test(errorDetail(cause) ?? "")) return GONE;
+  return validationMessage(cause) ?? errorMessage(cause, fallback);
+}
 
 const COLOR_LABELS: Record<TagColor, string> = {
   neutral: "Neutral",
@@ -245,18 +257,6 @@ export default function AchievementEditor() {
   const remove = useMutation({
     ...deleteAchievementMutation(),
     onSuccess: () => {
-      refresh();
-      leaveDeleted(navigate, "/user/achievements");
-    },
-    onError: (cause) =>
-      setError(errorMessage(cause, "Could not delete the achievement.")),
-  });
-
-  // The whole row comes back out of the answer, so the form is re-seeded from it
-  // the way a save re-seeds it: a reset that left the draft standing would show
-  // the discarded name over the restored achievement.
-  const reset = useMutation({
-    ...resetAchievementMutation(),
       // Out of the cache first, so nothing draws an achievement that is gone.
       queryClient.setQueryData<AchievementList>(
         listAchievementsQueryKey(MANAGE_CATALOGUE),
@@ -270,6 +270,18 @@ export default function AchievementEditor() {
                 ),
               },
       );
+      refresh();
+      leaveDeleted(navigate, "/user/achievements");
+    },
+    onError: (cause) =>
+      setError(refusal(cause, "Could not delete the achievement.")),
+  });
+
+  // The whole row comes back out of the answer, so the form is re-seeded from it
+  // the way a save re-seeds it: a reset that left the draft standing would show
+  // the discarded name over the restored achievement.
+  const reset = useMutation({
+    ...resetAchievementMutation(),
     onSuccess: (achievement) => {
       seedFrom(achievement);
       // After `seedFrom`, which clears the acknowledgement along with the rest
@@ -281,7 +293,7 @@ export default function AchievementEditor() {
       refresh();
     },
     onError: (cause) =>
-      setError(errorMessage(cause, "Could not reset the achievement.")),
+      setError(refusal(cause, "Could not reset the achievement.")),
   });
 
   /** What an icon write answers with, taken **without** reseeding the form: the
@@ -311,7 +323,7 @@ export default function AchievementEditor() {
     onError: (cause) =>
       setIconError(
         ICON_MESSAGES[errorDetail(cause) ?? ""] ??
-          errorMessage(cause, "Could not upload the picture."),
+          refusal(cause, "Could not upload the picture."),
       ),
   });
 
@@ -319,7 +331,7 @@ export default function AchievementEditor() {
     ...deleteAchievementIconMutation(),
     onSuccess: (achievement) => tookIcon(achievement),
     onError: (cause) =>
-      setIconError(errorMessage(cause, "Could not remove the picture.")),
+      setIconError(refusal(cause, "Could not remove the picture.")),
   });
 
   const upload = (input: HTMLInputElement): void => {
@@ -485,11 +497,7 @@ export default function AchievementEditor() {
       // a regular expression Python cannot read above all, which is the one
       // refusal `conditionProblem` may not make for itself. Nothing this page
       // could write instead would be of more use than that sentence.
-      setError(
-        errorDetail(cause) ??
-          validationMessage(cause) ??
-          errorMessage(cause, "Could not save the achievement."),
-      );
+      setError(refusal(cause, "Could not save the achievement."));
     } finally {
       setSaving(false);
     }
@@ -572,6 +580,14 @@ export default function AchievementEditor() {
                       role="alert"
                     >
                       {error}
+                      {error === GONE && (
+                        <>
+                          {" "}
+                          <Link to="/user/achievements">
+                            Back to the achievements
+                          </Link>
+                        </>
+                      )}
                     </p>
                   )}
 
@@ -858,14 +874,9 @@ export default function AchievementEditor() {
                         everything coming back. */}
                     {!creating && builtIn && (
                       <p className="tag-editor-hint achievement-builtin-note">
-                        This is one of the achievements Wingman brings with it.
-                        What it looks like is yours to change, and it can be
-                        switched off. Its conditions are Wingman's own, and it
-                        cannot be deleted. Every instance always has the set it
-                        ships with. Reset puts the name, description, icon,
-                        color, conditions, and whether it is hidden back the way
-                        Wingman ships them. Whether it is switched on stays as
-                        it is.
+                        Wingman includes this achievement, so it cannot be
+                        deleted. Reset brings back the original, but leaves
+                        Enabled as it is.
                       </p>
                     )}
 

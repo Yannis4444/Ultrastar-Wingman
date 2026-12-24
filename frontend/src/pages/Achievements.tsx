@@ -850,7 +850,7 @@ export default function Achievements() {
                   <AchievementSettingRow
                     id="enabled"
                     label="Enabled"
-                    description="Off for the whole app: nobody earns anything and no badge is drawn."
+                    description="When this is off, nobody earns anything and no badge is drawn."
                     saved={savedField === "enabled"}
                     inline
                   >

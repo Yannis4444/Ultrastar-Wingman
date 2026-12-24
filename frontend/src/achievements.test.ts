@@ -362,6 +362,21 @@ describe("songMode", () => {
 });
 
 describe("conditionProblem", () => {
+  it("reports a song rule whose value was forgotten", () => {
+    const rule = (field: "title" | "year", value: string | number) =>
+      condition({
+        match: {
+          combine: "all",
+          clauses: [{ field, op: field === "year" ? "=" : "contains", value }],
+        },
+      });
+    expect(conditionProblem(rule("title", " "))).toBe(
+      "A song rule has no value yet. Type one, or remove the rule.",
+    );
+    expect(conditionProblem(rule("title", "Love"))).toBeNull();
+    expect(conditionProblem(rule("year", 0))).toBeNull();
+  });
+
   it("finds nothing wrong with an ordinary condition", () => {
     expect(conditionProblem(condition())).toBeNull();
     expect(
