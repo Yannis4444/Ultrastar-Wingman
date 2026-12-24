@@ -66,3 +66,19 @@ test("a toggled favorite is a new set", async () => {
   await waitFor(() => expect(result.current.ids.has("s2")).toBe(true));
   expect(result.current.ids).not.toBe(before);
 });
+
+test("a favorite that would not save is off again, and says why until the next one", async () => {
+  const { result } = render();
+  await waitFor(() => expect(result.current.ids.has("s1")).toBe(true));
+  expect(result.current.error).toBeNull();
+
+  const failure = new TypeError("Failed to fetch");
+  addFavorite.mockRejectedValueOnce(failure);
+  result.current.toggle("s2");
+  await waitFor(() => expect(result.current.error).toBe(failure));
+  expect(result.current.ids.has("s2")).toBe(false);
+
+  result.current.toggle("s2");
+  await waitFor(() => expect(result.current.ids.has("s2")).toBe(true));
+  await waitFor(() => expect(result.current.error).toBeNull());
+});

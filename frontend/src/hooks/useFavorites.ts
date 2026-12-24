@@ -18,6 +18,8 @@ export interface Favorites {
   loaded: boolean;
   ids: Set<string>;
   toggle: (songId: string) => void;
+  /** Why the last toggle did not stick, for a notice next to the heart. */
+  error: unknown;
 }
 
 export interface FavoritesOptions {
@@ -80,7 +82,12 @@ export function useFavorites({
     available,
     loaded: available && enabled && !favorites.isPending,
     ids,
-    toggle: (songId) =>
-      (ids.has(songId) ? remove : add).mutate({ path: { song_id: songId } }),
+    toggle: (songId) => {
+      const [wanted, other] = ids.has(songId) ? [remove, add] : [add, remove];
+      // A press answers for the one before it, whichever way that one went.
+      other.reset();
+      wanted.mutate({ path: { song_id: songId } });
+    },
+    error: add.error ?? remove.error,
   };
 }

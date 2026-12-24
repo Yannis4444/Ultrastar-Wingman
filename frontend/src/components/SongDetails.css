@@ -176,6 +176,11 @@
   color: var(--color-dark);
 }
 
+/* The song's own notice ends right above the action bar's hairline. */
+.song-details-notice + .song-actions {
+  margin-top: 12px;
+}
+
 /* Icon + title rows, the sub-views' own (§5): the streaming services. The
    song itself carries none; its actions are the action bar's buttons. */
 .song-options {

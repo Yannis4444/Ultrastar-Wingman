@@ -1100,6 +1100,20 @@ export default function SongDetails({
 
   return (
     <>
+  // What went wrong with the controls above the line, one sentence each: a
+  // failed heart and a failed wish are two different things to try again.
+  const problems = [
+    notice,
+    wishlist.error === null
+      ? null
+      : errorMessage(wishlist.error, "Could not change your wish. Try again."),
+    favorites.error === null
+      ? null
+      : errorMessage(
+          favorites.error,
+          "Could not change your favorites. Try again.",
+        ),
+  ].filter((problem) => problem !== null);
       <Modal title={shown.title} hideTitle bare onClose={onClose}>
         <div className="song-hero">
           <SongCover song={shown} className="song-hero-cover" />
@@ -1217,13 +1231,9 @@ export default function SongDetails({
           </div>
         )}
 
-        {(notice || wishlist.error !== null) && (
-          <p className="song-details-notice" role="alert">
-            {notice ??
-              errorMessage(
-                wishlist.error,
-                "Could not change your wish. Log in or ask the host for access.",
-              )}
+        {problems.map((problem) => (
+          <p key={problem} className="song-details-notice" role="alert">
+            {problem}
           </p>
         )}
 

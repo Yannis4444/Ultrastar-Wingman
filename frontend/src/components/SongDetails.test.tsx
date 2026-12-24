@@ -36,7 +36,11 @@ const {
   deleteSongComment,
   deleteSong,
   editSong,
+  addFavorite,
+  addWish,
 } = vi.hoisted(() => ({
+  addFavorite: vi.fn(),
+  addWish: vi.fn(),
   getMe: vi.fn(),
   listSongScores: vi.fn(),
   listWishlist: vi.fn(),
@@ -77,6 +81,8 @@ vi.mock("../api/sdk.gen", async (importOriginal) => ({
   deleteSongComment,
   deleteSong,
   editSong,
+  addFavorite,
+  addWish,
 }));
 
 const song: SongRead = {
@@ -182,6 +188,8 @@ beforeEach(() => {
   listPlayers.mockResolvedValue({ data: { players: [] } });
   for (const mock of [listSongComments, addSongComment, deleteSongComment])
     mock.mockReset();
+  addFavorite.mockReset();
+  addWish.mockReset();
   deleteSong.mockReset();
   deleteSong.mockResolvedValue({ data: undefined });
   editSong.mockReset();
@@ -2369,4 +2377,83 @@ test("Sing handing the song over to the next dialog keeps one entry for one Back
   expect(pickerClosed).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(historyDepth()).toBe(0);
+});
+
+test("a failed favorite and a failed wish each say so, in words that fit a lost connection", async () => {
+  asAccount(["wishlist.view", "wishlist.add"]);
+  addFavorite.mockRejectedValue(new TypeError("Failed to fetch"));
+  addWish.mockRejectedValue(new TypeError("Failed to fetch"));
+  renderDetails();
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Add to favorites" }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not change your favorites. Try again.",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Add to wishlist" }));
+  await waitFor(() =>
+    expect(
+      screen.getAllByRole("alert").map((alert) => alert.textContent),
+    ).toEqual([
+      "Could not change your wish. Try again.",
+      "Could not change your favorites. Try again.",
+    ]),
+  );
+});
+
+test("a wish refused for want of the right keeps its own sentence", async () => {
+  asAccount(["wishlist.view", "wishlist.add"]);
+  addWish.mockRejectedValue({ detail: "missing_permission:wishlist.add" });
+  renderDetails();
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Add to wishlist" }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "You may not do this (wishlist.add). Ask the host for access.",
+  );
+});
+
+test("half an edit survives leaving the editor, until it is saved", async () => {
+  asAccount(["songs.edit"]);
+  editSong.mockResolvedValue({ data: { ...song, edition: "Rock Band" } });
+  renderDetails();
+
+  let dialog = await openEditor();
+  fireEvent.change(within(dialog).getByLabelText("Edition"), {
+    target: { value: "Rock Ba" },
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+
+  dialog = await openEditor();
+  expect(within(dialog).getByLabelText("Edition")).toHaveValue("Rock Ba");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+  // Saved, the draft is spent: the editor opens on what the song says now.
+  await screen.findByRole("dialog", { name: "Bohemian Rhapsody" });
+  dialog = await openEditor();
+  expect(within(dialog).getByLabelText("Edition")).toHaveValue("Rock Band");
+});
+
+test("leaving a sub-view gives the keyboard back to the button that opened it", async () => {
+  withTags([BROKEN], ["t-broken"]);
+  asAccount(["stats.history", "playlists.manage", "songs.edit"]);
+  renderDetails();
+
+  for (const name of [
+    /^Best scores/,
+    /^Tags/,
+    /^Comments/,
+    "Add to playlist",
+    "Open in a streaming service",
+    "Edit details",
+  ]) {
+    const button = await screen.findByRole("button", { name });
+    button.focus();
+    fireEvent.click(button);
+    fireEvent.keyDown(document, { key: "Escape" });
+    await screen.findByRole("dialog", { name: "Bohemian Rhapsody" });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name }));
+  }
 });
