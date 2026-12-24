@@ -27,7 +27,8 @@ To change what an account may do, see
 2. Type the name into **New player**.
 3. Tap **Add**.
 
-Two players cannot share a name, capitals aside. During the party, the same box
+A name has 1 to 32 characters, and two players cannot share one. Capitals make
+no difference, except on letters such as Ä and É. During the party, the same box
 in the singer picker adds a player without leaving the song. See
 [Start a song from your phone](../party/sing.md).
 

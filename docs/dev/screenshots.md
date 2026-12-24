@@ -99,6 +99,10 @@ counts the party being sung*). More than `SESSION_GAP` — six hours — after `
 that party is over and every such bar reads `0 / N`. Capture against a fresh instance, or
 seed again before the shots that show a bar.
 
+Dates are American in every picture, whatever region the machine that takes them is set
+to: `capture.py` gives each page a script that makes `en-US` the default of the two date
+functions the app uses (`AMERICAN_DATES`).
+
 Identities are per browser context, so several can be open at once. The host uses the
 seed's cookie; Leela, Fry and Bender log in over `POST /auth/login` with the placeholder
 passwords in `scenario.py`; the guest browser carries no cookie at all.
@@ -115,7 +119,9 @@ be taken of a song that is playing. `capture.py` runs two takes:
 
 1. Fry and Leela sing "Walking on Sunshine", which earns nobody anything. `home-playing` and
    `host-playing` are taken while it holds. Then the song is released, and the results
-   appear at once, which is `host-results`.
+   appear at once, which is `host-results`. The two always score 7,659 and 6,490
+   (`RESULTS_SCORES`), because the alt text of the landing page's picture names those
+   numbers: change both together.
 2. The history is rewound, and Bender sings the duet with Leela. It is his tenth song
    tonight and his first duet, so it earns him *Iron Lungs* and *Better Together*, two
    achievements Wingman ships with a picture. Leela earns nothing and scores higher, so
