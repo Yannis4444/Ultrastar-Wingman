@@ -992,9 +992,13 @@ test("without a login the credentials form replaces the search", async () => {
     await screen.findByText("Wingman has no USDB account yet."),
   ).toBeInTheDocument();
   // Where that account comes from, for a host who never heard of USDB.
-  expect(screen.getByText(/Create a free account on/)).toHaveTextContent(
-    "Create a free account on usdb.animux.de, then log in here.",
-  );
+  // The link ends in a word joiner, which keeps its glyph on the last word's
+  // line; it is no part of what the sentence says.
+  expect(
+    screen
+      .getByText(/Create a free account on/)
+      .textContent?.replace("\u2060", ""),
+  ).toBe("Create a free account on usdb.animux.de, then log in here.");
   expect(screen.getByRole("link", { name: "usdb.animux.de" })).toHaveAttribute(
     "href",
     "https://usdb.animux.de/",
