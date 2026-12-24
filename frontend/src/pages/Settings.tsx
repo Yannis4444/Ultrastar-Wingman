@@ -168,9 +168,9 @@ export default function Settings() {
   // way it always opens, every group closed under one line of how it is set,
   // and a group with a problem open by itself.
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
-  // The folds of seldom-used settings this device left open, and what the
-  // reader did to one on this visit, which outranks both that memory and a
-  // problem that opened it.
+  // The folds of seldom-used settings this device left open, and how each
+  // stands on this visit once it was opened or closed, which outranks both that
+  // memory and a problem that opened it.
   const [folds, setFolds] = useState(readOpenFolds);
   const [foldToggled, setFoldToggled] = useState<Record<string, boolean>>({});
 
@@ -426,10 +426,15 @@ export default function Settings() {
                 open={foldOpen}
                 onToggle={(event) => {
                   const now = event.currentTarget.open;
+                  // Whoever opened it, it holds for the visit: a fold a
+                  // problem opened must not shut on the reader who has just
+                  // fixed that problem in it.
+                  setFoldToggled((old) =>
+                    old[group] === now ? old : { ...old, [group]: now },
+                  );
                   // The page's own doing (a problem, the device's memory) is
                   // not the reader's choice, and is not remembered as one.
                   if (now === foldOpen) return;
-                  setFoldToggled((old) => ({ ...old, [group]: now }));
                   writeOpenFold(group, now);
                   setFolds(readOpenFolds());
                 }}

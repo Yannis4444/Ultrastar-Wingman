@@ -1976,6 +1976,50 @@ test("a program file that is not there is said at Program file, and its fold ope
   expect(fold).not.toHaveAttribute("open");
 });
 
+test("a fold a problem opened stays open once the problem is fixed in it", async () => {
+  asAdmin();
+  const wrong = {
+    ...PROGRAM_FILE,
+    value: "C:\\nope\\ultrastardx.exe",
+    is_set: true,
+  };
+  listSettings.mockResolvedValue({ data: [wrong, DIRECTORY] });
+  usdxStatus.mockResolvedValue({
+    data: {
+      configured: false,
+      problems: ["'usdx.executable' is not a file: C:\\nope\\ultrastardx.exe"],
+      bundled: false,
+      usdx_dir: null,
+    },
+  });
+  updateSetting.mockResolvedValue({ data: PROGRAM_FILE });
+  renderSettings();
+
+  const program = await screen.findByLabelText("Program file");
+  const fold = program.closest("details.settings-advanced") as Element;
+  await waitFor(() => expect(fold).toHaveAttribute("open"));
+  // What a browser reports for the page's own opening, and jsdom does not.
+  fireEvent(fold, new Event("toggle"));
+
+  usdxStatus.mockResolvedValue({
+    data: { configured: true, problems: [], bundled: false, usdx_dir: null },
+  });
+  const reset = screen.getByRole("button", { name: "Reset Program file" });
+  reset.focus();
+  fireEvent.click(reset);
+  FakeSocket.deliver({
+    event: "setting.changed",
+    key: "usdx.executable",
+    value: "",
+  });
+
+  await waitFor(() => expect(stateOf("Ultrastar Deluxe")).not.toMatch(/found/));
+  expect(fold).toHaveAttribute("open");
+  expect(program).toHaveFocus();
+  // Still no choice of the reader's to remember.
+  expect(window.localStorage.getItem("wingman.settings.folds")).toBeNull();
+});
+
 test("a program file without a folder asks for the folder, once and quietly", async () => {
   asAdmin();
   listSettings.mockResolvedValue({
