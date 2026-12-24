@@ -1,4 +1,5 @@
-"""The `songs` table: Wingman's own view of the library, source of truth for song metadata."""
+"""The `songs` table: Wingman's own view of the library, source of truth for song metadata —
+and `removed_songs`, the ids of the songs that left it."""
 
 import uuid
 from datetime import UTC, datetime
@@ -63,6 +64,32 @@ class Song(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, onupdate=_now
     )
+
+
+class RemovedSong(Base):
+    """A song that left the library while its files were not Wingman's to delete: its folder
+    was not found by a scan (an unplugged drive, a folder taken out of the settings), or its
+    row was deleted alone. Found again it gets its `id` back (`scanner._returns`), and with it
+    every score, wish, favorite, tag, comment and playlist entry, which are keyed by that id
+    and were never removed. Never holds an id a row of `songs` has.
+
+    One row per place: the newest removal from a folder and txt name replaces an earlier one
+    (`scanner.remember`). Not a constraint, because file names are compared without case."""
+
+    __tablename__ = "removed_songs"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    # As the song's row recorded them: where it was, and what it was.
+    directory: Mapped[str] = mapped_column(Text)
+    txt_file: Mapped[str] = mapped_column(Text)
+    fingerprint: Mapped[str] = mapped_column(String(512))
+    # Whose loudness the two ReplayGain columns say.
+    audio_file: Mapped[str | None] = mapped_column(Text, nullable=True)
+    replay_gain_db: Mapped[float | None] = mapped_column(Float, nullable=True)
+    replay_gain_peak: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # The song's own: when the library first found it.
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    removed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
 def song_id(usdb_id: int | None) -> str:

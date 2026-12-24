@@ -295,6 +295,16 @@ async def clear_wishes(session: AsyncSession, song_id: str) -> int:
     return len(wish_ids)
 
 
+async def announce_song_gone(session: AsyncSession, song_id: str) -> None:
+    """Announce that a wished song dropped off the wishlist because it left the library. Its
+    wishes stay and are listed again once the song is back, so nothing here counts them: the
+    listing has none of it now. Nothing goes out for a song nobody wished for."""
+    if await session.scalar(select(Wish.id).where(Wish.song_id == song_id).limit(1)) is None:
+        return
+    named = await tags.public_song_id(session, song_id)
+    await event_bus.broadcast(WishlistUpdated(song_id=named, count=0))
+
+
 async def merge_guest_wishes(session: AsyncSession, guest_id: str, user_id: str) -> None:
     """Hand the wishes of a browser to the account that just logged in from it.
 

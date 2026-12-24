@@ -21,7 +21,7 @@ from ultrastar_wingman.karaoke.schema import CurrentSing
 from ultrastar_wingman.library.model import Favorite, Playlist, PlaylistEntry, Wish
 from ultrastar_wingman.settings import SettingsService
 from ultrastar_wingman.songs import folders, scanner, service
-from ultrastar_wingman.songs.model import Song
+from ultrastar_wingman.songs.model import RemovedSong, Song
 from ultrastar_wingman.songs.schema import read_song
 from ultrastar_wingman.tags.model import BROKEN_TAG_ID, SongTag
 
@@ -615,7 +615,7 @@ async def test_deleting_a_song_takes_its_row_and_its_folder(
 
     assert response.status_code == 204
     # The whole folder, not only the txt: a leftover directory is what the next startup
-    # scan would import again, under a fresh id and without the song's history.
+    # scan would import again.
     assert not on_disk(deletable)
     assert (await client.get("/api/v1/songs/usdb:9")).status_code == 404
     assert (await client.get("/api/v1/songs")).json() == {"songs": []}
@@ -1197,7 +1197,11 @@ async def test_a_song_left_over_from_a_wrong_folder_takes_none_of_its_files_alon
     assert await titles_in_library(client) == ["One"]
     assert file_on_disk(wrong / "song.txt")
     assert file_on_disk(wrong / "taxes" / "2026.pdf")
-    assert await _count(session, Wish) == 0
+    # The wish waits for the song; the wishlists on screen drop it.
+    assert await _count(session, Wish) == 1
+    assert (await client.get("/api/v1/wishlist")).json() == {"wishes": []}
+    dropped = {"event": "wishlist.updated", "song_id": stray, "count": 0, "latest": None}
+    assert dropped in broadcast_events
     assert {"event": "songs.deleted", "song_id": stray} in broadcast_events
     assert "Stray" in caplog.text and "No file in" in caplog.text
 
@@ -1485,3 +1489,161 @@ async def test_a_move_beside_a_copy_that_stayed_is_recognised_by_a_rescan_alone(
     await rescan(client)
 
     assert await directories_in_library(session) == {str(moved / "Somebody - One"): own}
+
+
+# --- a song that left the library comes back with its history ------------------------------
+
+
+async def test_a_drive_unplugged_for_a_rescan_costs_no_history(
+    client: AsyncClient,
+    anonymous_client: AsyncClient,
+    session: AsyncSession,
+    tmp_path: Path,
+) -> None:
+    library = make_library(tmp_path / "library", "One")
+    drive = make_library(tmp_path / "drive", "Two", "Three")
+    # As a download registers it: an id no file in the folder carries.
+    await scanner.scan_song_directory(session, drive / "Somebody - Three", "usdb", "1234")
+    await set_folder(client, str(library))
+    await set_folder(client, str(drive), key="songs.additional_directories")
+    await scans_over()
+    before = await ids_in_library(client)
+    two = before["Two"]
+    assert before["Three"] == "usdb:1234"
+    tag = (await client.post("/api/v1/tags", json={"name": "Hidden", "color": "blue"})).json()["id"]
+    assert (await client.put(f"/api/v1/songs/usdb:1234/tags/{tag}")).is_success
+    assert (await client.put(f"/api/v1/favorites/{two}")).is_success
+    assert (await client.post("/api/v1/wishlist", json={"song_id": two})).is_success
+    assert (
+        await client.post(f"/api/v1/songs/{two}/comments", json={"body": "Our song"})
+    ).is_success
+    playlist = (await client.post("/api/v1/playlists", json={"name": "Party"})).json()["id"]
+    assert (
+        await client.post(f"/api/v1/playlists/{playlist}/entries", json={"song_id": two})
+    ).is_success
+    party = KaraokeSession()
+    session.add(party)
+    await session.flush()
+    party_id = party.id
+    sing = Sing(song_id=two, session_id=party_id)
+    session.add(sing)
+    await session.flush()
+    session.add(Score(sing_id=sing.id, player_id=None, player_name="Alice", score=9000))
+    await session.commit()
+
+    async def history() -> dict[str, object]:
+        async def get(path: str) -> dict[str, list[dict[str, object]]]:
+            response = await client.get(f"/api/v1{path}")
+            assert response.status_code == 200, response.text
+            answer: dict[str, list[dict[str, object]]] = response.json()
+            return answer
+
+        return {
+            "favorites": (await get("/favorites")),
+            "wishes": (await get("/wishlist"))["wishes"],
+            "comments": (await client.get(f"/api/v1/songs/{two}/comments")).json(),
+            "playlist": (await get(f"/playlists/{playlist}"))["entries"],
+            "scores": (await get(f"/stats/sessions/{party_id}/scores"))["scores"],
+            "tags": (await get("/tags/assignments")),
+            "guests see": await titles_in_library(anonymous_client),
+        }
+
+    whole = await history()
+    assert whole["guests see"] == ["One", "Two"]
+
+    drive.rename(tmp_path / "unplugged")
+    await rescan(client)
+    assert await ids_in_library(client) == {"One": before["One"]}
+    assert await history() != whole
+    (tmp_path / "unplugged").rename(drive)
+    await rescan(client)
+
+    assert await ids_in_library(client) == before
+    assert await history() == whole
+
+
+@pytest.mark.parametrize("rescanned", [False, True])
+async def test_a_folder_taken_out_and_put_back_costs_no_history(
+    client: AsyncClient, session: AsyncSession, tmp_path: Path, rescanned: bool
+) -> None:
+    a = make_library(tmp_path / "a", "One", "Two")
+    b = make_library(tmp_path / "b", "Three")
+    await scanner.scan_song_directory(session, a / "Somebody - Two", "usdb", "1234")
+    await set_folder(client, str(a))
+    await scans_over()
+    before = await ids_in_library(client)
+
+    await set_folder(client, str(b))
+    await scans_over()
+    if rescanned:
+        await rescan(client)
+        assert await titles_in_library(client) == ["Three"]
+    # The scan after a changed folder brings them back by itself.
+    await set_folder(client, str(a))
+    await scans_over()
+
+    after = await ids_in_library(client)
+    assert {title: after[title] for title in before} == before
+
+
+async def test_a_song_deleted_with_its_folder_is_a_new_song_when_copied_back(
+    client: AsyncClient, session: AsyncSession, tmp_path: Path
+) -> None:
+    library = make_library(tmp_path / "library", "One")
+    shutil.copytree(library, tmp_path / "backup")
+    await set_folder(client, str(library))
+    await scans_over()
+    own = (await ids_in_library(client))["One"]
+    session.add(Wish(song_id=own, guest_id="g-1"))
+    await session.commit()
+
+    assert (await client.delete(f"/api/v1/songs/{own}")).status_code == 204
+    assert not on_disk(library / "Somebody - One")
+    assert await _count(session, Wish) == 0
+    assert await _count(session, RemovedSong) == 0
+
+    shutil.copytree(tmp_path / "backup", library, dirs_exist_ok=True)
+    await rescan(client)
+    assert (await ids_in_library(client))["One"] != own
+
+
+async def test_a_leftover_deleted_from_the_list_has_its_history_back_with_its_folder(
+    client: AsyncClient, session: AsyncSession, tmp_path: Path
+) -> None:
+    former = make_library(tmp_path / "former", "One")
+    good = make_library(tmp_path / "good", "Two")
+    await set_folder(client, str(former))
+    await scans_over()
+    own = (await ids_in_library(client))["One"]
+    await set_folder(client, str(good))
+    await scans_over()
+    session.add_all([Wish(song_id=own, guest_id="g-1"), Favorite(user_id="u-1", song_id=own)])
+    await session.commit()
+
+    assert (await client.delete(f"/api/v1/songs/{own}")).status_code == 204
+    assert await titles_in_library(client) == ["Two"]
+    await set_folder(client, str(former), key="songs.additional_directories")
+    await scans_over()
+
+    assert (await ids_in_library(client))["One"] == own
+    assert await _count(session, Favorite) == 1
+    wishes = (await client.get("/api/v1/wishlist")).json()["wishes"]
+    assert [(wish["song"]["id"], wish["count"]) for wish in wishes] == [(own, 1)]
+
+
+async def test_a_song_deleted_while_its_drive_was_away_comes_back_with_it(
+    client: AsyncClient, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    library = make_library(tmp_path / "library", "One")
+    await set_folder(client, str(library))
+    await scans_over()
+    own = (await ids_in_library(client))["One"]
+    library.rename(tmp_path / "unplugged")
+
+    with caplog.at_level("INFO"):
+        assert (await client.delete(f"/api/v1/songs/{own}")).status_code == 204
+    assert "Its folder" in caplog.text and "is not there" in caplog.text
+    (tmp_path / "unplugged").rename(library)
+    await rescan(client)
+
+    assert await ids_in_library(client) == {"One": own}

@@ -12,6 +12,10 @@ Ultrastar Deluxe reads it.
 A scan runs at startup, when somebody presses rescan, and by itself after one of the two
 folder settings changed (`scan_changed_folders`). Only the first two take songs that are no
 longer found out of the library; the last one adds, updates and follows moves.
+
+A song taken out is remembered (`RemovedSong`, `remember`), and every scan gives it its old id
+back when it finds it again (`_returns`): an unplugged drive, or a folder taken out of the
+settings and put back, costs a song none of its history (the owner's decision of 2026-12-24).
 """
 
 import asyncio
@@ -34,7 +38,7 @@ from ..events import SongsScanFinished, SongsScanStarted, event_bus
 from ..settings import SettingsService
 from . import folders
 from .fingerprint import fingerprint
-from .model import LOCAL_SOURCE, Song, song_id
+from .model import LOCAL_SOURCE, RemovedSong, Song, song_id
 from .txt import SongTxt
 
 logger = logging.getLogger(__name__)
@@ -172,6 +176,10 @@ async def scan_song_directory(
             )
             row = _new_row(identifier, scanned)
             session.add(row)
+            # The id is in use again, so nothing else may come back under it.
+            remembered = await session.get(RemovedSong, identifier)
+            if remembered is not None:
+                await session.delete(remembered)
         else:
             # A re-download may land in a differently named directory than the previous one.
             row.directory = str(scanned.directory)
@@ -207,9 +215,9 @@ def scan_changed_folders(session_factory: async_sessionmaker[AsyncSession]) -> N
 
     Nobody pressed this scan, so it never takes a song out of the library. The page saves each
     field by itself and a path as it is typed: between two edits, or after a typing mistake, a
-    whole library can be out of sight for a moment, and a song found again under a new id has
-    lost its scores, wishes, favorites and tags, the one that hides it from guests included.
-    Rescan on the Songs tab and the next start remove what is no longer found.
+    whole library can be out of sight for a moment, and the song list must not empty itself in
+    the middle of a party. Rescan on the Songs tab and the next start remove what is no longer
+    found.
     """
     global _scan_again
     if _scan_task is not None and not _scan_task.done():
@@ -276,8 +284,11 @@ async def _reconcile(
     """`remove` is whether a row whose folder was not found goes; without it only one whose
     song moved is touched, and the others stay as they are. `unreadable` are the folders the
     walk could not list: the rows below them are left exactly as they are, because "could not
-    look" is not "gone" — a folder that is locked for one scan must not cost its songs their
-    ids and with them their history."""
+    look" is not "gone" — a folder that is locked for one scan must not cost the list its songs.
+
+    A new folder is, in this order, a listed song that moved (`_moves`), a removed song that
+    came back (`_returns`), or a new song. A remembered song whose id a row holds by the end is
+    forgotten: it is back, or somebody else has its id."""
     existing = {row.directory: row for row in await session.scalars(select(Song))}
     taken_ids = {row.id for row in existing.values()}
     added = updated = removed = 0
@@ -296,6 +307,13 @@ async def _reconcile(
     ]
     still_there = await asyncio.to_thread(_files_on_disk, unclear) if unclear else frozenset()
     moved = _moves(vanished, new, still_there)
+    remembered = list(await session.scalars(select(RemovedSong).order_by(RemovedSong.removed_at)))
+    returned = _returns(
+        [song for song in remembered if song.id not in taken_ids],
+        [song for song in new if str(song.directory) not in moved],
+    )
+    # Before any new id is handed out: a `wingman.json` elsewhere may name one of these.
+    taken_ids |= {song.id for song in returned.values()}
 
     for song in scanned:
         directory = str(song.directory)
@@ -306,6 +324,9 @@ async def _reconcile(
             row.directory = directory
             _apply_values(row, song)
             updated += 1
+        elif directory in returned:
+            session.add(_returned_row(returned[directory], song))
+            added += 1
         elif row is None:
             identifier = _unique_id(song.usdb_id, taken_ids)
             taken_ids.add(identifier)
@@ -314,14 +335,21 @@ async def _reconcile(
         elif _apply_values(row, song):
             updated += 1
 
+    for remembered_song in remembered:
+        if remembered_song.id in taken_ids:
+            await session.delete(remembered_song)
+
     if remove:
         moved_ids = {row.id for row in moved.values()}
-        for row in vanished:
-            if row.id not in moved_ids:
-                await session.delete(row)
-                removed += 1
+        gone = [row for row in vanished if row.id not in moved_ids]
+        await remember(session, gone)
+        for row in gone:
+            await session.delete(row)
+        removed = len(gone)
 
     await session.commit()
+    if returned:
+        logger.info("Songs back in the library with their history: %d", len(returned))
     # The library's size and not the walk's: a row that was kept is still a song in it.
     total = len(existing) + added - removed
     return ScanResult(added=added, removed=removed, updated=updated, total=total)
@@ -345,10 +373,10 @@ def _moves(
     row is not asked, so a library that was *copied* to another drive keeps its history too —
     but only while no second row of the song is left over. Beside one, the original counts as
     still there like any copy: the new folder is a new song, or goes to the second row when that
-    one's files are gone, and the original's history goes with the next scan that removes.
+    one's files are gone, and the original leaves the list with the next scan that removes.
 
     Without all this a moved song came back under a fresh id — a `usdb:` one included, its old
-    id still being taken while the new row was added — and lost every score, wish and favorite
+    id still being taken while the new row was added — without any score, wish and favorite
     hanging off the old one.
     """
     songs = Counter(_song_key(song) for song in new)
@@ -368,6 +396,76 @@ def _moves(
     }
 
 
+def _returns(remembered: list[RemovedSong], new: list[ScannedSong]) -> dict[str, RemovedSong]:
+    """The new folders that are a removed song found again, by new directory.
+
+    First by place: the same folder and the same txt name is that song, whatever the txt says
+    by now, as it is for a listed one. Then, among what is left, by what tells a move
+    (`_moves`): the same folder name, txt name, artist and title, and only one to one — a
+    drive that came back under another letter, or a library moved while it was not listed.
+
+    What this deliberately does not solve, and a new song each time: two copies of one song
+    listed together (an id is one song's, so one of them has it; of two removed copies found in
+    new places neither can be told), and a song whose place changed together with its folder
+    name, its txt name, its artist or its title while it was away.
+    """
+    places = {_place(song): song for song in remembered}
+    found = {
+        str(song.directory): places[place]
+        for song in new
+        if (place := (str(song.directory), song.txt_file.name.casefold())) in places
+    }
+    used = {song.id for song in found.values()}
+    left = [song for song in remembered if song.id not in used]
+    unplaced = [song for song in new if str(song.directory) not in found]
+    candidates = Counter(_row_key(song) for song in left)
+    songs = Counter(_song_key(song) for song in unplaced)
+    by_key = {key: song for song in left if candidates[key := _row_key(song)] == 1}
+    return found | {
+        str(song.directory): by_key[key]
+        for song in unplaced
+        if (key := _song_key(song)) in by_key and songs[key] == 1
+    }
+
+
+async def remember(session: AsyncSession, rows: list[Song]) -> None:
+    """Keep the ids of songs whose rows are about to go while their files were not removed, for
+    `_returns`. The caller holds `library_lock`, deletes the rows and commits."""
+    if not rows:
+        return
+    await forget(session, rows)
+    session.add_all(
+        RemovedSong(
+            id=row.id,
+            directory=row.directory,
+            txt_file=row.txt_file,
+            fingerprint=row.fingerprint,
+            audio_file=row.audio_file,
+            replay_gain_db=row.replay_gain_db,
+            replay_gain_peak=row.replay_gain_peak,
+            created_at=row.created_at,
+        )
+        for row in rows
+    )
+
+
+async def forget(session: AsyncSession, rows: list[Song]) -> None:
+    """Drop what is remembered under these songs' ids or for the places they are at: the song
+    that was there last is the one that is there again, or, once Wingman deleted its folder,
+    none is."""
+    ids = {row.id for row in rows}
+    places = {_place(row) for row in rows}
+    for song in await session.scalars(select(RemovedSong)):
+        if song.id in ids or _place(song) in places:
+            await session.delete(song)
+    # Now and not with the caller's commit, which would insert before it deletes.
+    await session.flush()
+
+
+def _place(row: Song | RemovedSong) -> tuple[str, str]:
+    return row.directory, Path(row.txt_file).name.casefold()
+
+
 def _files_on_disk(paths: list[str]) -> frozenset[str]:
     """Blocking. Which of the files are where they were recorded; one that cannot be asked
     about is not. A path that leads elsewhere by now, through a junction left at the old place
@@ -380,7 +478,7 @@ def _files_on_disk(paths: list[str]) -> frozenset[str]:
     return frozenset(found)
 
 
-def _row_key(row: Song) -> tuple[str, str, str]:
+def _row_key(row: Song | RemovedSong) -> tuple[str, str, str]:
     return (
         Path(row.directory).name.casefold(),
         Path(row.txt_file).name.casefold(),
@@ -420,6 +518,18 @@ def _new_row(identifier: str, scanned: ScannedSong) -> Song:
         directory=str(scanned.directory),
     )
     _apply_values(row, scanned)
+    return row
+
+
+def _returned_row(remembered: RemovedSong, scanned: ScannedSong) -> Song:
+    """The row of a removed song found again: the files as they are now, under the id and the
+    first-found time it had. The ReplayGain only while it is the same audio file's, by name as
+    in `_apply_values`."""
+    row = _new_row(remembered.id, scanned)
+    row.created_at = remembered.created_at
+    if _file_name(remembered.audio_file) == _file_name(scanned.audio_file):
+        row.replay_gain_db = remembered.replay_gain_db
+        row.replay_gain_peak = remembered.replay_gain_peak
     return row
 
 
