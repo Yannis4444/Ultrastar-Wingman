@@ -601,3 +601,32 @@ test.each([
     expect(screen.getByText("Pick a song and tap Sing.")).toBeInTheDocument();
   },
 );
+
+test.each([
+  ["Add to favorites", addFavorite, "Could not save the favorite."],
+  ["Add to wishlist", addWish, "Could not save the wish."],
+])(
+  "%s that did not stick is said in the artist's place for a moment",
+  async (control, request, sentence) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    signedIn();
+    getCurrentSing.mockResolvedValue({ data: { sing: SING } });
+    request.mockRejectedValue(new TypeError("Failed to fetch"));
+    renderStage();
+
+    fireEvent.click(await screen.findByRole("button", { name: control }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(sentence);
+    expect(screen.queryByText(SING.song!.artist)).not.toBeInTheDocument();
+    // Off again: nothing was saved.
+    expect(screen.getByRole("button", { name: control })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+
+    act(() => vi.advanceTimersByTime(5000));
+    expect(screen.getByText(SING.song!.artist)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    vi.useRealTimers();
+  },
+);
