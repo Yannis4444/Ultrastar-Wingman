@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { settingRowId } from "../settings";
 
@@ -21,8 +21,14 @@ const CHOSEN = "input[type=radio]:checked:not(:disabled)";
  * nothing, the focus moves on to the control the row has now.
  *
  * It asks a page for one thing only, `settingRowId` on each row's element.
+ * What it answers tells a `<details>`' `toggle` handler whether the link opened
+ * that element, true once: a page that remembers what its reader opens does
+ * not remember that.
  */
-export function useSettingFromHash(ready: boolean): void {
+export function useSettingFromHash(
+  ready: boolean,
+): (details: HTMLDetailsElement) => boolean {
+  const opened = useRef(new WeakSet<HTMLDetailsElement>());
   // `key` too, so following the same link again works again.
   const { hash, key } = useLocation();
 
@@ -34,8 +40,11 @@ export function useSettingFromHash(ready: boolean): void {
       let fold = row.closest("details");
       fold !== null;
       fold = fold.parentElement?.closest("details") ?? null
-    )
+    ) {
+      // One that is open already fires no `toggle` to be told apart.
+      if (!fold.open) opened.current.add(fold);
       fold.open = true;
+    }
 
     const focus = (): void => {
       const control =
@@ -65,4 +74,6 @@ export function useSettingFromHash(ready: boolean): void {
       window.removeEventListener("keydown", stop, { capture: true });
     };
   }, [ready, hash, key]);
+
+  return (details) => opened.current.delete(details);
 }

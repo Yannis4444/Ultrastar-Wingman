@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import type { LoudnessPassStatus, SettingRead } from "../api";
 import { BUNDLED_USDX_NOTE } from "../errors";
 import { LOUDNESS_PASS_NOTE } from "../loudness";
+import { readOpenFolds } from "../settings";
 import { AS, MEMBER_OF, meResponse, userRead } from "../test/auth";
 import { FakeSocket } from "../test/fakeSocket";
 import Settings from "./Settings";
@@ -453,6 +454,23 @@ describe("a link to one setting", () => {
     await waitFor(() => expect(input).toHaveFocus());
     expect(input).toBeVisible();
     expect(input.closest("details")).toHaveClass("settings-advanced");
+  });
+
+  test("does not remember a fold it opened as the reader's own", async () => {
+    const view = renderSettings("/settings#songs.additional_directories");
+    const input = await screen.findByLabelText("Other song folders");
+    await waitFor(() => expect(input).toHaveFocus());
+    const fold = input.closest("details") as HTMLDetailsElement;
+    // The browser's own `toggle` for what the link opened.
+    fireEvent(fold, new Event("toggle"));
+    expect(fold.open).toBe(true);
+    expect(readOpenFolds()).toEqual(new Set());
+
+    // Closed and opened by the reader, it is theirs.
+    toggle(fold, false);
+    toggle(fold, true);
+    expect(readOpenFolds()).toEqual(new Set(["Songs"]));
+    view.unmount();
   });
 
   test("reaches a setting with a field of its own", async () => {

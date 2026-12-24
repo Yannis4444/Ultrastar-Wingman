@@ -175,7 +175,7 @@ export default function Settings() {
   const [folds, setFolds] = useState(readOpenFolds);
   const [foldToggled, setFoldToggled] = useState<Record<string, boolean>>({});
 
-  useSettingFromHash(settings.data !== undefined);
+  const openedByLink = useSettingFromHash(settings.data !== undefined);
 
   useWingmanEvent<SettingChanged>("setting.changed", ({ key, value }) => {
     // A folder that was just saved may not exist: ask again whether a song
@@ -441,9 +441,11 @@ export default function Settings() {
                   setFoldToggled((old) =>
                     old[group] === now ? old : { ...old, [group]: now },
                   );
-                  // The page's own doing (a problem, the device's memory) is
-                  // not the reader's choice, and is not remembered as one.
-                  if (now === foldOpen) return;
+                  // The page's own doing (a problem, the device's memory, a
+                  // link to a setting in here) is not the reader's choice, and
+                  // is not remembered as one.
+                  const byLink = openedByLink(event.currentTarget);
+                  if (byLink || now === foldOpen) return;
                   writeOpenFold(group, now);
                   setFolds(readOpenFolds());
                 }}
