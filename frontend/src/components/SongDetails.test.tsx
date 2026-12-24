@@ -1207,6 +1207,8 @@ test("a tag the reader may set toggles on and off", async () => {
   fireEvent.click(await screen.findByRole("button", { name: /Tags/ }));
   const toggle = screen.getByRole("button", { name: /broken/ });
   expect(toggle).toHaveAttribute("aria-pressed", "false");
+  // The mark at the row's end says on or off without a colour.
+  expect(iconNames(toggle)).toEqual([expect.any(String), "plus"]);
 
   // The refetched assignments are what flips the row, not the click — so the
   // listing answers with the tag on before the toggle is pressed.
@@ -1219,6 +1221,7 @@ test("a tag the reader may set toggles on and off", async () => {
     tag_id: "t-broken",
   });
   await waitFor(() => expect(toggle).toHaveAttribute("aria-pressed", "true"));
+  expect(iconNames(toggle)).toEqual([expect.any(String), "check"]);
 
   fireEvent.click(toggle);
   await waitFor(() => expect(unassignTag).toHaveBeenCalled());

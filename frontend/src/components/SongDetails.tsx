@@ -929,8 +929,8 @@ export default function SongDetails({
             {tags.tags.map((tag) => {
               const on = carriedIds.has(tag.id);
               // The §4 song-control idiom: the glyph is the tag's colour when
-              // the song wears it and `--color-darkerer` when it does not, so
-              // one look down the list says which tags are on.
+              // the song wears it and `--color-darkerer` when it does not. The
+              // mark at the row's end says the same without a colour.
               const glyph = (
                 <span className="picker-row-glyph">
                   <Icon
@@ -953,7 +953,7 @@ export default function SongDetails({
                 return (
                   <li key={tag.id}>
                     {/* Not a button: there is nothing to press. The padlock is
-                        what says so, and it is the row's only trailing mark. */}
+                        what says so, where a settable row has its mark. */}
                     <div className="picker-row song-tag-locked">
                       {glyph}
                       {name}
@@ -981,6 +981,14 @@ export default function SongDetails({
                   >
                     {glyph}
                     {name}
+                    <Icon
+                      name={on ? "check" : "plus"}
+                      className={
+                        on
+                          ? "picker-row-mark picker-row-mark-on"
+                          : "picker-row-mark"
+                      }
+                    />
                   </button>
                 </li>
               );
