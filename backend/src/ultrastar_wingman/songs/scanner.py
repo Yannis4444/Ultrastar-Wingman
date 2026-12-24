@@ -10,7 +10,8 @@ song txt is one song, wherever it lies below a root — the root itself included
 Ultrastar Deluxe reads it.
 
 A scan runs at startup, when somebody presses rescan, and by itself after one of the two
-folder settings changed (`scan_changed_folders`).
+folder settings changed (`scan_changed_folders`). Only the first two take songs that are no
+longer found out of the library; the last one adds, updates and follows moves.
 """
 
 import asyncio
@@ -68,7 +69,7 @@ class ScanResult:
     total: int
 
 
-_scan_task: asyncio.Task[ScanResult | None] | None = None
+_scan_task: asyncio.Task[ScanResult] | None = None
 # The folders changed while a scan ran, which may have read them before: once more after it.
 _scan_again = False
 
@@ -97,15 +98,15 @@ class WingmanMetadata(BaseModel):
 
 
 async def scan_library(session_factory: async_sessionmaker[AsyncSession]) -> ScanResult:
-    """Reconcile the DB with the configured song directories. Raises `ScanBusyError`
-    while another scan is running."""
+    """Reconcile the DB with the configured song directories, taking the songs that are no
+    longer found out of the library. Raises `ScanBusyError` while another scan is running."""
     if _scan_lock.locked():
         raise ScanBusyError
     # No await between the check and the acquire, so this cannot race on one event loop.
-    return await _scan(session_factory)
+    return await _scan(session_factory, remove=True)
 
 
-async def _scan(session_factory: async_sessionmaker[AsyncSession]) -> ScanResult:
+async def _scan(session_factory: async_sessionmaker[AsyncSession], *, remove: bool) -> ScanResult:
     async with _scan_lock:
         result = ScanResult(added=0, removed=0, updated=0, total=0)
         await event_bus.broadcast(SongsScanStarted())
@@ -113,7 +114,7 @@ async def _scan(session_factory: async_sessionmaker[AsyncSession]) -> ScanResult
             async with session_factory() as session:
                 roots = await configured_roots(session)
                 scanned, unreadable = await asyncio.to_thread(_scan_roots, roots)
-                result = await _reconcile(session, scanned, unreadable)
+                result = await _reconcile(session, scanned, unreadable, remove=remove)
             logger.info(
                 "Song library scanned: %d added, %d removed, %d updated, %d songs in all",
                 result.added,
@@ -202,52 +203,29 @@ def start_scan(session_factory: async_sessionmaker[AsyncSession]) -> bool:
 def scan_changed_folders(session_factory: async_sessionmaker[AsyncSession]) -> None:
     """A folder setting was written with another value: scan in the background (the owner's
     decision of 2026-12-24). While a scan is running nothing is started beside it; one more
-    follows when it ends, however many changes came in meanwhile."""
+    follows when it ends, however many changes came in meanwhile.
+
+    Nobody pressed this scan, so it never takes a song out of the library. The page saves each
+    field by itself and a path as it is typed: between two edits, or after a typing mistake, a
+    whole library can be out of sight for a moment, and a song found again under a new id has
+    lost its scores, wishes, favorites and tags, the one that hides it from guests included.
+    Rescan on the Songs tab and the next start remove what is no longer found.
+    """
     global _scan_again
     if _scan_task is not None and not _scan_task.done():
         _scan_again = True
         return
-    _run(_scan_new_folders(session_factory), session_factory)
+    _run_changed_folders(session_factory)
 
 
-async def _scan_new_folders(
-    session_factory: async_sessionmaker[AsyncSession],
-) -> ScanResult | None:
-    """The scan nobody pressed, which therefore never runs over a folder that is not there.
-
-    A scan takes every song it does not find out of the library, and a song that came from no
-    source gets a new id when it is found again: its scores, wishes and favorites stay behind.
-    The settings page saves a path as it is typed, so a typing mistake would cost the whole
-    library that at once. Rescan on the Songs tab still does what the settings say.
-    """
-    async with session_factory() as session:
-        roots = await configured_roots(session)
-    missing = await asyncio.to_thread(_missing, roots)
-    if missing or not roots:
-        logger.warning(
-            "The song library was not scanned: %s",
-            f"the folder {missing[0]} is not there" if missing else "no songs folder is set",
-        )
-        return None
+def _run_changed_folders(session_factory: async_sessionmaker[AsyncSession]) -> None:
     # Waits for the lock instead of refusing: a download registering its song holds it for a
     # moment, and there is nobody to press again.
-    return await _scan(session_factory)
-
-
-def _missing(roots: list[Path]) -> list[Path]:
-    """Blocking: the configured folders that are not there."""
-    missing = []
-    for root in roots:
-        try:
-            if not root.is_dir():
-                missing.append(root)
-        except OSError:
-            missing.append(root)
-    return missing
+    _run(_scan(session_factory, remove=False), session_factory)
 
 
 def _run(
-    scan: Coroutine[Any, Any, ScanResult | None],
+    scan: Coroutine[Any, Any, ScanResult],
     session_factory: async_sessionmaker[AsyncSession],
 ) -> None:
     global _scan_task, _scan_again
@@ -257,12 +235,12 @@ def _run(
 
 
 def _ended(
-    session_factory: async_sessionmaker[AsyncSession], task: asyncio.Task[ScanResult | None]
+    session_factory: async_sessionmaker[AsyncSession], task: asyncio.Task[ScanResult]
 ) -> None:
     _log_failure(task)
     # `stop_scan` lets go of the task first: nothing follows a shutdown.
     if _scan_again and task is _scan_task:
-        _run(_scan_new_folders(session_factory), session_factory)
+        _run_changed_folders(session_factory)
 
 
 async def stop_scan() -> None:
@@ -277,7 +255,7 @@ async def stop_scan() -> None:
         await task
 
 
-def _log_failure(task: asyncio.Task[ScanResult | None]) -> None:
+def _log_failure(task: asyncio.Task[ScanResult]) -> None:
     if task.cancelled():
         return
     error = task.exception()
@@ -293,11 +271,13 @@ async def configured_roots(session: AsyncSession) -> list[Path]:
 
 
 async def _reconcile(
-    session: AsyncSession, scanned: list[ScannedSong], unreadable: list[Path]
+    session: AsyncSession, scanned: list[ScannedSong], unreadable: list[Path], *, remove: bool
 ) -> ScanResult:
-    """`unreadable` are the folders the walk could not list: the rows below them are left
-    exactly as they are, because "could not look" is not "gone" — a folder that is locked
-    for one scan must not cost its songs their ids and with them their history."""
+    """`remove` is whether a row whose folder was not found goes; without it only one whose
+    song moved is touched, and the others stay as they are. `unreadable` are the folders the
+    walk could not list: the rows below them are left exactly as they are, because "could not
+    look" is not "gone" — a folder that is locked for one scan must not cost its songs their
+    ids and with them their history."""
     existing = {row.directory: row for row in await session.scalars(select(Song))}
     taken_ids = {row.id for row in existing.values()}
     added = updated = removed = 0
@@ -326,14 +306,17 @@ async def _reconcile(
         elif _apply_values(row, song):
             updated += 1
 
-    moved_ids = {row.id for row in moved.values()}
-    for row in vanished:
-        if row.id not in moved_ids:
-            await session.delete(row)
-            removed += 1
+    if remove:
+        moved_ids = {row.id for row in moved.values()}
+        for row in vanished:
+            if row.id not in moved_ids:
+                await session.delete(row)
+                removed += 1
 
     await session.commit()
-    return ScanResult(added=added, removed=removed, updated=updated, total=len(scanned))
+    # The library's size and not the walk's: a row that was kept is still a song in it.
+    total = len(existing) + added - removed
+    return ScanResult(added=added, removed=removed, updated=updated, total=total)
 
 
 def _moves(vanished: list[Song], new: list[ScannedSong]) -> dict[str, Song]:

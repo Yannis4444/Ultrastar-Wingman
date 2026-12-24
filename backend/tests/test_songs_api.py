@@ -962,10 +962,10 @@ async def test_a_changed_songs_folder_is_scanned_by_itself(
     await scans_over()
     assert await titles_in_library(client) == ["One", "Two"]
 
-    # A reset is a change like any other.
+    # A reset is a change like any other, and like any other takes no song away.
     await set_folder(client, None, key="songs.additional_directories")
     await scans_over()
-    assert await titles_in_library(client) == ["One"]
+    assert await titles_in_library(client) == ["One", "Two"]
     assert len(scans(broadcast_events)) == 6
 
 
@@ -985,34 +985,141 @@ async def test_a_folder_written_again_unchanged_is_not_scanned(
     assert scans(broadcast_events) == []
 
 
+async def ids_in_library(client: AsyncClient) -> dict[str, str]:
+    songs = (await client.get("/api/v1/songs")).json()["songs"]
+    return {song["title"]: song["id"] for song in songs}
+
+
+async def rescan(client: AsyncClient) -> None:
+    assert (await client.post("/api/v1/songs/rescan")).status_code == 202
+    await scans_over()
+
+
 async def test_a_folder_that_is_not_there_costs_the_library_nothing(
     client: AsyncClient,
     tmp_path: Path,
     broadcast_events: list[dict[str, object]],
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """The page saves a path as it is typed. A scan over a mistyped one would take every song
-    out of the library, and a song from no source would come back under a new id, without its
-    scores and wishes."""
+    """The page saves a path as it is typed, so a mistyped one, or none at all, must not take
+    a song out of the library. The folders that are there are scanned all the same."""
     library = make_library(tmp_path / "library", "One")
+    more = make_library(tmp_path / "more", "Two")
     await set_folder(client, str(library))
     await scans_over()
-    before = (await client.get("/api/v1/songs")).json()["songs"][0]["id"]
+    before = await ids_in_library(client)
     broadcast_events.clear()
+    caplog.clear()
 
     await set_folder(client, str(tmp_path / "libary"))
     await scans_over()
+    warnings = [record for record in caplog.records if record.levelname == "WARNING"]
+    assert len(warnings) == 1
+    assert "libary" in warnings[0].getMessage()
     await set_folder(client, None)
     await scans_over()
+    assert await ids_in_library(client) == before
+    finished = [e for e in broadcast_events if e["event"] == "songs.scan_finished"]
+    assert [(e["removed"], e["total"]) for e in finished] == [(0, 1), (0, 1)]
 
-    assert await titles_in_library(client) == ["One"]
-    assert scans(broadcast_events) == []
-    assert "is not there" in caplog.text
+    await set_folder(client, str(tmp_path / "libary"))
+    await set_folder(client, str(more), key="songs.additional_directories")
+    await scans_over()
+    assert await titles_in_library(client) == ["One", "Two"]
 
     # Typed right again: the song is the one it was.
     await set_folder(client, str(library))
     await scans_over()
-    assert (await client.get("/api/v1/songs")).json()["songs"][0]["id"] == before
+    assert (await ids_in_library(client))["One"] == before["One"]
+
+
+async def test_a_mistyped_folder_while_a_scan_waits_costs_the_library_nothing(
+    client: AsyncClient, tmp_path: Path
+) -> None:
+    """The waiting scan reads the folders once it has the lock, so it reads the mistyped one."""
+    library = make_library(tmp_path / "library", "One")
+    good = make_library(tmp_path / "good", "Two")
+    await set_folder(client, str(library))
+    await scans_over()
+    before = await ids_in_library(client)
+
+    async with scanner._scan_lock:
+        await set_folder(client, str(good))
+        await asyncio.sleep(0.05)
+        await set_folder(client, str(tmp_path / "typo"))
+    await scans_over()
+
+    assert await ids_in_library(client) == before
+
+
+async def test_moving_a_folder_from_one_setting_to_the_other_keeps_every_song(
+    client: AsyncClient, anonymous_client: AsyncClient, session: AsyncSession, tmp_path: Path
+) -> None:
+    """New downloads into B while A stays listed is two edits, each saved by itself. Between
+    them nothing points at A, and its songs must neither lose their ids nor the tag that hides
+    one from guests."""
+    a = make_library(tmp_path / "a", "One", "Two")
+    b = make_library(tmp_path / "b", "Three")
+    # As a download registers it: an id no file in the folder carries.
+    await scanner.scan_song_directory(session, a / "Somebody - Two", "usdb", "1234")
+    await set_folder(client, str(a))
+    await scans_over()
+    before = await ids_in_library(client)
+    assert before["Two"] == "usdb:1234"
+    tag = (await client.post("/api/v1/tags", json={"name": "Hidden", "color": "blue"})).json()["id"]
+    assert (await client.put(f"/api/v1/songs/usdb:1234/tags/{tag}")).is_success
+    assert await titles_in_library(anonymous_client) == ["One"]
+
+    await set_folder(client, str(b))
+    await scans_over()
+    between = await ids_in_library(client)
+    assert between == before | {"Three": between["Three"]}
+    await set_folder(client, str(a), key="songs.additional_directories")
+    await scans_over()
+
+    assert await ids_in_library(client) == between
+    assert await titles_in_library(anonymous_client) == ["One", "Three"]
+    await rescan(client)
+    assert await ids_in_library(client) == between
+
+
+async def test_the_rescan_button_removes_what_a_changed_folder_left_behind(
+    client: AsyncClient, tmp_path: Path, broadcast_events: list[dict[str, object]]
+) -> None:
+    a = make_library(tmp_path / "a", "One")
+    b = make_library(tmp_path / "b", "Two")
+    await set_folder(client, str(a))
+    await scans_over()
+    await set_folder(client, str(b))
+    await scans_over()
+    assert await titles_in_library(client) == ["One", "Two"]
+
+    await rescan(client)
+
+    assert await titles_in_library(client) == ["Two"]
+    counts = {key: broadcast_events[-1][key] for key in ("added", "removed", "updated", "total")}
+    assert counts == {"added": 0, "removed": 1, "updated": 0, "total": 1}
+
+
+async def test_a_song_moved_to_the_new_folder_keeps_its_id(
+    client: AsyncClient, tmp_path: Path
+) -> None:
+    """The files moved first, the setting changed after: one scan sees both ends."""
+    a = make_library(tmp_path / "a", "One", "Two")
+    b = tmp_path / "b"
+    b.mkdir()
+    await set_folder(client, str(a))
+    await scans_over()
+    before = await ids_in_library(client)
+
+    shutil.move(a / "Somebody - One", b / "Somebody - One")
+    await set_folder(client, str(b), key="songs.additional_directories")
+    await scans_over()
+
+    assert await ids_in_library(client) == before
+    # Found in its new place, so a scan that removes leaves it alone too.
+    await rescan(client)
+    assert await ids_in_library(client) == before
 
 
 async def test_folders_changed_during_a_scan_are_scanned_once_after_it(
