@@ -82,6 +82,9 @@ export interface ScoreCardContent {
   detail: string | null;
   /** "Friday karaoke · 17 Oct 2026", or `null` with the toggle off. */
   eyebrow: string | null;
+  /** What a name too long for the line is cut in front of: the end of
+   * `eyebrow` with the date in it, "" where there is no name to cut. */
+  eyebrowTail: string;
   flag: ScoreFlag | null;
 }
 
@@ -185,6 +188,8 @@ export interface PlayerCardContent {
   /** The party line under the name: `scope`, or `null` with *Party name and
    * date* off. */
   line: string | null;
+  /** The end of `line` with the party's date in it, as `eyebrowTail`. */
+  lineTail: string;
   /** Sings · Songs · Best · Average, Best without a holder: the card is one
    * person's. */
   numbers: CardNumbers;
@@ -340,6 +345,11 @@ export interface ScoreCardInput {
   personalBest?: boolean;
 }
 
+/** What follows a party's name on a line that names both. */
+function dateTail(date: string): string {
+  return ` · ${date}`;
+}
+
 export function scoreCard(input: ScoreCardInput): ScoreCardContent {
   const { score, session } = input;
   const song = score.song;
@@ -375,13 +385,14 @@ export function scoreCard(input: ScoreCardInput): ScoreCardContent {
     place,
     partners,
     detail: detail === "" ? null : detail,
-    // A nameless party is its date: `sessionLabel`'s "Party 17/10/2026,
+    // A nameless party is its date: `sessionLabel`'s "Party 17 Oct 2026,
     // 21:00" would say the date twice.
     eyebrow: input.partyNameAndDate
       ? name === ""
         ? date
-        : `${name} · ${date}`
+        : `${name}${dateTail(date)}`
       : null,
+    eyebrowTail: input.partyNameAndDate && name !== "" ? dateTail(date) : "",
     flag: input.newHighscore
       ? "highscore"
       : input.personalBest
@@ -541,11 +552,13 @@ export function playerCard(input: PlayerCardInput): PlayerCardContent {
   const dots = dotsOf(scores);
 
   let scope = ALL_PARTIES;
+  let tail = "";
   if (session !== null) {
     const date = cardDate(session.started_at);
     const name = session.name ?? "";
     // A nameless party is its date, which the line then says once.
-    scope = name === "" ? date : `${name} · ${date}`;
+    if (name !== "") tail = dateTail(date);
+    scope = name === "" ? date : `${name}${tail}`;
   }
 
   const songs = groupScores(scores, "song")
@@ -579,6 +592,7 @@ export function playerCard(input: PlayerCardInput): PlayerCardContent {
       first !== undefined && input.me !== null && first.player_id === input.me,
     scope,
     line: input.partyNameAndDate ? scope : null,
+    lineTail: input.partyNameAndDate ? tail : "",
     numbers: {
       sings: summary?.sings ?? 0,
       songs: summary?.songs ?? 0,

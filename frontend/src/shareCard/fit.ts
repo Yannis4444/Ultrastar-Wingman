@@ -89,7 +89,9 @@ export interface FittedLine {
 
 /**
  * One line: the first size `text` fits at whole, or the last size with the
- * text ellipsized — a singer's name, 48 → 36, then the ellipsis.
+ * text ellipsized — a singer's name, 48 → 36, then the ellipsis. `tail` is
+ * what `text` ends in and must keep: the cut goes in front of it, so a long
+ * party name gives way to its date.
  */
 export function fitLine(
   text: string,
@@ -97,12 +99,16 @@ export function fitLine(
   weight: FontWeight,
   maxWidth: number,
   measure: Measure,
+  tail = "",
 ): FittedLine {
   for (const size of sizes) {
     if (measure(text, { size, weight }) <= maxWidth) return { text, size };
   }
   const size = sizes[sizes.length - 1];
-  return { text: ellipsize(text, { size, weight }, maxWidth, measure), size };
+  const font = { size, weight };
+  const head = text.slice(0, text.length - tail.length);
+  const room = maxWidth - (tail === "" ? 0 : measure(tail, font));
+  return { text: ellipsize(head, font, room, measure) + tail, size };
 }
 
 /**

@@ -182,8 +182,8 @@ test("the logo is drawn as it is: the picture itself, once, nothing composited i
   ).toBe(false);
   const words = texts(calls).map(textOf);
   expect(words).toContain("Ultrastar Wingman");
-  // The note on the same line as ever.
-  expect(words.some((text) => text.startsWith("Friday karaoke · "))).toBe(true);
+  // The note on the same line as ever, its date whole.
+  expect(words.some((text) => /^Friday .* · .*2026$/.test(text))).toBe(true);
 });
 
 test("a mosaic: one uniform scrim, no gradient, and every word and the logo over a halo", async () => {
