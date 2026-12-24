@@ -47,7 +47,7 @@ A wrong name and a wrong password both answer `401` with `invalid_credentials`.
 ## Create an account for the script
 
 `POST /api/v1/auth/register` takes the same two fields, creates the account, and
-logs it in. A name has 3 to 32 characters, and a password at least 8. A taken
+logs it in. A name has 1 to 32 characters, and a password at least 8. A taken
 name answers `409` with `duplicate_username`.
 
 !!! warning

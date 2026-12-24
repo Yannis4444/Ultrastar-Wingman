@@ -197,8 +197,9 @@ async def test_logging_in_without_a_player_is_fine(
     ("username", "expected"),
     [
         ("  Spacey  ", 201),
-        ("ab", 422),
-        ("abc", 201),
+        # Whatever a guest may sing under can be registered, however short.
+        ("a", 201),
+        ("Jo", 201),
         ("x" * 32, 201),
         ("x" * 33, 422),
         ("   ", 422),

@@ -108,8 +108,23 @@ async def test_players_are_listed_case_insensitively_by_name(client: AsyncClient
 async def test_the_name_is_trimmed_and_bounded(client: AsyncClient) -> None:
     assert (await create(client, "  Spacey  "))["name"] == "Spacey"
     assert (await client.post("/api/v1/players", json={"name": "   "})).status_code == 422
-    assert (await client.post("/api/v1/players", json={"name": "x" * 65})).status_code == 422
-    assert (await client.post("/api/v1/players", json={"name": "x" * 64})).status_code == 201
+    assert (await client.post("/api/v1/players", json={"name": "x" * 33})).status_code == 422
+    assert (await client.post("/api/v1/players", json={"name": "x" * 32})).status_code == 201
+
+
+@pytest.mark.parametrize("name", ["J", "Jo", "Maximilian-Alexander von Hohenst"])
+async def test_every_name_a_player_may_have_can_be_registered(
+    client: AsyncClient, anonymous_client: AsyncClient, name: str
+) -> None:
+    """One rule for both, or a guest could never take their scores into an account."""
+    player = (await client.post("/api/v1/players", json={"name": name})).json()
+
+    account = await anonymous_client.post(
+        "/api/v1/auth/register", json={"username": name, "password": "a-long-password"}
+    )
+
+    assert account.status_code == 201, account.text
+    assert account.json()["player_id"] == player["id"]
 
 
 async def test_a_duplicate_name_is_409_regardless_of_case(client: AsyncClient) -> None:

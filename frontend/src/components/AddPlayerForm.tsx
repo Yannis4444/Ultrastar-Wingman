@@ -8,6 +8,10 @@ import {
 import { errorDetail, errorMessage } from "../errors";
 import "./AddPlayerForm.css";
 
+/** The backend's bound, an account name's own: whoever sings under a name can
+ *  register it. */
+const MAX_NAME_LENGTH = 32;
+
 interface AddPlayerFormProps {
   /** Called with the created player, after the list is invalidated. */
   onAdded?: (player: PlayerRead) => void;
@@ -50,7 +54,7 @@ export default function AddPlayerForm({ onAdded }: AddPlayerFormProps) {
           value={name}
           placeholder="New player"
           aria-label="New player name"
-          maxLength={64}
+          maxLength={MAX_NAME_LENGTH}
           onChange={(event) => setName(event.target.value)}
         />
         <button

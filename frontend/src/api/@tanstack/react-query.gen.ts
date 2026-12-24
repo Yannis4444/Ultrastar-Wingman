@@ -298,8 +298,9 @@ export const lookupUsersQueryKey = (options: Options<LookupUsersData>) => create
 /**
  * Lookup Users
  *
- * Accounts whose username starts with `q`. For picking somebody to share with, so it
- * answers names and pictures and nothing about roles or rights.
+ * Accounts whose username starts with `q`, or for a single letter the one account
+ * called exactly that. For picking somebody to share with, so it answers names and
+ * pictures and nothing about roles or rights.
  */
 export const lookupUsersOptions = (options: Options<LookupUsersData>) => queryOptions<LookupUsersResponse, DefaultError, LookupUsersResponse, ReturnType<typeof lookupUsersQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {

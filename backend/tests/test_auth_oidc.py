@@ -329,8 +329,9 @@ async def test_a_username_taken_by_a_local_account_is_suffixed_in_the_preset(
         ({"name": "Full Name"}, "Full Name"),
         ({"email": "jane.doe@example.com"}, "jane.doe"),
         ({"preferred_username": "x" * 40}, "x" * 32),
-        # Too short to be a username here, so the next candidate wins.
-        ({"preferred_username": "ab", "name": "Fallback"}, "Fallback"),
+        ({"preferred_username": "Jo", "name": "Fallback"}, "Jo"),
+        # Nothing left to be a username, so the next candidate wins.
+        ({"preferred_username": "  ", "name": "Fallback"}, "Fallback"),
         ({}, f"sso-{SUBJECT[:8]}"),
     ],
 )
@@ -533,7 +534,7 @@ async def test_a_subject_that_won_the_race_is_logged_into_its_account(
 
 @pytest.mark.parametrize(
     "username",
-    [pytest.param("ab", id="too short"), pytest.param("x" * 33, id="too long")],
+    [pytest.param("  ", id="empty"), pytest.param("x" * 33, id="too long")],
 )
 async def test_a_name_outside_the_bounds_is_refused(
     anonymous_client: AsyncClient,

@@ -39,7 +39,8 @@ To change the order, tap :wingman-pencil: **Edit**, drag the songs, and tap
 ## Share it
 
 1. Open the playlist and tap :wingman-gear: **Manage playlist**.
-2. Type at least the first two letters of a username into **Add people**.
+2. Type the first two letters or more of a username into **Add people**. A
+   one-letter username is found by that letter.
 3. Tap :wingman-user-plus: **Share with** beside the name.
 4. Choose what they may do from the list on their row.
 

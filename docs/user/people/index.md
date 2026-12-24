@@ -35,7 +35,7 @@ A name that already belongs to an account cannot be taken over.
 
 1. Open the **User** tab.
 2. To register, tap **New account**. To log in, stay on **Existing account**.
-3. Type your **Name**, 3 to 32 characters long.
+3. Type your **Name**, up to 32 characters long.
 4. Type your **Password**, at least 8 characters long.
 5. Tap **Create account** or **Log in**.
 
@@ -49,9 +49,9 @@ Once you are logged in, the **User** tab shows your picture, your groups, your
 [badges](../achievements/index.md). Tap your picture to change it.
 
 ??? note "Less common cases"
-    - **A guest name of one or two letters** cannot be registered, because an
-      account name needs three. An administrator can move its scores to another
-      player. See [Correct a score](../scores/party.md#correct-a-score).
+    - **You forgot your password.** Ask the host. They can let you register
+      again with your scores kept. See
+      [Forgot a password](players.md#forgot-a-password).
     - **The host screen's browser** holds every right without being an account.
       It has no favorites, playlists, or scores of its own. **Log in as a user**
       on its **User** tab ends its host rights, so use your account on a phone or
