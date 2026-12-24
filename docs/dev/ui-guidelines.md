@@ -313,6 +313,11 @@ exception). Tests identify glyphs with `iconNames()` from `src/test/icons.ts`.
   Everybody else reads *Ask the host.* at the end of the line.
 - **`Loading`** (`components/Loading.tsx`) is the only loading indicator — every `Suspense`
   fallback and `isPending` branch uses it. `SongSpinner` is the reel, not a loader.
+- **`LoadError`** (`components/LoadError.tsx`) is what stands where a load failed: *Could not
+  load the <thing>.* in the `.error-notice` look with a **Try again** `.button`. A failed request
+  is never drawn as an empty state, a *gone* notice is for a 404 alone, and while an answer is
+  pending the page says nothing it would have to take back: `Loading`, or no line at all. A
+  refetch that fails keeps what is on screen.
 
 ## 5. Modals
 
@@ -463,7 +468,9 @@ saved) where a jump to the top would throw away the place they were working in.
   every mode, out of every row, because a host who switched the music off needs a way back
   in. **No progress or time for a sing** on phones, as before; the background song gets both,
   because nothing else in the room shows them. A reader without `music.view` is told the hint
-  alone, never *Nothing is playing*: they cannot know. Then the setup banner → wishlist → the
+  alone, never *Nothing is playing*: they cannot know. A heart or a wish that did not stick
+  takes the artist's line for five seconds (*Could not save the favorite.* / *Could not save the
+  wish.*) and is read out, because the tile has no line to spare. Then the setup banner → wishlist → the
   Random song entry.
 - **Songs** puts the page's one loud input in its sticky toolbar: the `search` glyph, the field,
   and a trailing `close` `.icon-button` that clears it, drawn only while something is typed and
@@ -520,7 +527,8 @@ saved) where a jump to the top would throw away the place they were working in.
   refused order puts it back the same way: the achievements admin's rule below, out of the
   same `useReorderFocus` hook and written out there once. A saved move by arrow is said in a
   hidden `role="status"` line, *Moved to 3 of 8*, and a removal hands the focus to the next
-  row's `close`, else the previous one's, else the pencil.
+  row's `close`, else the previous one's, else the pencil. An empty playlist has no pencil, but
+  the one *Done* was pressed on stays until the focus has moved on.
   "Save a copy" (`copy`), for `playlists.manage` holders, is
   a text row at the foot, not a fourth icon; song rows are `SongListItem`s. **Manage**
   (`/songs/playlists/:id/manage`) is a §6 sub-page gated on `can_manage`: Name and Description
