@@ -65,7 +65,12 @@ scan runs), and by itself after a change of either folder setting
 ones and recognises a move, but never takes a song out of the library: the songs
 of a folder that is no longer configured stay, with their ids and scores, until
 the next rescan or start. It looks through the folders that are there; one that
-is not is a warning in the console and nothing else. Progress arrives as
+is not is a warning in the console and nothing else. A song that leaves the
+library while Wingman did not delete its files is remembered in `removed_songs`,
+and any later scan that finds its folder again gives the new row the old id, so
+everything keyed by that id (scores, wishes, favorites, tags, comments, playlist
+entries) fits again. It is matched by its place first (directory and txt name),
+then one to one by the same key as a move. Progress arrives as
 `songs.scan_started` / `songs.scan_finished` websocket events. Scanning is
 read-only: nothing is ever written into a song directory.
 
