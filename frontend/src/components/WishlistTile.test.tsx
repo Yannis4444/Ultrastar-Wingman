@@ -128,7 +128,7 @@ test("an empty wishlist invites the party to wish", async () => {
 
   expect(
     await screen.findByText(/Nobody wished for anything yet/),
-  ).toHaveTextContent("hit Wish");
+  ).toHaveTextContent("Open a song and tap Wishlist.");
 });
 
 test("a wishlist.updated broadcast refreshes the tile", async () => {
@@ -311,4 +311,29 @@ test("a built-in taken off the song rows is off this row too", async () => {
   await screen.findByText("Dancing Queen");
   await waitFor(() => expect(listTags).toHaveBeenCalled());
   expect(container.querySelector(".song-mark-favorite")).toBeNull();
+});
+
+test("the focus moves on when a taken-back wish takes its button away", async () => {
+  removeWish.mockResolvedValue({ data: undefined });
+  renderTile([wish(QUEEN, 1, true), wish(AFRICA, 1, true)]);
+  const takeBack = (title: string) =>
+    screen.getByRole("button", { name: `Take back your wish for ${title}` });
+  await screen.findByText("Dancing Queen");
+
+  // A real click focuses what it presses; jsdom's does not.
+  takeBack("Dancing Queen").focus();
+  fireEvent.click(takeBack("Dancing Queen"));
+  expect(takeBack("Africa")).toHaveFocus();
+
+  // The last row goes back to the one before it, and the only one to the
+  // heading: never to the document, where the next Tab starts over.
+  fireEvent.click(takeBack("Africa"));
+  expect(takeBack("Dancing Queen")).toHaveFocus();
+  listWishlist.mockResolvedValue({ data: { wishes: [wish(QUEEN, 1, true)] } });
+  FakeSocket.deliver({ event: "wishlist.updated", song_id: "usdb:2" });
+  await waitFor(() =>
+    expect(screen.queryByText("Africa")).not.toBeInTheDocument(),
+  );
+  fireEvent.click(takeBack("Dancing Queen"));
+  expect(screen.getByRole("heading", { name: "Wishlist" })).toHaveFocus();
 });

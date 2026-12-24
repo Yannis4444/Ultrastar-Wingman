@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { SongRead } from "../api";
 import { useAuth } from "../auth";
 import { errorMessage } from "../errors";
@@ -12,6 +12,9 @@ import SongDetails from "./SongDetails";
 // For the shared .song-mark row indicators.
 import "./SongListItem.css";
 import "./WishlistTile.css";
+
+/** The two ways a song leaves the list: the reader's own wish, everybody's. */
+type TakeOff = "unwish" | "clear";
 
 /** What the party wants to sing, most-wished-for first. */
 export default function WishlistTile() {
@@ -27,13 +30,31 @@ export default function WishlistTile() {
   // assignments listing down with it.
   const builtIns = useBuiltInTags();
   const [selected, setSelected] = useState<SongRead | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  /**
+   * The pressed button goes with the wish and would take the focus with it: it
+   * moves on to the same button of the next row that has one, or else of the one
+   * before, or else to the heading.
+   */
+  const moveFocusOff = (button: HTMLElement, kind: TakeOff): void => {
+    const all = [
+      ...(button
+        .closest("ul")
+        ?.querySelectorAll<HTMLElement>(`[data-take-off="${kind}"]`) ?? []),
+    ];
+    const at = all.indexOf(button);
+    (all[at + 1] ?? all[at - 1] ?? heading.current)?.focus();
+  };
 
   if (!auth.can("wishlist.view")) return null;
 
   return (
     <>
       <section className="wishlist-tile" aria-label="Wishlist">
-        <h2>Wishlist</h2>
+        <h2 ref={heading} tabIndex={-1}>
+          Wishlist
+        </h2>
 
         {wishlist.error !== null && (
           <p className="error-notice wishlist-notice" role="alert">
@@ -45,7 +66,7 @@ export default function WishlistTile() {
           <p className="wishlist-empty">
             {wishlist.isPending
               ? "Loading the wishlist…"
-              : "Nobody wished for anything yet. Open a song and hit Wish. The more wishes a song has, the better its odds on the reel."}
+              : "Nobody wished for anything yet. Open a song and tap Wishlist."}
           </p>
         ) : (
           <ul className="wishlist-list">
@@ -69,6 +90,9 @@ export default function WishlistTile() {
                             title="In your favorites"
                           >
                             <Icon name="heart" />
+                            <span className="visually-hidden">
+                              , In your favorites
+                            </span>
                           </span>
                         )}
                       {wish.mine && (
@@ -77,6 +101,9 @@ export default function WishlistTile() {
                           title="On your wishlist"
                         >
                           <Icon name="check" />
+                          <span className="visually-hidden">
+                            , On your wishlist
+                          </span>
                         </span>
                       )}
                     </span>
@@ -99,7 +126,11 @@ export default function WishlistTile() {
                     type="button"
                     className="icon-button icon-button-bordered wishlist-remove"
                     aria-label={`Take back your wish for ${wish.song.title}`}
-                    onClick={() => wishlist.unwish(wish.song.id)}
+                    data-take-off="unwish"
+                    onClick={(event) => {
+                      moveFocusOff(event.currentTarget, "unwish");
+                      wishlist.unwish(wish.song.id);
+                    }}
                   >
                     <Icon name="close" />
                   </button>
@@ -109,7 +140,11 @@ export default function WishlistTile() {
                     type="button"
                     className="icon-button icon-button-bordered wishlist-remove"
                     aria-label={`Take ${wish.song.title} off the wishlist for everybody`}
-                    onClick={() => wishlist.clear(wish.song.id)}
+                    data-take-off="clear"
+                    onClick={(event) => {
+                      moveFocusOff(event.currentTarget, "clear");
+                      wishlist.clear(wish.song.id);
+                    }}
                   >
                     <Icon name="trash" />
                   </button>

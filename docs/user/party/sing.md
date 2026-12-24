@@ -55,9 +55,12 @@ and confirm.
 
 ??? note "Less common cases"
     - **Another song is playing.** Tap **Replace** to stop it and start yours.
-      Without an account, ask the host.
+      Without an account, wait until it is over, or put yours on the
+      [wishlist](wishlist.md).
     - **Somebody else is picking singers.** Wait for them, or tap **Take over**,
-      which ends their pick.
+      which ends their pick. Once they are done, **Pick singers** appears.
+    - **The selection was closed.** It closes by itself after a while without a
+      tap. Tap **Pick again**.
     - **A slot shows :wingman-card:.** A card on the
       [player selector](../selector/index.md) holds it. Lift the card off the
       reader to free the slot. While a selector is connected, the slots start

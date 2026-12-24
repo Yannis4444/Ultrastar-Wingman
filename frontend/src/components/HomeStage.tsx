@@ -32,7 +32,7 @@ interface KaraokeStarted extends WingmanEvent {
 
 /** What the idle tile says under the brand. */
 const IDLE_TITLE = "Nothing is playing";
-const IDLE_HINT = "Pick a song and press play.";
+const IDLE_HINT = "Pick a song and tap Sing.";
 const BRAND = "Ultrastar Wingman";
 
 /**

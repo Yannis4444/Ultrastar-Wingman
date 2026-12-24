@@ -15,7 +15,7 @@ import type {
   SlotCreate,
   SongRead,
 } from "../api";
-import { meResponse } from "../test/auth";
+import { AS, meResponse, userRead } from "../test/auth";
 import { FakeSocket } from "../test/fakeSocket";
 import PlayerSelection from "./PlayerSelection";
 import SongDetails from "./SongDetails";
@@ -679,7 +679,10 @@ test("any other failure is still a plain notice", async () => {
   );
   fireEvent.click(screen.getByRole("button", { name: "Play" }));
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("launch_failed");
+  // In words: the backend's own detail is never drawn.
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not start the song. Try again.",
+  );
   expect(
     screen.queryByRole("dialog", { name: "Ultrastar Deluxe is not set up" }),
   ).not.toBeInTheDocument();
@@ -754,11 +757,11 @@ test("a selection taken away says so and offers a fresh one", async () => {
     expect(slot("blue")).toHaveAccessibleName("Slot blue: Alice"),
   );
 
+  // No selection at all: closed on the host screen, or by itself after two idle
+  // minutes. Nobody took anything, so nobody is blamed for it.
   broadcast(null);
 
-  expect(
-    screen.getByText("Somebody else took over the selection."),
-  ).toBeInTheDocument();
+  expect(screen.getByText("The selection was closed.")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
 
   fireEvent.click(screen.getByRole("button", { name: "Pick again" }));
@@ -1418,4 +1421,142 @@ test("a respin under an adopted selection renames the song the picker is about",
   fireEvent.click(screen.getByRole("button", { name: "Pick again" }));
   await waitFor(() => expect(openPlayerSelection).toHaveBeenCalledTimes(1));
   expect(openPlayerSelection.mock.calls[0][0].body.song_id).toBe("usdb:2");
+});
+
+test("a waiting phone hears that nobody is picking any more", async () => {
+  openPlayerSelection.mockRejectedValueOnce({ detail: "selection_open" });
+  getPlayerSelection.mockResolvedValue({
+    data: { selection: selectionWith([]) },
+  });
+  renderSelection();
+  await screen.findByText(/Somebody is picking singers for/);
+  fireEvent.click(screen.getByRole("button", { name: "Take over" }));
+
+  broadcast(null);
+
+  expect(
+    await screen.findByText("Nobody else is picking singers any more."),
+  ).toBeInTheDocument();
+  // The threat is over with the selection it was about.
+  expect(screen.queryByRole("dialog", { name: /Take over/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Take over" })).toBeNull();
+  // Offered, not taken: the phone may be back in a pocket by now.
+  expect(openPlayerSelection).toHaveBeenCalledTimes(1);
+
+  // Somebody else was faster: the wait is back, over their song.
+  broadcast(
+    selectionWith([], { song: { ...SONG, id: "usdb:2", title: "Africa" } }),
+  );
+  expect(
+    await screen.findByText(/Somebody is picking singers for/),
+  ).toHaveTextContent("Somebody is picking singers for Africa.");
+  expect(screen.queryByRole("dialog", { name: /Take over/ })).toBeNull();
+
+  broadcast(null);
+  fireEvent.click(await screen.findByRole("button", { name: "Pick singers" }));
+  await waitFor(() => expect(openPlayerSelection).toHaveBeenCalledTimes(2));
+  expect(openPlayerSelection.mock.calls[1][0].body.force).toBe(false);
+  expect(
+    await screen.findByRole("button", { name: "Slot blue: empty" }),
+  ).toBeInTheDocument();
+});
+
+test("a song that has left the library offers no second try", async () => {
+  openPlayerSelection.mockRejectedValueOnce({
+    detail: "unknown song 'usdb:1'",
+  });
+  renderSelection();
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "This song is no longer in the library. Pick another one.",
+  );
+  expect(screen.queryByRole("button", { name: "Pick again" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+});
+
+test("a player who was deleted meanwhile is left out of the next try", async () => {
+  renderSelection();
+  await screen.findByRole("button", { name: "Slot blue: empty" });
+  fireEvent.click(screen.getByRole("button", { name: "Alice" }));
+  await waitFor(() =>
+    expect(slot("blue")).toHaveAccessibleName("Slot blue: Alice"),
+  );
+  broadcast(null);
+  setRoster([PLAYERS[1]]);
+  openPlayerSelection.mockRejectedValueOnce({
+    detail: "unknown player 'aaa'",
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Pick again" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "One of the singers is no longer in the player list.",
+  );
+
+  const calls = openPlayerSelection.mock.calls.length;
+  await waitFor(() => expect(listPlayers.mock.calls.length).toBeGreaterThan(1));
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Pick again" }));
+  await waitFor(() =>
+    expect(openPlayerSelection).toHaveBeenCalledTimes(calls + 1),
+  );
+  expect(openPlayerSelection.mock.calls[calls][0].body.slots).toEqual([]);
+});
+
+test("clearing a slot leaves the focus on that slot", async () => {
+  renderSelection();
+  await screen.findByRole("button", { name: "Slot blue: empty" });
+  fireEvent.click(screen.getByRole("button", { name: "Alice" }));
+  const clear = await screen.findByRole("button", { name: "Clear slot blue" });
+
+  clear.focus();
+  fireEvent.click(clear);
+
+  await waitFor(() =>
+    expect(slot("blue")).toHaveAccessibleName("Slot blue: empty"),
+  );
+  expect(slot("blue")).toHaveFocus();
+});
+
+test.each([
+  [
+    "a guest",
+    meResponse(["songs.view", "karaoke.sing", "players.view"], AS.guest),
+    "Not in the list? Ask the host to add you, or create an account on the User tab.",
+  ],
+  [
+    "an account",
+    meResponse(["songs.view", "karaoke.sing", "players.view"], {
+      ...AS.user,
+      user: userRead({ id: "u1", username: "Fry", player_id: "aaa" }),
+    }),
+    "Somebody missing? Ask the host to add them.",
+  ],
+])(
+  "%s who may add nobody reads how to get on the list",
+  async (_who, me, line) => {
+    getMe.mockResolvedValue(me);
+    renderSelection();
+
+    expect(await screen.findByText(line)).toBeInTheDocument();
+    expect(screen.queryByLabelText("New player name")).toBeNull();
+  },
+);
+
+test("a song already playing is something to wait for, without the right to stop it", async () => {
+  getMe.mockResolvedValue(
+    meResponse(["karaoke.sing", "players.view", "wishlist.add"], AS.guest),
+  );
+  startPlayerSelection.mockRejectedValueOnce({ detail: "already_playing" });
+  renderSelection();
+  await screen.findByRole("button", { name: "Slot blue: empty" });
+  await screen.findByText(/Not in the list/);
+  fireEvent.click(screen.getByRole("button", { name: "Alice" }));
+  await waitFor(() =>
+    expect(slot("blue")).toHaveAccessibleName("Slot blue: Alice"),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Play" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Another song is playing. Wait until it is over, or put this one on the wishlist.",
+  );
 });

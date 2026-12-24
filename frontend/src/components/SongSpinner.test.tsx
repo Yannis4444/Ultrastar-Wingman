@@ -1325,6 +1325,7 @@ test("the take-off goes when somebody else's phone takes the wish off first", as
 /** The line the result slot reads while the TV's reel runs. */
 const WAITING = "Spinning on the host screen…";
 const TAKEN = "Somebody else took over the selection.";
+const CLOSED = "The selection was closed.";
 
 /** The die while the TV's reel still runs: the press that shows the song. */
 const showIt = () => screen.getByRole("button", { name: "Show it" });
@@ -1861,9 +1862,12 @@ test("the broadcast of /pick overtaking its answer does not put the wait back up
   expect(releases()).toHaveLength(0);
 });
 
-test.each([["no_selection"], ["not_the_opener"]])(
+test.each([
+  ["no_selection", CLOSED],
+  ["not_the_opener", TAKEN],
+])(
   "a /pick refused with %s is the lost sentence, and SPIN opens anew",
-  async (detail) => {
+  async (detail, line) => {
     pickPlayerSelection.mockRejectedValueOnce({ detail });
     await onHostScreen(LIBRARY, []);
     await spunOnHost();
@@ -1871,7 +1875,7 @@ test.each([["no_selection"], ["not_the_opener"]])(
 
     fireEvent.click(playButton());
 
-    expect(await screen.findByText(TAKEN)).toBeInTheDocument();
+    expect(await screen.findByText(line)).toBeInTheDocument();
     expect(
       screen.queryByRole("dialog", { name: "Player selection" }),
     ).not.toBeInTheDocument();
@@ -1891,7 +1895,7 @@ test("a /pick refused for another reason is a notice over the row, and the song 
   fireEvent.click(playButton());
 
   const notice = await screen.findByRole("alert");
-  expect(notice).toHaveTextContent("not_a_spin");
+  expect(notice).toHaveTextContent("Could not move on to the singers.");
   expect(notice).toHaveClass("error-notice");
   expect(notice.nextElementSibling).toBe(
     container.querySelector(".spinner-actions"),
@@ -2095,6 +2099,28 @@ test("a blocked SPIN press tries again without forcing", async () => {
   expect(await screen.findByText(WAITING)).toBeInTheDocument();
 });
 
+test("the blocked line goes when nobody is picking any more", async () => {
+  openPlayerSelection.mockRejectedValueOnce({ detail: "selection_open" });
+  getPlayerSelection.mockResolvedValue({
+    data: { selection: spunSelection(AFRICA) },
+  });
+  await onHostScreen(LIBRARY, []);
+  fireEvent.click(spinButton());
+  await screen.findByText(/Somebody is picking singers for/);
+  fireEvent.click(screen.getByRole("button", { name: "Take over" }));
+
+  broadcast(null);
+
+  await waitFor(() =>
+    expect(screen.queryByText(/picking singers/)).not.toBeInTheDocument(),
+  );
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Take over" })).toBeNull();
+  // The page holds nothing, as before the press.
+  expect(playButton()).toBeDisabled();
+  expect(spinButton()).toBeEnabled();
+});
+
 test("an empty pool is said in the reel's words in the result slot", async () => {
   openPlayerSelection.mockRejectedValueOnce({ detail: "empty_pool" });
   await onHostScreen(LIBRARY, [wish(QUEEN)]);
@@ -2140,7 +2166,7 @@ test("a selection taken away says so, and SPIN opens a fresh one", async () => {
 
   broadcast(null);
 
-  expect(screen.getByText(TAKEN)).toBeInTheDocument();
+  expect(screen.getByText(CLOSED)).toBeInTheDocument();
   expect(screen.queryByText("Dancing Queen")).not.toBeInTheDocument();
   expect(playButton()).toBeDisabled();
   expect(spinButton()).toBeEnabled();

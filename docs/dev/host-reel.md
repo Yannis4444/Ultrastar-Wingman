@@ -189,9 +189,10 @@ held), `opening`, `spun`, `blocked`, `empty` and `lost`:
   selection still there and be refused with `selection_open`.
 - *Somebody is picking singers for <title>.* (Play's place a *Take over* through a danger
   `ConfirmModal`, which re-opens with `force`), `emptyPoolLine`'s sentence per scope, and
-  *Somebody else took over the selection.* (a `null` or a replaced `selection.changed`, or
-  `not_the_opener` / `no_selection` on a respin or a Play) are one sentence in the result
-  slot, SPIN reading *Spin*. Any other refusal is an `.error-notice` over the action row.
+  *Somebody else took over the selection.* (a replaced `selection.changed`, or
+  `not_the_opener` on a respin or a Play) or *The selection was closed.* (a `null` one, or
+  `no_selection`) are one sentence in the result slot, SPIN reading *Spin*. The *Somebody is
+  picking* line and its *Take over* go again when the room's selection does. Any other refusal is an `.error-notice` over the action row.
 - No close and no Cancel: the pills back on *This screen*, leaving the page and closing the
   tab give the room back through the lock's one `keepalive` DELETE. Because the page stays
   mounted across selections, the lock has `begin()` / `isCurrent(ticket)` and takes a ticket

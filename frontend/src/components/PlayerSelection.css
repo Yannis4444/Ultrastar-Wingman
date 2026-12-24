@@ -141,8 +141,10 @@
   color: var(--color-darker);
 }
 
+/* The slot is a live control and the word is its state, so not the grey of
+   something switched off. The host's own cards say it in the same voice. */
 .player-selection-empty {
-  color: var(--color-darkerer);
+  color: var(--color-dark);
 }
 
 /* A card the party does not know is still somebody standing there, so the slot

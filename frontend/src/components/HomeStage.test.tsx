@@ -481,7 +481,7 @@ test("a reader who may not see the music is told nothing about it", async () => 
   await waitFor(() => expect(getCurrentSing).toHaveBeenCalled());
   // Not "Nothing is playing": that reader cannot know whether it is.
   expect(screen.queryByText(/Nothing is playing/)).not.toBeInTheDocument();
-  expect(screen.getByText("Pick a song and press play.")).toBeInTheDocument();
+  expect(screen.getByText("Pick a song and tap Sing.")).toBeInTheDocument();
   expect(getMusic).not.toHaveBeenCalled();
 });
 

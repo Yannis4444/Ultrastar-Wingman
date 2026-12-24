@@ -426,7 +426,7 @@ its name says: the TV's block.
 
   idle:            [ logo 88px ]
                   Ultrastar Wingman
-        Nothing is playing. Pick a song and press play.
+        Nothing is playing. Pick a song and tap Sing.
 ```
 
 **One height in every mode**, 200 px: 16 of padding, the 88 px head, 8, and the 72 px the sing's
