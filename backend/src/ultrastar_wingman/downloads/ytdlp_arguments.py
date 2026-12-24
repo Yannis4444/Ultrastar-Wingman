@@ -17,6 +17,7 @@ that a quote character can only be written inside the other kind of quote (`'a"b
 import json
 import re
 import shlex
+import unicodedata
 from collections.abc import Callable, Sequence
 
 # Far below what Windows accepts on one command line (32767 characters) together with
@@ -149,8 +150,13 @@ def _hide(line: str, patterns: Sequence[re.Pattern[str]]) -> str:
 
 
 # A character outside ASCII in every form yt-dlp's output may give it: itself, the
-# replacement character of a line that was not UTF-8, or an escape (`\xfc`, `\u0142`).
-_NON_ASCII = r"(?:[^\x00-\x7f]|\\+[xuU][0-9a-fA-F]{2,8})+"
+# replacement character of a line that was not UTF-8 or a `?`, an escape (`\xfc`, `\u0142`),
+# or the bytes of a URL (`%C3%BC`). Every form starts with another character and has one
+# length, so a run of them is read in one way only.
+_NON_ASCII = (
+    r"[^\x00-\x7f]|\?|%[0-9a-fA-F]{2}"
+    r"|\\+(?:x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8})"
+)
 
 
 def _place_pattern(place: str) -> str | None:
@@ -158,17 +164,28 @@ def _place_pattern(place: str) -> str | None:
     backslashes separates two names, which covers a `repr`'s doubled backslashes and a URL's
     forward slashes, and the case does not count, as on Windows. `None` for a bare root or
     drive, which names nobody and would hide the start of every path."""
-    names = re.split(r"[\\/]+", place.rstrip("\\/"))
+    names = re.split(r"[\\/]+", unicodedata.normalize("NFC", place).rstrip("\\/"))
     if not any(name for name in names if not name.endswith(":")):
         return None
     written = [
         "".join(
-            re.escape(run) if run.isascii() else _NON_ASCII
+            # A URL's space.
+            re.escape(run).replace(r"\ ", "(?: |%20)") if run.isascii() else _non_ascii(run, name)
             for run in re.findall(r"[\x00-\x7f]+|[^\x00-\x7f]+", name)
         )
         for name in names
     ]
     return r"(?i:" + r"[\\/]+".join(written) + r")(?!\w)"
+
+
+def _non_ascii(run: str, name: str) -> str:
+    """The characters outside ASCII in a row in `name`, also with the accents written on their
+    own behind the plain letters (`u` and a combining mark) and also left out, as a code page
+    without them does. Not left out of a name that would then say nothing."""
+    letters = {char for char in unicodedata.normalize("NFD", run) if char.isascii()}
+    plain = "".join(f"{re.escape(letter)}|" for letter in sorted(letters))
+    may_be_missing = re.search(r"[A-Za-z0-9]", name) is not None
+    return f"(?:{plain}{_NON_ASCII})" + ("*" if may_be_missing else "+")
 
 
 def _values_of(arg: str) -> tuple[str, ...]:

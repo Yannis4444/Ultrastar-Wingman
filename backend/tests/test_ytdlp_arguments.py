@@ -10,6 +10,7 @@ from ultrastar_wingman.downloads.ytdlp_arguments import (
     COOKIE_BROWSERS,
     MAX_LENGTH,
     REDACTED,
+    _place_pattern,
     browser_cookie_args,
     redactor,
     split_ytdlp_args,
@@ -348,12 +349,49 @@ def test_the_home_directory_is_hidden_and_what_is_in_it_stays(line: str, shown: 
     assert redactor([], places=[HOME])(line) == shown
 
 
-@pytest.mark.parametrize("written", ["Jürgen", "J\ufffdrgen", r"J\xfcrgen", r"J\u00fcrgen"])
+@pytest.mark.parametrize(
+    "written",
+    [
+        "Jürgen",
+        "J\ufffdrgen",
+        r"J\xfcrgen",
+        r"J\u00fcrgen",
+        "J?rgen",
+        "Jrgen",
+        "Ju\u0308rgen",
+        "J%C3%BCrgen",
+        "Ju%CC%88rgen",
+    ],
+)
 def test_a_home_directory_with_an_umlaut_is_hidden_in_every_spelling(written: str) -> None:
     """yt-dlp writes to a pipe in the system's code page, which reads as a replacement
     character here, and Python escapes what that page does not have."""
     redact = redactor([], places=["C:\\Users\\Jürgen"])
     assert redact(rf"in 'C:\Users\{written}\AppData'") == r"in '***\AppData'"
+
+
+@pytest.mark.parametrize(
+    ("home", "line", "shown"),
+    [
+        pytest.param("C:\\Users\\Ju\u0308rgen", "C:/Users/Jürgen/x", "***/x", id="stored-nfd"),
+        pytest.param(r"C:\Users\Łukasz", r"C:\Users\ukasz\x", r"***\x", id="dropped"),
+        pytest.param(r"C:\Users\山田", r"C:\Users\??\x", r"***\x", id="question-marks"),
+        pytest.param(
+            r"C:\Users\John Doe", "file:///C:/Users/John%20Doe/x", "file:///***/x", id="url"
+        ),
+        # Nothing of the name is left, so nothing of the path is hidden either.
+        pytest.param(r"C:\Users\山田", r"C:\Users\ and C:\Users\Public", None, id="other-folders"),
+        pytest.param(r"C:\Users\Jürgen", r"C:\Users\Jorgen, C:\Users\J", None, id="other-accounts"),
+    ],
+)
+def test_a_home_directory_is_hidden_as_a_code_page_or_a_url_spells_it(
+    home: str, line: str, shown: str | None
+) -> None:
+    assert redactor([], places=[home])(line) == (line if shown is None else shown)
+
+
+def test_a_plain_home_directory_has_no_other_spellings() -> None:
+    assert _place_pattern(HOME) == r"(?i:C:[\\/]+Users[\\/]+me)(?!\w)"
 
 
 def test_a_home_directory_on_linux_is_hidden_and_a_bare_root_is_not() -> None:
