@@ -257,8 +257,9 @@ capability each route requires, two rules — checked in the service, which is h
    setting a group's capabilities may add only capabilities they hold themselves (taking away
    is free); putting somebody in a group needs every capability that group carries (taking
    somebody out is free). The refusal names the first missing capability in catalogue order:
-   403 `missing_permission:<capability>`, the slug every 403 already uses, so `errorMessage`
-   words it with no new code.
+   403 `missing_permission:<capability>`, the slug every 403 already uses; the group editor
+   and the account's groups panel word it through `handOutMessage` as *You can only hand out a
+   right you hold yourself.* (`NOT_HELD`).
 
 **Both rules bind on the change, never on the body.** `PATCH /groups/{id}` and
 `PUT /users/{id}/groups` carry the whole set, so the service compares it with what is stored
