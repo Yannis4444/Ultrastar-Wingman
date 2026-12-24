@@ -914,7 +914,8 @@ test("a Play that failed while the page was away leaves nothing to press Play on
     await new Promise<void>((resolve) => {
       refuse = resolve;
     });
-    throw { detail: "no_selection" };
+    // Not `no_selection`, which says by itself that the selection is gone.
+    throw { detail: "already_playing" };
   });
   renderSelection();
   await screen.findByRole("button", { name: "Slot blue: empty" });
@@ -932,6 +933,93 @@ test("a Play that failed while the page was away leaves nothing to press Play on
   expect(
     await screen.findByRole("button", { name: "Pick again" }),
   ).toBeInTheDocument();
+  expect(screen.getByText("The selection was closed.")).toBeInTheDocument();
+  // Nothing of this phone's is left that could replace the running song.
+  expect(
+    screen.queryByRole("dialog", { name: "Already playing" }),
+  ).not.toBeInTheDocument();
+});
+
+test("a tap that failed while the page was away keeps the reason on screen", async () => {
+  let refuse: (() => void) | null = null;
+  setPlayerSelectionSlots.mockImplementationOnce(async () => {
+    await new Promise<void>((resolve) => {
+      refuse = resolve;
+    });
+    throw new TypeError("Failed to fetch");
+  });
+  renderSelection();
+  await screen.findByRole("button", { name: "Slot blue: empty" });
+  fireEvent.click(screen.getByRole("button", { name: "Alice" }));
+  await waitFor(() => expect(refuse).not.toBeNull());
+
+  pageHide(true);
+  pageTransition("pageshow", true);
+  await screen.findByText("The selection was closed.");
+  await act(async () => refuse?.());
+
+  expect(screen.getByText("The selection was closed.")).toBeInTheDocument();
+  expect(
+    screen.queryByText("Could not move the singers."),
+  ).not.toBeInTheDocument();
+});
+
+test("a tap that failed for an earlier selection leaves the fresh one alone", async () => {
+  let refuse: (() => void) | null = null;
+  setPlayerSelectionSlots.mockImplementationOnce(async () => {
+    await new Promise<void>((resolve) => {
+      refuse = resolve;
+    });
+    throw { detail: "no_selection" };
+  });
+  renderSelection();
+  await screen.findByRole("button", { name: "Slot blue: empty" });
+  fireEvent.click(screen.getByRole("button", { name: "Alice" }));
+  await waitFor(() => expect(refuse).not.toBeNull());
+
+  pageHide(true);
+  pageTransition("pageshow", true);
+  openPlayerSelection.mockResolvedValueOnce({
+    data: { selection: selectionFrom([]), token: "fresh-token" },
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Pick again" }));
+  await screen.findByRole("button", { name: "Play" });
+  await act(async () => refuse?.());
+
+  expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+});
+
+test.each([
+  [
+    "closed",
+    () => FakeSocket.deliver({ event: "selection.changed", selection: null }),
+  ],
+  [
+    "left and come back to",
+    () => {
+      pageHide(true);
+      pageTransition("pageshow", true);
+    },
+  ],
+])("a selection %s takes the replace prompt with it", async (_, lose) => {
+  startPlayerSelection.mockRejectedValueOnce({ detail: "already_playing" });
+  renderSelection();
+  await screen.findByRole("button", { name: "Slot blue: empty" });
+  fireEvent.click(screen.getByRole("button", { name: "Alice" }));
+  await waitFor(() =>
+    expect(slot("blue")).toHaveAccessibleName("Slot blue: Alice"),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Play" }));
+  await screen.findByRole("dialog", { name: "Already playing" });
+
+  act(lose);
+
+  expect(
+    await screen.findByText("The selection was closed."),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("dialog", { name: "Already playing" }),
+  ).not.toBeInTheDocument();
 });
 
 test("the countdown never reads zero", async () => {

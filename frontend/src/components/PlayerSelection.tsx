@@ -223,6 +223,8 @@ export default function PlayerSelection({
     pendingRef.current = false;
     setPickedColor(null);
     setHeldNotice(false);
+    // There is nothing left to replace the running song with.
+    setAskReplace(false);
     // Whatever the last write complained about is over with the selection it
     // was about, and the head has one line to say.
     setNotice(null);
@@ -259,7 +261,10 @@ export default function PlayerSelection({
   const write = useMutation({
     ...setPlayerSelectionSlotsMutation(),
     onSuccess: apply,
-    onError: (error) => {
+    onError: (error, { body }) => {
+      // The selection this write was for is not this phone's any more, and the
+      // head already says why, or a fresh one has been opened since.
+      if (body.token !== lock.token()) return;
       const reason = lostReason(error);
       if (reason !== null) {
         lose(reason);
