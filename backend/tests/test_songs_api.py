@@ -1,6 +1,7 @@
 import asyncio
 import os
 import shutil
+import sys
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -1198,7 +1199,7 @@ async def test_a_song_left_over_from_a_wrong_folder_takes_none_of_its_files_alon
     assert file_on_disk(wrong / "taxes" / "2026.pdf")
     assert await _count(session, Wish) == 0
     assert {"event": "songs.deleted", "song_id": stray} in broadcast_events
-    assert "Stray" in caplog.text and "left its folder" in caplog.text
+    assert "Stray" in caplog.text and "No file in" in caplog.text
 
 
 @pytest.mark.parametrize("now", ["good", None])
@@ -1262,6 +1263,130 @@ async def test_a_folder_the_walk_cannot_reach_is_left(
 
     assert await titles_in_library(client) == []
     assert on_disk(elsewhere / "Somebody - One")
+
+
+async def directories_in_library(session: AsyncSession) -> dict[str, str]:
+    """Every row's id by its folder."""
+    session.expire_all()
+    return {row.directory: row.id for row in await session.scalars(select(Song))}
+
+
+def relocate(library: Path, how: str) -> Path:
+    """The library at another path that the old one still leads to."""
+    if how == "junction":
+        moved = library.with_name("moved")
+        shutil.move(library, moved)
+        make_link(library, moved)
+        return moved
+    if sys.platform != "win32":
+        pytest.skip("the file system tells the two spellings apart")
+    return library.rename(library.with_name(library.name.upper()))
+
+
+async def test_a_leftover_whose_txt_was_moved_out_takes_no_folder_along(
+    client: AsyncClient, session: AsyncSession, tmp_path: Path
+) -> None:
+    """The former folder lies below the new one, so the library leads to it; what is left in
+    it is not the song's all the same."""
+    music = tmp_path / "Music"
+    wrong = music / "Downloads"
+    add_files(
+        wrong, {"song.txt": "#TITLE:Stray\n#ARTIST:X\n: 0 4 0 la\nE\n", "taxes/2026.pdf": "x"}
+    )
+    await set_folder(client, str(wrong))
+    await scans_over()
+    sorted_out = music / "X - Stray"
+    sorted_out.mkdir()
+    shutil.move(wrong / "song.txt", sorted_out / "song.txt")
+    await set_folder(client, str(music))
+    await scans_over()
+    leftover = (await directories_in_library(session))[str(wrong)]
+
+    assert (await client.delete(f"/api/v1/songs/{leftover}")).status_code == 204
+
+    assert file_on_disk(wrong / "taxes" / "2026.pdf")
+    assert list(await directories_in_library(session)) == [str(sorted_out)]
+
+
+@pytest.mark.parametrize("how", ["junction", "case"])
+async def test_a_leftover_leading_to_another_songs_folder_leaves_it(
+    client: AsyncClient, session: AsyncSession, tmp_path: Path, how: str
+) -> None:
+    """The song twice in one library, so moving it is no move that could be recognised: the
+    old rows stay, and their paths still open the folders the new rows stand for."""
+    old = tmp_path / "songs"
+    make_library(old / "Pop", "One")
+    make_library(old / "Rock", "One")
+    await set_folder(client, str(old))
+    await scans_over()
+    leftovers = await directories_in_library(session)
+    new = relocate(old, how)
+    await set_folder(client, str(new))
+    await scans_over()
+    assert len(await directories_in_library(session)) == 4
+
+    for leftover in leftovers.values():
+        assert (await client.delete(f"/api/v1/songs/{leftover}")).status_code == 204
+
+    live = {str(new / genre / "Somebody - One") for genre in ("Pop", "Rock")}
+    assert set(await directories_in_library(session)) == live
+    assert all(file_on_disk(Path(directory) / "song.txt") for directory in live)
+
+
+@pytest.mark.parametrize("how", ["junction", "case"])
+async def test_a_song_is_deleted_from_disk_however_the_setting_spells_its_folder(
+    client: AsyncClient, session: AsyncSession, tmp_path: Path, how: str
+) -> None:
+    """The scan records the folder's own path, so a current row is never taken for a stale
+    one: not with a junction as the songs folder, nor with the setting in another case."""
+    old = make_library(tmp_path / "songs", "One")
+    new = relocate(old, how)
+    await set_folder(client, str(old))
+    await scans_over()
+    rows = await directories_in_library(session)
+    assert list(rows) == [str(new / "Somebody - One")]
+
+    assert (await client.delete(f"/api/v1/songs/{rows.popitem()[1]}")).status_code == 204
+
+    assert on_disk(new)
+    assert not on_disk(new / "Somebody - One")
+
+
+async def test_a_former_folder_above_the_library_is_still_refused(
+    client: AsyncClient, tmp_path: Path
+) -> None:
+    above = tmp_path / "Downloads"
+    add_files(above, {"song.txt": "#TITLE:Stray\n#ARTIST:X\n"})
+    await set_folder(client, str(above))
+    await scans_over()
+    stray = (await ids_in_library(client))["Stray"]
+    await set_folder(client, str(make_library(above / "songs", "One")))
+    await scans_over()
+
+    response = await client.delete(f"/api/v1/songs/{stray}")
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "song_directory_is_a_library_root"}
+    assert file_on_disk(above / "song.txt")
+
+
+async def test_a_former_folder_inside_the_library_is_a_song_folder_like_any_other(
+    client: AsyncClient, tmp_path: Path
+) -> None:
+    """With its song file still in it, the subfolder is that song's and goes whole."""
+    music = tmp_path / "Music"
+    former = music / "Stray"
+    add_files(former, {"song.txt": "#TITLE:Stray\n#ARTIST:X\n", "extras/notes.md": "x"})
+    await set_folder(client, str(former))
+    await scans_over()
+    stray = (await ids_in_library(client))["Stray"]
+    await set_folder(client, str(music))
+    await scans_over()
+
+    assert (await client.delete(f"/api/v1/songs/{stray}")).status_code == 204
+
+    assert not on_disk(former)
+    assert on_disk(music)
 
 
 async def backup_once_listed(client: AsyncClient, tmp_path: Path) -> tuple[Path, Path, str]:

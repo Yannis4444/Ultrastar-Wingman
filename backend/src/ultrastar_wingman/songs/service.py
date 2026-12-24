@@ -27,12 +27,12 @@ file beside the song's own, or a song folder below it, the library being scanned
 depth — is refused rather than taken: removing the folder would delete a song nobody asked to
 delete (`folders.find_other_song`).
 
-Files are only ever taken from a folder the library's walk finds now. A song stays listed
-after the songs folder was changed, until the next rescan or start
-(`scanner.scan_changed_folders`), and what lies in a folder that is no longer one of the
-library's is not Wingman's to remove: a song file lying loose in a wrongly chosen `Downloads`
-would take all of it along. Deleting such a leftover takes the row alone, as the next rescan
-would.
+Files are only ever taken while the row still describes the folder (`_remove_directory`). A
+song stays listed after the songs folder was changed, until the next rescan or start
+(`scanner.scan_changed_folders`), and by then its folder may be no part of the library, hold
+everything but the song, or be another row's: a song file that lay loose in a wrongly chosen
+`Downloads` would take all of it along. Deleting such a leftover takes the row alone, as the
+next rescan would.
 
 What the referencing tables do is deliberately *nothing*, which is exactly what a song
 leaving the library in a scan already means to them, and every one of them documents it:
@@ -275,8 +275,8 @@ def _replace(path: Path, data: bytes) -> None:
 
 
 async def delete_song(session: AsyncSession, song: Song) -> None:
-    """Delete a song: its folder on disk, then its row — the row alone when the folder is no
-    longer one of the library's. Raises `SongGoneError`, `SongIsPlayingError`,
+    """Delete a song: its folder on disk, then its row — the row alone when it no longer
+    describes that folder. Raises `SongGoneError`, `SongIsPlayingError`,
     `LibraryRootError`, `SharedSongFolderError` or `SongFilesError` — in each case nothing has
     been deleted."""
     song_id = song.id
@@ -303,12 +303,7 @@ async def delete_song(session: AsyncSession, song: Song) -> None:
         await session.delete(current)
         await session.commit()
         if left:
-            logger.info(
-                "Took %s out of the library and left its folder %s, which is no longer in one of "
-                "the song folders",
-                label,
-                directory,
-            )
+            logger.info("Took %s out of the library. No file in %s was removed", label, directory)
         else:
             logger.info("Deleted %s and its folder %s", label, directory)
 
@@ -322,7 +317,14 @@ async def delete_song(session: AsyncSession, song: Song) -> None:
 def _remove_directory(directory: Path, roots: list[Path], own_txt: Path) -> bool:
     """Blocking. Removes the song folder, or does nothing when it is already gone —
     a row whose files vanished is exactly what this endpoint has to be able to clean up.
-    True when the folder is there and was left, because it is not the library's any more."""
+    True when the folder is there and was left.
+
+    Files are removed only when this row verifiably still describes that folder. After the
+    refusals, which come first, every one of these has to hold, or every file stays: the
+    row's path is the folder's own (the scan records resolved paths, so another spelling is a
+    stale one, leading through a junction left behind or a changed case to a folder that
+    another row stands for); the row's song txt is still a file in it (else what is left there
+    is not the song's); and the library leads to it now (`_is_in_library`)."""
     resolved = directory.resolve()
     resolved_roots = [root.resolve() for root in roots]
     # A configured root, *or anything above one* — `D:\` above `D:\songs` is the same
@@ -340,7 +342,12 @@ def _remove_directory(directory: Path, roots: list[Path], own_txt: Path) -> bool
     other = folders.find_other_song(resolved, besides=own_txt.resolve())
     if other is not None:
         raise SharedSongFolderError(resolved, other)
-    if not _is_in_library(resolved, resolved_roots):
+    if (
+        str(resolved) != str(directory)
+        or own_txt.parent != directory
+        or not os.path.isfile(own_txt)
+        or not _is_in_library(resolved, resolved_roots)
+    ):
         return True
     try:
         shutil.rmtree(resolved)
