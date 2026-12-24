@@ -206,11 +206,13 @@
   cursor: none;
 }
 
-/* The lines and buttons rather than the corner itself, so that the one line
-   that stays (a host link that was refused) can: for as long as the stage is
-   the brand with its scan line, which leaves the corner free. Once a song, its
-   scores, its badges or the next pick is on the stage, that line comes and
-   goes with the mouse like the rest and covers no title for good. */
+/* The lines and buttons rather than the corner itself, so that two lines can
+   outlast the mouse. The answer to a refused press stands for its ten seconds
+   (`Host.tsx`), whatever is on the stage. A refused host link stays for as long
+   as the stage is the brand with its scan line, which leaves the corner free.
+   Once a song, its scores, its badges or the next pick is on the stage, that
+   line comes and goes with the mouse like the rest and covers no title for
+   good. */
 .host-controls > * {
   transition: opacity 200ms ease;
 }
@@ -223,6 +225,7 @@
   opacity: 0;
 }
 
+.host-idle .host-controls > .host-refusal,
 .host-idle:has(.host-scan-hint) .host-controls > .host-link-refused {
   opacity: 1;
 }

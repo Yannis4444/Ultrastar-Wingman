@@ -62,6 +62,16 @@ const TOKEN_PARAM = "hostToken";
 /** The setting that overrides the address the QR code encodes. */
 const JOIN_URL_SETTING = "host.join_url";
 
+/** How long a refusal answering a press stays on the screen: time to read two
+ *  sentences with the hand off the mouse (the owner's decision, 2026-12-24). */
+const REFUSAL_MS = 10_000;
+
+/** What a press was refused with, and whose press it was. */
+interface Refusal {
+  from: "fullscreen" | "launch";
+  sentences: string[];
+}
+
 /** One performance ranks nobody — the standing starts once there is a second. */
 const MIN_SINGS = 2;
 
@@ -146,6 +156,26 @@ function useIdle(delay = 3000): boolean {
   }, [delay]);
 
   return idle;
+}
+
+/**
+ * The one refusal on the screen, for `REFUSAL_MS`: a new one takes its place
+ * and starts the time over, and `clear` is a control's next press taking its
+ * own old answer back, never another control's.
+ */
+function useRefusal() {
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
+
+  useEffect(() => {
+    if (refusal === null) return;
+    const timer = window.setTimeout(() => setRefusal(null), REFUSAL_MS);
+    return () => clearTimeout(timer);
+  }, [refusal]);
+
+  const clear = (from: Refusal["from"]) =>
+    setRefusal((shown) => (shown?.from === from ? null : shown));
+
+  return { refusal, refuse: setRefusal, clear };
 }
 
 function onFullscreenChange(listener: () => void): () => void {
@@ -522,10 +552,15 @@ export default function Host() {
   const auth = useAuth();
   const idle = useIdle();
   const [askStop, setAskStop] = useState(false);
-  const [fullscreenRefused, setFullscreenRefused] = useState(false);
-  // A refusal answers one press, so it goes with the overlay once the mouse
-  // rests, rather than coming back over the next song with every movement.
-  if (idle && fullscreenRefused) setFullscreenRefused(false);
+  const { refusal, refuse, clear } = useRefusal();
+  const onFullscreenRefused = (refused: boolean) => {
+    if (!refused) clear("fullscreen");
+    else
+      refuse({
+        from: "fullscreen",
+        sentences: ["The browser would not go full screen. Press F11 instead."],
+      });
+  };
   // What a scoreboard is read for, and the Scores page's default too.
   const [order, setOrder] = useState<LeaderboardOrder>("best");
   // Whose turn the stage is between songs: the badges a finished song earned
@@ -624,18 +659,18 @@ export default function Host() {
 
   // Ultrastar Deluxe on its own, for what only it can set — which microphone
   // is which, above all. Its window coming to the front is the answer, so a
-  // success says nothing here; a refusal says why, and goes with the overlay
-  // once the mouse rests, like the full-screen one.
-  const launch = useMutation(launchUsdxMutation());
-  const { isError: launchRefused, reset: resetLaunch } = launch;
-  useEffect(() => {
-    if (idle && launchRefused) resetLaunch();
-  }, [idle, launchRefused, resetLaunch]);
-  const launchRefusal = launch.isError
-    ? (usdxLaunchRefusal(launch.error) ?? [
-        errorMessage(launch.error, "Could not start Ultrastar Deluxe."),
-      ])
-    : [];
+  // success says nothing here; a refusal says why, like the full-screen one.
+  const launch = useMutation({
+    ...launchUsdxMutation(),
+    onMutate: () => clear("launch"),
+    onError: (error) =>
+      refuse({
+        from: "launch",
+        sentences: usdxLaunchRefusal(error) ?? [
+          errorMessage(error, "Could not start Ultrastar Deluxe."),
+        ],
+      }),
+  });
 
   // The legend under the row of buttons names the keys whose control is
   // drawn — the transport's while it stands, busy or not, so the line does not
@@ -674,7 +709,7 @@ export default function Host() {
       if (music.state?.status === "paused") music.play();
       else music.pause();
     } else if (shortcut === "skip") music.skip();
-    else if (shortcut === "fullscreen") toggleFullscreen(setFullscreenRefused);
+    else if (shortcut === "fullscreen") toggleFullscreen(onFullscreenRefused);
     else masterVolume.nudge(shortcut);
   };
   // Bound once, reading the newest handler through a ref. Re-binding on every
@@ -722,7 +757,7 @@ export default function Host() {
           starts in the corner and goes on to the music under the stage, which
           a narrow page also puts between the stage and the rail. */}
       <div className="host-controls">
-        {/* The one line here that does not fade: a refusal answers a press and
+        {/* The one line here that stays: a refusal answers a press and
             may go, this answers nothing the reader could press again, and it is
             all that says why the controls are missing. First, so that it stands
             in the corner and not in the middle of the stage once the rest has
@@ -743,7 +778,7 @@ export default function Host() {
           )}
           {/* For every browser on this page, host rights or not: putting the
               screen on the TV is not a management task. */}
-          <HostFullscreen onRefused={setFullscreenRefused} />
+          <HostFullscreen onRefused={onFullscreenRefused} />
           {/* One slot: Stop while a song plays, Open Ultrastar Deluxe
               otherwise — the launch is refused while a song plays anyway. Its
               caption stands under the button inside the slot, never beside it
@@ -819,17 +854,17 @@ export default function Host() {
         {/* Under the legend rather than over it, so the line arriving a few
             seconds after the page moves nothing that was already there. */}
         <HostUpdate />
-        {/* Last, so a refusal coming and going moves nothing above it. */}
-        {launchRefusal.map((sentence) => (
-          <p className="error-notice host-error" role="alert" key={sentence}>
+        {/* Last, so a refusal coming and going moves nothing above it. It
+            outlasts the mouse: read for its ten seconds, then gone for good. */}
+        {refusal?.sentences.map((sentence) => (
+          <p
+            className="error-notice host-error host-refusal"
+            role="alert"
+            key={sentence}
+          >
             {sentence}
           </p>
         ))}
-        {fullscreenRefused && (
-          <p className="error-notice host-error" role="alert">
-            The browser would not go full screen. Press F11 instead.
-          </p>
-        )}
       </div>
 
       <div className="host-stage">
