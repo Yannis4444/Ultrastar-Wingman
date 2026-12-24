@@ -25,6 +25,8 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from conftest import ADMIN_TOKEN, add_session, add_user
+from ultrastar_wingman.auth.deps import COOKIE_NAME
 from ultrastar_wingman.auth.model import utcnow
 from ultrastar_wingman.downloads import loudness
 from ultrastar_wingman.karaoke import service, usdx_window
@@ -1042,6 +1044,58 @@ async def test_an_unconfigured_usdx_is_a_clear_error(
     assert any("usdx.executable" in problem for problem in detail["problems"])
     assert any("songs.directory" in problem for problem in detail["problems"])
     assert (await client.get("/api/v1/karaoke/current")).json() == {"sing": None}
+
+
+@pytest.mark.parametrize("who", ["guest", "account", "viewer", "admin"])
+async def test_only_a_caller_who_may_see_the_settings_reads_what_is_missing(
+    client: AsyncClient,
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    fake_usdx: FakeUsdx,
+    who: str,
+) -> None:
+    """The problems name settings and paths of the host's machine. Every door to a sing says
+    them to the same readers as the status does, and to everybody else only that it is not
+    set up."""
+    song = await add_song(session, make_song_dir(fake_usdx.songs_dir, "Artist - Title"))
+    player = await add_player(client, "Yannis")
+    await SettingsService(session).set("usdx.executable", "C:/secret/place/ultrastardx.exe")
+    slots = [{"color": "blue", "player_id": player["id"]}]
+    viewers = await client.post(
+        "/api/v1/groups", json={"name": "Viewers", "capabilities": ["settings.view"]}
+    )
+    groups = [viewers.json()["id"]] if who == "viewer" else []
+    cookies = {COOKIE_NAME: ADMIN_TOKEN} if who == "admin" else {}
+    if who in ("account", "viewer"):
+        user_id = await add_user(session_factory, "somebody", groups=groups)
+        await add_session(session_factory, "their-token", user_id)
+        cookies = {COOKIE_NAME: "their-token"}
+
+    async with AsyncClient(
+        transport=client._transport, base_url=client.base_url, cookies=cookies
+    ) as caller:
+        opened = await caller.post(
+            "/api/v1/karaoke/selection", json={"song_id": song, "slots": slots}
+        )
+        assert opened.status_code == 201, opened.text
+        started = await caller.post(
+            "/api/v1/karaoke/selection/start", json={"token": opened.json()["token"]}
+        )
+        await caller.delete(
+            "/api/v1/karaoke/selection", headers={"X-Selection-Token": opened.json()["token"]}
+        )
+        sung = await caller.post("/api/v1/karaoke/sing", json={"song_id": song, "slots": slots})
+        status = (await caller.get("/api/v1/karaoke/status")).json()
+
+    assert status["configured"] is False
+    for response in (started, sung):
+        assert response.status_code == 400
+        assert response.json()["detail"] == {
+            "error": "usdx_not_configured",
+            "problems": status["problems"],
+        }
+        assert ("C:" in response.text) is (who in ("viewer", "admin"))
+    assert bool(status["problems"]) is (who in ("viewer", "admin"))
 
 
 async def test_the_status_of_a_configured_usdx_is_clean(

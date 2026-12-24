@@ -99,7 +99,7 @@ It answers `202` once Ultrastar Deluxe is launched, with the same object the
 |---|---|---|
 | `409` | `already_playing` | A song is playing, or Wingman opened Ultrastar Deluxe without one |
 | `409` | `selection_open` | Somebody is picking singers for a song |
-| `400` | An object: `error` is `usdx_not_configured`, `problems` lists why | Wingman cannot start Ultrastar Deluxe |
+| `400` | An object: `error` is `usdx_not_configured`, `problems` lists why, and is empty without `settings.view` | Wingman cannot start Ultrastar Deluxe |
 | `422` | A sentence or a list | No singer, an unknown color, or the same color twice |
 
 `GET /karaoke/current` answers what is playing, and `{"sing": null}` when
