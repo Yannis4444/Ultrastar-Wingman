@@ -18,6 +18,8 @@ enough to:
 - start a song (`karaoke.sing`), but not stop one
 - read the wishlist and add a wish (`wishlist.view`, `wishlist.add`)
 - open shared playlists (`playlists.view`)
+- search USDB and download songs (`usdb.search`, `downloads.view`,
+  `downloads.manage`)
 - read the scores of tonight's party (`stats.view`)
 - see what the background music plays (`music.view`)
 
