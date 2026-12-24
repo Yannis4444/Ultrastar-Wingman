@@ -127,7 +127,10 @@ test("a dialog closed any other way leaves the history as it found it", async ()
   expect(depth()).toBe(0);
   expect(screen.queryByRole("dialog")).toBeNull();
   ears.stop();
-});
+  // Twenty rounds of real waiting take three of the default five seconds on a
+  // quiet machine; a busy one ran out, and every later test in this file then
+  // failed on the history it left behind.
+}, 20_000);
 
 /** A panel with a confirmation that opens over it. */
 function Stacked({ onClose }: { onClose: () => void }) {
