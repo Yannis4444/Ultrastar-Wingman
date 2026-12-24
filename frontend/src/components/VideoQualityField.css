@@ -8,6 +8,17 @@
   margin-top: 4px;
 }
 
+/* A finger's 40px (ui-guidelines §1.10) over a 24px label: the target reaches
+   into the hint under it, and nothing on the page moves for it. */
+.video-quality-option .check-option::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  right: -8px;
+  left: -8px;
+  height: 40px;
+}
+
 /* What a preset means, under its own option and aligned with its text. */
 .video-quality-hint {
   margin: 0 16px 0 calc(32px + 16px + 0.5em);
