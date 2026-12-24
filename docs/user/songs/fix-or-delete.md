@@ -44,7 +44,8 @@ Tags, comments, favorites, and playlist entries are hidden. They come back if
 you download the same song from USDB again.
 
 A song in a folder that is no longer one of your song folders only leaves the
-list. Its files stay on the disk.
+list. Its files stay on the disk, and it comes back with its scores when you add
+[its folder](../start/ultrastar-deluxe.md#your-song-folder) again.
 
 ## When Wingman refuses
 

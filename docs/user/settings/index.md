@@ -64,7 +64,7 @@ Leave these empty unless your Ultrastar Deluxe keeps a file somewhere else.
 
 | Setting | What it does | Default |
 |---|---|---|
-| **Other song folders** | More folders to scan, one path per line. A change works as for the **Songs folder**. Wingman skips a folder that does not exist, and the next rescan or start removes its songs from the list. See [Your song folder](../start/ultrastar-deluxe.md#your-song-folder) before you unplug a drive | empty |
+| **Other song folders** | More folders to scan, one path per line. A change works as for the **Songs folder**. Wingman skips a folder that does not exist, and the next rescan or start takes its songs off the list until the folder is back. See [Your song folder](../start/ultrastar-deluxe.md#your-song-folder) | empty |
 
 ## Downloads
 

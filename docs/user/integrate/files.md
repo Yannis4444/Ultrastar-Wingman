@@ -91,6 +91,10 @@ settings of the **Songs** group.
   other.
 - A song keeps its id when its folder moves, as long as the folder name, the
   file name, the title, and the artist stay the same.
+- A song that a scan takes off the list gets its id back when its folder is found
+  again. Scores, wishes, favorites, tags, comments, and playlist entries refer to
+  that id. See [Your song folder](../start/ultrastar-deluxe.md#your-song-folder)
+  for the exceptions.
 
 ## Song txt headers Wingman reads
 
