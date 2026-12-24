@@ -9,7 +9,7 @@ import {
 import { MemoryRouter } from "react-router-dom";
 import type { ScoreWithContext, SongRead } from "../api";
 import { chartTheme } from "../chartTheme";
-import { shortDate } from "../duration";
+import { shortDate, shortTime } from "../duration";
 import { AS, meResponse, userRead } from "../test/auth";
 import { iconNames } from "../test/icons";
 import UserStats from "./UserStats";
@@ -207,7 +207,7 @@ test("the one control is a quiet Sort select — this page never groups", async 
     within(sort)
       .getAllByRole("option")
       .map((option) => option.textContent),
-  ).toEqual(["alphabetically", "average score", "best score", "worst score"]);
+  ).toEqual(["Alphabetical", "Average score", "Best score", "Worst score"]);
   // Grouping is fixed: one singer grouped by player would be a single row.
   expect(screen.queryByLabelText("Group")).not.toBeInTheDocument();
 });
@@ -223,7 +223,7 @@ test("sorting reorders the songs without touching the grouping", async () => {
   });
   await waitFor(() => expect(groupLabels()[0]).toBe("Wonderwall"));
 
-  // "worst score" sorts the other way round — the biggest flop leads.
+  // "Worst score" sorts the other way round — the biggest flop leads.
   fireEvent.change(screen.getByLabelText("Sort"), {
     target: { value: "worst" },
   });
@@ -533,4 +533,26 @@ test("a failed history request says so instead of claiming nothing was sung", as
   expect(
     screen.queryByRole("heading", { name: "No scores yet" }),
   ).not.toBeInTheDocument();
+});
+
+test("a run is dated by the start of its sing, as the view it opens dates it", async () => {
+  listPlayerScores.mockResolvedValue({
+    data: {
+      scores: [
+        {
+          ...HISTORY[0],
+          sing_started_at: "2026-08-23T19:12:00Z",
+          recorded_at: "2026-08-23T19:47:00Z",
+        },
+      ],
+    },
+  });
+  renderStats();
+
+  fireEvent.click(await screen.findByText("Bohemian Rhapsody"));
+  expect(
+    screen.getByTestId("score-row").querySelector(".score-entry-when"),
+  ).toHaveTextContent(
+    `${shortDate("2026-08-23T19:12:00Z")}, ${shortTime("2026-08-23T19:12:00Z")}`,
+  );
 });

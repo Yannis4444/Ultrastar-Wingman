@@ -49,21 +49,22 @@ import {
 import "../components/PickerRow.css";
 import "./Scores.css";
 
-/** The old app's grouping and sorting choices, wording included. */
+/** The old app's grouping choices. The select's own caption is *Group*, so no
+ * option says the word again. */
 const GROUPINGS: { value: Grouping; label: string }[] = [
-  { value: "none", label: "don't group" },
-  { value: "player", label: "group by player" },
-  { value: "song", label: "group by song" },
+  { value: "none", label: "Not grouped" },
+  { value: "player", label: "By player" },
+  { value: "song", label: "By song" },
 ];
 
 /** The old app's four orders plus `chronological`, kept alphabetical by label
  * so a reader can find one in a five-option list without reading all five. */
 const SORTINGS: { value: Sorting; label: string }[] = [
-  { value: "alphabetically", label: "alphabetically" },
-  { value: "average", label: "average score" },
-  { value: "best", label: "best score" },
-  { value: "chronological", label: "chronological" },
-  { value: "worst", label: "worst score" },
+  { value: "alphabetically", label: "Alphabetical" },
+  { value: "average", label: "Average score" },
+  { value: "best", label: "Best score" },
+  { value: "chronological", label: "Chronological" },
+  { value: "worst", label: "Worst score" },
 ];
 
 /**
@@ -259,8 +260,8 @@ function SessionBar({
 
   // What the button stands on, and whether it needs saying what it is. The
   // hidden prefix is there for a party called "Yannis' birthday". A nameless
-  // one is already called "Party 8/23/2026, 20:00" and the head row "All
-  // parties", and "Party: Party 8/23/2026" is what a screen reader would
+  // one is already called "Party 23 Aug 2026, 20:00" and the head row "All
+  // parties", and "Party: Party 23 Aug 2026" is what a screen reader would
   // have to read out loud. Asked of the *source* rather than of the rendered
   // words: a party a host called "Christmas party" holds the word too, and
   // would lose the prefix that is there for exactly that case.
@@ -595,6 +596,19 @@ export default function Scores() {
   }
 
   if (sessions.isPending) return <Loading />;
+
+  // Before the empty state, never instead of it: "No scores yet" is a lie about
+  // a record nobody could fetch. A failed refetch keeps the parties it had.
+  if (sessions.isError && sessions.data === undefined) {
+    return (
+      <div className="scores-page">
+        <h1 className="visually-hidden">Scores</h1>
+        <p className="error-notice scores-load-error" role="alert">
+          {errorMessage(sessions.error, "Could not load the parties.")}
+        </p>
+      </div>
+    );
+  }
 
   if (session === null && !meta) {
     return (

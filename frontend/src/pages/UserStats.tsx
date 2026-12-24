@@ -27,10 +27,10 @@ import "./Scores.css";
  * page also offers *chronological*; here every row is a song rather than a
  * point in the evening, and the whole history is not an evening. */
 const SORTINGS: { value: Sorting; label: string }[] = [
-  { value: "alphabetically", label: "alphabetically" },
-  { value: "average", label: "average score" },
-  { value: "best", label: "best score" },
-  { value: "worst", label: "worst score" },
+  { value: "alphabetically", label: "Alphabetical" },
+  { value: "average", label: "Average score" },
+  { value: "best", label: "Best score" },
+  { value: "worst", label: "Worst score" },
 ];
 
 /** The list itself, once it is known that there is a player to list. */

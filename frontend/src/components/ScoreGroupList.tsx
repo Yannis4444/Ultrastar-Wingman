@@ -407,8 +407,10 @@ function entryLines(
   { ownRows, rowsAreSongs }: { ownRows: boolean; rowsAreSongs: boolean },
 ): { title: string; caption: string | null } {
   if (ownRows) {
+    // The sing's start and not when its score came in: the row opens the sing
+    // view, which says when the song was started.
     return {
-      title: `${shortDate(score.recorded_at)}, ${shortTime(score.recorded_at)}`,
+      title: `${shortDate(score.sing_started_at)}, ${shortTime(score.sing_started_at)}`,
       caption: null,
     };
   }
