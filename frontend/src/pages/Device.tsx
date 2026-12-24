@@ -31,6 +31,7 @@ import {
 } from "../devices";
 import { errorMessage } from "../errors";
 import { useWingmanEvent } from "../hooks/useWingmanEvents";
+import { leaveDeleted } from "../leaveDeleted";
 import "./Devices.css";
 import "./Device.css";
 
@@ -113,7 +114,7 @@ export default function Device() {
   if (device !== undefined) seen.current = true;
   const vanished = seen.current && device === undefined;
   useEffect(() => {
-    if (vanished) void navigate("/user/devices", { replace: true });
+    if (vanished) leaveDeleted(navigate, "/user/devices");
   }, [vanished, navigate]);
 
   /* -------------------------------------------------------- what is edited */
@@ -197,8 +198,17 @@ export default function Device() {
   const remove = useMutation({
     ...deleteDeviceMutation(),
     onSuccess: () => {
+      // Out of the cache first, so nothing draws a device that is gone.
+      queryClient.setQueryData<DeviceList>(listDevicesQueryKey(), (old) =>
+        old === undefined
+          ? old
+          : {
+              ...old,
+              devices: old.devices.filter((row) => row.id !== deviceId),
+            },
+      );
       void queryClient.invalidateQueries({ queryKey: listDevicesQueryKey() });
-      void navigate("/user/devices");
+      leaveDeleted(navigate, "/user/devices");
     },
     onError: (cause) => {
       setDeleting(false);

@@ -25,6 +25,7 @@ import { ADMIN, GUEST, USER, isBuiltIn } from "../groups";
 import { useGroups } from "../hooks/useGroups";
 import "./Tags.css";
 import "./TagEditor.css";
+import { leaveDeleted } from "../leaveDeleted";
 import "./GroupEditor.css";
 
 /** The longest a group name may get (`auth.permissions.MAX_GROUP_NAME_LENGTH`). */
@@ -123,7 +124,16 @@ function Editor({ groupId }: { groupId: string | undefined }) {
     ...deleteGroupMutation(),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: key });
-      void navigate("/user/groups");
+      leaveDeleted(navigate, "/user/groups");
+      // Out of the cache first, so nothing draws a group that is gone.
+      queryClient.setQueryData<GroupList>(key, (old) =>
+        old === undefined
+          ? old
+          : {
+              ...old,
+              groups: old.groups.filter((group) => group.id !== groupId),
+            },
+      );
     },
     onError: (cause) =>
       setError(groupMessage(cause, "Could not delete the group.")),

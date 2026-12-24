@@ -32,6 +32,7 @@ import { ADMIN, GUEST, TRUSTED_GROUP_ID, USER, isBuiltIn } from "../groups";
 import { useGroups } from "../hooks/useGroups";
 import { useUserLookup } from "../hooks/useUserLookup";
 import { useWingmanEvent } from "../hooks/useWingmanEvents";
+import { leaveDeleted } from "../leaveDeleted";
 import {
   type BuiltInTagId,
   BUILT_IN_TAGS,
@@ -325,8 +326,14 @@ function RealTagEditor() {
   const remove = useMutation({
     ...deleteTagMutation(),
     onSuccess: () => {
+      // Out of the cache first, so nothing draws a tag that is gone.
+      queryClient.setQueryData<TagList>(listTagsQueryKey(), (old) =>
+        old === undefined
+          ? old
+          : { ...old, tags: old.tags.filter((tag) => tag.id !== tagId) },
+      );
       refresh();
-      void navigate("/user/tags");
+      leaveDeleted(navigate, "/user/tags");
     },
     onError: (cause) =>
       setError(errorMessage(cause, "Could not delete the tag.")),

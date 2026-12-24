@@ -34,6 +34,7 @@ import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
 import { errorDetail, errorMessage, validationMessage } from "../errors";
 import { useWingmanEvent } from "../hooks/useWingmanEvents";
+import { leaveDeleted } from "../leaveDeleted";
 import { tagColorClass, TAG_COLORS, type TagColor } from "../tags";
 // The tag editor is the same page (§7): a name, the icon picker, the colour
 // pills, checkboxes with their explaining lines, one Save and a danger Delete.
@@ -245,7 +246,7 @@ export default function AchievementEditor() {
     ...deleteAchievementMutation(),
     onSuccess: () => {
       refresh();
-      void navigate("/user/achievements");
+      leaveDeleted(navigate, "/user/achievements");
     },
     onError: (cause) =>
       setError(errorMessage(cause, "Could not delete the achievement.")),
@@ -256,6 +257,19 @@ export default function AchievementEditor() {
   // the discarded name over the restored achievement.
   const reset = useMutation({
     ...resetAchievementMutation(),
+      // Out of the cache first, so nothing draws an achievement that is gone.
+      queryClient.setQueryData<AchievementList>(
+        listAchievementsQueryKey(MANAGE_CATALOGUE),
+        (old) =>
+          old === undefined
+            ? old
+            : {
+                ...old,
+                achievements: old.achievements.filter(
+                  (row) => row.id !== achievementId,
+                ),
+              },
+      );
     onSuccess: (achievement) => {
       seedFrom(achievement);
       // After `seedFrom`, which clears the acknowledgement along with the rest
