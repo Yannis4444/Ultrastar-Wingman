@@ -55,7 +55,8 @@ session. No header-based trust anywhere.
 - Songs outside the USDX songs dir (or with unsanitized directory or `.txt`
   names) are copied into it before launch — a rule established under
   `-SongPath`, which otherwise still loaded the default dir, and kept under
-  `-Song` until that build is shown not to need it.
+  `-Song`, which by its source loads only the given file, until a run has shown
+  that the songs dir part is not needed.
 - `CREATE_NO_WINDOW` creationflag on Windows — process exit detection breaks
   without it.
 - Player names/colors/avatars are set by rewriting USDX's `config.ini` before
