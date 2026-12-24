@@ -48,7 +48,7 @@ Songs without a year come last in both year orders. **Recent** always keeps the
 order the songs were started in.
 
 A filter narrows **Recent** too. The number on :wingman-filter: says how many
-chips are set.
+chips you set.
 
 ## Filter
 

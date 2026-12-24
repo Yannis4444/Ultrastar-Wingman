@@ -1313,7 +1313,7 @@ test("a tag nobody here may set filters like any other", async () => {
   );
 });
 
-test("the Filter chip counts the hiding nobody had to ask for", async () => {
+test("the Filter chip counts the reader's choices, not a tag's own hiding", async () => {
   withTags(
     [ARCHIVE, PARTY],
     [{ tag_id: "t-archive", song_ids: ["local:abc"] }],
@@ -1324,14 +1324,20 @@ test("the Filter chip counts the hiding nobody had to ask for", async () => {
   const dialog = await openFilter();
   setCriterion(dialog, "party", "Yes");
 
-  // Two criteria are narrowing the list: the party Yes and the archive No that
-  // was there before anybody opened the panel.
+  // One tap, one criterion: the archive's No was there before anybody opened
+  // the panel.
   expect(screen.getByRole("button", { name: "Filter" }).textContent).toBe(
-    "Filter · 2",
+    "Filter · 1",
   );
 
-  // Asking for the archived songs takes the count back down.
+  // Uncounted, it still holds its song back.
+  setCriterion(dialog, "party", "Any");
+  expect(screen.getByText("Dancing Queen")).toBeInTheDocument();
+  expect(screen.queryByText("Africa")).not.toBeInTheDocument();
+
+  // Asking for the archived songs is a choice of its own.
   setCriterion(dialog, "archive", "Any");
+  expect(screen.getByText("Africa")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Filter" }).textContent).toBe(
     "Filter · 1",
   );
