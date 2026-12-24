@@ -143,9 +143,12 @@ export default function PlayerSelection({
   // Non-null while the setup guide is up: the backend's problem list.
   const [setupProblems, setSetupProblems] = useState<string[] | null>(null);
 
-  // True from Play until its answer. The start closes the selection, so the
-  // `null` broadcast that follows is this phone's own doing, not a take-over.
-  const startingRef = useRef(false);
+  // The token Play went out with, until its answer. The start closes the
+  // selection, so the `null` broadcast that follows is this phone's own doing,
+  // not a take-over. A token and not a flag: the selection can be taken over
+  // and a fresh one opened before an old start answers, and that answer is
+  // nothing to the fresh one.
+  const startingRef = useRef<string | null>(null);
   // The mount effect runs twice under React's development double-invoke, and
   // the second run would take the room's lock off the first. An adopted
   // selection is open already, so the effect has nothing to do at all.
@@ -208,7 +211,15 @@ export default function PlayerSelection({
     onLost: (reason) => {
       // Play closes the selection: the broadcast that says so is the answer to
       // this phone's own request, and the modal is already on its way out.
-      if (reason === "closed" && startingRef.current) return;
+      // With no token left the page was away meanwhile, and only the answer
+      // tells whether the song started.
+      const token = lock.token();
+      if (
+        reason === "closed" &&
+        startingRef.current !== null &&
+        (token === null || token === startingRef.current)
+      )
+        return;
       lose(reason);
     },
     onChanged: apply,
@@ -272,7 +283,9 @@ export default function PlayerSelection({
       }
       refuse(error, "Could not move the singers.");
     },
-    onSettled: () => {
+    onSettled: (_data, _error, { body }) => {
+      // The queue is the fresh selection's by now: `lose` emptied the old one.
+      if (body.token !== lock.token()) return;
       pendingRef.current = false;
       const queued = queuedRef.current;
       queuedRef.current = null;
@@ -296,18 +309,27 @@ export default function PlayerSelection({
 
   const start = useMutation({
     ...startPlayerSelectionMutation(),
-    onSuccess: () => {
-      // The group that just started is the group the next song opens with.
-      writeAssignment(desiredRef.current ?? assignment);
-      // The start closed the selection: there is nothing to give back.
-      lock.forget();
+    onSuccess: (_data, { body }) => {
+      const token = lock.token();
+      if (token !== null && token !== body.token) {
+        // Taken over before it started, and picked again since: the song is on,
+        // and the room goes back to whoever is next.
+        void lock.close();
+      } else {
+        // The group that just started is the group the next song opens with.
+        writeAssignment(desiredRef.current ?? assignment);
+        // The start closed the selection: there is nothing to give back.
+        lock.forget();
+      }
       onClose();
     },
-    onError: (error) => {
-      // The page was left while this was in flight, and the room given back: there
-      // is no selection to fix or to start again.
-      if (lock.token() === null) {
-        if (phase === "picking") lose("closed");
+    onError: (error, { body }) => {
+      // The selection this start was for is gone: there is nothing to fix or to
+      // start again, and a fresh one opened since has nothing to do with it. Still
+      // picking without a token, the page was away meanwhile and says so now.
+      const token = lock.token();
+      if (token !== body.token) {
+        if (token === null && phase === "picking") lose("closed");
         return;
       }
       if (errorDetail(error) === "already_playing") {
@@ -339,7 +361,7 @@ export default function PlayerSelection({
     // The selection stands again once a failed start is over, so a slot the
     // device fills after it is drawn instead of read as a take-over.
     onSettled: () => {
-      startingRef.current = false;
+      startingRef.current = null;
     },
   });
 
@@ -440,7 +462,7 @@ export default function PlayerSelection({
   const play = (force: boolean): void => {
     const token = lock.token();
     if (token === null) return;
-    startingRef.current = true;
+    startingRef.current = token;
     start.mutate({ body: { token, force } });
   };
 
