@@ -143,12 +143,17 @@ export default function PlayerSelection({
   // Non-null while the setup guide is up: the backend's problem list.
   const [setupProblems, setSetupProblems] = useState<string[] | null>(null);
 
-  // The token Play went out with, until its answer. The start closes the
-  // selection, so the `null` broadcast that follows is this phone's own doing,
-  // not a take-over. A token and not a flag: the selection can be taken over
-  // and a fresh one opened before an old start answers, and that answer is
-  // nothing to the fresh one.
-  const startingRef = useRef<string | null>(null);
+  // What Play went out with, until its answer: the token, because the selection
+  // can be taken over and a fresh one opened before an old start answers, and
+  // the group on the slots, which is who sings whatever the slots say by then.
+  // The start closes the selection, so hearing meanwhile that there is none is
+  // most likely this phone's own doing. `closed` keeps it in mind: a start that
+  // is refused has closed nothing, so then somebody else did.
+  const startingRef = useRef<{
+    token: string;
+    group: Assignment;
+    closed: boolean;
+  } | null>(null);
   // The mount effect runs twice under React's development double-invoke, and
   // the second run would take the room's lock off the first. An adopted
   // selection is open already, so the effect has nothing to do at all.
@@ -209,17 +214,18 @@ export default function PlayerSelection({
   const lock = useSelectionLock({
     adopt,
     onLost: (reason) => {
-      // Play closes the selection: the broadcast that says so is the answer to
-      // this phone's own request, and the modal is already on its way out.
-      // With no token left the page was away meanwhile, and only the answer
-      // tells whether the song started.
+      // Play closes the selection, so its answer tells what this was. With no
+      // token left the page was away meanwhile, and the same goes for that.
+      const starting = startingRef.current;
       const token = lock.token();
       if (
         reason === "closed" &&
-        startingRef.current !== null &&
-        (token === null || token === startingRef.current)
-      )
+        starting !== null &&
+        (token === null || token === starting.token)
+      ) {
+        starting.closed = true;
         return;
+      }
       lose(reason);
     },
     onChanged: apply,
@@ -277,6 +283,12 @@ export default function PlayerSelection({
       // head already says why, or a fresh one has been opened since.
       if (body.token !== lock.token()) return;
       const reason = lostReason(error);
+      const starting = startingRef.current;
+      if (reason === "closed" && starting?.token === body.token) {
+        // Play is on its way and may be what closed it: its answer tells.
+        starting.closed = true;
+        return;
+      }
       if (reason !== null) {
         lose(reason);
         return;
@@ -310,17 +322,14 @@ export default function PlayerSelection({
   const start = useMutation({
     ...startPlayerSelectionMutation(),
     onSuccess: (_data, { body }) => {
-      const token = lock.token();
-      if (token !== null && token !== body.token) {
-        // Taken over before it started, and picked again since: the song is on,
-        // and the room goes back to whoever is next.
-        void lock.close();
-      } else {
-        // The group that just started is the group the next song opens with.
-        writeAssignment(desiredRef.current ?? assignment);
-        // The start closed the selection: there is nothing to give back.
-        lock.forget();
-      }
+      // The group that just started is the group the next song opens with.
+      if (startingRef.current !== null)
+        writeAssignment(startingRef.current.group);
+      // The start closed the selection: there is nothing to give back. Unless it
+      // was taken over before it started, and picked again since: the song is
+      // on, and the room goes back to whoever is next.
+      if (lock.token() === body.token) lock.forget();
+      else void lock.close();
       onClose();
     },
     onError: (error, { body }) => {
@@ -330,6 +339,12 @@ export default function PlayerSelection({
       const token = lock.token();
       if (token !== body.token) {
         if (token === null && phase === "picking") lose("closed");
+        return;
+      }
+      const reason =
+        lostReason(error) ?? (startingRef.current?.closed ? "closed" : null);
+      if (reason !== null) {
+        lose(reason);
         return;
       }
       if (errorDetail(error) === "already_playing") {
@@ -342,11 +357,6 @@ export default function PlayerSelection({
               ? "Another song is playing. Wait until it is over, or put this one on the wishlist."
               : "Another song is playing. Wait until it is over.",
           );
-        return;
-      }
-      const reason = lostReason(error);
-      if (reason !== null) {
-        lose(reason);
         return;
       }
       // USDX not being set up is not the singer's mistake to read as an error —
@@ -462,7 +472,11 @@ export default function PlayerSelection({
   const play = (force: boolean): void => {
     const token = lock.token();
     if (token === null) return;
-    startingRef.current = token;
+    startingRef.current = {
+      token,
+      group: desiredRef.current ?? assignment,
+      closed: false,
+    };
     start.mutate({ body: { token, force } });
   };
 
