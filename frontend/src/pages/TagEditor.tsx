@@ -14,6 +14,7 @@ import {
   deleteTagMutation,
   listTagsOptions,
   listTagsQueryKey,
+  listUsersOptions,
   replaceTagPermissionsMutation,
   updateBuiltInTagMutation,
   updateTagMutation,
@@ -231,6 +232,12 @@ function RealTagEditor() {
   const [hideByDefault, setHideByDefault] = useState(false);
   const [grants, setGrants] = useState<Set<string>>(new Set());
   const [people, setPeople] = useState<Person[]>([]);
+  // Which groups the people named on the tag are in, for the warnings about
+  // them — asked only once there is somebody to know it of.
+  const accounts = useQuery({
+    ...listUsersOptions(),
+    enabled: allowed && auth.can("users.view") && people.length > 0,
+  });
   const [base, setBase] = useState<Draft>(NEW_DRAFT);
   const [baseGrants, setBaseGrants] = useState<Set<string>>(new Set());
   const [seeded, setSeeded] = useState<string | null>(null);
@@ -515,15 +522,22 @@ function RealTagEditor() {
   // tag it, and cannot untag it again. The weaker "the filter is always empty"
   // warning skips those: it would say the same thing about the same people. A
   // group's members and every named person also hold User's rows, so both are
-  // measured with them. Which other groups a person is in is not on this page:
-  // while one of those lets its members see the songs, nothing is claimed about
-  // a person rather than something that may be false.
-  const someGroupSeesSongs = groupRows.some(
-    (group) => !isBuiltIn(group.id) && has("view_songs", "group", group.id),
-  );
+  // measured with them. A person's other groups may show them the songs as
+  // well, and an administrator sees every song. A reader who may not list the
+  // accounts cannot know either, so nothing is claimed about a person then
+  // rather than something that may be false.
+  const maySeeThroughGroup = (id: string) => {
+    const account = accounts.data?.users.find((user) => user.id === id);
+    return (
+      account === undefined ||
+      account.groups.some(
+        (group) => group === ADMIN || has("view_songs", "group", group),
+      )
+    );
+  };
   const cannotSeeSongs = (subject: { kind: Subject; id: string }) =>
     !holds("view_songs", subject.kind, subject.id) &&
-    !(subject.kind === "user" && someGroupSeesSongs);
+    !(subject.kind === "user" && maySeeThroughGroup(subject.id));
   const lockedOut = subjects.filter(
     (subject) =>
       holds("assign", subject.kind, subject.id) && cannotSeeSongs(subject),

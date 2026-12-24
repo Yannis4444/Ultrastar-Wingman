@@ -29,6 +29,7 @@ const {
   replaceTagPermissions,
   deleteTag,
   lookupUsers,
+  listUsers,
   updateBuiltInTag,
 } = vi.hoisted(() => ({
   getMe: vi.fn(),
@@ -39,6 +40,7 @@ const {
   replaceTagPermissions: vi.fn(),
   deleteTag: vi.fn(),
   lookupUsers: vi.fn(),
+  listUsers: vi.fn(),
   updateBuiltInTag: vi.fn(),
 }));
 
@@ -52,6 +54,7 @@ vi.mock("../api/sdk.gen", async (importOriginal) => ({
   replaceTagPermissions,
   deleteTag,
   lookupUsers,
+  listUsers,
   updateBuiltInTag,
 }));
 
@@ -106,6 +109,11 @@ function tag(overrides: Partial<TagRead> = {}): TagRead {
     ],
     ...overrides,
   });
+}
+
+/** One row of `GET /users`. */
+function account(id: string, groups: string[]) {
+  return { id, username: id, player_id: null, groups };
 }
 
 /** Where a create or a delete has taken the reader. */
@@ -186,6 +194,7 @@ beforeEach(() => {
     replaceTagPermissions,
     deleteTag,
     lookupUsers,
+    listUsers,
     updateBuiltInTag,
   ])
     mock.mockReset();
@@ -523,24 +532,56 @@ it("adds a person through the search and gives them their rights", async () => {
   expect(rows).not.toContain("view_songs u-bob");
 });
 
-it("warns about a person only where neither User nor a group may help them", async () => {
+it("warns about a person only where neither User nor a group of theirs helps them", async () => {
   const bob = {
     action: "view" as const,
     group_id: null,
     user_id: "u-bob",
     username: "Bob",
   };
-  renderEditor({ tags: [tag({ permissions: [...roleRows(), bob] })] });
+  const ann = { ...bob, user_id: "u-ann", username: "Ann" };
+  const leela = { ...bob, user_id: "u-leela", username: "Leela" };
+  listUsers.mockResolvedValue({
+    data: {
+      users: [
+        account("u-bob", ["user"]),
+        account("u-ann", ["user", TRUSTED_GROUP_ID]),
+        account("u-leela", ["user", "admin"]),
+      ],
+    },
+  });
+  renderEditor({
+    capabilities: ["tags.manage", "users.view"],
+    tags: [tag({ permissions: [...roleRows(), bob, ann, leela] })],
+  });
 
   await screen.findByDisplayValue("broken");
   fireEvent.click(await screen.findByLabelText("See songs for User"));
-  // Trusted still sees the songs, and Bob may be in it: nothing is claimed.
-  expect(screen.queryByText(/Bob may see the tag/)).not.toBeInTheDocument();
+  // Ann sees the songs through Trusted, Leela as an administrator.
+  const warning = await screen.findByText(/may see the tag but none/);
+  expect(warning).toHaveTextContent("Bob");
+  expect(warning).not.toHaveTextContent("Ann");
 
   fireEvent.click(screen.getByLabelText("See songs for Trusted"));
-  expect(screen.getByText(/Bob may see the tag/)).toHaveTextContent(
-    "always empty",
-  );
+  expect(warning).toHaveTextContent("Ann");
+  expect(warning).not.toHaveTextContent("Leela");
+});
+
+it("claims nothing about a person whose groups the reader may not see", async () => {
+  renderEditor({
+    capabilities: ["tags.manage"],
+    tags: [
+      tag({
+        permissions: [
+          { action: "view", group_id: null, user_id: "u-bob", username: "Bob" },
+        ],
+      }),
+    ],
+  });
+
+  await screen.findByLabelText("See tag for Bob");
+  expect(screen.queryByText(/may see the tag but none/)).toBeNull();
+  expect(listUsers).not.toHaveBeenCalled();
 });
 
 it("says in the open what a gray tick is, and only while there is one", async () => {
