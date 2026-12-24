@@ -88,7 +88,11 @@ last line are cut off (the host's music line, `LastSong`, `HostAchievements`,
 box takes the room as `padding-bottom` and gives it back as a negative margin; the host's
 large titles do the same with 2px, because hinting puts a row of pixels under 1.3 at 56px. A
 tight leading is for headings that overflow visibly, never for one under `overflow: hidden`. Bottom-nav destinations (`Songs`, `Scores`) show **no page heading** — the tab names
-them, so their `h1` is `visually-hidden`; `Home` and `User` keep theirs.
+them, so their `h1` is `visually-hidden`; `Home` and `User` keep theirs. Each destination owns
+an equal share of the bar (`flex: 1 1 0`), and its 12px caption is the accent a step towards
+white (`color-mix`: the blue 90%, the active pink 60%), because on `--footer-bg` the tokens
+themselves are 4.18:1 and 2.34:1. Every page names the browser tab, "Songs · Ultrastar
+Wingman" (`usePageTitle`, called by `PageHeader`).
 
 ## 3. Icons
 
@@ -156,7 +160,9 @@ exception). Tests identify glyphs with `iconNames()` from `src/test/icons.ts`.
   background, `.icon-button-danger` for destructive, `.icon-button-text` the same box widened
   to a word or two after its glyph, for a control that must not outweigh the icon buttons
   beside it (the host corner's *Open Ultrastar Deluxe*, §7). Always `aria-label`, `title` on
-  toolbar-level buttons.
+  toolbar-level buttons. A `.button` that is `disabled` (or `aria-disabled`) gives up its fill:
+  `--color-darkerer` on `--input-bg`, primary and danger alike, 0.2s after it went off, so one
+  that is only busy with a quick request does not flash.
 - **The editor action row** (`components/EditorActions.tsx`) ends a full-page editor: one
   sticky row on `--bg` under a hairline `border-top`, carrying the view's one primary Save,
   one quiet 0.85em line, and the editor's other action — a danger Delete, a plain Reset — at
@@ -166,10 +172,11 @@ exception). Tests identify glyphs with `iconNames()` from `src/test/icons.ts`.
   behind it. That term is **one token** (`index.css`), and `BottomNav.css` sets the nav's
   `height` from it, the caption's `line-height` declared, never measured (`normal` comes out
   of the font's metrics and differs per phone). Everything that reckons with the nav —
-  `#root`'s bottom padding, this row, the scroll-margin under it — reads that one token. The
-  page's focusables carry a `scroll-margin-bottom` clearing **the nav plus the row plus a
-  control's own height** (a radio pill's focused box is its hidden input at the label's top
-  edge). The quiet line says why Save will not go, that a press went nowhere and where the
+  `#root`'s bottom padding, this row, `html`'s `scroll-padding-bottom` — reads that one token.
+  That scroll padding keeps every focused control of every page above the nav; an editor's
+  focusables add a `scroll-margin-bottom` of 140px for **the row plus a control's own height**
+  (a radio pill's focused box is its hidden input at the label's top edge), never the nav
+  again. The quiet line says why Save will not go, that a press went nowhere and where the
   `role="alert"` sentence for it is, and *Saved* in `--highlight-blue-light` when one
   landed; that slot takes any write's acknowledgement (`savedLabel`, *"Reset — the shipped
   achievement is back."* for a reset).
@@ -466,7 +473,10 @@ saved) where a jump to the top would throw away the place they were working in.
   "Filter · N" pressed, N being the criteria off *Any*. The chips are presets over
   that state: Favorites and Sung set exactly their own criterion to *Yes*, All returns to the
   defaults, Filter lights for anything else. Recent is its own exclusive mode (a time-ordered
-  list, not a criterion); the criteria still apply inside it. A `hide_by_default` tag keeps its
+  list, not a criterion): pressing it clears a Favorites or Sung preset like any other chip
+  would, while what was set in the panel still applies inside it, and the unpressed Filter chip
+  then carries its number beside the glyph. A search that only the filter leaves empty says so
+  (*No song matches "x" with this filter.*). A `hide_by_default` tag keeps its
   songs out of the list and the reel while its criterion sits on *No*; that default is all the
   reel reads — no choice made in the panel, tag or facet, reaches it. The **Filter panel** is
   its one hint line over two clouds of the filter chips of §4, each a `role="group"` named
@@ -571,7 +581,9 @@ saved) where a jump to the top would throw away the place they were working in.
   (a press tries again): somebody else picking (*Somebody is picking singers for <title>.*,
   Play's place a `.button` *Take over* through a danger `ConfirmModal`), an empty pool
   (`emptyPoolLine`; on *Spin again* the landed song stays and the sentence is the notice
-  below), the selection taken or expired (*Somebody else took over the selection.*). Any other
+  below), the selection taken (*Somebody else took over the selection.*) or closed, by the host
+  screen or by its idle clock (*The selection was closed.*). The *Somebody is picking* line and
+  its *Take over* go again once nobody is. Any other
   refusal is one `.error-notice` over the action row, the state under it unchanged. **One
   way out, and no close or Cancel**: the pills back on *This screen* give the room back (the
   lock's `keepalive` DELETE) and the TV returns to its stage; leaving the page or the tab
