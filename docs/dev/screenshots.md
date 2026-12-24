@@ -247,6 +247,12 @@ Two places, and a check that they agree:
    looking, the viewport, the route, the steps that put the surface in that state, and a
    JavaScript expression that is true once the picture can be taken.
 
+A picture that starts at a heading or a block scrolls to it with `showAtTop`. The other
+helper, `show`, is `scrollIntoView`, which stops 74px short of the top: the app's
+`scroll-padding-top` keeps room for a bar that sticks there (`--top-bar-height` and 8px). On
+a page without such a bar, the end of the section above shows in that room, and the last
+thing the picture is about can slip under the fold.
+
 `capture.py` parses the manifest table and refuses to start when the two lists differ.
 It names what is missing on either side.
 

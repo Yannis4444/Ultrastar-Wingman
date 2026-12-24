@@ -581,7 +581,7 @@ SETTINGS_USDX_GROUP = '.settings-group:has([id="setting-row-usdx.base_path"])'
 
 # The prefix a ``Row.settings`` key wears when it belongs to the achievements module's own
 # three private settings rather than to the settings registry — and the same for the
-# player selector's seven, which ``GET`` / ``PATCH /devices/settings`` hold.
+# player selector's eight, which ``GET`` / ``PATCH /devices/settings`` hold.
 ACHIEVEMENT_SETTINGS = "achievements."
 DEVICE_SETTINGS = "devices."
 
@@ -1061,8 +1061,10 @@ ROWS: dict[str, Row] = {
         ready='q(".tag-editor-form") && q(".condition-block") && q(".condition-sentence")'
         ' && q(".editor-actions")',
         # The form is several screens long and the conditions are its point, so the shot
-        # starts at the *Conditions* heading rather than at the name field.
-        scroll='show(byText(".tag-editor-form h2", "Conditions"))',
+        # starts at the *Conditions* heading rather than at the name field: a little above
+        # it, so that the save row covers the next label whole and cuts no line.
+        scroll='showAtTop(byText(".tag-editor-form h2", "Conditions"))'
+        " && (window.scrollBy(0, -12), true)",
     ),
     "people-admin": Row(
         identity="host",
@@ -1427,8 +1429,8 @@ def shoot(page: Page, row: Row, identifier: str, section: str) -> str:
 def capture_row(
     browser: Browser, state: seed.State, identifier: str, section: str, row: Row
 ) -> Result:
-    held = hold_settings(state, row.settings)
     with contextlib.ExitStack() as stack:
+        stack.callback(hold_settings, state, hold_settings(state, row.settings))
         # The device first: a selection opened while the selector is online seeds its slots
         # from the cards lying on it, which is the whole point of the picture.
         if row.device:
@@ -1453,7 +1455,6 @@ def capture_row(
                     if wait_for:
                         page.await_ready(wait_for, f"'{wait_for}' after the shot")
             page.close()
-            hold_settings(state, held)
     return result
 
 
@@ -1506,10 +1507,11 @@ def selection_open(state: seed.State, spin: str | None = None) -> Iterator[None]
     api = state.api
     if spin == "device":
         with one_song_reel(state):
-            press_start(state)
             try:
+                press_start(state)
                 yield
             finally:
+                # Answers 204 with nothing open too, so a press that failed can end here.
                 api.request("DELETE", "/karaoke/selection")
         return
     body: dict[str, Any] = {"slots": [], "force": True}
@@ -1600,7 +1602,7 @@ def hold_settings(
 
     An ``achievements.`` key is one of that module's three private settings, which the
     settings API never sees; it has a route of its own. A ``devices.`` key is one of the
-    player selector's seven, on ``/devices/settings`` the same way.
+    player selector's eight, on ``/devices/settings`` the same way.
     """
     if not values:
         return ()
@@ -1855,7 +1857,14 @@ def run(arguments: argparse.Namespace) -> int:
             if identifier not in wanted or row.launcher:
                 continue
             set_wishes(state, row.wishes)
-            results[identifier] = capture_row(browser, state, identifier, manifest[identifier], row)
+            try:
+                results[identifier] = capture_row(
+                    browser, state, identifier, manifest[identifier], row
+                )
+            except (CaptureError, seed.SeedError) as error:
+                # What the row needs around the page (the device, the selection) failed, and
+                # that costs this picture alone, not the rest of the run.
+                results[identifier] = Result(row.identity, False, "-", row.ready, str(error))
             mark = "ok" if results[identifier].ok else "FAILED"
             print(f"{identifier:<20} {mark}")
 
