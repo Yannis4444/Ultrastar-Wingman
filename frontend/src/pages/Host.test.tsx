@@ -38,7 +38,6 @@ const {
   launchUsdx,
   listAchievements,
   listKaraokeColors,
-  listLatestScores,
   listPlayers,
   listSessionScores,
   listSessions,
@@ -60,7 +59,6 @@ const {
   launchUsdx: vi.fn(),
   listAchievements: vi.fn(),
   listKaraokeColors: vi.fn(),
-  listLatestScores: vi.fn(),
   listPlayers: vi.fn(),
   listSessionScores: vi.fn(),
   listSessions: vi.fn(),
@@ -85,7 +83,6 @@ vi.mock("../api/sdk.gen", async (importOriginal) => ({
   launchUsdx,
   listAchievements,
   listKaraokeColors,
-  listLatestScores,
   listPlayers,
   listSessionScores,
   listSessions,
@@ -205,7 +202,6 @@ function withScores() {
   getMe.mockResolvedValue(
     meResponse(["stats.view"], { is_host: true, ...AS.host }),
   );
-  listLatestScores.mockResolvedValue({ data: { scores: PARTY } });
   listSongScores.mockResolvedValue({ data: { scores: PARTY } });
   listSessions.mockResolvedValue({ data: { sessions: [SESSION] } });
   listSessionScores.mockResolvedValue({ data: { scores: PARTY } });
@@ -240,7 +236,6 @@ beforeEach(() => {
   vi.stubGlobal("WebSocket", FakeSocket);
   getMe.mockReset();
   exchangeHostToken.mockReset();
-  listLatestScores.mockReset();
   listSongScores.mockReset();
   listSessions.mockReset();
   listSessionScores.mockReset();
@@ -261,7 +256,6 @@ beforeEach(() => {
     data: { achievements: [], settings: achievementSettings() },
   });
   listKaraokeColors.mockResolvedValue({ data: { colors: [] } });
-  listLatestScores.mockResolvedValue({ data: { scores: [] } });
   listPlayers.mockResolvedValue({ data: { players: [] } });
   listSessions.mockResolvedValue({ data: { sessions: [] } });
   listSessionScores.mockResolvedValue({ data: { scores: [] } });
@@ -608,18 +602,71 @@ test("between songs the stage shows the last song and the rail the standing", as
   expect(screen.getByText("Scan to join")).toBeInTheDocument();
 });
 
-test("the standing reads every party, the ones off the Scores list included", async () => {
-  // The standing is the newest party by activity, and a party the host took
-  // off the Scores page's picker is still a party the room sang at. Without
-  // this the TV would fall back to the evening before it once the room went
-  // home. The backend ignores the parameter for whoever may not hold it.
+test("a party that is over is neither tonight's standing nor the last result", async () => {
+  // The guests of the next party, before its first song: last week's newest
+  // party is still the newest one on record.
   withScores();
+  listSessions.mockResolvedValue({
+    data: { sessions: [{ ...SESSION, current: false }] },
+  });
   renderHost("/host");
 
+  expect(
+    await screen.findByText("Scan the code to pick a song"),
+  ).toBeInTheDocument();
+  await waitFor(() => expect(listSessions).toHaveBeenCalled());
+  await act(async () => undefined);
+  expect(screen.queryByLabelText("Party leaderboard")).toBeNull();
+  expect(screen.queryByLabelText("Last song")).toBeNull();
+  // Nothing of it is even asked for.
+  expect(listSessionScores).not.toHaveBeenCalled();
+});
+
+test("a TV left on overnight lets go of the party once it is over", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  withScores();
+  renderHost("/host");
   await screen.findByLabelText("Party leaderboard");
-  expect(listSessions.mock.calls[0][0]).toMatchObject({
-    query: { include_hidden: true },
+  await screen.findByLabelText("Last song");
+
+  // No event says that a party ended, so the page asks now and then.
+  listSessions.mockResolvedValue({
+    data: { sessions: [{ ...SESSION, current: false }] },
   });
+  await act(() => vi.advanceTimersByTimeAsync(5 * 60 * 1000 + 100));
+
+  await waitFor(() =>
+    expect(screen.queryByLabelText("Party leaderboard")).toBeNull(),
+  );
+  expect(screen.queryByLabelText("Last song")).toBeNull();
+  expect(screen.getByText("Scan the code to pick a song")).toBeInTheDocument();
+});
+
+test("the first song of a party puts its scores on the stage", async () => {
+  getMe.mockResolvedValue(meResponse(["stats.view"]));
+  listSessions.mockResolvedValue({
+    data: { sessions: [{ ...SESSION, id: "last-week", current: false }] },
+  });
+  renderHost("/host");
+  await screen.findByText("Scan the code to pick a song");
+
+  // The list itself has to be in: an event cannot refresh a first read.
+  await waitFor(() => expect(listSessions).toHaveBeenCalled());
+  await act(async () => undefined);
+
+  withScores();
+  act(() =>
+    FakeSocket.deliver({
+      event: "scores.recorded",
+      sing_id: "sing-2",
+      scores: [],
+    }),
+  );
+
+  // Behind the beat the stage holds for badges that may follow the scores.
+  expect(
+    await screen.findByLabelText("Last song", {}, { timeout: 3000 }),
+  ).toHaveTextContent("Alice");
 });
 
 test("the idle stage is the brand, and only the idle stage", async () => {
@@ -658,7 +705,7 @@ test("the leaderboard ranks the running session by best score by default", async
     ["1", "Alice", "8500"],
     ["2", "Bob", "6000"],
   ]);
-  // Newest activity wins, whatever order the backend listed the sessions in.
+  // The party the backend calls the running one.
   expect(listSessionScores.mock.calls[0][0].path).toEqual({
     session_id: "session-1",
   });

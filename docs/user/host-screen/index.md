@@ -36,9 +36,11 @@ Between songs, the last result stays up beside the QR code.
   See [Connect phones](../start/join.md).
 - **Tonight**: the strongest singers of this party, once two songs have been
   scored. Click **best score**, **average**, or **sings** to change the ranking.
+  Six hours without a song end [the party](../scores/index.md), and the next one
+  starts with an empty list.
 - **Most wished**: the top of the [wishlist](../party/wishlist.md).
 - **The song being sung**, with every singer in their microphone color.
-- **The last result**, until the next song starts.
+- **The last result**, until the next song starts or the party ends.
 
 ## While singers are picked
 

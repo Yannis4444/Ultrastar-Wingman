@@ -459,7 +459,7 @@ function HostUpdate() {
 }
 
 /**
- * The stage while USDX is idle and nothing has been scored: whose screen this
+ * The stage while USDX is idle and this party has scored nothing: whose screen this
  * is, and what to do about it. It is the only state that says the name — a TV
  * playing a song does not need to be told which app it is, and the rail needs
  * the room.
@@ -836,6 +836,7 @@ export default function Host() {
           fallback={<HostBrand scan={false} />}
         />
         <HostResults
+          scores={standing.scores}
           players={standing.players}
           fallback={takeover ? null : <HostBrand />}
           suppressed={earned !== "idle" || picked}

@@ -2,25 +2,18 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import type { CurrentSing, ScoreWithContext, SongRead } from "../api";
-import { meResponse } from "../test/auth";
 import { FakeSocket } from "../test/fakeSocket";
 import { iconNames } from "../test/icons";
 import HostResults from "./HostResults";
 
-const { getMe, getCurrentSing, listLatestScores, listSongScores } = vi.hoisted(
-  () => ({
-    getMe: vi.fn(),
-    getCurrentSing: vi.fn(),
-    listLatestScores: vi.fn(),
-    listSongScores: vi.fn(),
-  }),
-);
+const { getCurrentSing, listSongScores } = vi.hoisted(() => ({
+  getCurrentSing: vi.fn(),
+  listSongScores: vi.fn(),
+}));
 
 vi.mock("../api/sdk.gen", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../api/sdk.gen")>()),
-  getMe,
   getCurrentSing,
-  listLatestScores,
   listSongScores,
 }));
 
@@ -113,32 +106,39 @@ function bars(container: HTMLElement): (string | null)[][] {
   ]);
 }
 
-function renderResults(fallback?: ReactNode, suppressed = false) {
+function renderResults(
+  fallback?: ReactNode,
+  suppressed = false,
+  scores: ScoreWithContext[] = latest,
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
+  const results = (played: ScoreWithContext[]) => (
     <QueryClientProvider client={client}>
-      {/* The avatars' source is the page's, not this component's — an empty
-          map still draws every singer's initial. */}
+      {/* The scores and the avatars' source are the page's, not this
+          component's — an empty map still draws every singer's initial. */}
       <HostResults
+        scores={played}
         players={new Map()}
         fallback={fallback}
         suppressed={suppressed}
       />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const view = render(results(scores));
+  return {
+    ...view,
+    /** The page's party scores were asked again and answered this. */
+    update: (played: ScoreWithContext[]) => view.rerender(results(played)),
+  };
 }
 
 beforeEach(() => {
   vi.stubGlobal("WebSocket", FakeSocket);
-  getMe.mockReset();
   getCurrentSing.mockReset();
-  listLatestScores.mockReset();
   listSongScores.mockReset();
-  getMe.mockResolvedValue(meResponse(["stats.view"]));
   getCurrentSing.mockResolvedValue({ data: { sing: null } });
-  listLatestScores.mockResolvedValue({ data: { scores: latest } });
   listSongScores.mockResolvedValue({ data: { scores: latest } });
 });
 
@@ -288,8 +288,7 @@ test("a reload in the middle of a song shows the sing, not old scores", async ()
 });
 
 test("without scores the host stage falls back to its idle content", async () => {
-  listLatestScores.mockResolvedValue({ data: { scores: [] } });
-  renderResults(<p>idle fallback</p>);
+  renderResults(<p>idle fallback</p>, false, []);
 
   expect(await screen.findByText("idle fallback")).toBeInTheDocument();
   // No song: nothing to ask its history about either.
@@ -297,19 +296,32 @@ test("without scores the host stage falls back to its idle content", async () =>
 });
 
 test("new scores bring the block back and refresh it", async () => {
-  listLatestScores.mockResolvedValue({ data: { scores: [] } });
-  renderResults();
-  await waitFor(() => expect(listLatestScores).toHaveBeenCalled());
-  expect(screen.queryByLabelText("Last song")).not.toBeInTheDocument();
+  // A song was stopped unscored, so what is on record is the run before it.
+  const { update } = renderResults(<p>idle fallback</p>);
+  await screen.findByLabelText("Last song");
+  FakeSocket.deliver({ event: "karaoke.started", sing: null });
+  await screen.findByText("idle fallback");
 
-  listLatestScores.mockResolvedValue({ data: { scores: latest } });
   FakeSocket.deliver({
     event: "scores.recorded",
-    sing_id: "sing-2",
+    sing_id: "sing-3",
     scores: [],
   });
+  update([score(5, "sing-3", "Dora", 9100), ...latest]);
 
-  expect(await screen.findByLabelText("Last song")).toHaveTextContent("Alice");
+  expect(await screen.findByLabelText("Last song")).toHaveTextContent("Dora");
+  // And the song's history is asked again, for its marks and its record.
+  await waitFor(() => expect(listSongScores).toHaveBeenCalledTimes(2));
+});
+
+test("a corrected score moves the song's history with it", async () => {
+  renderResults();
+  await screen.findByLabelText("Last song");
+  await waitFor(() => expect(listSongScores).toHaveBeenCalledTimes(1));
+
+  FakeSocket.deliver({ event: "scores.changed", sing_id: "sing-2" });
+
+  await waitFor(() => expect(listSongScores).toHaveBeenCalledTimes(2));
 });
 
 test("the block gets out of the way when the next song starts", async () => {
@@ -330,13 +342,4 @@ test("while the badges own the stage the results wait their turn", async () => {
   // the achievements a finished song earned are simply on the stage first.
   expect(await screen.findByText("idle fallback")).toBeInTheDocument();
   expect(screen.queryByLabelText("Last song")).not.toBeInTheDocument();
-});
-
-test("a role without stats.view sees nothing and asks for nothing", async () => {
-  getMe.mockResolvedValue(meResponse(["songs.view"]));
-  renderResults();
-
-  await waitFor(() => expect(getMe).toHaveBeenCalled());
-  expect(screen.queryByLabelText("Last song")).not.toBeInTheDocument();
-  expect(listLatestScores).not.toHaveBeenCalled();
 });
