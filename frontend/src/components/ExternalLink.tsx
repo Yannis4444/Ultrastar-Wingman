@@ -23,6 +23,10 @@ export default function ExternalLink({ href, children, className }: Props) {
       rel="noopener noreferrer"
     >
       {children}
+      {/* A word joiner: where a surface lets the link wrap with its sentence
+          (a setting's description), the glyph still never starts a line of
+          its own. Hidden from the link's name, which stays the words. */}
+      <span aria-hidden="true">{"\u2060"}</span>
       <Icon name="external-link" className="external-link-icon" />
     </a>
   );

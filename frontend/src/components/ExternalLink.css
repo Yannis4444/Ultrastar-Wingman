@@ -1,7 +1,9 @@
 /* A link inside a line of text: the line's own size and colour, told apart by
    its underline and the glyph after it rather than a colour of its own, like
    the user page's GitHub link. One piece, so the glyph never wraps away from
-   the words it belongs to. */
+   the words it belongs to; a setting's description lets it wrap with the
+   sentence (`SettingField.css`), and the word joiner before the glyph keeps
+   the two together there. */
 .external-link {
   color: inherit;
   text-decoration: underline;

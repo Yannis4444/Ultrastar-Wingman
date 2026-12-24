@@ -88,10 +88,21 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* `anywhere`: an address in a description (the provider's issuer URL) is one
+   long word, and at a large text size it was wider than the phone. */
 .setting-description {
   margin: 6px 0 0 0;
   color: var(--color-darker);
   font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+
+/* A link in a description wraps with the sentence it ends: kept in one piece
+   (`ExternalLink.css`) "Help with connecting phones" was wider than a phone at
+   a large text size and pushed the page sideways. `ExternalLink` keeps its
+   glyph on the last word's line. */
+.setting-description .external-link {
+  white-space: normal;
 }
 
 /* What another setting does to this one right now: the description's size, a
@@ -112,6 +123,7 @@
   display: flex;
   gap: 6px;
   align-items: center;
+  overflow-wrap: anywhere;
   margin: 6px 0 0 0;
   font-size: 0.85em;
   color: var(--color);
