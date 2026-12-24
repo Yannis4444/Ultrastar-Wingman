@@ -942,9 +942,16 @@ saved) where a jump to the top would throw away the place they were working in.
   overlay for the same reason — `.host-controls` is invisible the moment the mouse stops, which
   on a TV is always — and not in `.host-rail` either, which is down while the room picks
   singers: `.host-sound-on` is a large primary fixed at the bottom centre of the screen
-  (`bottom: 8vh`, over everything, above the music line), pulsing outside reduced motion,
+  (`bottom: 8vh`, above the music line; in a takeover, which has no such line, on the page's
+  padding), pulsing outside reduced motion,
   because a browser that plays nothing until somebody clicks is a fault the whole room has to
-  see from the sofa.
+  see from the sofa. **It covers nothing, in any state**: while it is drawn the stage gives up
+  its row and 12px and lays out in the height that is left, which moves the stage once, at the
+  press (over the badges the singer's picture, and a badge standing alone, are a step smaller
+  meanwhile). While the slot cards are drawn, whose foot that is, it stands beside the cover
+  instead, centred on the cover's height and in the free space between the cover and the right
+  edge, under the volume, and nothing moves. Under 1101px, where the page scrolls, it is always
+  a row in the flow between the corner and the stage. Its label never wraps.
   **The chrome is two groups**, revealed on pointer movement and faded together by the page's single `useIdle` — never a second idle timer: the screen's at the top left (`.host-controls`), the music's at the foot (`.host-music`, its two cells `.host-reveal`, held up and let go of as the top left is).
   The full-screen button is one of them, in `.host-controls` so a takeover never takes it down,
   and stays there in full screen as the way out: a host with a mouse alone has no Esc. Keyboard focus
@@ -957,7 +964,15 @@ saved) where a jump to the top would throw away the place they were working in.
   on a plain 40px `.icon-button` `<a>` to `links.ts`' `DOCS_URL`, `target="_blank" rel="noopener
   noreferrer"`, its name and `title` the one word, for every browser like full screen, last so
   nothing before it moves; **the legend is the corner's last line**, 12px under that row, only
-  **the update line** and a `.host-error` ever following it. The update line (`.host-update`, for
+  the not-the-host line, **the update line** and a `.host-error` ever following it. A browser
+  that is not the host reads one line in the legend's voice (`.host-note`): *This browser is not
+  the host. Close Wingman, start it again, and open the new link from the Host UI line in its
+  console window.* A refused host link says the same after *That host link does not work any
+  more: each one works once.* as an `.error-notice`, first in the corner, in place of that line
+  (`.host-link-refused`). It **stays without the mouse for as long as the stage is the brand**, with
+  or without a standing beside it. Over a running song, its scores, the badges or a pick it
+  fades and returns with the chrome like every other line, because there it would stand on a
+  title for good. The update line (`.host-update`, for
   `settings.manage` alone, drawn only while `GET /updates` names a newer release) is the legend's
   14px `--color-darker` voice: *Update available.* and one `ExternalLink` (§4), *Download Wingman
   <version>*, to that release's page on GitHub (`links.ts` `releaseUrl` over the tag, never an
@@ -999,7 +1014,8 @@ saved) where a jump to the top would throw away the place they were working in.
   during a sing and with the music off it is the row alone, centred. In a takeover, whose foot is the
   cards' and the badges', the group without the line moves to the top right the rail has left,
   `.host-controls` keeping to the other half. The page reserves `max(40px, var(--host-music-line-height))`
-  at its foot whenever either is drawn; under 1101px both take their place in the flow. A key whose control is not drawn is ignored.
+  at its foot whenever either is drawn; under 1101px both take their place in the flow, and so
+  does the corner, above the stage, keeping its room while it is faded. A key whose control is not drawn is ignored.
   **Keyboard shortcuts**, on `/host` alone: `Space` or `K` play/pause, `N` skip,
   `ArrowUp` / `ArrowDown` master volume by 5 (one write per pause), `F` full screen where its
   button is drawn; each `preventDefault`s, none takes Esc. A press with Ctrl, Alt or Meta, from
@@ -1012,12 +1028,16 @@ saved) where a jump to the top would throw away the place they were working in.
   Full screen — listing only keys whose control is drawn. Verify at 1280×720 and up,
   and re-check it after touching any shared component (`CurrentlyPlaying`, `LastSong`,
   `SongCover`, `SessionLeaderboard`). **The standing ends after a whole row**, at every height and
-  whoever has sung: `SessionLeaderboard` draws five at most, all five share the rail's height out
-  with the wishes as before, and the list — a wrapping flex column under `overflow: clip` — sends a
+  whoever has sung: `SessionLeaderboard` draws five at most, keeps the height of all of them on a
+  screen taller than 820px and shares the rail's height out with the wishes below that (on a 720p
+  TV four rows take the tighter size five have, so a party of four shows four), and the list — a wrapping flex column under `overflow: clip` — sends a
   row it cannot hold whole into a second column out of sight; never a fade over a row still half
   there, and no line counting the rest, a shorter top N being the truth as it is for the wishes.
-  **The wishes end after a whole row** the same way (`.host-wishes-list`), under the 720p rule
-  that a rail with a standing gives up its wishes' tail first.
+  **The wishes end after a whole row** the same way (`.host-wishes-list`), under the rule, at
+  every height, that a rail with a standing gives up its wishes' tail first (1920×1080 with the
+  music row: five ranks and two wishes). **The standing and the last result are the running
+  party's**: the session the backend calls `current`. Six hours after its last song, both are
+  gone and the stage is the brand with its scan line, as on a fresh instance.
   `LastSong` keeps `ScoreSummary` — the numbers as
   `IconStat`s with their words, named, no Songs; read across a room, the phones' overview
   would be too small — in the naming column beside the cover and under the artist line, wrapping there instead of
@@ -1045,7 +1065,7 @@ saved) where a jump to the top would throw away the place they were working in.
   seconds in between. The song stands at the top as **one centred column** (a long title must
   never move the reel) — the cover, or the reel in its place, at
   `min(28vh, 24vw)`, two lines always reserved for the title (`-webkit-line-clamp: 2` on
-  `line-height` 1.3), the artist, and one line that reads
+  `line-height` 1.3), the artist on one ellipsed line, and one line that reads
   *Spinning…*, *Picking singers* or *Starting in N…*: the countdown takes the line's place,
   never a line of its own (the head's height is budgeted to it) — over **one card per slot** along
   the foot (capped at 26vh wide, the rest of that budget), in the host's order
