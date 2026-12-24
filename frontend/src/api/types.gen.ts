@@ -1579,7 +1579,8 @@ export type MusicVolumeUpdate = {
 /**
  * OidcConfigRead
  *
- * What the login page needs to decide whether to offer the button.
+ * What the login page needs before anybody is logged in: whether to offer the button,
+ * and whether the account about to be made is the one that runs Wingman.
  */
 export type OidcConfigRead = {
     /**
@@ -1590,6 +1591,10 @@ export type OidcConfigRead = {
      * Display Name
      */
     display_name: string;
+    /**
+     * First Account
+     */
+    first_account: boolean;
 };
 
 /**

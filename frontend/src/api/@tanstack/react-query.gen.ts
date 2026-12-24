@@ -45,7 +45,7 @@ export const oidcConfigQueryKey = (options?: Options<OidcConfigData>) => createQ
  * Oidc Config
  *
  * Deliberately public: the login page has to know whether to offer the button, and
- * nobody is logged in yet when it asks. Neither field is a secret.
+ * nobody is logged in yet when it asks. No field is a secret.
  */
 export const oidcConfigOptions = (options?: Options<OidcConfigData>) => queryOptions<OidcConfigResponse, DefaultError, OidcConfigResponse, ReturnType<typeof oidcConfigQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {

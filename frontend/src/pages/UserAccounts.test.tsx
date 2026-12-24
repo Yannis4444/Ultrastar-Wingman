@@ -886,7 +886,7 @@ test("a roster that cannot be loaded says so", async () => {
 
 test("an account single sign-on answers for says so under its name", async () => {
   oidcConfig.mockResolvedValue({
-    data: { enabled: true, display_name: "Keycloak" },
+    data: { enabled: true, display_name: "Keycloak", first_account: false },
   });
   listUsers.mockResolvedValue({
     data: {

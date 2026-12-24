@@ -177,7 +177,7 @@ beforeEach(() => {
     }),
   );
   oidcConfig.mockResolvedValue({
-    data: { enabled: false, display_name: "SSO" },
+    data: { enabled: false, display_name: "SSO", first_account: false },
   });
   // No sign-on waiting to be named: the ordinary answer for every browser that
   // did not just come back from the provider.
@@ -567,7 +567,7 @@ test("the host's way to a login keeps its words", async () => {
 test("the SSO button appears only when the provider is configured", async () => {
   getMe.mockResolvedValue(meResponse(["songs.view", "players.view"]));
   oidcConfig.mockResolvedValue({
-    data: { enabled: true, display_name: "Keycloak" },
+    data: { enabled: true, display_name: "Keycloak", first_account: false },
   });
   renderUser();
 
@@ -584,6 +584,44 @@ test("the SSO button stays hidden when the provider is switched off", async () =
   await screen.findByRole("button", { name: "New account" });
   await waitFor(() => expect(oidcConfig).toHaveBeenCalled());
   expect(screen.queryByRole("link", { name: /Sign in with/ })).toBeNull();
+});
+
+const FIRST_ACCOUNT = "The first account becomes the administrator.";
+
+test("the register form says who the first account is, until there is one", async () => {
+  getMe.mockResolvedValue(meResponse(["songs.view", "players.view"]));
+  oidcConfig.mockResolvedValue({
+    data: { enabled: true, display_name: "Keycloak", first_account: true },
+  });
+  renderUser();
+
+  // Not over the login: there is no account to log in to, and none is made here.
+  const newAccount = await screen.findByRole("button", { name: "New account" });
+  await screen.findByRole("link", { name: "Sign in with Keycloak" });
+  expect(screen.queryByText(FIRST_ACCOUNT)).toBeNull();
+
+  fireEvent.click(newAccount);
+  expect(await screen.findByText(FIRST_ACCOUNT)).toBeInTheDocument();
+
+  // Somebody else in the room was first, while this form stood open.
+  oidcConfig.mockResolvedValue({
+    data: { enabled: true, display_name: "Keycloak", first_account: false },
+  });
+  FakeSocket.deliver({ event: "players.changed" });
+
+  await waitFor(() => expect(screen.queryByText(FIRST_ACCOUNT)).toBeNull());
+});
+
+test("a first sign-on that makes the first account says so too", async () => {
+  getMe.mockResolvedValue(meResponse(["songs.view", "players.view"]));
+  oidcPending.mockResolvedValue({ data: { username: "singer" } });
+  oidcConfig.mockResolvedValue({
+    data: { enabled: true, display_name: "Keycloak", first_account: true },
+  });
+  renderUser("/user?login=choose_name");
+
+  await screen.findByLabelText("Your name");
+  expect(await screen.findByText(FIRST_ACCOUNT)).toBeInTheDocument();
 });
 
 test("a failed SSO round trip explains itself and leaves no parameter behind", async () => {

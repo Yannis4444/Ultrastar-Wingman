@@ -128,7 +128,7 @@ async def test_the_config_endpoint_reports_a_disabled_provider(
     response = await anonymous_client.get("/api/v1/auth/oidc/config")
 
     assert response.status_code == 200
-    assert response.json() == {"enabled": False, "display_name": "SSO"}
+    assert response.json() == {"enabled": False, "display_name": "SSO", "first_account": True}
 
 
 async def test_the_config_endpoint_reports_an_enabled_provider(
@@ -138,7 +138,31 @@ async def test_the_config_endpoint_reports_an_enabled_provider(
 
     response = await anonymous_client.get("/api/v1/auth/oidc/config")
 
-    assert response.json() == {"enabled": True, "display_name": "Company Login"}
+    assert response.json() == {
+        "enabled": True,
+        "display_name": "Company Login",
+        "first_account": True,
+    }
+
+
+async def test_the_config_endpoint_says_whether_the_next_account_is_the_first(
+    anonymous_client: AsyncClient, broadcast_events: list[dict[str, object]]
+) -> None:
+    """What the register form's sentence stands on, for a reader without an account — and
+    `players.changed`, on which another phone's open form asks again."""
+
+    async def first_account() -> object:
+        return (await anonymous_client.get("/api/v1/auth/oidc/config")).json()["first_account"]
+
+    assert await first_account() is True
+
+    registered = await anonymous_client.post(
+        "/api/v1/auth/register", json={"username": "host", "password": "password123"}
+    )
+
+    assert registered.json()["groups"] == ["admin"]
+    assert await first_account() is False
+    assert {"event": "players.changed"} in broadcast_events
 
 
 async def test_switched_on_but_unconfigured_is_not_enabled(
