@@ -528,9 +528,10 @@ describe("the song rules", () => {
     expect(screen.getByText(/ignores case/)).toBeVisible();
   });
 
-  it("names an empty pattern before Save can, and nothing a browser alone dislikes", () => {
+  it("names no pattern a browser alone dislikes, nor one not typed yet", () => {
     const { rerender } = renderBuilderWith(PATTERN(""));
-    expect(screen.getByRole("alert")).toHaveTextContent(/cannot be empty/i);
+    // The Save row waits for it (`emptyRuleNote`); nothing here is wrong yet.
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
     // Python's own named group, which `new RegExp` refuses. Save is gated on
     // this notice, so claiming it is broken would block a rule that works.

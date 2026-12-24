@@ -22,6 +22,7 @@ import {
   type Combine,
   conditionProblem,
   conditionsNote,
+  emptyRuleNote,
   MANAGE_CATALOGUE,
 } from "../achievements";
 import { useAuth } from "../auth";
@@ -396,8 +397,12 @@ export default function AchievementEditor() {
   const broken =
     !builtIn &&
     conditions.some((condition) => conditionProblem(condition) !== null);
+  // A rule nobody has filled in yet is no mistake to be told off for: Save
+  // waits, and its line names the rule.
+  const emptyRule = builtIn ? null : emptyRuleNote(conditions);
   const pending = creating || Object.keys(changes()).length > 0;
-  const blocked = trimmed === "" || broken || !pending || saving;
+  const blocked =
+    trimmed === "" || broken || emptyRule !== null || !pending || saving;
   /** A save that landed: this one, or the create this page was arrived at by. */
   const acknowledged = saved || (justCreated && !pending && !saving);
 
@@ -424,14 +429,16 @@ export default function AchievementEditor() {
         ? "It needs a name before it can be saved."
         : broken
           ? "A condition above needs putting right before this can be saved."
-          : error !== null
-            ? "It did not go through. The message at the top of the page says why."
-            : !pending && !acknowledged
-              ? "Nothing has changed yet."
-              : null;
+          : emptyRule !== null
+            ? emptyRule
+            : error !== null
+              ? "It did not go through. The message at the top of the page says why."
+              : !pending && !acknowledged
+                ? "Nothing has changed yet."
+                : null;
 
   const save = async () => {
-    if (trimmed === "" || broken || !pending) return;
+    if (trimmed === "" || broken || emptyRule !== null || !pending) return;
     setSaving(true);
     setError(null);
     // Whatever the row was acknowledging, it is about to acknowledge a save.
@@ -867,16 +874,13 @@ export default function AchievementEditor() {
                       }}
                     />
 
-                    {/* What a built-in is, and what the Reset in the row below
-                        will do. It stays in the flow and ends the form: it is
-                        reading matter rather than a control, and the press
-                        itself asks again through a `ConfirmModal` that names
-                        everything coming back. */}
+                    {/* Only what the note over the conditions leaves out: why
+                        there is no Delete, and the one switch Reset does not
+                        put back. The press itself asks again through a
+                        `ConfirmModal` that names everything coming back. */}
                     {!creating && builtIn && (
                       <p className="tag-editor-hint achievement-builtin-note">
-                        Wingman includes this achievement, so it cannot be
-                        deleted. Reset brings back the original, but leaves
-                        Enabled as it is.
+                        It cannot be deleted, and Reset leaves Enabled as it is.
                       </p>
                     )}
 

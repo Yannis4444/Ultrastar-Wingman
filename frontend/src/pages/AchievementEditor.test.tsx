@@ -377,6 +377,27 @@ it("counts going back to how they were combined as nothing changed", async () =>
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
 });
 
+it("waits for the value of a new song rule without a red notice", async () => {
+  renderEditor();
+
+  await screen.findByDisplayValue("Golden Voice");
+  fireEvent.change(screen.getByLabelText("Songs that count"), {
+    target: { value: "match" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Add song rule" }));
+
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "Rule 1 has no value yet.",
+  );
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+
+  fireEvent.change(screen.getByLabelText("Song rule 1 value"), {
+    target: { value: "Love" },
+  });
+  expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+});
+
 it("refuses to save a condition the backend would reject", async () => {
   renderEditor();
 
@@ -460,9 +481,7 @@ it("keeps the action row to Save and Reset on a built-in", async () => {
   ).not.toBeInTheDocument();
   // The line that says what a built-in is has not been orphaned by the buttons
   // leaving the flow: it still ends the form.
-  expect(
-    screen.getByText(/Wingman includes this achievement/),
-  ).toBeInTheDocument();
+  expect(screen.getByText(/It cannot be deleted/)).toBeInTheDocument();
 });
 
 it("keeps the action row to Save and Delete on an achievement the party made", async () => {
@@ -563,9 +582,7 @@ it("lets a built-in be edited but never deleted", async () => {
   expect(
     screen.queryByRole("button", { name: "Delete achievement" }),
   ).not.toBeInTheDocument();
-  expect(
-    screen.getByText(/Wingman includes this achievement/),
-  ).toBeInTheDocument();
+  expect(screen.getByText(/It cannot be deleted/)).toBeInTheDocument();
 
   // Everything else is the same form: it can be renamed and switched off.
   fireEvent.click(screen.getByLabelText("Enabled"));

@@ -514,13 +514,12 @@ export function songMode(condition: Condition): SongMode {
  *
  * Whether a pattern compiles is Python's answer, not this browser's: `new
  * RegExp` accepts patterns Python refuses and refuses patterns Python accepts,
- * so gating Save on it would block a rule the backend would have taken. Empty
- * and too long are the two refusals `schema.check_pattern` makes that no
- * dialect can disagree about (achievements.md, *The song selector*).
+ * so gating Save on it would block a rule the backend would have taken. Too
+ * long is a refusal of `schema.check_pattern` that no dialect can disagree
+ * about (achievements.md, *The song selector*); its other one, an empty
+ * pattern, is `emptyRuleNote`'s.
  */
 function patternProblem(pattern: string): string | null {
-  if (pattern === "")
-    return "A song rule's regular expression cannot be empty. Every song would match it.";
   if (pattern.length > MAX_PATTERN_LENGTH)
     return `A song rule's regular expression cannot be longer than ${MAX_PATTERN_LENGTH} characters.`;
   return null;
@@ -529,8 +528,8 @@ function patternProblem(pattern: string): string | null {
 /**
  * What is wrong with a condition, in a sentence, or `null` when nothing is —
  * the same refusals the backend's models make, so the editor can say so beside
- * the box rather than letting Save come back a 422, and a song rule whose value
- * was forgotten, which the backend takes and every song would match.
+ * the box rather than letting Save come back a 422. A song rule without a value
+ * is not among them: that is `emptyRuleNote`, in the Save row.
  *
  * Not a full validator: an empty song list and a value of zero are legal, if
  * unsatisfiable, and the summary sentence is what says so.
@@ -554,13 +553,28 @@ export function conditionProblem(condition: Condition): string | null {
     if (clause.op === "regex") {
       const problem = patternProblem(String(clause.value));
       if (problem) return problem;
-    } else if (
-      SELECTOR_FIELD_KINDS[clause.field] === "text" &&
-      String(clause.value).trim() === ""
-    )
-      // The backend takes it, and it is never what was meant: every title
-      // contains nothing at all.
-      return "A song rule has no value yet. Type one, or remove the rule.";
+    }
+  }
+  return null;
+}
+
+/**
+ * The first song rule nobody has typed a value into, by the numbers the editor
+ * gives it, or `null`. Every song would match such a rule, so Save waits for
+ * it — quietly, in its own line: a rule starts out empty, and a red notice the
+ * moment one is added would blame the reader for nothing.
+ */
+export function emptyRuleNote(conditions: Condition[]): string | null {
+  for (const [index, condition] of conditions.entries()) {
+    const rule = (condition.match?.clauses ?? []).findIndex(
+      (clause) =>
+        SELECTOR_FIELD_KINDS[clause.field] === "text" &&
+        String(clause.value).trim() === "",
+    );
+    if (rule === -1) continue;
+    return conditions.length > 1
+      ? `Condition ${index + 1}, rule ${rule + 1} has no value yet.`
+      : `Rule ${rule + 1} has no value yet.`;
   }
   return null;
 }
