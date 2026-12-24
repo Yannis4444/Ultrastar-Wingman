@@ -1,18 +1,10 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import type { SettingRead, SettingUpdate } from "../api";
-import {
-  listSettingsQueryKey,
-  updateSettingMutation,
-} from "../api/@tanstack/react-query.gen";
-import {
-  errorDetail,
-  errorMessage,
-  missingPermission,
-  type FieldProblem,
-} from "../errors";
+import type { SettingRead } from "../api";
+import type { FieldProblem } from "../errors";
+import { useSettingSave } from "../hooks/useSettingSave";
 import {
   choiceLabel,
+  clearSecretNote,
   isMultiline,
   isPath,
   labelize,
@@ -21,6 +13,7 @@ import {
 } from "../settings";
 import ExternalLink from "./ExternalLink";
 import { Icon } from "./icons";
+import SettingReset from "./SettingReset";
 import "./SettingField.css";
 
 interface Props {
@@ -75,14 +68,6 @@ export function SettingSaved({
   );
 }
 
-/** A 422 carries the registry's own complaint — worth showing verbatim. */
-function saveError(error: unknown): string {
-  const detail = errorDetail(error);
-  return detail !== null && missingPermission(error) === null
-    ? detail
-    : errorMessage(error, "Could not save the setting.");
-}
-
 /**
  * One typed setting row: input by value type, saved on blur or Enter, or a
  * select where the setting takes one of a list, saved on the change.
@@ -93,65 +78,69 @@ export default function SettingField({
   problem,
   note,
 }: Props) {
-  const queryClient = useQueryClient();
   // Non-null only while the user is editing, so a `setting.changed` broadcast
   // from another browser still reaches an untouched field.
   const [draft, setDraft] = useState<string | null>(null);
 
-  const save = useMutation({
-    ...updateSettingMutation(),
-    onSuccess: (data) => {
-      setDraft(null);
-      queryClient.setQueryData<SettingRead[]>(listSettingsQueryKey(), (old) =>
-        old?.map((row) => (row.key === data.key ? data : row)),
-      );
-    },
-  });
-
-  // One write at a time. While one is under way the control keeps the
-  // keyboard (it is busy, never disabled: a disabled control drops the focus,
-  // and the reader who just chose with the arrow keys is thrown to the top of
-  // the page), and whatever is pressed meanwhile is not written.
-  const busy = save.isPending;
-  const patch = (value: SettingUpdate["value"]): void => {
-    if (busy) return;
-    save.mutate({ path: { key: setting.key }, body: { value } });
-  };
-
-  // "Saved" is an acknowledgement, not a state — it fades after a moment.
-  const { isSuccess, reset } = save;
-  useEffect(() => {
-    if (!isSuccess) return;
-    const timer = setTimeout(reset, 2000);
-    return () => clearTimeout(timer);
-  }, [isSuccess, reset]);
+  const { busy, saving, saved, error, write, dismiss } = useSettingSave(
+    setting,
+    () => setDraft(null),
+  );
+  // The draft that was last sent, for as long as nobody types another: the
+  // blur that follows an Enter has nothing left to write, also when the answer
+  // was a refusal. Pressing Enter again does try again.
+  const sent = useRef<string | null>(null);
+  // While a reader is asked about clearing a secret, leaving the box for that
+  // question must not save what was typed in it.
+  const [asking, setAsking] = useState(false);
 
   // A secret always reads back as null, which is exactly the empty box it needs.
   const stored = setting.value === null ? "" : String(setting.value);
   const text = draft ?? stored;
   // What a select shows: the choice being saved, so it does not jump back to
   // the stored one for the length of the request. A refused one does go back.
-  const saving = save.isPending ? save.variables.body.value : null;
-  const chosen = saving === null ? stored : String(saving);
+  const chosen = saving == null ? stored : String(saving);
+
+  const type = (value: string): void => {
+    sent.current = null;
+    setDraft(value);
+  };
+
+  /** What was typed is not going to be saved: the stored value is back, and a
+   *  refusal of what stood there before has nothing left to be about. */
+  const drop = (): void => {
+    setDraft(null);
+    dismiss();
+  };
+
+  const send = (value: string | number): void => {
+    if (write(value)) sent.current = draft;
+  };
 
   const commit = (): void => {
-    // Enter and the blur that follows it are one save, not two.
-    if (draft === null || busy) return;
+    if (draft === null || busy || asking) return;
     // An empty secret box means "keep the stored one", never "clear it" —
     // that is what the Clear button is for.
     if (draft === stored || (setting.secret && draft === "")) {
-      setDraft(null);
+      drop();
       return;
     }
     if (setting.value_type === "int" || setting.value_type === "float") {
       const parsed = Number(draft);
-      // A non-numeric draft is dropped; a wrong numeric type (2.5 for an int)
-      // goes to the backend and comes back as the 422 shown below.
-      if (draft.trim() === "" || Number.isNaN(parsed)) setDraft(null);
-      else patch(parsed);
+      // A non-numeric draft is dropped, and so is 1e999, which JSON would turn
+      // into the `null` of a reset; a wrong numeric type (2.5 for an int) goes
+      // to the backend and comes back as the 422 shown below.
+      if (draft.trim() === "" || !Number.isFinite(parsed)) drop();
+      // "05" over a stored 5: another text, the same value.
+      else if (parsed === setting.value) drop();
+      else send(parsed);
       return;
     }
-    patch(draft);
+    send(draft);
+  };
+
+  const leave = (): void => {
+    if (draft !== sent.current) commit();
   };
 
   // A path that does not fit its box shows its end while nobody is typing in
@@ -222,29 +211,24 @@ export default function SettingField({
           {label}
         </label>
 
-        <SettingSaved shown={save.isSuccess && draft === null} />
+        <SettingSaved shown={saved && draft === null} />
 
         {!readOnly && resettable && (
-          <button
-            type="button"
-            className="icon-button icon-button-bordered"
-            aria-label={`${setting.secret ? "Clear" : "Reset"} ${label}`}
+          <SettingReset
+            label={label}
             title={
               setting.secret
                 ? "Clear the stored value"
                 : `Reset to ${defaultText}`
             }
-            disabled={save.isPending}
-            // Keeps the focus where it is, so a half-typed value (a secret!)
-            // is not saved by the blur this click would otherwise trigger.
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => {
+            busy={busy}
+            secret={setting.secret ? clearSecretNote(setting.key) : undefined}
+            onAsking={setAsking}
+            onReset={() => {
               setDraft(null);
-              patch(null);
+              write(null);
             }}
-          >
-            <Icon name="refresh" />
-          </button>
+          />
         )}
 
         {toggle && (
@@ -256,7 +240,7 @@ export default function SettingField({
             checked={setting.value === true}
             disabled={disabled}
             aria-busy={busy}
-            onChange={(event) => patch(event.target.checked)}
+            onChange={(event) => write(event.target.checked)}
           />
         )}
       </div>
@@ -272,7 +256,7 @@ export default function SettingField({
               value={chosen}
               disabled={disabled}
               aria-busy={busy}
-              onChange={(event) => patch(event.target.value)}
+              onChange={(event) => write(event.target.value)}
             >
               {setting.choices.map((choice) => (
                 <option key={choice} value={choice}>
@@ -293,8 +277,8 @@ export default function SettingField({
               // by its answer, so nothing is: the box waits, focus and all.
               readOnly={busy}
               aria-busy={busy}
-              onChange={(event) => setDraft(event.target.value)}
-              onBlur={commit}
+              onChange={(event) => type(event.target.value)}
+              onBlur={leave}
             />
           ) : (
             <input
@@ -320,8 +304,8 @@ export default function SettingField({
               disabled={disabled}
               readOnly={busy}
               aria-busy={busy}
-              onChange={(event) => setDraft(event.target.value)}
-              onBlur={commit}
+              onChange={(event) => type(event.target.value)}
+              onBlur={leave}
               onKeyDown={(event) => {
                 if (event.key === "Enter") {
                   event.preventDefault();
@@ -367,9 +351,9 @@ export default function SettingField({
           </p>
         ))}
 
-      {save.isError && (
+      {error !== null && (
         <p className="error-notice setting-error" role="alert">
-          {saveError(save.error)}
+          {error}
         </p>
       )}
     </div>

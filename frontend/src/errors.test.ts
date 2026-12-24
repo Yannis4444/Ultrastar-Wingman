@@ -1,10 +1,12 @@
 import {
+  BUNDLED_USDX_NOTE,
   errorDetail,
   errorMessage,
   explainUsdxProblem,
   explainUsdxProblems,
   groupMessage,
   missingPermission,
+  settingMessage,
   setupHeadline,
   usdxFieldProblems,
   usdxGroupProblems,
@@ -318,6 +320,38 @@ test("a problem with no field of its own heads the Ultrastar Deluxe group", () =
   expect(usdxGroupProblems([missing, "'songs.directory' is not set"])).toEqual([
     explainUsdxProblem(missing),
   ]);
+});
+
+describe("settingMessage", () => {
+  const FALLBACK = "Could not save the setting. Try again.";
+
+  test("shows the registry's sentence as it is", () => {
+    const detail = "Enter a whole number from 1 to 10.";
+    expect(settingMessage({ detail }, FALLBACK)).toBe(detail);
+  });
+
+  test.each([
+    { detail: "setting 'downloads.parallel': between 1 and 10" },
+    { detail: "unknown setting 'downloads.nope'" },
+    { detail: "some_slug" },
+    { detail: [{ msg: "Input should be a valid string" }] },
+    "Internal Server Error",
+    undefined,
+  ])("never draws what is no sentence: %j", (error) => {
+    expect(settingMessage(error, FALLBACK)).toBe(FALLBACK);
+  });
+
+  test("words the two refusals that are slugs", () => {
+    expect(settingMessage({ detail: "usdx_bundled" }, FALLBACK)).toBe(
+      BUNDLED_USDX_NOTE,
+    );
+    expect(
+      settingMessage(
+        { detail: "missing_permission:settings.manage" },
+        FALLBACK,
+      ),
+    ).toMatch(/^You may not do this/);
+  });
 });
 
 test.each([

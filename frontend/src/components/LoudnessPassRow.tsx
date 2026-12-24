@@ -98,25 +98,25 @@ export default function LoudnessPassRow() {
     <div className="setting-field">
       <div className="setting-row">
         <span className="setting-label">Songs already in the library</span>
-        {running ? (
-          <button
-            type="button"
-            className="button loudness-pass-button"
-            disabled={pass?.state === "stopping" || stop.isPending}
-            onClick={() => stop.mutate({})}
-          >
-            Stop
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="button loudness-pass-button"
-            disabled={pass === undefined || start.isPending}
-            onClick={() => start.mutate({})}
-          >
-            Even out
-          </button>
-        )}
+        {/* One button for both, so the keyboard that started the pass is on
+            Stop, and gray and not disabled while a press is being answered. */}
+        <button
+          type="button"
+          className="button loudness-pass-button"
+          disabled={pass === undefined}
+          aria-disabled={pass?.state === "stopping" || stop.isPending}
+          aria-busy={start.isPending || stop.isPending}
+          onClick={(event) => {
+            // The second half of a double click would stop what the first half
+            // has just started.
+            if (event.detail > 1) return;
+            if (start.isPending || stop.isPending) return;
+            if (!running) start.mutate({});
+            else if (pass.state !== "stopping") stop.mutate({});
+          }}
+        >
+          {running ? "Stop" : "Even out"}
+        </button>
       </div>
 
       <p

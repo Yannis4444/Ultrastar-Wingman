@@ -954,7 +954,10 @@ saved) where a jump to the top would throw away the place they were working in.
   group's `summary` is `position: sticky; top: 0` on `--bg` with its section icon, so the
   section being scrolled stays named (the nested *Advanced* summary is not sticky). A control is
   busy (`aria-busy`), never `disabled`, while its change is being saved, because a disabled
-  control drops the keyboard's focus. A description wraps anywhere, its link with it, so the
+  control drops the keyboard's focus. A reset that goes away with its own press hands the focus to
+  the field it reset. A plain reset is one tap; clearing a **secret**, which nothing can show
+  again, asks first (`ConfirmModal`, danger, the consequence in its words). A refusal is a
+  sentence saying what to enter, under the field, never the setting's key. A description wraps anywhere, its link with it, so the
   page does not scroll sideways at 200% text. Fields are flat `.setting-field` rows of two lines:
   label, *Saved* and the reset `.icon-button-bordered` on the first, the quiet input alone on
   the second, which makes every input on the page one width. A `bool` is the exception — its

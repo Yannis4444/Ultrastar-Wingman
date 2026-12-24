@@ -55,8 +55,11 @@ export default function RunUsdxRow({ readOnly, bundled = false }: Props) {
           <button
             type="button"
             className="button run-usdx-button"
-            disabled={launch.isPending}
-            onClick={() => launch.mutate({})}
+            // Busy and not disabled, which would drop the keyboard's focus.
+            aria-busy={launch.isPending}
+            onClick={() => {
+              if (!launch.isPending) launch.mutate({});
+            }}
           >
             {launch.isPending ? "Opening…" : (acknowledged ?? "Open")}
           </button>

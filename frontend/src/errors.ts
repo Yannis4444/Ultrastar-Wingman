@@ -120,6 +120,19 @@ export function usdxProblems(error: unknown): string[] | null {
 export const BUNDLED_USDX_NOTE =
   "Ultrastar Deluxe comes with this installation, so there are no paths to set for it.";
 
+/**
+ * Why a setting was not saved. The registry answers a value it refuses with a
+ * whole sentence (backend `settings.py`), made to stand under the field; a
+ * slug, a key or anything else that is no sentence is never drawn.
+ */
+export function settingMessage(error: unknown, fallback: string): string {
+  const detail = errorDetail(error);
+  if (detail === "usdx_bundled") return BUNDLED_USDX_NOTE;
+  return detail !== null && /^[A-Z].*\.$/s.test(detail)
+    ? detail
+    : errorMessage(error, fallback);
+}
+
 /** The settings a setup problem can be fixed in. Spelled out here as well
  *  as in `settings.ts`, which imports nothing from this file and is imported
  *  by nothing here: a helper for errors stays a leaf. */

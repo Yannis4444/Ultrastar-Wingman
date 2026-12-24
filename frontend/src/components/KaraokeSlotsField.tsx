@@ -1,18 +1,15 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SettingRead } from "../api";
 import {
   listKaraokeColorsOptions,
   listKaraokeSlotsOptions,
   listKaraokeSlotsQueryKey,
-  listSettingsQueryKey,
-  updateSettingMutation,
 } from "../api/@tanstack/react-query.gen";
-import { errorDetail, errorMessage, missingPermission } from "../errors";
+import { useSettingSave } from "../hooks/useSettingSave";
 import { parseSlots, recolored, resized } from "../karaokeSlots";
 import { settingRowId } from "../settings";
-import { Icon } from "./icons";
 import { SettingSaved } from "./SettingField";
+import SettingReset from "./SettingReset";
 import "./SettingField.css";
 import "./KaraokeSlotsField.css";
 
@@ -20,14 +17,6 @@ interface Props {
   setting: SettingRead;
   /** Holds `settings.view` but not `settings.manage`: everything read-only. */
   readOnly: boolean;
-}
-
-/** A 422 carries the registry's own complaint — worth showing verbatim. */
-function saveError(error: unknown): string {
-  const detail = errorDetail(error);
-  return detail !== null && missingPermission(error) === null
-    ? detail
-    : errorMessage(error, "Could not save Singers at once.");
 }
 
 /**
@@ -42,27 +31,13 @@ export default function KaraokeSlotsField({ setting, readOnly }: Props) {
   const colors = useQuery(listKaraokeColorsOptions());
   const slotConfig = useQuery(listKaraokeSlotsOptions());
 
-  const save = useMutation({
-    ...updateSettingMutation(),
-    onSuccess: (data) => {
-      queryClient.setQueryData<SettingRead[]>(listSettingsQueryKey(), (old) =>
-        old?.map((row) => (row.key === data.key ? data : row)),
-      );
-      // The player selection reads the same slots — it must not keep offering
-      // a color that is no longer one.
-      void queryClient.invalidateQueries({
-        queryKey: listKaraokeSlotsQueryKey(),
-      });
-    },
+  const { busy, saved, error, write } = useSettingSave(setting, () => {
+    // The player selection reads the same slots — it must not keep offering
+    // a color that is no longer one.
+    void queryClient.invalidateQueries({
+      queryKey: listKaraokeSlotsQueryKey(),
+    });
   });
-
-  // "Saved" is an acknowledgement, not a state — it fades after a moment.
-  const { isSuccess, reset } = save;
-  useEffect(() => {
-    if (!isSuccess) return;
-    const timer = setTimeout(reset, 2000);
-    return () => clearTimeout(timer);
-  }, [isSuccess, reset]);
 
   const palette = colors.data?.colors ?? [];
   const hexOf = (name: string): string =>
@@ -70,21 +45,14 @@ export default function KaraokeSlotsField({ setting, readOnly }: Props) {
   const counts = slotConfig.data?.player_counts ?? [];
 
   const slots = parseSlots(setting.value);
-  // Busy, never disabled, while a write is under way: a disabled select
-  // drops the keyboard's focus (`SettingField`).
+  // Never for a write under way, which only makes the controls busy: a
+  // disabled select drops the keyboard's focus (`SettingField`).
   const disabled = readOnly;
-  const busy = save.isPending;
   const resettable = setting.value !== setting.default;
 
-  const store = (next: string[]): void => {
-    // `next` was worked out from the stored slots, which a write under way is
-    // about to replace: a second change waits for its answer.
-    if (busy) return;
-    save.mutate({
-      path: { key: setting.key },
-      body: { value: next.join(",") },
-    });
-  };
+  // `next` was worked out from the stored slots, which a write under way is
+  // about to replace: a second change waits for its answer (`write`).
+  const store = (next: string[]) => write(next.join(","));
 
   const countId = `setting-${setting.key}-count`;
   const describedBy = `setting-${setting.key}-description`;
@@ -97,24 +65,15 @@ export default function KaraokeSlotsField({ setting, readOnly }: Props) {
             Singers at once
           </label>
 
-          <SettingSaved shown={save.isSuccess} />
+          <SettingSaved shown={saved} />
 
           {!readOnly && resettable && (
-            <button
-              type="button"
-              className="icon-button icon-button-bordered karaoke-slots-reset"
-              aria-label="Reset Singers at once"
+            <SettingReset
+              label="Singers at once"
               title={`Reset to ${parseSlots(setting.default).join(", ")}`}
-              disabled={save.isPending}
-              onClick={() =>
-                save.mutate({
-                  path: { key: setting.key },
-                  body: { value: null },
-                })
-              }
-            >
-              <Icon name="refresh" />
-            </button>
+              busy={busy}
+              onReset={() => write(null)}
+            />
           )}
         </div>
 
@@ -197,12 +156,12 @@ export default function KaraokeSlotsField({ setting, readOnly }: Props) {
         );
       })}
 
-      {save.isError && (
+      {error !== null && (
         <p
           className="error-notice setting-error karaoke-slots-error"
           role="alert"
         >
-          {saveError(save.error)}
+          {error}
         </p>
       )}
     </div>

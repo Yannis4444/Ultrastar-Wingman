@@ -1,16 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { SettingRead } from "../api";
-import {
-  listSettingsQueryKey,
-  listVideoQualityPresetsOptions,
-  updateSettingMutation,
-} from "../api/@tanstack/react-query.gen";
-import { errorDetail, errorMessage, missingPermission } from "../errors";
+import { listVideoQualityPresetsOptions } from "../api/@tanstack/react-query.gen";
+import { useSettingSave } from "../hooks/useSettingSave";
 import { settingRowId } from "../settings";
 import CheckOption from "./CheckOption";
-import { Icon } from "./icons";
 import { SettingSaved } from "./SettingField";
+import SettingReset from "./SettingReset";
 import "./SettingField.css";
 import "./VideoQualityField.css";
 
@@ -22,14 +18,6 @@ interface Props {
 
 const CUSTOM = "custom";
 
-/** A 422 carries the registry's own complaint — worth showing verbatim. */
-function saveError(error: unknown): string {
-  const detail = errorDetail(error);
-  return detail !== null && missingPermission(error) === null
-    ? detail
-    : errorMessage(error, "Could not save the video quality.");
-}
-
 /**
  * `downloads.video_format` is a yt-dlp format string, which nobody should have
  * to write to pick "1080p". The presets come from the backend and each one is
@@ -39,38 +27,24 @@ function saveError(error: unknown): string {
  * it was three lines of code in front of a host who picked "1080p".
  */
 export default function VideoQualityField({ setting, readOnly }: Props) {
-  const queryClient = useQueryClient();
   const presets = useQuery(listVideoQualityPresetsOptions());
   // Sticky: picking "Custom" stores nothing until something is typed, so the
   // radio cannot be derived from the value alone.
   const [pickedCustom, setPickedCustom] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
 
-  const save = useMutation({
-    ...updateSettingMutation(),
-    onSuccess: (data) => {
-      setDraft(null);
-      queryClient.setQueryData<SettingRead[]>(listSettingsQueryKey(), (old) =>
-        old?.map((row) => (row.key === data.key ? data : row)),
-      );
-    },
-  });
-
-  // "Saved" is an acknowledgement, not a state — it fades after a moment.
-  const { isSuccess, reset } = save;
-  useEffect(() => {
-    if (!isSuccess) return;
-    const timer = setTimeout(reset, 2000);
-    return () => clearTimeout(timer);
-  }, [isSuccess, reset]);
+  const { busy, saving, saved, error, write, dismiss } = useSettingSave(
+    setting,
+    () => setDraft(null),
+  );
+  // As in `SettingField`: the blur after an Enter has nothing left to write.
+  const sent = useRef<string | null>(null);
 
   const options = presets.data?.presets ?? [];
   const stored = setting.value === null ? "" : String(setting.value);
   // The option being saved is the chosen one for the length of the request,
   // so the mark does not stay behind on the old one while the keyboard is
   // already on the new. A refused one goes back.
-  const busy = save.isPending;
-  const saving = busy ? save.variables.body.value : null;
   const shown = typeof saving === "string" ? saving : stored;
   // Until the presets arrive there is nothing to match against, so the raw
   // format string is the only honest control.
@@ -78,13 +52,6 @@ export default function VideoQualityField({ setting, readOnly }: Props) {
     options.find((preset) => preset.video_format === shown)?.key ??
     (options.length === 0 ? null : CUSTOM);
   const custom = pickedCustom || selected === CUSTOM || selected === null;
-
-  // One write at a time, and the options stay focusable while it is under
-  // way (`SettingField`: a disabled control drops the keyboard's focus).
-  const store = (value: string): void => {
-    if (busy) return;
-    save.mutate({ path: { key: setting.key }, body: { value } });
-  };
 
   // Whatever was pressed while a write was under way was not written, and may
   // have left the keyboard on an option that is not the chosen one. When the
@@ -114,9 +81,10 @@ export default function VideoQualityField({ setting, readOnly }: Props) {
     if (draft === null || busy) return;
     if (draft.trim() === "" || draft === stored) {
       setDraft(null);
+      dismiss();
       return;
     }
-    store(draft);
+    if (write(draft)) sent.current = draft;
   };
 
   return (
@@ -126,32 +94,24 @@ export default function VideoQualityField({ setting, readOnly }: Props) {
           Video quality
         </span>
 
-        <SettingSaved shown={save.isSuccess && draft === null} />
+        <SettingSaved shown={saved && draft === null} />
 
         {!readOnly && setting.value !== setting.default && (
-          <button
-            type="button"
-            className="icon-button icon-button-bordered"
-            aria-label="Reset Video quality"
+          <SettingReset
+            label="Video quality"
             // The default by the name it has on this list, never the yt-dlp
             // format string it stands for.
             title={`Reset to ${
               options.find((preset) => preset.video_format === setting.default)
                 ?.label ?? "the default"
             }`}
-            disabled={save.isPending}
-            onMouseDown={(event) => event.preventDefault()}
-            onClick={() => {
+            busy={busy}
+            onReset={() => {
               setDraft(null);
               setPickedCustom(false);
-              save.mutate({
-                path: { key: setting.key },
-                body: { value: null },
-              });
+              write(null);
             }}
-          >
-            <Icon name="refresh" />
-          </button>
+          />
         )}
       </div>
 
@@ -173,7 +133,7 @@ export default function VideoQualityField({ setting, readOnly }: Props) {
               onChange={() => {
                 setPickedCustom(false);
                 setDraft(null);
-                store(preset.video_format);
+                write(preset.video_format);
               }}
             />
             <p className="video-quality-hint">{preset.description}</p>
@@ -207,8 +167,13 @@ export default function VideoQualityField({ setting, readOnly }: Props) {
             disabled={disabled}
             readOnly={busy}
             aria-busy={busy}
-            onChange={(event) => setDraft(event.target.value)}
-            onBlur={commit}
+            onChange={(event) => {
+              sent.current = null;
+              setDraft(event.target.value);
+            }}
+            onBlur={() => {
+              if (draft !== sent.current) commit();
+            }}
             onKeyDown={(event) => {
               if (event.key === "Enter") {
                 event.preventDefault();
@@ -226,9 +191,9 @@ export default function VideoQualityField({ setting, readOnly }: Props) {
         {setting.description}
       </p>
 
-      {save.isError && (
+      {error !== null && (
         <p className="error-notice setting-error" role="alert">
-          {saveError(save.error)}
+          {error}
         </p>
       )}
     </div>

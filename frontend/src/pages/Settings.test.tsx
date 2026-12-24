@@ -389,15 +389,14 @@ test("a setting that takes one of a list is a select, saved on the change", asyn
 test("a refused choice goes back to the stored one and says why", async () => {
   listSettings.mockResolvedValue({ data: [COOKIES] });
   updateSetting.mockRejectedValue({
-    detail:
-      "setting 'downloads.cookies_from_browser': choose one of: empty, firefox",
+    detail: "Choose one of: empty, firefox.",
   });
   await renderOpen();
 
   const select = await screen.findByLabelText("Browser cookies");
   fireEvent.change(select, { target: { value: "netscape" } });
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("choose one of");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Choose one of");
   expect(select).toHaveDisplayValue("Not selected");
 });
 
@@ -632,6 +631,7 @@ test("a configured secret shows a placeholder and never its value", async () => 
   expect(updateSetting).not.toHaveBeenCalled();
 
   fireEvent.click(screen.getByRole("button", { name: "Clear USDB password" }));
+  fireEvent.click(screen.getByRole("button", { name: "Clear" }));
   await waitFor(() =>
     expect(updateSetting.mock.calls[0][0]).toMatchObject({
       path: { key: "usdb.password" },
@@ -651,9 +651,32 @@ test("clearing a secret does not first save what was typed", async () => {
   // field's blur-save never runs and the typed secret stays in the browser.
   expect(fireEvent.mouseDown(clear)).toBe(false);
   fireEvent.click(clear);
+  fireEvent.click(screen.getByRole("button", { name: "Clear" }));
 
   await waitFor(() => expect(updateSetting).toHaveBeenCalledTimes(1));
   expect(updateSetting.mock.calls[0][0].body).toEqual({ value: null });
+});
+
+test("a stored secret is cleared only after the reader said so", async () => {
+  await renderOpen();
+
+  const input = await screen.findByLabelText("USDB password");
+  input.focus();
+  fireEvent.change(input, { target: { value: "hunter2" } });
+  fireEvent.click(screen.getByRole("button", { name: "Clear USDB password" }));
+
+  const question = screen.getByRole("dialog", { name: "Clear USDB password" });
+  expect(question).toHaveTextContent(
+    "Wingman cannot search USDB or download songs until you type the password again.",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+  // Neither the question nor the focus it took wrote anything, and what was
+  // typed is still there, under the keyboard.
+  expect(updateSetting).not.toHaveBeenCalled();
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(input).toHaveValue("hunter2");
+  expect(input).toHaveFocus();
 });
 
 test("an unset secret has no placeholder and nothing to clear", async () => {
@@ -726,7 +749,7 @@ test("the default value is part of the reset button", async () => {
 
 test("a rejected value is reported at its own field", async () => {
   updateSetting.mockRejectedValue({
-    detail: "setting 'downloads.parallel' expects int, got float",
+    detail: "Enter a whole number.",
   });
   await renderOpen();
 
@@ -735,7 +758,7 @@ test("a rejected value is reported at its own field", async () => {
   fireEvent.blur(input);
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "expects int, got float",
+    "Enter a whole number.",
   );
 });
 
@@ -754,8 +777,7 @@ test("the Host section carries the join URL and the address it produces", async 
 
 test("a join URL no phone could open is refused at its own field", async () => {
   updateSetting.mockRejectedValue({
-    detail:
-      "setting 'host.join_url': a join URL must start with http:// or https://",
+    detail: "The address has to start with http:// or https://.",
   });
   await renderOpen();
 
@@ -764,7 +786,7 @@ test("a join URL no phone could open is refused at its own field", async () => {
   fireEvent.blur(input);
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "must start with http:// or https://",
+    "The address has to start with http:// or https://.",
   );
 });
 
@@ -1092,15 +1114,14 @@ test("a stored format string no preset covers shows up as custom", async () => {
 
 test("a rejected format string is reported at the quality field", async () => {
   updateSetting.mockRejectedValue({
-    detail:
-      "setting 'downloads.video_format': a format string must not contain ;",
+    detail: "Take ; out of the format string.",
   });
   await renderOpen();
 
   fireEvent.click(await screen.findByLabelText("Best available"));
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "must not contain ;",
+    "Take ; out of the format string.",
   );
 });
 
@@ -1747,6 +1768,153 @@ test("the keyboard ends on the chosen option when a press made during the save w
   await waitFor(() => expect(medium).toHaveFocus());
   expect(medium).toBeChecked();
   expect(small).not.toBeChecked();
+});
+
+test("a refused value is sent once by Enter and the blur after it, and again by Enter", async () => {
+  updateSetting.mockRejectedValue({
+    detail: "Enter a whole number from 1 to 10.",
+  });
+  await renderOpen();
+
+  const input = await screen.findByLabelText("Downloads at once");
+  input.focus();
+  fireEvent.change(input, { target: { value: "99" } });
+  fireEvent.keyDown(input, { key: "Enter" });
+  // The blur in the same breath, before the page has drawn the save.
+  fireEvent.blur(input);
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Enter a whole number from 1 to 10.",
+  );
+  fireEvent.blur(input);
+  expect(updateSetting).toHaveBeenCalledTimes(1);
+  expect(input).toHaveValue(99);
+
+  fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() => expect(updateSetting).toHaveBeenCalledTimes(2));
+
+  // The stored number typed back is nothing to save, and nothing is wrong.
+  await waitFor(() => expect(input).not.toHaveAttribute("readonly"));
+  fireEvent.change(input, { target: { value: "5" } });
+  fireEvent.blur(input);
+  await waitFor(() =>
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+  );
+  expect(updateSetting).toHaveBeenCalledTimes(2);
+});
+
+test("a reset made with the keyboard ends in the field it reset", async () => {
+  const answer = heldSave();
+  await renderOpen();
+
+  const reset = await screen.findByRole("button", {
+    name: "Reset Downloads at once",
+  });
+  reset.focus();
+  fireEvent.click(reset);
+
+  await waitFor(() => expect(reset).toHaveAttribute("aria-busy", "true"));
+  expect(reset).toBeEnabled();
+  expect(reset).toHaveFocus();
+  fireEvent.click(reset);
+  expect(updateSetting).toHaveBeenCalledTimes(1);
+
+  answer({ data: { ...PARALLEL, value: 2, is_set: false } });
+
+  await waitFor(() =>
+    expect(screen.getByLabelText("Downloads at once")).toHaveFocus(),
+  );
+  expect(reset).not.toBeInTheDocument();
+});
+
+test("a reset somebody else's broadcast finishes still ends in its field", async () => {
+  heldSave();
+  await renderOpen();
+  const reset = await screen.findByRole("button", {
+    name: "Reset Downloads at once",
+  });
+  reset.focus();
+  fireEvent.click(reset);
+
+  FakeSocket.deliver({
+    event: "setting.changed",
+    key: "downloads.parallel",
+    value: 2,
+  });
+
+  await waitFor(() =>
+    expect(screen.getByLabelText("Downloads at once")).toHaveFocus(),
+  );
+});
+
+test("a video quality reset ends on the option that is now chosen", async () => {
+  listSettings.mockResolvedValue({
+    data: [{ ...QUALITY, value: MEDIUM_FORMAT, is_set: true }],
+  });
+  updateSetting.mockResolvedValue({ data: QUALITY });
+  await renderOpen();
+
+  const reset = await screen.findByRole("button", {
+    name: "Reset Video quality",
+  });
+  await screen.findByLabelText("High (1080p)");
+  reset.focus();
+  fireEvent.click(reset);
+
+  await waitFor(() =>
+    expect(screen.getByLabelText("High (1080p)")).toHaveFocus(),
+  );
+  expect(screen.getByLabelText("High (1080p)")).toBeChecked();
+});
+
+test("Even out and Stop are one button, so the keyboard stays on it", async () => {
+  withNormalize();
+  let started: (value: { data: LoudnessPassStatus }) => void = () => {};
+  startLoudnessPass.mockReturnValue(
+    new Promise((resolve) => {
+      started = resolve;
+    }),
+  );
+  stopLoudnessPass.mockResolvedValue({
+    data: loudnessPass({ state: "stopping" }),
+  });
+  await renderOpen();
+
+  const button = await screen.findByRole("button", { name: "Even out" });
+  await waitFor(() => expect(button).toBeEnabled());
+  button.focus();
+  fireEvent.click(button);
+  await waitFor(() => expect(button).toHaveAttribute("aria-busy", "true"));
+  expect(button).toBeEnabled();
+  fireEvent.click(button);
+  expect(startLoudnessPass).toHaveBeenCalledTimes(1);
+
+  started({ data: loudnessPass({ state: "running" }) });
+  await waitFor(() => expect(button).toHaveTextContent("Stop"));
+  expect(button).toHaveFocus();
+  // The second half of a double click is no Stop.
+  fireEvent.click(button, { detail: 2 });
+  expect(stopLoudnessPass).not.toHaveBeenCalled();
+
+  fireEvent.click(button);
+  await waitFor(() => expect(button).toHaveAttribute("aria-disabled", "true"));
+  expect(button).toHaveFocus();
+  fireEvent.click(button);
+  expect(stopLoudnessPass).toHaveBeenCalledTimes(1);
+});
+
+test("the button that opens Ultrastar Deluxe keeps the keyboard while it opens", async () => {
+  launchUsdx.mockReturnValue(new Promise(() => {}));
+  await renderOpen();
+
+  const open = await screen.findByRole("button", { name: "Open" });
+  open.focus();
+  fireEvent.click(open);
+
+  await waitFor(() => expect(open).toHaveTextContent("Opening…"));
+  expect(open).toBeEnabled();
+  expect(open).toHaveFocus();
+  fireEvent.click(open);
+  expect(launchUsdx).toHaveBeenCalledTimes(1);
 });
 
 // --- what a line and a field may claim -------------------------------------------

@@ -154,6 +154,24 @@ export function choiceLabel(key: string, value: string): string {
   return CHOICE_LABELS[key]?.[value] ?? value;
 }
 
+/** What clearing a stored secret costs, by setting. */
+const CLEAR_SECRET_NOTES: Record<string, string | undefined> = {
+  "usdb.password":
+    "Wingman cannot search USDB or download songs until you type the password again.",
+  "auth.oidc_client_secret":
+    "Single sign-on can stop working until you type the secret again. Your login provider has it.",
+  [YTDLP_OPTIONS_SETTING]:
+    "Downloads run without these options until you type them again. Wingman cannot show them to you first.",
+};
+
+/** The consequence a reader is asked to confirm before a secret is cleared. */
+export function clearSecretNote(key: string): string {
+  return (
+    CLEAR_SECRET_NOTES[key] ??
+    "Wingman cannot show the stored value again. To get it back, you have to type it."
+  );
+}
+
 /**
  * The address of one setting on the Settings page: `/settings#<key>`, which
  * `useSettingFromHash` opens, scrolls to and focuses.

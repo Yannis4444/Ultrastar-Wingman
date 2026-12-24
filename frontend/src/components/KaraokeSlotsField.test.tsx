@@ -151,8 +151,7 @@ test("picking a color another slot has swaps the two", async () => {
 
 test("the backend's complaint is shown verbatim", async () => {
   updateSetting.mockRejectedValueOnce({
-    detail:
-      "setting 'karaoke.player_colors': every player needs a color of their own",
+    detail: "Give every singer a color of their own.",
   });
   renderField();
   await ready();
@@ -162,7 +161,7 @@ test("the backend's complaint is shown verbatim", async () => {
   });
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "every player needs a color of their own",
+    "Give every singer a color of their own.",
   );
 });
 
