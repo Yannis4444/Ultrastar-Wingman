@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { SettingRead } from "../api";
 import {
   listSettingsQueryKey,
@@ -86,6 +86,26 @@ export default function VideoQualityField({ setting, readOnly }: Props) {
     save.mutate({ path: { key: setting.key }, body: { value } });
   };
 
+  // Whatever was pressed while a write was under way was not written, and may
+  // have left the keyboard on an option that is not the chosen one. When the
+  // write ends the focus goes to the option that is: of a list of radios, the
+  // one that has the focus is the one a reader takes for the answer.
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (busy) return;
+    const active = document.activeElement;
+    if (
+      !(active instanceof HTMLInputElement) ||
+      active.type !== "radio" ||
+      active.checked ||
+      list.current?.contains(active) !== true
+    )
+      return;
+    list.current
+      .querySelector<HTMLInputElement>("input[type=radio]:checked")
+      ?.focus();
+  }, [busy, stored]);
+
   const labelId = `setting-${setting.key}-label`;
   const describedBy = `setting-${setting.key}-description`;
   const disabled = readOnly;
@@ -136,6 +156,7 @@ export default function VideoQualityField({ setting, readOnly }: Props) {
       </div>
 
       <div
+        ref={list}
         className="video-quality-options"
         role="radiogroup"
         aria-labelledby={labelId}
