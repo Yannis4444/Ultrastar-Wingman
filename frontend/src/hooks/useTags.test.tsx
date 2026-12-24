@@ -203,42 +203,43 @@ it("reloads the songs too when the event names no song", async () => {
   expect(listTagAssignments).toHaveBeenCalledTimes(2);
 });
 
-it("asks for the songs once, however many surfaces draw tags", async () => {
-  getMe.mockResolvedValue(meResponse(["songs.view"]));
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
-  // The song list with an open song over it, and a third for good measure.
-  const { result } = renderHook(
-    () => ({
-      list: useTags(),
-      modal: useTags(),
-      tile: useTags(),
-      songs: useQuery(listSongsOptions()),
-    }),
-    { wrapper },
-  );
-  await waitFor(() => expect(result.current.list.isPending).toBe(false));
-  await waitFor(() => expect(result.current.songs.isSuccess).toBe(true));
-  const event = {
-    event: "song_tags.changed",
-    song_id: null,
-    tag_id: "t-broken",
-  };
+it.each([
+  { event: "song_tags.changed", song_id: null, tag_id: "t-broken" },
+  { event: "tags.changed" },
+])(
+  "asks for the songs once per $event, however many surfaces",
+  async (event) => {
+    getMe.mockResolvedValue(meResponse(["songs.view"]));
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    // The song list with an open song over it, and a third for good measure.
+    const { result } = renderHook(
+      () => ({
+        list: useTags(),
+        modal: useTags(),
+        tile: useTags(),
+        songs: useQuery(listSongsOptions()),
+      }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.list.isPending).toBe(false));
+    await waitFor(() => expect(result.current.songs.isSuccess).toBe(true));
 
-  FakeSocket.deliver(event);
-  await waitFor(() => expect(listSongs).toHaveBeenCalledTimes(2));
-  await waitFor(() => expect(client.isFetching()).toBe(0));
-  expect(listSongs).toHaveBeenCalledTimes(2);
+    FakeSocket.deliver(event);
+    await waitFor(() => expect(listSongs).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(listSongs).toHaveBeenCalledTimes(2);
 
-  // The next event is news again, whatever the first one asked for.
-  FakeSocket.deliver(event);
-  await waitFor(() => expect(client.isFetching()).toBe(0));
-  expect(listSongs).toHaveBeenCalledTimes(3);
-});
+    // The next event is news again, whatever the first one asked for.
+    FakeSocket.deliver(event);
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(listSongs).toHaveBeenCalledTimes(3);
+  },
+);
 
 it("hands all eight built-ins over as the party configured them", async () => {
   listTags.mockResolvedValue({

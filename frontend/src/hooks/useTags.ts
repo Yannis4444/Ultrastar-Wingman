@@ -115,13 +115,20 @@ export function useTags(): Tags {
   const { refetch: refetchTags } = tags;
   const { refetch: refetchAssignments } = assignments;
 
-  useWingmanEvent("tags.changed", () => {
+  /** The library again, once per message and not once per mounted hook. */
+  const reloadSongs = (message: WingmanEvent): void => {
+    if (reloadedFor.has(message)) return;
+    reloadedFor.add(message);
+    void queryClient.invalidateQueries({ queryKey: listSongsQueryKey() });
+  };
+
+  useWingmanEvent("tags.changed", (message) => {
     void queryClient.invalidateQueries({ queryKey: listTagsQueryKey() });
     void queryClient.invalidateQueries({
       queryKey: listTagAssignmentsQueryKey(),
     });
     // A tag whose `view_songs` moved takes its songs with it, in or out.
-    void queryClient.invalidateQueries({ queryKey: listSongsQueryKey() });
+    reloadSongs(message);
   });
   useWingmanEvent<SongTagsChanged>("song_tags.changed", (message) => {
     void queryClient.invalidateQueries({
@@ -129,10 +136,7 @@ export function useTags(): Tags {
     });
     // No id: the tag hides the song from guests, or did, so it may have come
     // into this reader's list or gone from it.
-    if (message.song_id === null && !reloadedFor.has(message)) {
-      reloadedFor.add(message);
-      void queryClient.invalidateQueries({ queryKey: listSongsQueryKey() });
-    }
+    if (message.song_id === null) reloadSongs(message);
   });
 
   const allTags = tags.data?.tags ?? NO_TAGS;
