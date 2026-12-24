@@ -1111,9 +1111,47 @@ async def test_a_missing_executable_is_a_clear_error(
     )
 
     assert response.status_code == 400
-    assert response.json()["detail"]["error"] == "usdx_not_configured"
+    detail = response.json()["detail"]
+    assert detail["error"] == "usdx_not_configured"
+    # The override is what is wrong, so the problem names it and not the folder.
+    assert detail["problems"] == [
+        f"'usdx.executable' is not a file: {configured.base / 'not-there.exe'}"
+    ]
     # Nothing was recorded for a song that never started.
     assert list(await session.scalars(select(Sing))) == []
+
+
+async def test_a_folder_without_the_program_is_the_folder_s_problem(
+    client: AsyncClient, session: AsyncSession, configured: FakeUsdx
+) -> None:
+    """No override: the program was looked for in the folder, and the folder is named."""
+    await SettingsService(session).reset("usdx.executable")
+
+    body = (await client.get("/api/v1/karaoke/status")).json()
+
+    assert body["configured"] is False
+    assert body["problems"] == [
+        f"'usdx.base_path' holds no ultrastardx.exe: {configured.base / 'ultrastardx.exe'}"
+    ]
+
+
+async def test_a_program_without_a_folder_misses_the_other_four_paths(
+    client: AsyncClient, session: AsyncSession, configured: FakeUsdx
+) -> None:
+    """The override alone is not an installation: the rest is worked out from the folder."""
+    await SettingsService(session).reset("usdx.base_path")
+
+    problems = (await client.get("/api/v1/karaoke/status")).json()["problems"]
+
+    assert problems == [
+        f"'{key}' is not set and cannot be derived from 'usdx.base_path'"
+        for key in (
+            "usdx.config_file",
+            "usdx.avatars_dir",
+            "usdx.ultrastar_db",
+            "usdx.songs_dir",
+        )
+    ]
 
 
 # --- USDX for its own settings -----------------------------------------------------------

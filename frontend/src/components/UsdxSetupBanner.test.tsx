@@ -109,6 +109,53 @@ test("the guide explains every problem and links to the setting that fixes it", 
   ).not.toBeInTheDocument();
 });
 
+test("a program file that is not there gets a link to that field, not to the folder", async () => {
+  renderBanner({
+    configured: false,
+    problems: ["'usdx.executable' is not a file: C:\\nope\\ultrastardx.exe"],
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Fix it" }));
+
+  const guide = await screen.findByRole("dialog", {
+    name: "No song can be started yet",
+  });
+  expect(guide).toHaveTextContent(
+    "The program file set for Ultrastar Deluxe does not exist. Correct Program file, or empty it and Wingman uses ultrastardx.exe in the Ultrastar Deluxe folder.",
+  );
+  // The folder may be right: nothing sends the host to it.
+  expect(
+    screen.getByRole("link", { name: "Correct the program file" }),
+  ).toHaveAttribute("href", "/settings#usdx.executable");
+  expect(
+    screen.queryByRole("link", { name: "Set the Ultrastar Deluxe folder" }),
+  ).not.toBeInTheDocument();
+});
+
+test("a program file with no folder is one sentence and one link, to the folder", async () => {
+  renderBanner({
+    configured: false,
+    problems: [
+      "'usdx.config_file' is not set and cannot be derived from 'usdx.base_path'",
+      "'usdx.avatars_dir' is not set and cannot be derived from 'usdx.base_path'",
+      "'usdx.ultrastar_db' is not set and cannot be derived from 'usdx.base_path'",
+      "'usdx.songs_dir' is not set and cannot be derived from 'usdx.base_path'",
+    ],
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Fix it" }));
+
+  const guide = await screen.findByRole("dialog", {
+    name: "No song can be started yet",
+  });
+  expect(guide.querySelectorAll("li")).toHaveLength(1);
+  expect(guide).toHaveTextContent(
+    "Ultrastar Deluxe is only partly set up. Fill in the Ultrastar Deluxe folder, the folder that contains ultrastardx.exe, and Wingman finds the rest in it.",
+  );
+  expect(screen.getAllByRole("link")).toHaveLength(1);
+  expect(
+    screen.getByRole("link", { name: "Set the Ultrastar Deluxe folder" }),
+  ).toHaveAttribute("href", "/settings#usdx.base_path");
+});
+
 test("a problem the frontend does not know is shown as it came", async () => {
   renderBanner({ configured: false, problems: ["the flux capacitor is cold"] });
   fireEvent.click(await screen.findByRole("button", { name: "Fix it" }));

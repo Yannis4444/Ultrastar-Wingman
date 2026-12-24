@@ -16,9 +16,12 @@ interface UsdxSetupGuideProps {
   onClose: () => void;
 }
 
-/** What the link to each of the two folder settings says. */
+/** What the link to each setting that fixes a problem says. */
 const FIX_LABELS: Record<string, string> = {
   [USDX_FOLDER_SETTING]: "Set the Ultrastar Deluxe folder",
+  // The override under Advanced, where it is the thing that is wrong: the
+  // link opens that fold and lands in that field.
+  "usdx.executable": "Correct the program file",
   [SONGS_FOLDER_SETTING]: "Set the songs folder",
 };
 

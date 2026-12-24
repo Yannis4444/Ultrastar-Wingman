@@ -44,7 +44,8 @@ With **your own Ultrastar Deluxe**, check these settings:
 
 | Check | Fix |
 |---|---|
-| **Ultrastar Deluxe folder** in the **Ultrastar Deluxe** group | The folder that holds `ultrastardx.exe`. If the program has another name, set **Program file** behind **Advanced** |
+| **Ultrastar Deluxe folder** in the **Ultrastar Deluxe** group | The folder that holds `ultrastardx.exe` |
+| **Program file** behind **Advanced** in that group | Empty, unless the program has another name. If the dialog says the program file does not exist, correct it or empty it |
 | **Songs folder** in the **Songs** group | A folder that exists, on a drive that is connected |
 | Windows starts the program | Start Ultrastar Deluxe by hand once, then try again |
 

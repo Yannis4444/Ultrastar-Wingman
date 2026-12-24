@@ -137,8 +137,13 @@ def _resolve(values: dict[str, str], bundled: Path | None = None) -> UsdxPaths:
         # the sentence the UI turns it into must not send the host looking for one.
         if bundled is not None:
             problems.append(f"the bundled Ultrastar Deluxe is missing: {executable}")
-        else:
+        elif values[EXECUTABLE]:
             problems.append(f"'{EXECUTABLE}' is not a file: {executable}")
+        else:
+            # The program was looked for in the folder, so the folder is what is wrong.
+            # Named after the setting that fixes it: the UI puts the sentence under that
+            # field, and a host who never opened the override must not be sent to it.
+            problems.append(f"'{BASE_PATH}' holds no {_DERIVED[EXECUTABLE]}: {executable}")
     if bundled is not None:
         problems.extend(_bundled_folder_problems(bundled, resolved[SONGS_DIR]))
     # The config file is created on demand, Ultrastar.db only exists after the first score

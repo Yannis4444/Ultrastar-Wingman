@@ -109,6 +109,7 @@ test("each backend problem gets its own explanation", () => {
     "'usdx.ultrastar_db' is not set and cannot be derived from 'usdx.base_path'",
     "'usdx.songs_dir' is not set and cannot be derived from 'usdx.base_path'",
     "'usdx.executable' is not a file: C:\\usdx\\nope.exe",
+    "'usdx.base_path' holds no ultrastardx.exe: C:\\usdx\\ultrastardx.exe",
     "'songs.directory' is not set",
     "'songs.directory' is not a directory: D:\\gone",
     "cannot start 'C:\\usdx\\ultrastardx.exe': [WinError 216] not compatible",
@@ -124,13 +125,15 @@ test("each backend problem gets its own explanation", () => {
         !sentence.includes("usdx.") && !sentence.includes("songs.directory"),
     ),
   ).toBe(true);
-  expect(explained[5]).toContain("no Ultrastar Deluxe program in");
-  expect(explained[7]).toContain("does not exist");
+  expect(explained[5]).toContain("Correct Program file");
+  expect(explained[5]).not.toContain("nope.exe");
+  expect(explained[6]).toContain("no Ultrastar Deluxe program in");
+  expect(explained[8]).toContain("does not exist");
   // A failed launch arrives as a path problem as well, and its raw text is the one
   // that would put a host path (and a WinError) in front of a party guest.
-  expect(explained[8]).toContain("refused to start");
-  expect(explained[8]).not.toContain("C:\\usdx");
-  expect(explained[8]).not.toContain("WinError");
+  expect(explained[9]).toContain("refused to start");
+  expect(explained[9]).not.toContain("C:\\usdx");
+  expect(explained[9]).not.toContain("WinError");
 });
 
 test("the bundled folder's problems say what to do, and name no path", () => {
@@ -201,15 +204,60 @@ test("an empty Ultrastar Deluxe folder is one problem, not five", () => {
   ).toEqual(listed.map(({ sentence }) => sentence));
 });
 
-test("a derived path that is missing on its own keeps its line", () => {
-  // The program is overridden, the folder is empty: the four other paths
-  // cannot be worked out, and nothing folds them away.
-  const listed = explainUsdxProblems(NOTHING_SET.slice(1, 3));
+test("a program file without a folder is one sentence that says to fill in the folder", () => {
+  // The program is typed in under Advanced, the folder is empty: the four
+  // other paths cannot be worked out. Four sentences about files said nothing
+  // about what to do.
+  const listed = explainUsdxProblems(NOTHING_SET.slice(1));
 
-  expect(listed).toHaveLength(2);
-  expect(listed.every(({ setting }) => setting === "usdx.base_path")).toBe(
-    true,
-  );
+  expect(listed).toEqual([
+    {
+      sentence:
+        "Ultrastar Deluxe is only partly set up. Fill in the Ultrastar Deluxe folder, the folder that contains ultrastardx.exe, and Wingman finds the rest in it.",
+      setting: "usdx.base_path",
+    },
+    {
+      sentence: explainUsdxProblem(NOTHING_SET[5]),
+      setting: "songs.directory",
+    },
+  ]);
+  // Under the folder's own field, quietly, and nothing at the group's head.
+  expect(usdxFieldProblems(NOTHING_SET.slice(1, 5))).toEqual({
+    "usdx.base_path": {
+      text: "Needed before a song can start.",
+      missing: true,
+    },
+  });
+  expect(usdxGroupProblems(NOTHING_SET.slice(1, 5))).toEqual([]);
+});
+
+test("a wrong program file is the program file's problem, never the folder's", () => {
+  const wrongProgram = [
+    "'usdx.executable' is not a file: C:\\nope\\ultrastardx.exe",
+  ];
+
+  expect(explainUsdxProblems(wrongProgram)).toEqual([
+    {
+      sentence:
+        "The program file set for Ultrastar Deluxe does not exist. Correct Program file, or empty it and Wingman uses ultrastardx.exe in the Ultrastar Deluxe folder.",
+      setting: "usdx.executable",
+    },
+  ]);
+  expect(usdxFieldProblems(wrongProgram)).toEqual({
+    "usdx.executable": {
+      text: "That file does not exist. Correct it, or empty the field and Wingman uses ultrastardx.exe in the Ultrastar Deluxe folder.",
+      missing: false,
+    },
+  });
+
+  // A folder that holds no program is the folder's.
+  const wrongFolder = [
+    "'usdx.base_path' holds no ultrastardx.exe: C:\\usdx\\ultrastardx.exe",
+  ];
+  expect(explainUsdxProblems(wrongFolder)[0].setting).toBe("usdx.base_path");
+  expect(Object.keys(usdxFieldProblems(wrongFolder))).toEqual([
+    "usdx.base_path",
+  ]);
 });
 
 test("a problem no setting fixes names no setting", () => {
@@ -239,7 +287,7 @@ test("a folder problem is said under the field that fixes it", () => {
   });
 
   const wrong = usdxFieldProblems([
-    "'usdx.executable' is not a file: C:\\nope\\ultrastardx.exe",
+    "'usdx.base_path' holds no ultrastardx.exe: C:\\nope\\ultrastardx.exe",
     "'songs.directory' is not a directory: C:\\Karaoke\\Sonsg",
   ]);
   // A stored value that does not work is an error.
