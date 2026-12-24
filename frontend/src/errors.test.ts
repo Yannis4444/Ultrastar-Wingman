@@ -5,6 +5,7 @@ import {
   explainUsdxProblems,
   groupMessage,
   missingPermission,
+  setupHeadline,
   usdxFieldProblems,
   usdxGroupProblems,
   usdxLaunchRefusal,
@@ -317,4 +318,22 @@ test("a problem with no field of its own heads the Ultrastar Deluxe group", () =
   expect(usdxGroupProblems([missing, "'songs.directory' is not set"])).toEqual([
     explainUsdxProblem(missing),
   ]);
+});
+
+test.each([
+  [[], "Ultrastar Deluxe is not set up yet."],
+  [["'songs.directory' is not set"], "Wingman cannot find your songs."],
+  [
+    [
+      "'usdx.base_path' holds no ultrastardx.exe",
+      "'songs.directory' is not set",
+    ],
+    "Ultrastar Deluxe is not set up yet.",
+  ],
+  [
+    ["the bundled Ultrastar Deluxe is missing: C:\\usdx\\ultrastardx.exe"],
+    "Ultrastar Deluxe is not ready.",
+  ],
+])("the setup banner names what is wrong: %j", (problems, headline) => {
+  expect(setupHeadline(problems)).toBe(headline);
 });

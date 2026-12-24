@@ -79,6 +79,29 @@ test("a guest is told to ask the host instead", async () => {
   expect(screen.queryByRole("button", { name: "Fix it" })).toBeNull();
 });
 
+test("a banner about the songs folder alone does not blame Ultrastar Deluxe", async () => {
+  renderBanner({
+    configured: false,
+    problems: ["'songs.directory' is not a directory: D:\\gone"],
+    bundled: true,
+  });
+
+  expect(
+    await screen.findByText("Wingman cannot find your songs."),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/Ultrastar Deluxe/)).not.toBeInTheDocument();
+});
+
+test("the banner and the dialog it opens say no sentence twice", async () => {
+  renderBanner({ configured: false, problems: PROBLEMS });
+  const headline = (await banner()).textContent ?? "";
+  fireEvent.click(screen.getByRole("button", { name: "Fix it" }));
+
+  const guide = await screen.findByRole("dialog");
+  expect(guide).not.toHaveTextContent(headline);
+  expect(screen.getAllByText(/No song can be started/)).toHaveLength(1);
+});
+
 test("without songs.view the status is never even asked for", async () => {
   renderBanner({ configured: false, problems: [] }, []);
 

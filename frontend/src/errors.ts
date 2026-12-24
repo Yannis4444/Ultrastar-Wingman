@@ -334,6 +334,26 @@ export function explainUsdxProblems(problems: string[]): UsdxProblem[] {
   return list;
 }
 
+/** What is wrong, for a reader who is told no more than that. */
+export const NOT_SET_UP = "Ultrastar Deluxe is not set up yet.";
+
+/**
+ * The setup banner's one line: the problem, named. The dialog its button opens
+ * is titled by what follows from it and lists the details, so nothing is said
+ * twice. Only what is true: a songs folder that is missing says nothing about
+ * Ultrastar Deluxe, and a problem no setting fixes (the bundled one's program
+ * is gone) is no setup the host left unfinished.
+ */
+export function setupHeadline(problems: string[]): string {
+  const listed = explainUsdxProblems(problems);
+  if (listed.length === 0) return NOT_SET_UP;
+  if (listed.every(({ setting }) => setting === SONGS_FOLDER))
+    return "Wingman cannot find your songs.";
+  return listed.some(({ setting }) => setting === null)
+    ? "Ultrastar Deluxe is not ready."
+    : NOT_SET_UP;
+}
+
 /** What a setting's own field says about its stored value. */
 export interface FieldProblem {
   text: string;

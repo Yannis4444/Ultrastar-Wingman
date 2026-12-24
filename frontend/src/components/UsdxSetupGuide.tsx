@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../auth";
-import { explainUsdxProblems } from "../errors";
+import { explainUsdxProblems, NOT_SET_UP } from "../errors";
 import {
   settingPath,
   SONGS_FOLDER_SETTING,
@@ -10,8 +10,8 @@ import Modal from "./Modal";
 import "./UsdxSetupGuide.css";
 
 interface UsdxSetupGuideProps {
-  /** What the backend reported. Empty for a caller who may not see the
-      settings — the dialog then only explains the situation. */
+  /** What the backend reported: empty for a caller who may not see the
+      settings. */
   problems: string[];
   onClose: () => void;
 }
@@ -35,6 +35,10 @@ const FIX_LABELS: Record<string, string> = {
  * back arrow returns to wherever this dialog was opened (`backLink.ts`). A
  * problem no setting fixes — the program of a bundled Ultrastar Deluxe gone —
  * gets its sentence and no link: the Settings page has nothing for it.
+ *
+ * The links are for `settings.manage`. A reader who may only see the settings
+ * reads what is wrong and to ask the host, and everybody else one line: a list
+ * of repairs is no help to somebody who cannot make one.
  */
 export default function UsdxSetupGuide({
   problems,
@@ -42,9 +46,12 @@ export default function UsdxSetupGuide({
 }: UsdxSetupGuideProps) {
   const auth = useAuth();
   const { pathname } = useLocation();
-  const mayManage = auth.can("settings.manage");
+  const mayView = auth.can("settings.view");
+  const mayFix = mayView && auth.can("settings.manage");
 
-  const listed = explainUsdxProblems(problems);
+  // Not left to the backend alone, which sends an empty list to the same
+  // readers.
+  const listed = mayView ? explainUsdxProblems(problems) : [];
   // One link per setting, however many problems name it, in their order.
   const fixes = [
     ...new Set(
@@ -64,10 +71,10 @@ export default function UsdxSetupGuide({
             ))}
           </ul>
         ) : (
-          <p>Wingman is not set up to start Ultrastar Deluxe yet.</p>
+          mayFix && <p>{NOT_SET_UP}</p>
         )}
 
-        {mayManage ? (
+        {mayFix ? (
           <div className="usdx-setup-fixes">
             {fixes.map((key, index) => (
               <Link
@@ -93,7 +100,7 @@ export default function UsdxSetupGuide({
           </div>
         ) : (
           <p>
-            Ask the host to set it up. Only they can change Wingman's settings.
+            {listed.length === 0 && `${NOT_SET_UP} `}Ask the host to set it up.
           </p>
         )}
       </div>
