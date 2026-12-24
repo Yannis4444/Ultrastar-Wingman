@@ -67,16 +67,16 @@ password lives at the provider, and Wingman has none to forget.
 | What you read | What to do |
 |---|---|
 | *Single sign-on is switched off. Log in with a name instead.* | Turn **OIDC enabled** back on |
-| *The login provider refused the sign-in.* | Check the account at the provider |
-| *That sign-in came back incomplete. Try again.* | Start again from the button |
-| *That sign-in took too long or was already used. Try again.* | Finish within 10 minutes, in the browser that started |
+| *The login provider refused the login.* | Check the account at the provider |
+| *That login came back incomplete. Try again.* | Start again from the button |
+| *That login took too long or was already used. Try again.* | Finish within 10 minutes, in the browser that started |
 | *Wingman could not reach the login provider. Ask the host to check the SSO settings.* | Check **OIDC issuer** and the network |
-| *The login provider did not finish the sign-in. Try again.* | Check **OIDC client ID** and the secret |
+| *The login provider did not finish the login. Try again.* | Check **OIDC client ID** and the secret |
 | *The login provider's answer could not be trusted, so nobody was logged in.* | Check that the client ID matches the one the token is for |
-| *The sign-in did not work. Try again.* | Read the Wingman console for the reason |
-| *That sign-in took too long or was already finished. Try again.* | Pick the name within 10 minutes, in the browser that started |
+| *The login did not work. Try again.* | Read the Wingman console for the reason |
+| *That login took too long or was already finished. Try again.* | Pick the name within 10 minutes, in the browser that started |
 | *That name is taken. Pick another one.* | Type a name nobody in Wingman holds |
-| *Could not finish the sign-in.* | Tap **Create account** again. Read the Wingman console if it keeps happening |
+| *Could not finish the login.* | Tap **Create account** again. Read the Wingman console if it keeps happening |
 
 ??? note "Behind a reverse proxy, and pictures from the provider"
     **Reverse proxy with https.** The redirect address starts with `https://`

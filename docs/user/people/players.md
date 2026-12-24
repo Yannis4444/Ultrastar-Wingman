@@ -93,6 +93,6 @@ starts with an empty player.
       **Admin** first. If the only administrator forgot their password, do that
       in the host screen's browser, which holds every right.
     - **A picture is refused** although it ends in `.png` or `.jpg`. The file
-      has to really be a jpeg, png, or webp image.
+      has to really be a jpeg, png, or webp picture.
     - **A picture from single sign-on** is replaced by one you upload, and later
       logins leave yours alone.

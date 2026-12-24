@@ -22,6 +22,7 @@ import PlayerAvatar from "../components/PlayerAvatar";
 import ScoreOverview from "../components/ScoreOverview";
 import UserAchievements from "../components/UserAchievements";
 import { errorDetail, errorMessage } from "../errors";
+import { usePageTitle } from "../hooks/usePageTitle";
 import { REPOSITORY_URL } from "../links";
 import { manageEntries } from "../manage";
 import "./User.css";
@@ -30,11 +31,12 @@ import "./User.css";
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
 const AVATAR_MESSAGES: Record<string, string> = {
-  avatar_too_large: "That image is larger than 5 MB.",
+  avatar_too_large:
+    "That picture is larger than 5 MB. Pick a smaller one, or take a screenshot of it.",
   avatar_too_many_pixels:
     "That picture has far too many pixels. Scale it down and try again.",
   unsupported_avatar_type:
-    "Only jpeg, png, and webp images work, and the file has to really be one.",
+    "That file is not a jpeg, png, or webp picture. Pick another one.",
 };
 
 const SSO_ERROR_PREFIX = "error:";
@@ -54,19 +56,19 @@ const CHOOSE_NAME = "choose_name";
  */
 const SSO_MESSAGES: Record<string, string> = {
   oidc_disabled: "Single sign-on is switched off. Log in with a name instead.",
-  provider_error: "The login provider refused the sign-in.",
-  invalid_request: "That sign-in came back incomplete. Try again.",
-  invalid_state: "That sign-in took too long or was already used. Try again.",
+  provider_error: "The login provider refused the login.",
+  invalid_request: "That login came back incomplete. Try again.",
+  invalid_state: "That login took too long or was already used. Try again.",
   discovery_failed:
     "Wingman could not reach the login provider. Ask the host to check the SSO settings.",
-  token_failed: "The login provider did not finish the sign-in. Try again.",
+  token_failed: "The login provider did not finish the login. Try again.",
   invalid_token:
     "The login provider's answer could not be trusted, so nobody was logged in.",
-  login_failed: "The sign-in did not work. Try again.",
+  login_failed: "The login did not work. Try again.",
   // Not a slug the callback sends: this is what the choose-a-name step reports
   // when the login it was finishing is no longer there to finish.
   no_pending_login:
-    "That sign-in took too long or was already finished. Try again.",
+    "That login took too long or was already finished. Try again.",
 };
 
 /**
@@ -124,6 +126,7 @@ function UserStats({ playerId }: { playerId: string | null }) {
 }
 
 export default function User() {
+  usePageTitle("User");
   const queryClient = useQueryClient();
   const auth = useAuth();
   const [params, setParams] = useSearchParams();
@@ -204,7 +207,7 @@ export default function User() {
     onError: (error) =>
       setAvatarError(
         AVATAR_MESSAGES[errorDetail(error) ?? ""] ??
-          errorMessage(error, "Could not upload the image."),
+          errorMessage(error, "Could not upload the picture."),
       ),
   });
 
@@ -359,6 +362,16 @@ export default function User() {
                 </div>
               </div>
             </div>
+            {/* Before the form and not after it: the one cookie of this browser
+                is the host's, a login replaces it, and logging out does not
+                bring it back. */}
+            {showLogin && loginArea !== null && (
+              <p className="user-host-warning">
+                Logging in here ends this browser&apos;s host rights. To get
+                them back, close Wingman, start it again, and open the new host
+                link from its console window.
+              </p>
+            )}
             {showLogin && loginArea}
           </>
         ) : (

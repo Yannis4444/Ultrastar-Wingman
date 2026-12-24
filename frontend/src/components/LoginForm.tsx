@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   loginMutation,
   oidcConfigOptions,
@@ -10,13 +10,19 @@ import "./LoginForm.css";
 
 /** Mirrors the backend's constraints so the obvious mistakes never leave the browser. */
 const MIN_PASSWORD_LENGTH = 8;
-const MIN_USERNAME_LENGTH = 3;
 const MAX_USERNAME_LENGTH = 32;
 
 const MESSAGES: Record<string, string> = {
-  duplicate_username: "That name is taken. Log in instead?",
-  invalid_credentials: "Wrong name or password.",
+  duplicate_username: "That name is taken. Pick another one, or log in.",
+  // Wingman has no password reset, and the way round it is the host's: delete the
+  // account, register the name again, and the player keeps every score.
+  invalid_credentials:
+    "Wrong name or password. If you forgot it, ask the host: your scores can be kept.",
 };
+
+/** The refusals that are about one of the fields, and which. */
+const NAME_REFUSALS = ["duplicate_username", "invalid_credentials"];
+const PASSWORD_REFUSALS = ["invalid_credentials"];
 
 interface Props {
   /**
@@ -36,6 +42,12 @@ export default function LoginForm({ ssoError = null }: Props) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // The slug behind `error`, for the field it is about.
+  const [refusal, setRefusal] = useState("");
+  // A password still being typed is not too short yet: the rule speaks up once
+  // the field has been left, or on the press that needs it.
+  const [passwordLeft, setPasswordLeft] = useState(false);
+  const errorId = useId();
 
   // Everything on the page depends on who the browser is, so nothing keeps its
   // cached answer: the guest's song list is not the user's song list.
@@ -45,26 +57,41 @@ export default function LoginForm({ ssoError = null }: Props) {
     void queryClient.invalidateQueries();
   };
 
-  const onError = (cause: unknown): void =>
+  const onError = (cause: unknown): void => {
+    const slug = errorDetail(cause) ?? "";
+    setRefusal(slug);
     setError(
-      MESSAGES[errorDetail(cause) ?? ""] ??
+      MESSAGES[slug] ??
         (registering ? "Could not create the account." : "Could not log in."),
     );
+  };
+
+  /** The refusal was about what stood in the fields, so it goes with it. */
+  const edited = (): void => {
+    setError(null);
+    setRefusal("");
+  };
 
   const logIn = useMutation({ ...loginMutation(), onSuccess, onError });
   const signUp = useMutation({ ...registerMutation(), onSuccess, onError });
   const pending = logIn.isPending || signUp.isPending;
 
   const name = username.trim();
+  const tooShort = password.length > 0 && password.length < MIN_PASSWORD_LENGTH;
   const localError =
-    name.length > 0 && name.length < MIN_USERNAME_LENGTH
-      ? `The name needs at least ${MIN_USERNAME_LENGTH} characters.`
-      : password.length > 0 && password.length < MIN_PASSWORD_LENGTH
-        ? `The password needs at least ${MIN_PASSWORD_LENGTH} characters.`
-        : null;
+    tooShort && passwordLeft
+      ? `The password needs at least ${MIN_PASSWORD_LENGTH} characters.`
+      : null;
+  const shown = localError ?? error;
+  const aboutName = localError === null && NAME_REFUSALS.includes(refusal);
+  const aboutPassword =
+    localError !== null || PASSWORD_REFUSALS.includes(refusal);
 
   const submit = (): void => {
-    if (localError) return;
+    if (tooShort) {
+      setPasswordLeft(true);
+      return;
+    }
     const body = { username: name, password };
     if (registering) signUp.mutate({ body });
     else logIn.mutate({ body });
@@ -89,7 +116,7 @@ export default function LoginForm({ ssoError = null }: Props) {
             aria-pressed={registering === mode}
             onClick={() => {
               setRegistering(mode);
-              setError(null);
+              edited();
             }}
           >
             {mode ? "New account" : "Existing account"}
@@ -110,7 +137,12 @@ export default function LoginForm({ ssoError = null }: Props) {
         aria-label="Name"
         autoComplete="username"
         maxLength={MAX_USERNAME_LENGTH}
-        onChange={(event) => setUsername(event.target.value)}
+        aria-invalid={aboutName || undefined}
+        aria-describedby={aboutName ? errorId : undefined}
+        onChange={(event) => {
+          setUsername(event.target.value);
+          edited();
+        }}
       />
       <input
         className="text-input"
@@ -119,19 +151,25 @@ export default function LoginForm({ ssoError = null }: Props) {
         placeholder="Password"
         aria-label="Password"
         autoComplete={registering ? "new-password" : "current-password"}
-        onChange={(event) => setPassword(event.target.value)}
+        aria-invalid={aboutPassword || undefined}
+        aria-describedby={aboutPassword ? errorId : undefined}
+        onBlur={() => setPasswordLeft(true)}
+        onChange={(event) => {
+          setPassword(event.target.value);
+          edited();
+        }}
       />
 
-      {(localError ?? error) && (
-        <p className="error-notice" role="alert">
-          {localError ?? error}
+      {shown && (
+        <p id={errorId} className="error-notice" role="alert">
+          {shown}
         </p>
       )}
 
       <button
         type="submit"
         className="button button-primary"
-        disabled={pending || name === "" || password === "" || !!localError}
+        disabled={pending || name === "" || password === ""}
       >
         {registering ? "Create account" : "Log in"}
       </button>

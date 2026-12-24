@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 import {
   completeOidcLoginMutation,
   forgetOidcLoginMutation,
@@ -11,7 +11,6 @@ import { errorDetail } from "../errors";
 import "./LoginForm.css";
 
 /** Mirrors the backend's constraints so the obvious mistakes never leave the browser. */
-const MIN_USERNAME_LENGTH = 3;
 const MAX_USERNAME_LENGTH = 32;
 
 /** The refusal the form can do something about by asking for another name. */
@@ -51,6 +50,8 @@ export default function ChooseNameForm({ preset, onCancel, onLost }: Props) {
   const queryClient = useQueryClient();
   const [username, setUsername] = useState(preset);
   const [error, setError] = useState<string | null>(null);
+  const [taken, setTaken] = useState(false);
+  const errorId = useId();
 
   const complete = useMutation({
     ...completeOidcLoginMutation(),
@@ -59,9 +60,10 @@ export default function ChooseNameForm({ preset, onCancel, onLost }: Props) {
     onSuccess: () => void queryClient.invalidateQueries(),
     onError: (cause: unknown) => {
       const detail = errorDetail(cause);
+      setTaken(detail === TAKEN);
       if (detail === TAKEN) setError("That name is taken. Pick another one.");
       else if (detail !== null && LOST.includes(detail)) onLost(detail);
-      else setError("Could not finish the sign-in.");
+      else setError("Could not finish the login.");
     },
   });
   const giveUp = useMutation({
@@ -73,26 +75,21 @@ export default function ChooseNameForm({ preset, onCancel, onLost }: Props) {
   const pending = complete.isPending || giveUp.isPending;
 
   const name = username.trim();
-  const localError =
-    name.length > 0 && name.length < MIN_USERNAME_LENGTH
-      ? `The name needs at least ${MIN_USERNAME_LENGTH} characters.`
-      : null;
 
   return (
     <form
       className="login-form"
       onSubmit={(event) => {
         event.preventDefault();
-        if (localError) return;
         setError(null);
         complete.mutate({ body: { username: name } });
       }}
     >
-      {/* Not "you are signed in": there is no account yet and no session —
+      {/* Not "you are logged in": there is no account yet and no session —
           that is what this form is for, and saying otherwise would make the
           Cancel button next to it read as a logout. */}
       <p className="login-hint">
-        That sign-in worked. Pick the name you sing under.
+        That login worked. Pick the name you sing under.
       </p>
 
       <input
@@ -107,23 +104,26 @@ export default function ChooseNameForm({ preset, onCancel, onLost }: Props) {
         onChange={(event) => {
           setUsername(event.target.value);
           setError(null);
+          setTaken(false);
         }}
+        aria-invalid={taken || undefined}
+        aria-describedby={taken ? errorId : undefined}
       />
 
       <p className="login-hint">
         Your scores are saved under this name, and it cannot be changed later.
       </p>
 
-      {(localError ?? error) && (
-        <p className="error-notice" role="alert">
-          {localError ?? error}
+      {error && (
+        <p id={errorId} className="error-notice" role="alert">
+          {error}
         </p>
       )}
 
       <button
         type="submit"
         className="button button-primary"
-        disabled={pending || name === "" || !!localError}
+        disabled={pending || name === ""}
       >
         Create account
       </button>
