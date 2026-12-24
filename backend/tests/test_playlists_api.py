@@ -1044,6 +1044,16 @@ async def test_one_letter_finds_the_account_called_exactly_that(app_with_songs: 
         assert [row["username"] for row in response.json()["users"]] == ["S"]
 
 
+async def test_a_lookup_finds_a_name_that_starts_with_an_umlaut(app_with_songs: FastAPI) -> None:
+    singer = await account(app_with_songs, "singer")
+    for name in ("Ägnes", "Ö"):
+        await add_user(factory(app_with_songs), name)
+    async with singer:
+        for query, found in (("Ö", ["Ö"]), ("Äg", ["Ägnes"]), ("ÄGN", ["Ägnes"])):
+            response = await singer.get("/api/v1/users/lookup", params={"q": query})
+            assert [row["username"] for row in response.json()["users"]] == found, query
+
+
 async def test_a_wildcard_in_a_lookup_is_a_character(app_with_songs: FastAPI) -> None:
     """`%` and `_` are what a name may contain, never a pattern the caller gets to write."""
     singer = await account(app_with_songs, "singer")

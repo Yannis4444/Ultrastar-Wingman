@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..comments import service as comments
+from ..db import sql_lower
 from ..library import service as library
 from ..players import service as players
 from ..players.model import Player
@@ -333,7 +334,7 @@ async def _attach_player(session: AsyncSession, user: User) -> Player:
 
 async def player_by_name(session: AsyncSession, name: str) -> Player | None:
     result = await session.scalars(
-        select(Player).where(func.lower(Player.name) == name.strip().lower())
+        select(Player).where(func.lower(Player.name) == sql_lower(name.strip()))
     )
     return result.first()
 
@@ -365,7 +366,7 @@ async def find_users_by_prefix(
     each of them sings as. Bounded: picking somebody to share with needs a shortlist, not
     the whole party. Below `MIN_PREFIX_LENGTH` the whole name has to match."""
     name = func.lower(User.username)
-    wanted = prefix.lower()
+    wanted = sql_lower(prefix)
     rows = await session.execute(
         select(User, Player)
         .join(Player, Player.user_id == User.id, isouter=True)

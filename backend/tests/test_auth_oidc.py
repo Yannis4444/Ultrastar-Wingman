@@ -418,6 +418,24 @@ async def test_a_guest_player_of_the_chosen_name_becomes_the_account(
         assert (player.name, player.user_id, player.registered) == ("Yannis", user.id, True)
 
 
+async def test_a_chosen_name_with_a_capital_umlaut_takes_over_its_guest(
+    anonymous_client: AsyncClient,
+    session_factory: async_sessionmaker[AsyncSession],
+    provider: FakeProvider,
+) -> None:
+    await configure(session_factory)
+    async with session_factory() as session:
+        session.add(Player(name="Ägnes"))
+        await session.commit()
+    await login(anonymous_client, provider)
+
+    assert (await complete(anonymous_client, "Ägnes")).status_code == 200
+
+    user = await only_user(session_factory)
+    async with session_factory() as session:
+        assert (await session.scalars(select(Player))).one().user_id == user.id
+
+
 async def test_a_taken_name_is_refused_and_the_login_survives_it(
     anonymous_client: AsyncClient,
     session_factory: async_sessionmaker[AsyncSession],

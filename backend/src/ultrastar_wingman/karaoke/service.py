@@ -8,6 +8,7 @@ FastAPI — the API layer translates these exceptions into status codes.
 
 import asyncio
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -215,9 +216,9 @@ async def start_sing(
             launcher=launcher,
             ultrastar_db=paths.ultrastar_db,
             score_snapshot=snapshot,
-            player_ids_by_name={
-                player.name.casefold(): player.id for _, player in resolved if player is not None
-            },
+            player_ids_by_name=_ids_by_name(
+                [player for _, player in resolved if player is not None]
+            ),
             finished=asyncio.Event(),
         )
         launcher.on_exit = lambda: _finish(running, session_factory)
@@ -515,6 +516,14 @@ async def _award_achievements(
         logger.exception("evaluating the achievements of sing %s failed", running.sing.sing_id)
 
 
+def _ids_by_name(singers: Sequence[Player]) -> dict[str, str]:
+    """Whose score a name USDX hands back is: the name exactly as it was written, or else in
+    any case. Both, because "Ä" and "ä" are two players and may stand on one stage."""
+    return {player.name.casefold(): player.id for player in singers} | {
+        player.name: player.id for player in singers
+    }
+
+
 async def _import_scores(
     running: _Running, session_factory: async_sessionmaker[AsyncSession]
 ) -> list[ScoreRead]:
@@ -543,7 +552,8 @@ async def _import_scores(
                 sing_id=running.sing.sing_id,
                 # Wingman wrote these names into USDX's config, so a match is the player
                 # who sang; anything else (a name typed inside USDX) keeps the name only.
-                player_id=running.player_ids_by_name.get(score.player_name.casefold()),
+                player_id=running.player_ids_by_name.get(score.player_name)
+                or running.player_ids_by_name.get(score.player_name.casefold()),
                 player_name=score.player_name,
                 score=score.score,
                 difficulty=score.difficulty,

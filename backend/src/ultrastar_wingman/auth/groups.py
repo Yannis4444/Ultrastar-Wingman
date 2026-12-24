@@ -27,6 +27,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..db import sql_lower
 from ..events import GroupsChanged, TagsChanged, event_bus
 from ..tags.model import TagPermission
 from .model import Group, GroupCapability, User, UserGroup
@@ -48,10 +49,6 @@ from .permissions import (
 from .schema import GroupList, GroupRead, GroupRef
 
 logger = logging.getLogger(__name__)
-
-# SQLite's `lower()` folds ASCII alone, and the name index is built on it; sorting with the
-# same fold keeps the listed order the one the index would give.
-_ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 
 
 class DuplicateGroupNameError(ValueError):
@@ -106,7 +103,8 @@ def _rank(group_id: str) -> int:
 
 def order_key(group_id: str, name: str) -> tuple[int, str, str]:
     """The one order every list of groups is drawn and answered in (§2.5)."""
-    return (_rank(group_id), name.translate(_ASCII_LOWER), group_id)
+    # The name index's own fold, so the listed order is the one the index would give.
+    return (_rank(group_id), sql_lower(name), group_id)
 
 
 def _in_catalogue_order(capabilities: Collection[str]) -> list[str]:
@@ -286,7 +284,7 @@ def _check_hand_out(added: Collection[str], caller: Caller) -> None:
 async def _check_name(session: AsyncSession, name: str, group_id: str | None) -> None:
     """Raises `DuplicateGroupNameError`. Case-insensitive like the index behind it, and the
     built-ins are rows, so "admin" clashes with Admin without a list of reserved words."""
-    query = select(Group.id).where(func.lower(Group.name) == name.translate(_ASCII_LOWER))
+    query = select(Group.id).where(func.lower(Group.name) == sql_lower(name))
     if group_id is not None:
         query = query.where(Group.id != group_id)
     if await session.scalar(query) is not None:

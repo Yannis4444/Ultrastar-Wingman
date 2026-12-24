@@ -418,6 +418,27 @@ async def test_a_duet_records_who_came_first_and_how_big_the_field_was(
     assert remaining == [("Alex", 1, 2)]
 
 
+async def test_two_singers_apart_only_in_an_umlauts_case_keep_their_own_scores(
+    client: AsyncClient, session: AsyncSession, configured: FakeUsdx, song: str
+) -> None:
+    upper = await add_player(client, "Ä")
+    lower = await add_player(client, "ä")
+    configured.behave(scores=[("Ä", 7000, 2000, 3), ("ä", 8500, 2001, 3)])
+
+    await sing(
+        client,
+        song,
+        [{"color": "blue", "player_id": upper["id"]}, {"color": "red", "player_id": lower["id"]}],
+    )
+    await service.wait_for_sing_end()
+
+    scores = await session.scalars(select(Score).order_by(Score.id))
+    assert [(score.player_id, score.score) for score in scores] == [
+        (upper["id"], 7000),
+        (lower["id"], 8500),
+    ]
+
+
 async def test_two_singers_on_the_same_score_share_the_first_place(
     client: AsyncClient, session: AsyncSession, configured: FakeUsdx, song: str
 ) -> None:

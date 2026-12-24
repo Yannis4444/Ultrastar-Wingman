@@ -34,6 +34,18 @@ class Base(DeclarativeBase):
     pass
 
 
+_ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+
+
+def sql_lower(value: str) -> str:
+    """`value` as SQLite's own `lower()` folds it: A to Z and nothing else.
+
+    Every value compared with a `func.lower(column)` goes through here, and so means what
+    the unique `lower(name)` indexes mean. `str.lower()` folds "Ä" as well, which SQLite
+    leaves alone, so an account called "Ägnes" was one no lookup ever found again."""
+    return value.translate(_ASCII_LOWER)
+
+
 async def get_session(request: Request) -> AsyncIterator[AsyncSession]:
     session_factory: async_sessionmaker[AsyncSession] = request.app.state.session_factory
     async with session_factory() as session:

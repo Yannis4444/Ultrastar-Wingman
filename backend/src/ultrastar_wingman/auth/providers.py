@@ -17,6 +17,7 @@ from argon2.exceptions import Argon2Error
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..db import sql_lower
 from .model import User
 
 logger = logging.getLogger(__name__)
@@ -90,7 +91,7 @@ _DUMMY_HASH = hash_password("wingman-timing-equalizer")
 
 async def find_by_username(session: AsyncSession, username: str) -> User | None:
     result = await session.scalars(
-        select(User).where(func.lower(User.username) == username.strip().lower())
+        select(User).where(func.lower(User.username) == sql_lower(username.strip()))
     )
     return result.first()
 
