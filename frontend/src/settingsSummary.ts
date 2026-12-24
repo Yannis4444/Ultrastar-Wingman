@@ -1,4 +1,5 @@
 import type { SettingRead } from "./api";
+import { usdxGroupState } from "./errors";
 import { parseSlots } from "./karaokeSlots";
 import {
   choiceLabel,
@@ -13,8 +14,9 @@ export interface SummaryInput {
   settings: SettingRead[];
   /** Ultrastar Deluxe comes with this installation (`GET /karaoke/status`). */
   bundled: boolean;
-  /** The problems `GET /karaoke/status` reports, as the backend words them. */
-  problems: string[];
+  /** The problems `GET /karaoke/status` reports, as the backend words them,
+   *  `null` while it has not answered: that is not the same as no problem. */
+  problems: string[] | null;
   /** The address phones open (`GET /join`), `null` while it is not known. */
   joinUrl: string | null;
 }
@@ -73,10 +75,6 @@ function isSet(input: SummaryInput, key: string): boolean {
   return input.settings.find((setting) => setting.key === key)?.is_set === true;
 }
 
-function reports(input: SummaryInput, pattern: RegExp): boolean {
-  return input.problems.some((problem) => pattern.test(problem));
-}
-
 const state = (text: string): SummaryPart => ({ text, cut: null });
 const name = (text: string): SummaryPart => ({ text, cut: "end" });
 const path = (text: string): SummaryPart => ({ text, cut: "start" });
@@ -96,37 +94,33 @@ function line(
 const fine = (...parts: SummaryPart[]): GroupSummary => line(parts);
 const wrong = (text: string): GroupSummary => line([state(text)], "problem");
 
+/** The paths that follow from the Ultrastar Deluxe folder, each of which can
+ *  be set by itself instead (backend `usdx_paths.py`). */
+const USDX_PATHS = [
+  "usdx.executable",
+  "usdx.config_file",
+  "usdx.ultrastar_db",
+  "usdx.avatars_dir",
+  "usdx.songs_dir",
+];
+
 function ultrastarDeluxe(input: SummaryInput): GroupSummary {
-  if (input.bundled) {
-    if (reports(input, /^the bundled Ultrastar Deluxe is missing/))
-      return wrong("The program is missing");
-    if (reports(input, /^the bundled Ultrastar Deluxe is in a folder/))
-      return wrong("Cannot start songs from its folder");
-    if (reports(input, /^the bundled songs folder cannot be written to/))
-      return wrong("Its songs folder cannot be written to");
-    return fine(state("Comes with this installation"));
-  }
-  // Any path of it that is not set is fixed by the one folder they all
-  // follow from (`errors.ts` `explainUsdxProblems`).
-  if (reports(input, /^'usdx\.\w+' is not set/)) return wrong("Folder not set");
-  if (reports(input, /^'usdx\.base_path' holds no /))
-    return wrong("No ultrastardx.exe in the folder");
-  // The override under Advanced, not the folder: the line must not blame a
-  // folder that may be right.
-  if (reports(input, /^'usdx\.executable' is not a file/))
-    return wrong("Program file not found");
+  const problem = usdxGroupState(input.problems ?? [], "usdx");
+  if (problem !== null) return wrong(problem);
+  if (input.bundled) return fine(state("Comes with this installation"));
   const folder = textOf(input, "usdx.base_path");
-  // No folder and no complaint: every path was typed in by hand.
-  return fine(
-    folder === "" ? state("Paths set one by one") : path(pathTail(folder)),
-  );
+  if (folder !== "") return fine(path(pathTail(folder)));
+  // No folder is fine only where every path was typed in by hand. The status
+  // says so by reporting nothing, and until it has answered the paths do.
+  return input.problems !== null ||
+    USDX_PATHS.every((key) => textOf(input, key) !== "")
+    ? fine(state("Paths set one by one"))
+    : wrong("Folder not set");
 }
 
 function songs(input: SummaryInput): GroupSummary {
-  if (reports(input, /^'songs\.directory' is not set/))
-    return wrong("Folder not set");
-  if (reports(input, /^'songs\.directory' is not a directory/))
-    return wrong("Folder not found");
+  const problem = usdxGroupState(input.problems ?? [], "songs");
+  if (problem !== null) return wrong(problem);
   const folder = textOf(input, "songs.directory");
   if (folder === "") return fine(state("Folder not set"));
   const more = textOf(input, "songs.additional_directories")

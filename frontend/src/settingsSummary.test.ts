@@ -82,10 +82,60 @@ test.each([
   ).toMatchObject({ text, problem: true, unfinished: false });
 });
 
-test("an Ultrastar Deluxe whose paths were all typed in says so", () => {
+const OVERRIDES = [
+  "usdx.executable",
+  "usdx.config_file",
+  "usdx.ultrastar_db",
+  "usdx.avatars_dir",
+  "usdx.songs_dir",
+].map((key) => setting(key, `C:\\Games\\${key}`));
+
+test.each([[[]], [null]])(
+  "an Ultrastar Deluxe whose paths were all typed in says so (problems: %j)",
+  (problems) => {
+    expect(
+      groupSummary(
+        "Ultrastar Deluxe",
+        input([setting("usdx.base_path", ""), ...OVERRIDES], { problems }),
+      ),
+    ).toMatchObject({ text: "Paths set one by one", problem: false });
+  },
+);
+
+test("without a folder and without an answer about it, nothing is said to be set", () => {
+  // The status is on its way, failed, or not this reader's to ask for.
+  for (const paths of [[], OVERRIDES.slice(1)])
+    expect(
+      groupSummary(
+        "Ultrastar Deluxe",
+        input([setting("usdx.base_path", ""), ...paths], { problems: null }),
+      ),
+    ).toMatchObject({ text: "Folder not set", problem: true });
+});
+
+test("a problem nobody has words for still marks the Ultrastar Deluxe group", () => {
+  const unknown = "'usdx.songs_dir' is on a drive that is not connected: E:\\";
+  const settings = [
+    setting("usdx.base_path", "C:\\Games\\USDX"),
+    setting("songs.directory", "D:\\songs"),
+  ];
+  for (const bundled of [false, true])
+    expect(
+      groupSummary(
+        "Ultrastar Deluxe",
+        input(settings, { bundled, problems: [unknown] }),
+      ),
+    ).toMatchObject({ text: "Not ready", problem: true });
   expect(
-    groupSummary("Ultrastar Deluxe", input([setting("usdx.base_path", "")])),
-  ).toMatchObject({ text: "Paths set one by one", problem: false });
+    groupSummary("Songs", input(settings, { problems: [unknown] })),
+  ).toMatchObject({ problem: false });
+  // Beside one with words, the words are said.
+  expect(
+    groupSummary(
+      "Ultrastar Deluxe",
+      input(settings, { problems: [unknown, NOT_SET] }),
+    ),
+  ).toMatchObject({ text: "Folder not set", problem: true });
 });
 
 test("a bundled Ultrastar Deluxe says where it comes from, or what is wrong with it", () => {

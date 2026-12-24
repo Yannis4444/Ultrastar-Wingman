@@ -235,7 +235,7 @@ export default function Settings() {
   const summaryInput: SummaryInput = {
     settings: settings.data ?? [],
     bundled,
-    problems,
+    problems: status.data?.problems ?? null,
     joinUrl: join.data?.url ?? null,
   };
 
