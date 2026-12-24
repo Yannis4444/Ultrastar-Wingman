@@ -538,9 +538,9 @@ def apply_settings(api: Api, data_dir: Path, port: int, usdb_port: int) -> None:
         api.patch(f"/settings/{key}", json={"value": value})
 
 
-def rescan(api: Api, expected: int) -> dict[int, str]:
-    """Scan the library and wait for it. Answers the song id of every USDB id."""
-    api.post("/songs/rescan")
+def scanned_songs(api: Api, expected: int) -> dict[int, str]:
+    """Wait for the scan that setting the songs folder has started. Answers the song id of
+    every USDB id."""
     deadline = time.monotonic() + STARTUP_TIMEOUT
     songs: list[dict[str, Any]] = []
     while time.monotonic() < deadline:
@@ -873,7 +873,7 @@ def command_up(arguments: argparse.Namespace) -> int:
         host.patch(f"/players/{players[scenario.HIDDEN_PLAYER]}", json={"hidden": True})
 
         apply_settings(host, data_dir, arguments.port, arguments.usdb_port)
-        song_ids = rescan(host, len(songs))
+        song_ids = scanned_songs(host, len(songs))
 
         session_ids, seeded_until = write_history(data_dir, players, song_ids)
         for party in scenario.PARTIES:
