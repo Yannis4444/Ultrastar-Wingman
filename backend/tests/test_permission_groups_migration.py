@@ -492,6 +492,10 @@ SIGNS_OF_USE = {
     "(token_hash, is_host, created_at, last_seen_at, expires_at) "
     "VALUES ('x', 1, '2026-11-01', '2026-11-01', '2026-12-01')",
     "setting": "INSERT INTO settings (key, value) VALUES ('songs.directory', '\"D:/songs\"')",
+    "song": "INSERT INTO songs "
+    "(id, source, title, artist, fingerprint, directory, txt_file, created_at, updated_at) "
+    "VALUES ('local:a', 'local', 'One', 'Somebody', 'somebody|one', 'D:/songs/one', "
+    "'D:/songs/one/song.txt', '2026-11-01', '2026-11-01')",
 }
 
 
