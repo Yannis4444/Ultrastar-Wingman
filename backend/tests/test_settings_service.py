@@ -272,9 +272,11 @@ async def test_a_stored_value_that_is_no_choice_any_more_reads_as_the_default(
     assert await make_service(session).get("test.choice") == ""
 
 
-def test_the_cookies_browser_leads_the_downloads_and_is_no_secret() -> None:
+def test_the_cookies_browser_follows_the_usdb_account_and_is_no_secret() -> None:
+    # The USDB account moved into Downloads and leads it: nothing is searched without it.
+    # The browser comes next, before everything a host changes by taste.
     downloads = [one.key for one in DEFINITIONS.values() if one.group == "Downloads"]
-    assert downloads[0] == COOKIES_SETTING
+    assert downloads[:3] == ["usdb.username", "usdb.password", COOKIES_SETTING]
     definition = DEFINITIONS[COOKIES_SETTING]
     assert definition.default == ""
     assert definition.choices is not None and definition.choices[:2] == ("", "firefox")

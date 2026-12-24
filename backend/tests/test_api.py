@@ -42,8 +42,10 @@ async def test_list_settings_returns_definitions_with_defaults(client: AsyncClie
         "value": "",
         "value_type": "str",
         "default": "",
-        "group": "USDB",
-        "description": "Account used to search and download songs from usdb.animux.de.",
+        "group": "Downloads",
+        "description": (
+            "Your account at usdb.animux.de. Wingman searches and downloads songs with it."
+        ),
         "secret": False,
         "advanced": False,
         "choices": None,

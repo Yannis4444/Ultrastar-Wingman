@@ -194,13 +194,20 @@ async def test_the_sound_effects_switch_rides_the_music_state(
     assert (await client.get("/api/v1/music")).json()["sound_effects"] is False
 
 
-async def test_the_sound_effects_switch_sits_next_to_the_song_preview(
+async def test_each_sound_switch_stands_right_above_its_volume(
     client: AsyncClient,
 ) -> None:
-    """Registered right after `sound.reel_preview`, so the Settings page, which keeps the
-    registry's order inside a group, draws the two switches together."""
+    """The Settings page keeps the registry's order inside a group, so a switch and the
+    volume of what it switches are registered as a pair: the song preview and its volume,
+    then the sound effects and theirs."""
     keys = [row["key"] for row in (await client.get("/api/v1/settings")).json()]
-    assert keys.index("sound.effects") == keys.index("sound.reel_preview") + 1
+    preview = keys.index("sound.reel_preview")
+    assert keys[preview : preview + 4] == [
+        "sound.reel_preview",
+        "sound.preview_volume",
+        "sound.effects",
+        "sound.effects_volume",
+    ]
 
 
 async def test_only_the_volumes_named_are_written(client: AsyncClient) -> None:

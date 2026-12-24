@@ -135,177 +135,24 @@ def compute_default(key: str, computed: ComputedDefault) -> None:
     COMPUTED_DEFAULTS[key] = computed
 
 
-register(
-    SettingDefinition(
-        key="usdb.username",
-        value_type=str,
-        default="",
-        group="USDB",
-        description="Account used to search and download songs from usdb.animux.de.",
-    )
-)
-register(
-    SettingDefinition(
-        key="songs.directory",
-        value_type=str,
-        default="",
-        group="Songs",
-        description=(
-            "The folder Wingman scans for songs. Usually that is the one Ultrastar Deluxe "
-            "already uses, but any folder works. Ultrastar Deluxe itself always loads "
-            "from its own songs folder, whatever this one says."
-        ),
-    )
-)
-register(
-    SettingDefinition(
-        key="songs.additional_directories",
-        value_type=str,
-        default="",
-        group="Songs",
-        description="Further directories to scan for songs, one path per line.",
-        advanced=True,
-    )
-)
-register(
-    SettingDefinition(
-        key="karaoke.player_colors",
-        value_type=str,
-        default=DEFAULT_SLOT_COLORS_SETTING,
-        group="Karaoke",
-        description=(
-            "The singing slots, as Ultrastar Deluxe color names separated by commas. How "
-            "many there are is how many players sing at once: 1, 2, 3, 4, or 6. Those are "
-            "the counts Ultrastar Deluxe plays on one screen."
-        ),
-        validate=validate_slot_colors,
-    )
-)
-# Two switches and no `validate`: the registry's type check is the whole rule for a bool.
-# Not advanced — a host who finds the wishlist unfair reaches for these.
-register(
-    SettingDefinition(
-        key=FAIR_WISHES,
-        value_type=bool,
-        default=True,
-        group="Karaoke",
-        description=(
-            "Wishlist (weighted) gives everybody who wished a fair share: each further wish "
-            "of the same person counts a little less, so a long wishlist does not drown out "
-            "a short one. Off: every wish counts the same."
-        ),
-    )
-)
-register(
-    SettingDefinition(
-        key=REST_SKIPPED,
-        value_type=bool,
-        default=True,
-        group="Karaoke",
-        description=(
-            "When the reel on the host screen lands on a song and the room spins again "
-            "instead of singing it, that song comes up less often for the next half hour. "
-            "It is never left out."
-        ),
-    )
-)
-register(
-    SettingDefinition(
-        key="host.join_url",
-        value_type=str,
-        default="",
-        group="Host",
-        description=(
-            "The address guests open on their phones, e.g. http://192.168.0.5:1234. It is "
-            "what the QR code on the host screen encodes. Empty picks the machine's LAN "
-            "address automatically. That is right unless a VPN or a second network card "
-            "makes Wingman guess wrong."
-        ),
-        validate=validate_join_url,
-    )
-)
-register(
-    SettingDefinition(
-        # `updates.service`: off, Wingman sends GitHub nothing at all.
-        key=CHECK_FOR_UPDATES,
-        value_type=bool,
-        default=True,
-        group="Host",
-        description=(
-            "Ask GitHub twice a day whether a newer Wingman is out, and say so on the host "
-            "screen. The question carries nothing about you or this party. Off, Wingman "
-            "never asks."
-        ),
-    )
-)
-register(
-    SettingDefinition(
-        key=MASTER_VOLUME,
-        value_type=int,
-        default=100,
-        group="Sound",
-        description="Everything the host screen plays is scaled by this one.",
-        validate=validate_volume,
-    )
-)
-register(
-    SettingDefinition(
-        key=MUSIC_VOLUME,
-        value_type=int,
-        default=100,
-        group="Sound",
-        description="The background music between songs.",
-        validate=validate_volume,
-    )
-)
-register(
-    SettingDefinition(
-        key=PREVIEW_VOLUME,
-        value_type=int,
-        default=100,
-        group="Sound",
-        description="The song being picked, while the singers are chosen.",
-        validate=validate_volume,
-    )
-)
-register(
-    SettingDefinition(
-        key=EFFECTS_VOLUME,
-        value_type=int,
-        default=100,
-        group="Sound",
-        description="Wingman's own sound effects on the host screen.",
-        validate=validate_volume,
-    )
-)
-register(
-    SettingDefinition(
-        key=REEL_PREVIEW,
-        value_type=bool,
-        default=True,
-        group="Sound",
-        description="Play the song being picked on the host screen while the singers are chosen.",
-    )
-)
-register(
-    SettingDefinition(
-        key=SOUND_EFFECTS,
-        value_type=bool,
-        default=True,
-        group="Sound",
-        description="A whoosh and a thud on the host screen for every new badge.",
-    )
-)
+# The groups are named in the words the Settings page heads them with, and the page orders
+# them by what a host needs first (`GROUP_ORDER` in `frontend/src/pages/Settings.tsx`).
+# Inside a group the order is the one the settings are registered in below: what a normal
+# host touches first, the `advanced` ones last. A description is one or two short sentences
+# for somebody who has never heard of yt-dlp or OIDC (docs/dev/documentation.md section 11);
+# the page's labels are `frontend/src/settings.ts`'s.
+
+# --- Ultrastar Deluxe ------------------------------------------------------------------
+# Not listed at all by a Wingman that brings its own Ultrastar Deluxe (`usdx_paths.KEYS`).
+
 register(
     SettingDefinition(
         key="usdx.base_path",
         value_type=str,
         default="",
-        group="USDX",
+        group="Ultrastar Deluxe",
         description=(
-            "Ultrastar Deluxe installation directory. The executable, config.ini, avatars "
-            "directory, songs directory, and Ultrastar.db are derived from it unless "
-            "overridden below."
+            "The folder that contains ultrastardx.exe. Wingman finds everything else in it."
         ),
     )
 )
@@ -314,8 +161,8 @@ register(
         key="usdx.executable",
         value_type=str,
         default="",
-        group="USDX",
-        description="Overrides the derived <base path>/ultrastardx.exe.",
+        group="Ultrastar Deluxe",
+        description="The program, if it is not ultrastardx.exe in that folder.",
         advanced=True,
     )
 )
@@ -324,8 +171,10 @@ register(
         key="usdx.config_file",
         value_type=str,
         default="",
-        group="USDX",
-        description="Overrides the derived <base path>/config.ini (players, colors, avatars).",
+        group="Ultrastar Deluxe",
+        description=(
+            "config.ini, where Wingman writes the singers, their colors, and their pictures."
+        ),
         advanced=True,
     )
 )
@@ -334,10 +183,8 @@ register(
         key="usdx.avatars_dir",
         value_type=str,
         default="",
-        group="USDX",
-        description=(
-            "Overrides the derived <base path>/avatars. Ultrastar Deluxe reads avatars from here."
-        ),
+        group="Ultrastar Deluxe",
+        description="The folder Ultrastar Deluxe reads player pictures from.",
         advanced=True,
     )
 )
@@ -346,12 +193,11 @@ register(
         key="usdx.songs_dir",
         value_type=str,
         default="",
-        group="USDX",
+        group="Ultrastar Deluxe",
+        # Not the songs folder of the Songs group, which only says where Wingman looks.
         description=(
-            "Overrides the derived <base path>/songs, Ultrastar Deluxe's own songs "
-            "directory. Before it starts a song from another folder, or one with special "
-            "characters in its path, Wingman copies the song in here. This is not "
-            "'songs.directory': that one only says where Wingman looks for songs."
+            "The folder Ultrastar Deluxe loads songs from. Wingman copies a song in here "
+            "when it has to."
         ),
         advanced=True,
     )
@@ -361,12 +207,54 @@ register(
         key="usdx.ultrastar_db",
         value_type=str,
         default="",
-        group="USDX",
+        group="Ultrastar Deluxe",
+        description="Ultrastar.db, where Wingman reads the scores after a song.",
+        advanced=True,
+    )
+)
+
+# --- Songs -----------------------------------------------------------------------------
+
+register(
+    SettingDefinition(
+        key="songs.directory",
+        value_type=str,
+        default="",
+        group="Songs",
+        # No rescan follows a change (CLAUDE.md, `songs/`), so the sentence says to run one.
         description=(
-            "Overrides the derived <base path>/Ultrastar.db. Wingman only reads it, to import "
-            "the scores Ultrastar Deluxe wrote after a song."
+            "Where Wingman looks for songs and saves downloads. Rescan on the Songs tab "
+            "after a change."
+        ),
+    )
+)
+register(
+    SettingDefinition(
+        key="songs.additional_directories",
+        value_type=str,
+        default="",
+        group="Songs",
+        description=(
+            "More folders to look for songs in, one per line. Rescan on the Songs tab "
+            "after a change."
         ),
         advanced=True,
+    )
+)
+
+# --- Downloads -------------------------------------------------------------------------
+# The USDB account first: nothing is searched or downloaded without it. Then the browser
+# whose cookies most hosts need before a video downloads at all.
+
+register(
+    SettingDefinition(
+        key="usdb.username",
+        value_type=str,
+        default="",
+        group="Downloads",
+        description=(
+            "Your account at usdb.animux.de. Wingman searches and downloads songs with it."
+        ),
     )
 )
 register(
@@ -374,90 +262,11 @@ register(
         key="usdb.password",
         value_type=str,
         default="",
-        group="USDB",
-        description="Password of the usdb.animux.de account.",
+        group="Downloads",
+        description="The password of that account. Never shown again once saved.",
         secret=True,
     )
 )
-register(
-    SettingDefinition(
-        key="usdb.base_url",
-        value_type=str,
-        default="https://usdb.animux.de",
-        group="USDB",
-        description="Base URL of the USDB instance. Every USDB request is built from it.",
-        advanced=True,
-    )
-)
-register(
-    SettingDefinition(
-        key="auth.oidc_enabled",
-        value_type=bool,
-        default=False,
-        group="Auth",
-        description=(
-            "Offer login through an OIDC provider (Keycloak and friends) next to the local "
-            "accounts. Needs the issuer and client id below."
-        ),
-    )
-)
-register(
-    SettingDefinition(
-        key="auth.oidc_issuer",
-        value_type=str,
-        default="",
-        group="Auth",
-        description=(
-            "Issuer URL of the OIDC provider, e.g. https://keycloak.example/realms/party. "
-            "Everything else is read from <issuer>/.well-known/openid-configuration."
-        ),
-    )
-)
-register(
-    SettingDefinition(
-        key="auth.oidc_client_id",
-        value_type=str,
-        default="",
-        group="Auth",
-        description="Client id Wingman is registered as at the provider.",
-    )
-)
-register(
-    SettingDefinition(
-        key="auth.oidc_client_secret",
-        value_type=str,
-        default="",
-        group="Auth",
-        description=(
-            "Client secret. Leave empty for a public client: Wingman always sends PKCE, "
-            "which is what protects the code exchange."
-        ),
-        secret=True,
-    )
-)
-register(
-    SettingDefinition(
-        key="auth.oidc_display_name",
-        value_type=str,
-        default="SSO",
-        group="Auth",
-        description="What the login button is called, e.g. the name of your company login.",
-    )
-)
-register(
-    SettingDefinition(
-        key="auth.oidc_scopes",
-        value_type=str,
-        default="openid profile",
-        group="Auth",
-        description=(
-            "Space-separated scopes requested at login. `openid` is required. The name "
-            "proposed at a first login is taken from `profile` and `email`."
-        ),
-        advanced=True,
-    )
-)
-# First in its group: the option most hosts need before their downloads work at all.
 register(
     SettingDefinition(
         key="downloads.cookies_from_browser",
@@ -465,21 +274,23 @@ register(
         default="",
         group="Downloads",
         description=(
-            "Many video downloads fail unless yt-dlp can use the cookies of a browser that is "
-            "signed in to YouTube. Choose the browser on the karaoke PC that is signed in "
-            "there. On Windows, choose Firefox: yt-dlp usually cannot read the cookies of "
-            "Chrome, Edge, and other Chromium browsers."
+            "YouTube refuses many downloads unless it sees a signed-in browser. Choose the "
+            "browser on the karaoke PC that is signed in to YouTube. On Windows, choose "
+            "Firefox."
         ),
         choices=COOKIE_BROWSERS,
     )
 )
 register(
     SettingDefinition(
-        key="downloads.parallel",
-        value_type=int,
-        default=2,
+        key="downloads.video_format",
+        value_type=str,
+        default=DEFAULT_VIDEO_FORMAT,
         group="Downloads",
-        description="How many songs are downloaded at the same time. Applied on restart.",
+        # The presets and the string each one stands for are what the settings UI puts on
+        # the screen; repeating them here would only be the same list twice.
+        description="How sharp the video is. A smaller video downloads faster.",
+        validate=validate_video_format,
     )
 )
 register(
@@ -491,8 +302,30 @@ register(
         default=True,
         group="Downloads",
         description=(
-            "Even out each download's loudness, so Ultrastar Deluxe plays every song equally loud."
+            "Evens out each download's loudness, so Ultrastar Deluxe plays every song equally loud."
         ),
+    )
+)
+register(
+    SettingDefinition(
+        key="downloads.parallel",
+        value_type=int,
+        default=2,
+        group="Downloads",
+        description=(
+            "How many songs download at the same time. Close Wingman and start it again "
+            "after a change."
+        ),
+    )
+)
+register(
+    SettingDefinition(
+        key="usdb.base_url",
+        value_type=str,
+        default="https://usdb.animux.de",
+        group="Downloads",
+        description="Change this only if USDB moves to another address.",
+        advanced=True,
     )
 )
 register(
@@ -502,25 +335,10 @@ register(
         default="ffmpeg",
         group="Downloads",
         description=(
-            "ffmpeg executable, used to extract the audio track from the video. The default "
-            "means: the system's ffmpeg, or a copy Wingman downloads itself (Windows only)."
+            "The ffmpeg program, which takes the audio out of the video. Left as it is, "
+            "Wingman uses the system's ffmpeg or, on Windows, downloads its own."
         ),
         advanced=True,
-    )
-)
-register(
-    SettingDefinition(
-        key="downloads.video_format",
-        value_type=str,
-        default=DEFAULT_VIDEO_FORMAT,
-        group="Downloads",
-        # The presets and the string each one stands for are what the settings UI puts on
-        # the screen; repeating them here would only be the same list twice.
-        description=(
-            "Which YouTube stream yt-dlp downloads, as a yt-dlp format string. A video is "
-            "always downloaded: Ultrastar Deluxe plays it, and the mp3 is extracted from it."
-        ),
-        validate=validate_video_format,
     )
 )
 register(
@@ -529,10 +347,7 @@ register(
         value_type=str,
         default="",
         group="Downloads",
-        description=(
-            "yt-dlp executable. Empty means Wingman downloads and updates its own copy "
-            "in the data directory."
-        ),
+        description="The yt-dlp program. Left empty, Wingman downloads and updates its own.",
         advanced=True,
     )
 )
@@ -554,6 +369,206 @@ register(
         secret=True,
         advanced=True,
         validate=validate_ytdlp_args,
+    )
+)
+
+# --- Karaoke ---------------------------------------------------------------------------
+
+register(
+    SettingDefinition(
+        key="karaoke.player_colors",
+        value_type=str,
+        default=DEFAULT_SLOT_COLORS_SETTING,
+        group="Karaoke",
+        # Stored as Ultrastar Deluxe color names separated by commas; the page draws a
+        # count and a color per slot, and the sentence is about those.
+        description="How many people sing at once, and the microphone color of each.",
+        validate=validate_slot_colors,
+    )
+)
+# Two switches and no `validate`: the registry's type check is the whole rule for a bool.
+# Not advanced — a host who finds the wishlist unfair reaches for these.
+register(
+    SettingDefinition(
+        key=FAIR_WISHES,
+        value_type=bool,
+        default=True,
+        group="Karaoke",
+        description=(
+            "On Wishlist (weighted), each further wish of the same person counts a little less."
+        ),
+    )
+)
+register(
+    SettingDefinition(
+        key=REST_SKIPPED,
+        value_type=bool,
+        default=True,
+        group="Karaoke",
+        description=(
+            "A song the room spun past comes up less often for half an hour. It is never left out."
+        ),
+    )
+)
+
+# --- Sound -----------------------------------------------------------------------------
+# Each of the two switches stands right above the volume of what it switches.
+
+register(
+    SettingDefinition(
+        key=MASTER_VOLUME,
+        value_type=int,
+        default=100,
+        group="Sound",
+        description="Everything the host screen plays. Ultrastar Deluxe has its own volume.",
+        validate=validate_volume,
+    )
+)
+register(
+    SettingDefinition(
+        key=MUSIC_VOLUME,
+        value_type=int,
+        default=100,
+        group="Sound",
+        description="The background music between songs.",
+        validate=validate_volume,
+    )
+)
+register(
+    SettingDefinition(
+        key=REEL_PREVIEW,
+        value_type=bool,
+        default=True,
+        group="Sound",
+        description=(
+            "Plays the song being picked on the host screen while the singers are chosen."
+        ),
+    )
+)
+register(
+    SettingDefinition(
+        key=PREVIEW_VOLUME,
+        value_type=int,
+        default=100,
+        group="Sound",
+        description="How loud the song being picked plays.",
+        validate=validate_volume,
+    )
+)
+register(
+    SettingDefinition(
+        key=SOUND_EFFECTS,
+        value_type=bool,
+        default=True,
+        group="Sound",
+        description="A whoosh and a thud on the host screen for every new badge.",
+    )
+)
+register(
+    SettingDefinition(
+        key=EFFECTS_VOLUME,
+        value_type=int,
+        default=100,
+        group="Sound",
+        description="How loud Wingman's sound effects are on the host screen.",
+        validate=validate_volume,
+    )
+)
+
+# --- Host screen -----------------------------------------------------------------------
+
+register(
+    SettingDefinition(
+        key="host.join_url",
+        value_type=str,
+        default="",
+        group="Host screen",
+        # The page puts the address this comes out as in front of the sentence
+        # (`JoinUrlField`): empty means "guess it", and the guess has to be readable.
+        description=(
+            "The address in the QR code on the host screen. Leave it empty unless phones "
+            "cannot open Wingman."
+        ),
+        validate=validate_join_url,
+    )
+)
+register(
+    SettingDefinition(
+        # `updates.service`: off, Wingman sends GitHub nothing at all.
+        key=CHECK_FOR_UPDATES,
+        value_type=bool,
+        default=True,
+        group="Host screen",
+        description=(
+            "Asks GitHub twice a day for a newer Wingman. Sends nothing about you or the party."
+        ),
+    )
+)
+
+# --- Single sign-on --------------------------------------------------------------------
+
+register(
+    SettingDefinition(
+        key="auth.oidc_enabled",
+        value_type=bool,
+        default=False,
+        group="Single sign-on",
+        description=(
+            "Adds a login button for your own login provider, next to Wingman's accounts. "
+            "Needs the provider address and the client ID."
+        ),
+    )
+)
+register(
+    SettingDefinition(
+        key="auth.oidc_issuer",
+        value_type=str,
+        default="",
+        group="Single sign-on",
+        description="The provider's issuer URL, such as https://login.example/realms/party.",
+    )
+)
+register(
+    SettingDefinition(
+        key="auth.oidc_client_id",
+        value_type=str,
+        default="",
+        group="Single sign-on",
+        description="The client ID Wingman has at the provider.",
+    )
+)
+register(
+    SettingDefinition(
+        key="auth.oidc_client_secret",
+        value_type=str,
+        default="",
+        group="Single sign-on",
+        # Wingman always sends PKCE, which is what protects the code exchange of a public
+        # client: that is why the secret may stay empty.
+        description="Leave it empty for a public client. Never shown again once saved.",
+        secret=True,
+    )
+)
+register(
+    SettingDefinition(
+        key="auth.oidc_display_name",
+        value_type=str,
+        default="SSO",
+        group="Single sign-on",
+        description="What the login button says, such as the name of your company login.",
+    )
+)
+register(
+    SettingDefinition(
+        key="auth.oidc_scopes",
+        value_type=str,
+        default="openid profile",
+        group="Single sign-on",
+        # The name proposed at a first login is taken from `profile` and `email`.
+        description=(
+            "What Wingman asks the provider for, separated by spaces. openid is required."
+        ),
+        advanced=True,
     )
 )
 
