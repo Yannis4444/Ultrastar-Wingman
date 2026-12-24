@@ -64,6 +64,10 @@ export interface Tags {
 
 const NO_TAGS: TagRead[] = [];
 
+/** The events the library was already asked for again: every mounted `useTags`
+ *  hears the same message, and one request answers all of them. */
+const reloadedFor = new WeakSet<WingmanEvent>();
+
 /**
  * The built-ins alone, for a surface that draws a heart or a microphone but no
  * tags — the wishlist tile on Home. `useTags` would drag the
@@ -119,14 +123,16 @@ export function useTags(): Tags {
     // A tag whose `view_songs` moved takes its songs with it, in or out.
     void queryClient.invalidateQueries({ queryKey: listSongsQueryKey() });
   });
-  useWingmanEvent<SongTagsChanged>("song_tags.changed", ({ song_id }) => {
+  useWingmanEvent<SongTagsChanged>("song_tags.changed", (message) => {
     void queryClient.invalidateQueries({
       queryKey: listTagAssignmentsQueryKey(),
     });
     // No id: the tag hides the song from guests, or did, so it may have come
     // into this reader's list or gone from it.
-    if (song_id === null)
+    if (message.song_id === null && !reloadedFor.has(message)) {
+      reloadedFor.add(message);
       void queryClient.invalidateQueries({ queryKey: listSongsQueryKey() });
+    }
   });
 
   const allTags = tags.data?.tags ?? NO_TAGS;
