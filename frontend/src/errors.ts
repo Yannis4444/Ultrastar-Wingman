@@ -105,17 +105,28 @@ const GROUP_REFUSALS: Record<string, string> = {
   last_admin: "There has to be one administrator left.",
 };
 
-/** What the two writes themselves need. A 403 naming any other right is about a
- *  right somebody was to be given, never about something the reader did. */
-const GROUP_WRITES = ["permissions.manage", "users.manage"];
-
-/** Notice text for a failed write to a group or to somebody's groups. */
+/** Notice text for a failed write that names groups. */
 export function groupMessage(error: unknown, fallback: string): string {
-  const missing = missingPermission(error);
-  if (missing !== null && !GROUP_WRITES.includes(missing)) return NOT_HELD;
   return (
     GROUP_REFUSALS[errorDetail(error) ?? ""] ?? errorMessage(error, fallback)
   );
+}
+
+/**
+ * The same for the two writes that hand rights out, saving a group and putting
+ * somebody in one. `own` is the right the write itself needs: a 403 for any
+ * other names a right that was to be handed out (rule 2), not something the
+ * reader did.
+ */
+export function handOutMessage(
+  error: unknown,
+  fallback: string,
+  own: "permissions.manage" | "users.manage",
+): string {
+  const missing = missingPermission(error);
+  return missing !== null && missing !== own
+    ? NOT_HELD
+    : groupMessage(error, fallback);
 }
 
 /**

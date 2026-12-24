@@ -126,3 +126,16 @@ test("a refusal is one notice in the panel", async () => {
     "Only an administrator can change who is in Admin",
   );
 });
+
+test.each([
+  ["users.manage", "You may not manage accounts. Ask the host for access."],
+  ["permissions.manage", "You can only hand out a right you hold yourself."],
+  ["songs.delete", "You can only hand out a right you hold yourself."],
+])("a tap refused for %s says which act it was", async (right, sentence) => {
+  setUserGroups.mockRejectedValue({ detail: `missing_permission:${right}` });
+  renderPanel(userRead(), true);
+
+  fireEvent.click(screen.getByRole("button", { name: /DJs/ }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(sentence);
+});
