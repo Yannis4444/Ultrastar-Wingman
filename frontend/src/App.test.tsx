@@ -157,6 +157,40 @@ test("a groups change makes every open page read who it is again", async () => {
   );
 });
 
+test("without an answer to who is reading, every page says so and asks again", async () => {
+  const { getMe } = await import("./api/sdk.gen");
+  const answer = vi.mocked(getMe).getMockImplementation();
+  vi.mocked(getMe).mockRejectedValue(new TypeError("Failed to fetch"));
+  renderApp("/user");
+
+  // From the first failure on, not after the last retry.
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Wingman does not answer. Check that it is running, then try again.",
+  );
+  expect(screen.queryByRole("heading", { name: "You" })).toBeNull();
+  expect(screen.getByRole("link", { name: "Songs" })).toBeInTheDocument();
+
+  vi.mocked(getMe).mockImplementation(answer!);
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+  expect(
+    await screen.findByRole("heading", { name: "You" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("the TV keeps its stage while nobody knows who is reading", async () => {
+  const { getMe } = await import("./api/sdk.gen");
+  const answer = vi.mocked(getMe).getMockImplementation();
+  vi.mocked(getMe).mockClear().mockRejectedValue(new TypeError("no network"));
+  renderApp("/host");
+  await waitFor(() => expect(getMe).toHaveBeenCalled());
+
+  expect(screen.getByText("Scan to join")).toBeInTheDocument();
+  expect(screen.queryByText(/Wingman does not answer/)).toBeNull();
+  vi.mocked(getMe).mockImplementation(answer!);
+});
+
 test("an address without a page says so and leads home", async () => {
   renderApp("/nope");
 

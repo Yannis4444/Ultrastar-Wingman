@@ -8,6 +8,11 @@
   text-align: left;
 }
 
+/* Alone at the top of the page, where its header would stand (`App.tsx`). */
+.app-load-error {
+  margin: 16px;
+}
+
 .load-error p {
   flex: 1 1 12em;
   min-width: 0;

@@ -21,6 +21,11 @@ export interface Auth {
   isHost: boolean;
   /** False until `/auth/me` answered, so no login form flashes on a reload. */
   loaded: boolean;
+  /** `/auth/me` was asked, did not answer, and nobody knows who this is: true
+   *  from the first failure on, through the retries. Never once it answered. */
+  failed: boolean;
+  /** Ask `/auth/me` again, at once. */
+  retry: () => void;
   can: (capability: string) => boolean;
 }
 
@@ -29,7 +34,7 @@ export interface Auth {
  * already shares one `/auth/me` result between every component that asks.
  */
 export function useAuth(): Auth {
-  const me = useQuery(getMeOptions()).data;
+  const { data: me, failureCount, refetch } = useQuery(getMeOptions());
   const groups = me?.groups ?? [];
   const isAdmin = me?.is_admin ?? false;
 
@@ -41,6 +46,8 @@ export function useAuth(): Auth {
     capabilities: me?.capabilities ?? [],
     isHost: me?.is_host ?? false,
     loaded: me !== undefined,
+    failed: me === undefined && failureCount > 0,
+    retry: () => void refetch(),
     // Unknown permissions allow the action: the backend enforces every
     // capability itself, and a UI that hides everything while `/auth/me` is in
     // flight (or unreachable) is worse than a 403 notice on the click.
