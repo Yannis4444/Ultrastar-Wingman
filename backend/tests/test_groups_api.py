@@ -301,13 +301,13 @@ async def test_a_stored_row_naming_a_group_that_is_gone_gives_nothing(party: Par
     stale = "0" * 32
     async with factory(party.app)() as session:
         session.add(UserGroup(user_id=party.ids["plain"], group_id=stale))
-        session.add(GroupCapability(group_id=stale, capability="downloads.view"))
+        session.add(GroupCapability(group_id=stale, capability="songs.rescan"))
         await session.commit()
 
     plain = await me(party["plain"])
     assert [group["id"] for group in plain["groups"]] == [USER]
     assert plain["user"]["groups"] == []
-    assert "downloads.view" not in plain["capabilities"]
+    assert "songs.rescan" not in plain["capabilities"]
     users = (await party["admin"].get("/api/v1/users")).json()["users"]
     assert {user["id"]: user for user in users}[party.ids["plain"]]["groups"] == []
     assert stale not in await listed(party["admin"])
@@ -543,7 +543,7 @@ async def test_deleting_a_group_takes_its_rows_and_nothing_else(party: Party) ->
     after = await me(party["people"])
     assert [group["id"] for group in after["groups"]] == [USER, TRUSTED_GROUP_ID]
     assert "users.manage" not in after["capabilities"]
-    assert "downloads.manage" in after["capabilities"]
+    assert "songs.rescan" in after["capabilities"]
     async with factory(party.app)() as session:
         assert await session.get(GroupCapability, (people, "users.manage")) is None
     tags = (await party["admin"].get("/api/v1/tags")).json()["tags"]

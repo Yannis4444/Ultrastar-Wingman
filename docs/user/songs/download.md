@@ -9,7 +9,8 @@ Ultrastar Wingman downloads songs for Ultrastar Deluxe from USDB, the community
 song database at usdb.animux.de. Each song arrives with its lyrics, cover,
 video, and audio, ready to sing.
 
-Who can do this: helpers (the Trusted group) and administrators.
+Who can do this: everybody, unless the host
+[took the right away](../people/groups.md#let-only-helpers-download-songs).
 { .who }
 
 ## Connect your USDB account

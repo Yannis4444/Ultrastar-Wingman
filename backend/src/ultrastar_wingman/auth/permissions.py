@@ -96,6 +96,14 @@ _GUEST_CAPABILITIES = frozenset(
         # The background music is the room's own soundtrack, so what is playing is
         # something a party guest may simply see — like the scoreboard and the wishlist.
         "music.view",
+        # Adding a song the library lacks (the owner's decision of 2026-12-24: every host had
+        # switched it on). Searching USDB, starting a download, and the queue, without which
+        # the page cannot show how a download is getting on. `downloads.manage` is one right
+        # for starting, retrying and dismissing: a dismissed row leaves everybody's panel, and
+        # never the library.
+        "usdb.search",
+        "downloads.view",
+        "downloads.manage",
     }
 )
 # Every account. An account does not inherit Guest's bundle (permission-groups.md §3.2), so
@@ -115,7 +123,7 @@ _USER_CAPABILITIES = _GUEST_CAPABILITIES | {
     # name behind it, not enough to be the host's alone.
     "music.control",
 }
-# The party's helpers (Trusted): naming a session, the download queue — and the rights over
+# The party's helpers (Trusted): naming a session, correcting a song — and the rights over
 # other people. Adding and deleting players used to be every account's right, which let
 # anybody with an account delete anybody else's; changing your own picture never needed it
 # (that is identity, like favorites), so nothing a plain account does is lost by moving it
@@ -127,9 +135,6 @@ _TRUSTED_CAPABILITIES = _USER_CAPABILITIES | {
     "players.avatar",
     "wishlist.manage",
     "users.view",
-    "downloads.view",
-    "downloads.manage",
-    "usdb.search",
     "songs.rescan",
     # Fixing a wrong title or a missing year. It rewrites the song's txt, which is the file
     # USDX reads — but only its headers, and nothing it does is a deletion: the lyrics, the
@@ -177,8 +182,9 @@ _TRUSTED_CAPABILITIES = _USER_CAPABILITIES | {
 # `users.manage` and `permissions.manage` start with Admin alone too; a helper given either
 # is still held to the two rules of permission-groups.md §5 (`auth.groups`).
 
-# What migrations 0006 to 0034 seeded per role, and 0039 copied into groups. Kept here as
-# well so a test can prove the two never drift. No entry for Admin: it is a rule, not rows.
+# What a new database starts with: what migrations 0006 to 0034 seeded per role, 0039 copied
+# into groups and 0040 added. A database already in use keeps the rows its host has. Kept here
+# as well so a test can prove the two never drift. No entry for Admin: it is a rule, not rows.
 DEFAULT_GROUP_CAPABILITIES: dict[str, frozenset[str]] = {
     GUEST: _GUEST_CAPABILITIES,
     USER: _USER_CAPABILITIES,

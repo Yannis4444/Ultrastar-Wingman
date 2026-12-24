@@ -9,8 +9,8 @@ Most failed song downloads in Ultrastar Wingman come from YouTube, which holds
 the videos for USDB songs. YouTube often wants a login first. To give yt-dlp
 one, [use a browser's cookies](#use-a-browsers-cookies).
 
-Who can do this: helpers (the Trusted group) retry downloads. Only
-administrators change the settings on this page.
+Who can do this: everybody may retry a download, unless the host took the right
+away. Only administrators change the settings on this page.
 { .who }
 
 ## A download fails

@@ -26,7 +26,7 @@ phone gets through. If a phone still cannot connect, see
 
 | Without an account | With an account |
 |---|---|
-| Search the songs | Mark favorites |
+| Search the songs, and download new ones from USDB | Mark favorites |
 | Add wishes to the wishlist | Make playlists |
 | Start a song with any listed player | Stop a song, and control the background music |
 | Open shared playlists | Write comments |

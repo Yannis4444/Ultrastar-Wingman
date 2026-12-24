@@ -553,6 +553,11 @@ WHERE EXISTS (SELECT 1 FROM groups WHERE id = :group_id)
                   WHERE group_id = :group_id AND capability = :capability)
 ```
 
+A changed default for a right that is there already is another matter: an install in use keeps
+what its host set, so such a revision writes only into a **new** database, one without an
+account, a login, a setting or a song. 0040 is the one there is (Guest and User may search USDB
+and download, the owner's decision of 2026-12-24).
+
 Never a row for `admin`. `test_the_migration_seeds_the_module_defaults` compares
 `group_capabilities` against `DEFAULT_GROUP_CAPABILITIES` (no admin entry); recipes.md step 4
 says this (§15.3).
