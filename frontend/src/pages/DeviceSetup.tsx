@@ -15,6 +15,7 @@ import {
   updateDeviceMutation,
 } from "../api/@tanstack/react-query.gen";
 import { useAuth } from "../auth";
+import ExternalLink from "../components/ExternalLink";
 import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
@@ -48,6 +49,7 @@ import {
 } from "../deviceSetup";
 import { askForAccess, errorDetail, errorMessage } from "../errors";
 import { useWingmanEvent } from "../hooks/useWingmanEvents";
+import { DOCS_LINKS, docsUrl } from "../links";
 import "./Devices.css";
 import "./Device.css";
 import "./DeviceSetup.css";
@@ -824,11 +826,11 @@ export default function DeviceSetup() {
                   </tbody>
                 </table>
               </div>
-              {/* No link: the app knows no address for its own documentation
-                  (`links.ts`), so the page names where the guide lives. */}
               <p className="section-note">
-                The full build guide, with the parts and the traps, is in the
-                Wingman documentation under Host, Player selector.
+                Some cheap readers do not work side by side.{" "}
+                <ExternalLink href={docsUrl(DOCS_LINKS.selectorBuild)}>
+                  Open the build guide
+                </ExternalLink>
               </p>
             </>
           )}

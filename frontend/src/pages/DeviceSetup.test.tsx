@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type { ButtonRead, DeviceRead, MeRead, ReaderRead } from "../api";
+import { DOCS_LINKS, docsUrl } from "../links";
 import { AS, meResponse, userRead } from "../test/auth";
 import { FakeSocket } from "../test/fakeSocket";
 import DeviceSetup from "./DeviceSetup";
@@ -303,6 +304,9 @@ test("the build step says what to wire where", async () => {
   ).toBeInTheDocument();
   expect(screen.getByText("5, 17, 16, 4, 21, 22")).toBeInTheDocument();
   expect(screen.getByText("32, 33, 25, 26")).toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: "Open the build guide" }),
+  ).toHaveAttribute("href", docsUrl(DOCS_LINKS.selectorBuild));
 });
 
 test("a browser with no serial port is sent to the localhost address", async () => {

@@ -30,7 +30,8 @@ you changed it. A browser gives a page access to the USB port only at
 Open **User** > **Player selector** and click :wingman-plus: **Set up a
 device**. The wizard has six steps:
 
-1. **Build**: compare your wiring with the pin table.
+1. **Build**: compare your wiring with the pin table. **Open the build guide**
+   leads to [Build the RFID box](build.md).
 2. **Flash**: click **Connect and flash** and pick the board's port. If the
    board already runs the firmware, click **Skip flashing** and pick its port.
 3. **Configure**: name the box, enter the Wi-Fi network and its password, check
