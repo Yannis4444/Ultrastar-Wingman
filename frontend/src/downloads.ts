@@ -23,10 +23,11 @@ export type CookieTrouble =
   /** The browser's cookies could not be read at all. */
   | "unreadable";
 
-/** yt-dlp's words for a cookie store it cannot open or decrypt. The denied
+/** yt-dlp's words for a cookie store it cannot open or decrypt, Safari's
+ *  anywhere but on a Mac (`unsupported platform`) included. The denied
  *  file has to be the browser's `Cookies`, not a folder Wingman writes to. */
 const COOKIES_UNREADABLE =
-  /could not copy .*cookie database|could not find .*cookies database|failed to decrypt with DPAPI|permission denied:?\s*["'][^"']*cookies/i;
+  /could not copy .*cookie database|could not find .*cookies database|failed to decrypt with DPAPI|unsupported platform|permission denied:?\s*["'][^"']*cookies/i;
 
 /** yt-dlp's words, and the site's, for a video that wants a login. */
 const COOKIES_NEEDED =

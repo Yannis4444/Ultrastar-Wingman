@@ -124,16 +124,28 @@ def redactor(args: Sequence[str], places: Sequence[str] = ()) -> Callable[[str],
         key=len,
         reverse=True,
     )
-    # One pattern for both, so that a value found inside a place (`Users`) cannot break the
-    # place up before it is recognised.
     patterns = []
     if values:
         patterns.append(r"(?<!\w)(?:" + "|".join(re.escape(value) for value in values) + r")(?!\w)")
     patterns += [found for place in places if (found := _place_pattern(place)) is not None]
     if not patterns:
         return lambda line: line
-    pattern = re.compile("|".join(patterns))
-    return lambda line: pattern.sub(REDACTED, line)
+    compiled = [re.compile(pattern) for pattern in patterns]
+    return lambda line: _hide(line, compiled)
+
+
+def _hide(line: str, patterns: Sequence[re.Pattern[str]]) -> str:
+    """Every match of any of `patterns` in `line` replaced, overlapping ones as one. Each
+    pattern looks at the line as it came: a value of the host's that is part of a place
+    (`C:`, `Users`) would otherwise cut the place apart and leave the rest of it standing."""
+    spans = sorted(match.span() for pattern in patterns for match in pattern.finditer(line))
+    shown: list[str] = []
+    end = 0
+    for start, stop in spans:
+        if start >= end:
+            shown += [line[end:start], REDACTED]
+        end = max(end, stop)
+    return "".join([*shown, line[end:]])
 
 
 # A character outside ASCII in every form yt-dlp's output may give it: itself, the

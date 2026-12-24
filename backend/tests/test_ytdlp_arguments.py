@@ -367,3 +367,28 @@ def test_the_hosts_values_are_still_hidden_beside_the_home_directory() -> None:
     # The longer value whole, and a value that is one of the path's names does not
     # leave the rest of the path standing.
     assert redact(r"C:\Users\me\n, C:\Users\me\x, Users") == r"***, ***\x, ***"
+
+
+@pytest.mark.parametrize(
+    "host_args",
+    [
+        ["-P", "C:"],
+        ["--paths", "temp:C:"],
+        ["--paths", r"home:C:\Users"],
+        ["--cache-dir", r"C:\Users"],
+        ["--cache-dir=C:/Users"],
+        ["--password", "me"],
+    ],
+)
+def test_a_value_that_is_part_of_the_home_directory_does_not_cut_it_apart(
+    host_args: list[str],
+) -> None:
+    redact = redactor(host_args, places=[HOME])
+    assert redact(r"in 'C:\\Users\\me\\AppData'") == r"in '***\\AppData'"
+    assert redact(r"in 'C:\Users\me\AppData'") == r"in '***\AppData'"
+    assert redact("in C:/Users/me/AppData") == "in ***/AppData"
+
+
+def test_a_value_that_runs_into_the_home_directory_takes_it_along() -> None:
+    redact = redactor(["--paths", "temp:C:"], places=[HOME])
+    assert redact(r"wrote temp:C:\Users\me\x") == r"wrote ***\x"

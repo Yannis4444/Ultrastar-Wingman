@@ -173,6 +173,8 @@ test.each([
   "ERROR: could not find firefox cookies database in '***\\\\AppData\\\\Roaming\\\\Mozilla'",
   "WARNING: failed to decrypt with DPAPI ERROR: 'NoneType' object has no attribute 'decode'",
   "PermissionError: [Errno 13] Permission denied: '***\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Network\\Cookies'",
+  // Safari, chosen on Windows.
+  "ValueError: unsupported platform: win32",
   // Read nothing and went on without: the browser is what has to change.
   "WARNING: failed to decrypt with DPAPI ERROR: [youtube] abc: Sign in to confirm you’re not a bot",
 ])("a browser that cannot be read is its own trouble: %s", (said) => {

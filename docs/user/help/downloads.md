@@ -19,7 +19,7 @@ Open :wingman-download: **Downloads** on the **USDB** page and tap the reason to
 read all of it. yt-dlp is the program that fetches the video.
 
 If the reason mentions signing in, a bot, or cookies, set **Browser cookies**
-first. That usually fixes it.
+first. Often that is all it takes.
 
 | The reason says | What to do |
 |---|---|

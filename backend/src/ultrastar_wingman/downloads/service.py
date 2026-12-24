@@ -23,6 +23,7 @@ from ..songs.scanner import scan_song_directory
 from ..songs.schema import song_label
 from ..sources.base import DownloadError, SongSource, get_source
 from . import loudness, media
+from .home_paths import hide_home
 from .model import (
     COMPLETED,
     FAILED,
@@ -427,8 +428,11 @@ class _Reporter:
 
 
 async def _update(session: AsyncSession, row: Download, **values: object) -> None:
+    """Every write of a row that is broadcast. A reason loses the home directory here,
+    whoever worded it: yt-dlp, ffmpeg, a source or Wingman. The console keeps the paths,
+    which only the host reads there."""
     for name, value in values.items():
-        setattr(row, name, value)
+        setattr(row, name, hide_home(value) if name == "error" and type(value) is str else value)
     await session.commit()
     await event_bus.broadcast(DownloadUpdated(download=read_download(row)))
 

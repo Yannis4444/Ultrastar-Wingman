@@ -6,6 +6,7 @@ of fake python scripts the media tests use. The credentials are made up.
 """
 
 import asyncio
+import tempfile
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,7 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_downloads_loudness import DEFAULT_GAIN, FAKE_FFMPEG
 from test_downloads_media import fake_executable
 from test_downloads_queue import idle
-from ultrastar_wingman.downloads import media, service
+from ultrastar_wingman.downloads import home_paths, media, service
 from ultrastar_wingman.downloads.model import Download
 from ultrastar_wingman.settings import SettingsService
 from ultrastar_wingman.songs.model import Song
@@ -641,6 +642,55 @@ async def test_download_refuses_an_existing_directory(
     assert row.error is not None
     assert row.error.startswith("directory_exists")
     assert list(environment.song_dir.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("kind", "reason"),
+    [
+        pytest.param("yt-dlp", "cannot run yt-dlp '***", id="yt-dlp-not-there"),
+        pytest.param("ffmpeg", "Error opening input file ***", id="ffmpeg-fails"),
+        pytest.param("library", "directory_exists — ***", id="folder-exists"),
+    ],
+)
+async def test_no_reason_names_the_hosts_account(
+    site: FakeUsdb,
+    environment: Environment,
+    queue: None,
+    session: AsyncSession,
+    broadcast_events: list[dict[str, object]],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    kind: str,
+    reason: str,
+) -> None:
+    """The home directory here is `tmp_path`: the library, the tools and the work folder
+    are all below it, as on a host who never moved anything."""
+    monkeypatch.setattr(home_paths, "home_directories", lambda: (str(tmp_path),))
+    (tmp_path / "Temp").mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "Temp"))
+    settings = SettingsService(session)
+    if kind == "yt-dlp":
+        await settings.set(media.YTDLP_PATH_SETTING, str(tmp_path / "missing" / "yt-dlp.exe"))
+    elif kind == "ffmpeg":
+        failing = fake_executable(
+            environment.tools,
+            "ffmpeg-failing",
+            "import sys\n"
+            "print('Error opening input file ' + sys.argv[3], file=sys.stderr)\n"
+            "sys.exit(1)\n",
+        )
+        await settings.set(media.FFMPEG_SETTING, str(failing))
+    else:
+        environment.song_dir.mkdir()
+
+    row = await download(session)
+
+    assert row.status == "failed"
+    assert row.error is not None and reason in row.error
+    assert tmp_path.name not in row.error
+    updates = [event for event in broadcast_events if event["event"] == "download.updated"]
+    assert reason in str(updates[-1])
+    assert tmp_path.name not in str(updates)
 
 
 def test_directory_names_are_windows_safe() -> None:

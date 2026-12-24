@@ -14,7 +14,7 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ultrastar_wingman.downloads import media
+from ultrastar_wingman.downloads import home_paths, media
 from ultrastar_wingman.settings import SettingsService
 from ultrastar_wingman.sources import DownloadError
 
@@ -327,7 +327,7 @@ async def test_a_path_in_the_home_directory_does_not_name_the_hosts_account(
 ) -> None:
     """yt-dlp quotes the paths it fails on, and the error is the download's message, which
     every guest phone receives."""
-    monkeypatch.setattr(media, "_home_directory", lambda: r"C:\Users\somebody")
+    monkeypatch.setattr(home_paths, "home_directories", lambda: (r"C:\Users\somebody",))
     ytdlp = fake_executable(
         tmp_path,
         "yt-dlp",

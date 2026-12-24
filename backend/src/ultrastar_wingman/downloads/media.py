@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..settings import SettingsService
 from ..sources.base import DownloadError, ProgressReport
+from . import home_paths
 from .video_quality import DEFAULT_VIDEO_FORMAT
 from .ytdlp_arguments import browser_cookie_args, redactor, split_ytdlp_args
 
@@ -378,14 +379,6 @@ async def cookies_from_browser(session: AsyncSession) -> str:
     return str(await SettingsService(session).get(COOKIES_SETTING))
 
 
-def _home_directory() -> str | None:
-    """`None` on an account that has none, which then has no name to hide either."""
-    try:
-        return str(Path.home())
-    except RuntimeError:
-        return None
-
-
 async def download_video(
     executable: Path,
     url: str,
@@ -452,8 +445,7 @@ async def run_ytdlp(
     directory is hidden there on every run, whatever the options: a browser's profile, a
     cookies file or the output file is quoted by its path, which names the host's account."""
     cookies = browser_cookie_args(browser, extra_args)
-    home = _home_directory()
-    redact = redactor(extra_args, places=[] if home is None else [home])
+    redact = redactor(extra_args, places=home_paths.home_directories())
 
     async def on_line(line: str) -> None:
         match = _PROGRESS_LINE.search(line)
