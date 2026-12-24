@@ -500,16 +500,76 @@ it("adds a person through the search and gives them their rights", async () => {
   });
   fireEvent.click(await screen.findByLabelText("Add Bob"));
 
-  // Added with the one right that makes the row mean anything at all.
+  // Added with the one right that makes the row mean anything at all; what User
+  // grants every account is drawn ticked and locked, as on a group's row.
   expect(screen.getByLabelText("See tag for Bob")).toBeChecked();
-  expect(screen.getByLabelText("See songs for Bob")).not.toBeChecked();
-  fireEvent.click(screen.getByLabelText("See songs for Bob"));
+  expect(screen.getByLabelText("See songs for Bob")).toBeChecked();
+  expect(screen.getByLabelText("See songs for Bob")).toBeDisabled();
+  expect(screen.getByLabelText("See songs for Bob")).toHaveAttribute(
+    "title",
+    "Every account holds this through User.",
+  );
+  expect(screen.queryByText(/always empty/)).not.toBeInTheDocument();
+  expect(screen.getByLabelText("Tag songs for Bob")).not.toBeChecked();
+  fireEvent.click(screen.getByLabelText("Tag songs for Bob"));
+  expect(screen.queryByText(/without seeing them/)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
   await waitFor(() => expect(replaceTagPermissions).toHaveBeenCalled());
   const rows = sentRows(replaceTagPermissions.mock.calls[0][0].body);
   expect(rows).toContain("view u-bob");
-  expect(rows).toContain("view_songs u-bob");
+  expect(rows).toContain("assign u-bob");
+  // Drawn on User's behalf, so never sent as a row of their own.
+  expect(rows).not.toContain("view_songs u-bob");
+});
+
+it("warns about a person only where neither User nor a group may help them", async () => {
+  const bob = {
+    action: "view" as const,
+    group_id: null,
+    user_id: "u-bob",
+    username: "Bob",
+  };
+  renderEditor({ tags: [tag({ permissions: [...roleRows(), bob] })] });
+
+  await screen.findByDisplayValue("broken");
+  fireEvent.click(await screen.findByLabelText("See songs for User"));
+  // Trusted still sees the songs, and Bob may be in it: nothing is claimed.
+  expect(screen.queryByText(/Bob may see the tag/)).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByLabelText("See songs for Trusted"));
+  expect(screen.getByText(/Bob may see the tag/)).toHaveTextContent(
+    "always empty",
+  );
+});
+
+it("says in the open what a gray tick is, and only while there is one", async () => {
+  // Trusted has rows of its own for everything User holds.
+  const { unmount } = renderEditor();
+  await screen.findByLabelText("See tag for Trusted");
+  expect(screen.queryByText(/The gray ticks are/)).not.toBeInTheDocument();
+  unmount();
+
+  renderEditor({ path: "/user/tags/new", tags: [] });
+  await screen.findByLabelText("See tag for Trusted");
+  expect(
+    screen.getByText(
+      "The gray ticks are rights every account has through User.",
+    ),
+  ).toBeInTheDocument();
+});
+
+it("keeps Enter in the people search away from the form's Save", async () => {
+  renderEditor({ path: "/user/tags/new", tags: [] });
+
+  await screen.findByLabelText("Name");
+  // `fireEvent` answers whether the default, a submit here, was left to happen.
+  expect(
+    fireEvent.keyDown(screen.getByLabelText("Add people"), { key: "Enter" }),
+  ).toBe(false);
+  expect(
+    fireEvent.keyDown(screen.getByLabelText("Name"), { key: "Enter" }),
+  ).toBe(true);
 });
 
 it("drops every right of a person who is removed", async () => {
@@ -839,7 +899,7 @@ it("opens a mark on two controls and nothing else", async () => {
   ).not.toBeInTheDocument();
   // And one line saying why there is nothing else.
   expect(
-    screen.getByText(/Favorites are one person's own/),
+    screen.getByText(/a heart on their own favorites only/),
   ).toBeInTheDocument();
 });
 
@@ -931,12 +991,14 @@ it("opens a boolean facet on its colour and its two flags", async () => {
   expect(
     screen.getByRole("checkbox", { name: "Show in filter" }),
   ).toBeChecked();
-  expect(screen.getByText(/next to the tags/)).toBeInTheDocument();
   expect(
-    screen.getByText(/The Filter panel offers Duet as a row of its own/),
+    screen.getByText("Draws the mark on every such song in the song list."),
   ).toBeInTheDocument();
   expect(
-    screen.getByText(/Duet comes out of the song file/),
+    screen.getByText("Adds a chip for Duet to the Filter panel."),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(/Wingman knows a duet by its song file/),
   ).toBeInTheDocument();
   // The pills preview the facet's own glyph, never the tag one.
   expect(iconNames(screen.getByRole("radiogroup", { name: "Color" }))).toEqual([
@@ -970,10 +1032,10 @@ it("opens a valued facet on the one thing there is to decide", async () => {
     screen.queryByRole("checkbox", { name: "Show in song list" }),
   ).not.toBeInTheDocument();
   expect(
-    screen.getByText(/Genre comes out of the song file itself/),
+    screen.getByText(/reads the genre from the song file/),
   ).toBeInTheDocument();
   expect(
-    screen.getByText(/listing the values the library actually holds/),
+    screen.getByText(/with the values in your library/),
   ).toBeInTheDocument();
 });
 

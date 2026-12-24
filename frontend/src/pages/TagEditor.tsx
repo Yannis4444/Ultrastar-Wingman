@@ -21,7 +21,7 @@ import {
 import { useAuth } from "../auth";
 import ConfirmModal from "../components/ConfirmModal";
 import EditorActions from "../components/EditorActions";
-import { THROUGH_USER } from "../components/GroupCapabilities";
+import { GRAY_TICKS_NOTE, THROUGH_USER } from "../components/GroupCapabilities";
 import GroupSquare from "../components/GroupSquare";
 import { Icon, PICKER_ICON_NAMES } from "../components/icons";
 import Loading from "../components/Loading";
@@ -358,18 +358,17 @@ function RealTagEditor() {
   const has = (action: Action, kind: Subject, id: string) =>
     grants.has(grantKey(action, kind, id));
 
-  /** A box drawn ticked on User's behalf: in the row of a group that adds to
-   *  User, an action User holds on this tag and the group has no row of its
-   *  own for. It is locked and never sent. */
-  const throughUser = (action: Action, groupId: string) =>
-    !isBuiltIn(groupId) &&
+  /** A box drawn ticked on User's behalf: in the row of a person or of a group
+   *  that adds to User, an action User holds on this tag and the row has no
+   *  grant of its own for. It is locked and never sent. */
+  const throughUser = (action: Action, kind: Subject, id: string) =>
+    !(kind === "group" && isBuiltIn(id)) &&
     has(action, "group", USER) &&
-    !has(action, "group", groupId);
+    !has(action, kind, id);
 
-  /** What a subject ends up with on this tag: its own row, or — for a group
-   *  that adds to User — User's. */
+  /** What a subject ends up with on this tag: its own row, or User's. */
   const holds = (action: Action, kind: Subject, id: string) =>
-    has(action, kind, id) || (kind === "group" && throughUser(action, id));
+    has(action, kind, id) || throughUser(action, kind, id);
 
   const toggle = (action: Action, kind: Subject, id: string, on: boolean) => {
     setSaved(false);
@@ -515,18 +514,30 @@ function RealTagEditor() {
   // A tagger who may not see the songs they tag loses each one the moment they
   // tag it, and cannot untag it again. The weaker "the filter is always empty"
   // warning skips those: it would say the same thing about the same people. A
-  // group's members also hold User's rows, so a group is measured with them.
+  // group's members and every named person also hold User's rows, so both are
+  // measured with them. Which other groups a person is in is not on this page:
+  // while one of those lets its members see the songs, nothing is claimed about
+  // a person rather than something that may be false.
+  const someGroupSeesSongs = groupRows.some(
+    (group) => !isBuiltIn(group.id) && has("view_songs", "group", group.id),
+  );
+  const cannotSeeSongs = (subject: { kind: Subject; id: string }) =>
+    !holds("view_songs", subject.kind, subject.id) &&
+    !(subject.kind === "user" && someGroupSeesSongs);
   const lockedOut = subjects.filter(
     (subject) =>
-      holds("assign", subject.kind, subject.id) &&
-      !holds("view_songs", subject.kind, subject.id),
+      holds("assign", subject.kind, subject.id) && cannotSeeSongs(subject),
   );
   const emptyFilter = subjects.filter(
     (subject) =>
       holds("view", subject.kind, subject.id) &&
-      !holds("view_songs", subject.kind, subject.id) &&
+      cannotSeeSongs(subject) &&
       // A ticked Tag songs is what sends somebody to the warning above.
       !holds("assign", subject.kind, subject.id),
+  );
+
+  const grayTicks = subjects.some((subject) =>
+    ACTIONS.some(({ action }) => throughUser(action, subject.kind, subject.id)),
   );
 
   const named = new Set(people.map((person) => person.id));
@@ -770,7 +781,11 @@ function RealTagEditor() {
                               {group.name}
                             </span>
                             {ACTIONS.map(({ action, label }) => {
-                              const locked = throughUser(action, group.id);
+                              const locked = throughUser(
+                                action,
+                                "group",
+                                group.id,
+                              );
                               const reasonId = `tag-perm-${action}-${group.id}-reason`;
                               return (
                                 // A label, so the tap target is the whole cell
@@ -818,6 +833,10 @@ function RealTagEditor() {
                       </ul>
                     </div>
 
+                    {grayTicks && (
+                      <p className="section-note">{GRAY_TICKS_NOTE}</p>
+                    )}
+
                     {lockedOut.length > 0 && (
                       <p className="tag-warning">
                         {lockedOut.map((subject) => subject.name).join(", ")}{" "}
@@ -848,6 +867,11 @@ function RealTagEditor() {
                         placeholder="Search by username"
                         value={search}
                         onChange={(event) => setSearch(event.target.value)}
+                        // The list below follows the typing. Enter would be the
+                        // form's Save.
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") event.preventDefault();
+                        }}
                       />
                     </label>
 
@@ -948,23 +972,51 @@ function RealTagEditor() {
                               <li key={person.id} className="tag-people-row">
                                 <PlayerAvatar player={asPlayer(person)} />
                                 <span className="tag-person-name">{who}</span>
-                                {ACTIONS.map(({ action, label }) => (
-                                  <label className="perm-cell" key={action}>
-                                    <input
-                                      type="checkbox"
-                                      aria-label={`${label} for ${who}`}
-                                      checked={has(action, "user", person.id)}
-                                      onChange={(event) =>
-                                        toggle(
-                                          action,
-                                          "user",
-                                          person.id,
-                                          event.target.checked,
-                                        )
-                                      }
-                                    />
-                                  </label>
-                                ))}
+                                {ACTIONS.map(({ action, label }) => {
+                                  const locked = throughUser(
+                                    action,
+                                    "user",
+                                    person.id,
+                                  );
+                                  const reasonId = `tag-perm-${action}-${person.id}-reason`;
+                                  return (
+                                    <label className="perm-cell" key={action}>
+                                      <input
+                                        type="checkbox"
+                                        aria-label={`${label} for ${who}`}
+                                        aria-describedby={
+                                          locked
+                                            ? `tag-perm-${action} ${reasonId}`
+                                            : `tag-perm-${action}`
+                                        }
+                                        checked={
+                                          locked ||
+                                          has(action, "user", person.id)
+                                        }
+                                        disabled={locked}
+                                        title={
+                                          locked ? THROUGH_USER : undefined
+                                        }
+                                        onChange={(event) =>
+                                          toggle(
+                                            action,
+                                            "user",
+                                            person.id,
+                                            event.target.checked,
+                                          )
+                                        }
+                                      />
+                                      {locked && (
+                                        <span
+                                          className="visually-hidden"
+                                          id={reasonId}
+                                        >
+                                          {THROUGH_USER}
+                                        </span>
+                                      )}
+                                    </label>
+                                  );
+                                })}
                                 <button
                                   type="button"
                                   className="icon-button icon-button-danger"
@@ -1046,33 +1098,32 @@ function RealTagEditor() {
 }
 
 /**
- * What a built-in is, in one line — the reason the page below it is a control
- * or three and not the tag editor's dozen. Each ends the same way, because the
- * reason is the same one every time: it is not a row somebody made.
+ * What a built-in is, in about two lines on a phone: whose mark it is or where
+ * the value comes from, which is why the page below holds a control or three
+ * and not the tag editor's dozen.
  */
 const BUILT_IN_WHY: Record<BuiltInTagId, string> = {
   favorites:
-    "Favorites are one person's own: everybody sees a heart on the songs they favorited and on nobody else's. So there is nothing to name, no icon to pick, nobody to grant it to, and nothing to delete. All you set is what the mark looks like, and whether it belongs on a song row at all.",
-  sung: "Sung is one person's own: everybody sees a microphone on the songs they have sung and on nobody else's. So there is nothing to name, no icon to pick, nobody to grant it to, and nothing to delete. All you set is what the mark looks like, and whether it belongs on a song row at all.",
-  duet: "Duet comes out of the song file itself: a song written for two singers is one, and nobody tags it. So there is nothing to name, no icon to pick, no songs to hide, nobody to grant it to, and nothing to delete. All you set is what the mark looks like, whether it belongs on a song row, and whether the filter offers it.",
+    "Everybody sees a heart on their own favorites only. You can change its color and where it shows.",
+  sung: "Everybody sees a microphone on songs they sang. You can change its color and where it shows.",
+  duet: "Wingman knows a duet by its song file. You can change the mark's color and where it shows.",
   video:
-    "Video comes out of the song folder itself: a song with a video file beside it has one, and nobody tags it. So there is nothing to name, no icon to pick, no songs to hide, nobody to grant it to, and nothing to delete. All you set is what the mark looks like, whether it belongs on a song row, and whether the filter offers it.",
+    "Wingman marks songs that come with a video. You can change the mark's color and where it shows.",
   genre:
-    "Genre comes out of the song file itself, and it is one word out of hundreds. It is never a mark on a row, where it would say nothing at a glance. So the one thing to decide is whether the Filter panel offers it. The song's own view lists the value either way.",
+    "Wingman reads the genre from the song file. The song's own view shows it either way.",
   language:
-    "Language comes out of the song file itself, and it is one word out of hundreds. It is never a mark on a row, where it would say nothing at a glance. So the one thing to decide is whether the Filter panel offers it. The song's own view lists the value either way.",
+    "Wingman reads the language from the song file. The song's own view shows it either way.",
   edition:
-    "Edition comes out of the song file itself, and it is one word out of hundreds. It is never a mark on a row, where it would say nothing at a glance. So the one thing to decide is whether the Filter panel offers it. The song's own view lists the value either way.",
+    "Wingman reads the edition from the song file. The song's own view shows it either way.",
   decade:
-    "Decade is the song's year, rounded down: 1985 is the 1980s. It comes out of the file, and it is never a mark on a row. The one thing to decide is whether the Filter panel offers it. A song whose file names no year is in no decade and only ever matches Any.",
+    "Wingman works out the decade from the year in the song file. A song without a year has none.",
 };
 
 /** What *Show in song list* does, per kind. A mark is one reader's own; a facet
  *  is a fact about the song and is off the rows until somebody wants it. */
 const SHOW_IN_LIST_HINT: Record<"mark" | "boolean", string> = {
-  mark: "Everybody wears the mark on their own songs in the song list, next to the tags. Off, the mark is gone from the rows. The filter and the chip above them stay.",
-  boolean:
-    "The mark goes on every song in the library the file says yes about, next to the tags. It is off to begin with. Off, the rows stay clean and the fact lives in the song's own view and in the filter.",
+  mark: "Draws the mark in the song list. When this is off, the filter still works.",
+  boolean: "Draws the mark on every such song in the song list.",
 };
 
 /**
@@ -1293,8 +1344,8 @@ function BuiltInTagEditor({ builtInId }: { builtInId: BuiltInTagId }) {
                           </label>
                           <p className="tag-flag-hint">
                             {kind === "valued"
-                              ? `The Filter panel offers ${name} as a row of its own, listing the values the library actually holds. Off, the row is gone and nobody can filter by it.`
-                              : `The Filter panel offers ${name} as a row of its own: Any, Yes, or No. Off, the row is gone and nobody can filter by it.`}
+                              ? `Adds a chip for ${name} to the Filter panel, with the values in your library.`
+                              : `Adds a chip for ${name} to the Filter panel.`}
                           </p>
                         </>
                       )}

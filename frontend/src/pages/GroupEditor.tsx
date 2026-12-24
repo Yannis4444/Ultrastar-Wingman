@@ -17,15 +17,17 @@ import {
 import { useAuth } from "../auth";
 import ConfirmModal from "../components/ConfirmModal";
 import EditorActions from "../components/EditorActions";
-import GroupCapabilities from "../components/GroupCapabilities";
+import GroupCapabilities, {
+  GRAY_TICKS_NOTE,
+} from "../components/GroupCapabilities";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
 import { errorDetail, groupMessage } from "../errors";
 import { ADMIN, GUEST, USER, isBuiltIn } from "../groups";
 import { useGroups } from "../hooks/useGroups";
+import { leaveDeleted } from "../leaveDeleted";
 import "./Tags.css";
 import "./TagEditor.css";
-import { leaveDeleted } from "../leaveDeleted";
 import "./GroupEditor.css";
 
 /** The longest a group name may get (`auth.permissions.MAX_GROUP_NAME_LENGTH`). */
@@ -123,8 +125,6 @@ function Editor({ groupId }: { groupId: string | undefined }) {
   const remove = useMutation({
     ...deleteGroupMutation(),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: key });
-      leaveDeleted(navigate, "/user/groups");
       // Out of the cache first, so nothing draws a group that is gone.
       queryClient.setQueryData<GroupList>(key, (old) =>
         old === undefined
@@ -134,6 +134,8 @@ function Editor({ groupId }: { groupId: string | undefined }) {
               groups: old.groups.filter((group) => group.id !== groupId),
             },
       );
+      void queryClient.invalidateQueries({ queryKey: key });
+      leaveDeleted(navigate, "/user/groups");
     },
     onError: (cause) =>
       setError(groupMessage(cause, "Could not delete the group.")),
@@ -288,6 +290,12 @@ function Editor({ groupId }: { groupId: string | undefined }) {
                           }}
                         />
                       </label>
+                    )}
+
+                    {inherited.size > 0 && (
+                      <p className="section-note group-editor-note">
+                        {GRAY_TICKS_NOTE}
+                      </p>
                     )}
 
                     <GroupCapabilities
