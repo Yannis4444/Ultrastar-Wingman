@@ -16,6 +16,7 @@ import {
   deleteSongMutation,
   editSongMutation,
   getPlaylistQueryKey,
+  getSongOptions,
   listPlaylistsOptions,
   listPlaylistsQueryKey,
   listPlayersOptions,
@@ -132,6 +133,16 @@ type EditForm = Record<
   "title" | "artist" | "language" | "genre" | "year" | "edition",
   string
 >;
+
+/** What is typed, and the values the form was filled from: the song on screen
+ *  may move on while the draft waits. */
+interface EditDraft {
+  form: EditForm;
+  expected: SongMetadata;
+  /** The backend refused it because the file had changed. It is not offered
+   *  again. */
+  outdated: boolean;
+}
 
 /** The form filled in with what a song says now. */
 function formOf(song: SongRead): EditForm {
@@ -259,7 +270,7 @@ export default function SongDetails({
   // What is in the editor's fields. Filled from the song when it first opens,
   // and kept until it is saved or the song modal closes: like the comment's
   // draft, half an edit survives a Back out of the sub-view.
-  const [form, setForm] = useState<EditForm | null>(null);
+  const [edit, setEdit] = useState<EditDraft | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // There is no has_audio flag; the preview 404s for songs without audio and
   // the element's error event is the only signal.
@@ -397,7 +408,7 @@ export default function SongDetails({
     setNotice(
       errorDetail(error) === "missing_tag_permission:assign"
         ? "That tag is not yours to set. Ask the host."
-        : errorMessage(error, "Could not change the tag."),
+        : errorMessage(error, "Could not change the tag.", auth.user),
     );
 
   const setTag = useMutation({
@@ -493,12 +504,22 @@ export default function SongDetails({
       // library, the playlists, the wishlist, the reel — is asked again, since
       // each of them carries its own copy of the row.
       setSaved(updated);
-      setForm(null);
+      setEdit(null);
       void queryClient.invalidateQueries();
       setView("main");
     },
     onError: (error) => {
-      const refusal = EDIT_REFUSALS[errorDetail(error) ?? ""];
+      const detail = errorDetail(error);
+      if (detail === "song_file_changed") {
+        // The draft stays readable until the editor is closed, and opening it
+        // again shows what the song says now, which this modal's own copy does
+        // not know yet.
+        setEdit((draft) => draft && { ...draft, outdated: true });
+        void queryClient
+          .fetchQuery(getSongOptions({ path: { song_id: song.id } }))
+          .then(setSaved, () => undefined);
+      }
+      const refusal = EDIT_REFUSALS[detail ?? ""];
       setNotice(
         refusal ??
           errorMessage(
@@ -570,7 +591,8 @@ export default function SongDetails({
     return <PlayerSelection song={shown} onClose={onClose} />;
   }
 
-  if (view === "edit" && form !== null) {
+  if (view === "edit" && edit !== null) {
+    const { form, expected } = edit;
     const incomplete = form.title.trim() === "" || form.artist.trim() === "";
     // One request at a time: a save landing after the folder is gone is a 404
     // into a modal that is already closing, and the other way round it would
@@ -598,7 +620,7 @@ export default function SongDetails({
                 // What the fields say, and what they were filled from: the
                 // second is how the backend knows whether the file moved on
                 // meanwhile.
-                body: { values: valuesOf(form), expected: metadataOf(shown) },
+                body: { values: valuesOf(form), expected },
               });
             }}
           >
@@ -614,7 +636,10 @@ export default function SongDetails({
                   value={form[name]}
                   disabled={!canEditSong || busy}
                   onChange={(event) =>
-                    setForm({ ...form, [name]: event.target.value })
+                    setEdit({
+                      ...edit,
+                      form: { ...form, [name]: event.target.value },
+                    })
                   }
                 />
               </label>
@@ -1120,7 +1145,11 @@ export default function SongDetails({
     notice,
     wishlist.error === null
       ? null
-      : errorMessage(wishlist.error, "Could not change your wish. Try again."),
+      : errorMessage(
+          wishlist.error,
+          "Could not change your wish. Try again.",
+          auth.user,
+        ),
     favorites.error === null
       ? null
       : errorMessage(
@@ -1181,7 +1210,12 @@ export default function SongDetails({
                     // Filled from what is on screen, which is what the backend
                     // is told the edit was based on when it is saved — unless
                     // an unsaved draft is still there.
-                    setForm(form ?? formOf(shown));
+                    if (edit === null || edit.outdated)
+                      setEdit({
+                        form: formOf(shown),
+                        expected: metadataOf(shown),
+                        outdated: false,
+                      });
                     setView("edit");
                   }}
                 >

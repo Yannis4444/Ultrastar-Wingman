@@ -36,6 +36,7 @@ const {
   deleteSongComment,
   deleteSong,
   editSong,
+  getSong,
   addFavorite,
   addWish,
 } = vi.hoisted(() => ({
@@ -59,6 +60,7 @@ const {
   deleteSongComment: vi.fn(),
   deleteSong: vi.fn(),
   editSong: vi.fn(),
+  getSong: vi.fn(),
 }));
 
 vi.mock("../api/sdk.gen", async (importOriginal) => ({
@@ -81,6 +83,7 @@ vi.mock("../api/sdk.gen", async (importOriginal) => ({
   deleteSongComment,
   deleteSong,
   editSong,
+  getSong,
   addFavorite,
   addWish,
 }));
@@ -194,6 +197,8 @@ beforeEach(() => {
   deleteSong.mockResolvedValue({ data: undefined });
   editSong.mockReset();
   editSong.mockResolvedValue({ data: song });
+  getSong.mockReset();
+  getSong.mockResolvedValue({ data: song });
   // The count query runs as the modal opens, so every test needs an answer.
   listSongComments.mockResolvedValue({ data: { comments: [] } });
   deleteSongComment.mockResolvedValue({ data: undefined });
@@ -2297,6 +2302,59 @@ test("a file that moved on under the editor says so and keeps the form", async (
   expect(
     (within(dialog).getByLabelText("Genre") as HTMLInputElement).value,
   ).toBe("Rock");
+});
+
+test("opened again after that, the editor shows what the song says now", async () => {
+  asAccount(["songs.edit"]);
+  editSong.mockRejectedValue({ detail: "song_file_changed" });
+  getSong.mockResolvedValue({
+    data: { ...song, title: "Bohemian Rhapsody 2" },
+  });
+  renderDetails();
+
+  let dialog = await openEditor();
+  fireEvent.change(within(dialog).getByLabelText("Genre"), {
+    target: { value: "Rock" },
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  await screen.findByRole("alert");
+  await waitFor(() => expect(getSong).toHaveBeenCalled());
+  fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+  await screen.findByRole("dialog", { name: "Bohemian Rhapsody 2" });
+
+  dialog = await openEditor();
+  expect(within(dialog).getByLabelText("Title")).toHaveValue(
+    "Bohemian Rhapsody 2",
+  );
+  expect(within(dialog).getByLabelText("Genre")).toHaveValue("");
+});
+
+test("a draft that waited is saved against the song it was begun on", async () => {
+  asAccount(["songs.edit"]);
+  const view = renderDetails();
+  let dialog = await openEditor();
+  fireEvent.change(within(dialog).getByLabelText("Edition"), {
+    target: { value: "SingStar" },
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+
+  // Somebody else corrects the title, and the sing view's read brings it.
+  view.rerender(
+    <QueryClientProvider client={new QueryClient()}>
+      <SongDetails song={{ ...song, title: "Corrected" }} onClose={() => {}} />
+    </QueryClientProvider>,
+  );
+  await screen.findByRole("dialog", { name: "Corrected" });
+  dialog = await openEditor();
+  expect(within(dialog).getByLabelText("Edition")).toHaveValue("SingStar");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+  // The backend sees the difference and refuses, instead of the old title
+  // going back over the correction.
+  await waitFor(() => expect(editSong).toHaveBeenCalled());
+  expect(editSong.mock.calls[0][0].body.expected.title).toBe(
+    "Bohemian Rhapsody",
+  );
 });
 
 test("a file Wingman cannot write back says which of its problems it is", async () => {
