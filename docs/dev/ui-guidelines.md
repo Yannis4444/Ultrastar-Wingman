@@ -246,8 +246,10 @@ exception). Tests identify glyphs with `iconNames()` from `src/test/icons.ts`.
   var(--highlight-blue-light)`). A column is never a group: a 44px head cannot hold a name
   somebody typed, and a phone cannot hold five columns, so where several groups are granted
   something they are **rows** with the actions as columns (the tag editor, §7). A box another
-  group already grants (User's, in a group that adds to it) is drawn ticked and disabled with
-  its reason in `title` and a `visually-hidden` sentence; a right the reader may not hand out
+  group already grants (User's, in a group that adds to it, and in the tag editor in a person's
+  row too) is drawn ticked and disabled with
+  its reason in `title` and a `visually-hidden` sentence, and one `.section-note` per page says it
+  without a mouse: *The gray ticks are rights every account has through User.*; a right the reader may not hand out
   is drawn off and disabled the same way. In a capability list or a grant grid Admin is never
   a column or a row; where the grid has to say so, `.perm-hint` does (the tag editor), and the
   Groups page lists Admin as a row that is no link (§7). The icon picker is
@@ -293,7 +295,11 @@ exception). Tests identify glyphs with `iconNames()` from `src/test/icons.ts`.
   outside the reason's `<summary>`, as a 40px tall box that starts under the summary, never
   over it, and gives the air under its words back: the
   downloads panel's row and the result row's *Download failed* dialog, for a yt-dlp failure
-  alone (`downloads.ts`), never for one the page cannot help with. Both draw it through
+  (`downloads.ts`), never for one the page cannot help with. One of the song source's own codes
+  (`no_songs_directory`, `no_video`, …) reads as a sentence saying what to do, never as the code;
+  for a missing songs folder the link is the router one to that setting; a reader without
+  `settings.manage` reads *Ask the host.* in the sentence where only the host can put it right; and
+  *Try again* is not there where a second try can only fail the same way. Both draw it through
   `DownloadHelp`, which for a failure over cookies puts one line above the links and, for
   `settings.manage`, a link to the *Browser cookies* setting before the help: a router
   `Link` in `.external-link`'s look **without** the glyph, because it stays in Wingman.
@@ -612,15 +618,15 @@ saved) where a jump to the top would throw away the place they were working in.
   where an avatar stands and nothing in the trailing cell, so any number of groups fits at
   360px; in the row of a group that is not built in, an action User holds on this tag is
   ticked and disabled, *Every account holds this through User.* Then "Specific people" —
-  people-rows with the same three checkboxes. Save is the page's one primary and, with the
+  people-rows with the same three checkboxes, locked the same way (a warning about a person counts what User gives, and their other groups, never names an administrator, and says nothing where the reader may not list the accounts). Save is the page's one primary and, with the
   danger Delete an existing tag has —
   whose `ConfirmModal` says how many songs lose it — rides in the sticky action row of §4. A **built-in** opens that editor on a reserved id
   (`/user/tags/favorites`, `/user/tags/duet`, …) — one row idiom, one editor, and a 32-hex tag
   id cannot collide with a word. A mark keeps Color and "Show in song list" (`heart` pink,
   `mic` blue, both shown in the list by default); a boolean facet those two plus "Show in
   filter" (neutral, off the rows, in the filter); a valued facet "Show in filter" alone, on by
-  default too. Every checkbox keeps its explaining line, Save is the usual one, and one line
-  says why the rest is gone: no name, icon, hiding, permissions, people or Delete.
+  default too. Every checkbox keeps its explaining line, Save is the usual one, and a hint
+  of two lines on a phone says whose mark it is or where the value comes from, in place of the rest: no name, icon, hiding, permissions, people or Delete.
 - **Achievements admin** (`/user/achievements`, a `ManageMenu` entry gated on
   `achievements.manage`): the three private settings at the head — no glyph on any of them,
   the Settings page's own idiom being one icon per group and none per field — then the
@@ -861,9 +867,9 @@ saved) where a jump to the top would throw away the place they were working in.
   `--highlight-blue-light` with a `chevron-right` — never `.home-entry`, whose 48px glyph row is
   `ManageMenu`'s idiom.
 - **People** (`/user/accounts`, `PeopleAdmin`) gives each of its two `h2`s one `.section-note`:
-  *Accounts* says a forgotten password is no disaster — delete the account, register the name
+  *Accounts* says, to `users.manage` alone, a forgotten password is no disaster — delete the account, register the name
   again, the player keeps every score — *Guests* that a guest is taken over by whoever registers
-  that name. A row's trailing controls run eye, groups, delete. The groups control
+  that name, scores and all. A row's trailing controls run eye, groups, delete. The groups control
   (`users.manage`) is a `<button>` in the role select's old look (`.people-groups`:
   `--highlight-blue-light` text, right-aligned, a `chevron-down`, 40px tall) — the account's
   groups in the tile's words (`groupWords`), one line ellipsed with the whole in `title`,
@@ -904,7 +910,7 @@ saved) where a jump to the top would throw away the place they were working in.
   ([permission-groups.md](permission-groups.md) §9.1). The **group editor**
   (`/user/groups/:groupId`, `/new` registered first) runs in the tag editor's order: the name
   (quiet input; a built-in's name is the `h1` alone, over one line saying a built-in keeps its
-  name), then every capability as the capability list of §4 — the area headings with their
+  name), then every capability as the capability list of §4, under the gray-ticks note where it adds to User — the area headings with their
   glyphs, the verb, the sentence, one checkbox column and no head — then, for a group with
   members, one `.section-note` naming the count and *Put people in it on Players & accounts*,
   then `EditorActions`: Save, and for a group that is not built in a danger Delete whose
