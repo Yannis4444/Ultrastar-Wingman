@@ -662,7 +662,9 @@ test("a member can drop a shared list out of their own listing", async () => {
   renderPlaylist(detail(MEMBER));
 
   const unfollow = await screen.findByRole("button", { name: "Unfollow" });
-  expect(iconNames(unfollow)).toEqual(["bookmark-off"]);
+  // The state is drawn, not the press: a followed list reads as saved.
+  expect(iconNames(unfollow)).toEqual(["bookmark"]);
+  expect(unfollow).toHaveAttribute("aria-pressed", "true");
   fireEvent.click(unfollow);
 
   await waitFor(() =>
@@ -678,6 +680,7 @@ test("and take it back from wherever they hid it", async () => {
 
   const follow = await screen.findByRole("button", { name: "Follow" });
   expect(iconNames(follow)).toEqual(["bookmark"]);
+  expect(follow).toHaveAttribute("aria-pressed", "false");
   fireEvent.click(follow);
 
   await waitFor(() =>

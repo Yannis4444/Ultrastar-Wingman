@@ -65,7 +65,8 @@ they can see.
   one of its songs. See [Pick a random song](../party/reel.md).
 - **Copy it.** :wingman-copy: **Save a copy** makes a private copy of any playlist
   you can see.
-- **Put it away.** :wingman-bookmark-off: **Unfollow** moves a playlist somebody
-  shared with you to **Hidden**. :wingman-bookmark: **Follow** brings it back.
+- **Put it away.** :wingman-bookmark: **Unfollow** moves a playlist somebody
+  shared with you to **Hidden**. **Follow**, the same button, brings it back. The
+  button is lit while you follow the playlist.
 - **Delete it.** **Delete playlist** on the manage page removes it for everybody
   it was shared with. The songs stay in the library.
