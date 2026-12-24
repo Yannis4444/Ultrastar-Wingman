@@ -273,6 +273,53 @@ test("a short password is said once the field has been left", async () => {
   );
 });
 
+test("leaving an empty password says nothing, then or at the first letter", async () => {
+  getMe.mockResolvedValue(meResponse(["songs.view", "players.view"]));
+  renderUser();
+
+  const password = await screen.findByLabelText("Password");
+  fireEvent.blur(password);
+  fireEvent.change(password, { target: { value: "s" } });
+
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("the length error goes while typing and comes back on the next blur", async () => {
+  getMe.mockResolvedValue(meResponse(["songs.view", "players.view"]));
+  renderUser();
+
+  const password = await screen.findByLabelText("Password");
+  fireEvent.change(password, { target: { value: "short" } });
+  fireEvent.blur(password);
+  expect(screen.getByRole("alert")).toHaveTextContent("at least 8 characters");
+
+  fireEvent.change(password, { target: { value: "shorte" } });
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(password).not.toHaveAttribute("aria-invalid");
+
+  fireEvent.blur(password);
+  expect(screen.getByRole("alert")).toHaveTextContent("at least 8 characters");
+});
+
+test("retyping after a wrong password is not told off at the first letter", async () => {
+  getMe.mockResolvedValue(meResponse(["songs.view", "players.view"]));
+  login.mockRejectedValue({ detail: "invalid_credentials" });
+  renderUser();
+
+  fireEvent.change(await screen.findByLabelText("Name"), {
+    target: { value: "Alice" },
+  });
+  const password = screen.getByLabelText("Password");
+  fireEvent.change(password, { target: { value: "not this one" } });
+  fireEvent.blur(password);
+  fireEvent.click(screen.getByRole("button", { name: "Log in" }));
+  await screen.findByText(/Wrong name or password/);
+
+  fireEvent.change(password, { target: { value: "h" } });
+
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
 test("a wrong password says what to do about a forgotten one", async () => {
   getMe.mockResolvedValue(meResponse(["songs.view", "players.view"]));
   login.mockRejectedValue({ detail: "invalid_credentials" });

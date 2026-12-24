@@ -44,9 +44,10 @@ export default function LoginForm({ ssoError = null }: Props) {
   const [error, setError] = useState<string | null>(null);
   // The slug behind `error`, for the field it is about.
   const [refusal, setRefusal] = useState("");
-  // A password still being typed is not too short yet: the rule speaks up once
-  // the field has been left, or on the press that needs it.
-  const [passwordLeft, setPasswordLeft] = useState(false);
+  // A password still being typed is not too short yet: the rule speaks up when
+  // the field is left holding one, or on the press that needs it, and goes again
+  // with the next letter.
+  const [saidTooShort, setSaidTooShort] = useState(false);
   const errorId = useId();
 
   // Everything on the page depends on who the browser is, so nothing keeps its
@@ -78,10 +79,9 @@ export default function LoginForm({ ssoError = null }: Props) {
 
   const name = username.trim();
   const tooShort = password.length > 0 && password.length < MIN_PASSWORD_LENGTH;
-  const localError =
-    tooShort && passwordLeft
-      ? `The password needs at least ${MIN_PASSWORD_LENGTH} characters.`
-      : null;
+  const localError = saidTooShort
+    ? `The password needs at least ${MIN_PASSWORD_LENGTH} characters.`
+    : null;
   const shown = localError ?? error;
   const aboutName = localError === null && NAME_REFUSALS.includes(refusal);
   const aboutPassword =
@@ -89,7 +89,7 @@ export default function LoginForm({ ssoError = null }: Props) {
 
   const submit = (): void => {
     if (tooShort) {
-      setPasswordLeft(true);
+      setSaidTooShort(true);
       return;
     }
     const body = { username: name, password };
@@ -153,9 +153,10 @@ export default function LoginForm({ ssoError = null }: Props) {
         autoComplete={registering ? "new-password" : "current-password"}
         aria-invalid={aboutPassword || undefined}
         aria-describedby={aboutPassword ? errorId : undefined}
-        onBlur={() => setPasswordLeft(true)}
+        onBlur={() => setSaidTooShort(tooShort)}
         onChange={(event) => {
           setPassword(event.target.value);
+          setSaidTooShort(false);
           edited();
         }}
       />
