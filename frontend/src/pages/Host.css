@@ -486,8 +486,9 @@
 /* Fixed over everything and in the middle of the bottom edge, large: the rail
    is down while the room picks singers, and a browser that plays nothing
    until somebody clicks is a fault the whole room has to see from the sofa.
-   The pulse is the only motion, and it stops under reduced motion. */
-.host-sound-on {
+   The pulse is the only motion, and it stops under reduced motion. Two classes:
+   beats `.button`'s own padding and font whatever the CSS import order. */
+.button.host-sound-on {
   position: fixed;
   left: 50%;
   bottom: 8vh;
@@ -502,6 +503,18 @@
   transform: translateX(-50%);
   box-shadow: 0 0 0 6px
     color-mix(in srgb, var(--highlight-blue-light) 35%, transparent);
+}
+
+/* The bottom centre is the singers' cards' while the room fills them, and the
+   button would cover their names. Then it stands beside the cover, in the
+   middle of what is free to the right of it: level with the picture, under the
+   volume, over nothing — the title starts below the cover and the corner is on
+   the other side. */
+.host-page:has(.host-selection-slots) .button.host-sound-on {
+  top: calc(clamp(24px, 3vh, 56px) + var(--host-selection-cover) / 2);
+  bottom: auto;
+  left: calc(75vw + var(--host-selection-cover) / 4);
+  transform: translate(-50%, -50%);
 }
 
 @media (prefers-reduced-motion: no-preference) {

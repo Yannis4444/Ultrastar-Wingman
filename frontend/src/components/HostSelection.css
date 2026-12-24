@@ -1,3 +1,9 @@
+/* The cover's side, read by the cover, by the reel that stands in for it and by
+   *Turn on sound*, which stands beside it (`Host.css`). */
+.host-page {
+  --host-selection-cover: min(28vh, 24vw);
+}
+
 /* The stage while the room is picking singers. It takes the whole screen the way
    the badges of a finished song do (ui-guidelines §7): the rail with the code is
    down for these seconds, because joining is not what the room is doing. So the
@@ -57,9 +63,6 @@
    line come to about a quarter of the height, the row of cards to 26vh wide and
    4:3 of that tall, and the gaps between them are the rest. */
 .host-page .host-selection-song {
-  /* The cover's side, read by the cover and by the reel that stands in for it. */
-  --host-selection-cover: min(28vh, 24vw);
-
   display: flex;
   flex-direction: column;
   align-items: center;
