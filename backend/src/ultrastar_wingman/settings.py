@@ -294,11 +294,8 @@ register(
         value_type=str,
         default="",
         group="Songs",
-        # No rescan follows a change (CLAUDE.md, `songs/`), so the sentence says to run one.
-        description=(
-            "Where Wingman looks for songs and saves downloads. Rescan on the Songs tab "
-            "after a change."
-        ),
+        # A change is followed by a scan (`songs.scanner.scan_changed_folders`).
+        description="Where Wingman looks for songs and saves downloads.",
         normalize=_path,
     )
 )
@@ -308,10 +305,7 @@ register(
         value_type=str,
         default="",
         group="Songs",
-        description=(
-            "More folders to look for songs in, one per line. Rescan on the Songs tab "
-            "after a change."
-        ),
+        description="More folders to look for songs in, one per line.",
         advanced=True,
         normalize=_paths,
     )

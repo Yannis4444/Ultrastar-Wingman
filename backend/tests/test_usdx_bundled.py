@@ -25,6 +25,7 @@ from ultrastar_wingman.config import BootstrapSettings, get_bootstrap_settings
 from ultrastar_wingman.karaoke import service as karaoke_service
 from ultrastar_wingman.karaoke import usdx_paths
 from ultrastar_wingman.settings import SettingsService
+from ultrastar_wingman.songs import scanner
 
 USDX_KEYS = (
     "usdx.base_path",
@@ -484,6 +485,26 @@ async def test_the_status_keeps_the_directory_from_a_guest(bundled: Bundled) -> 
 # --- the songs folder of a fresh install --------------------------------------------------
 
 
+async def scanned() -> None:
+    """The scan that follows a changed songs folder is over."""
+    assert scanner._scan_task is not None
+    await scanner._scan_task
+
+
+async def test_the_seed_at_the_start_is_followed_by_the_startup_scan_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The seed writes the setting, but not through the route a changed folder's scan hangs
+    on: a first start reads the library once."""
+    changed: list[object] = []
+    monkeypatch.setattr(scanner, "scan_changed_folders", changed.append)
+
+    async for _, _client in _start(settings_for(tmp_path, make_usdx(tmp_path / "usdx"))):
+        await scanned()
+
+    assert changed == []
+
+
 async def test_a_fresh_install_sings_out_of_the_bundled_songs_folder(bundled: Bundled) -> None:
     session_factory: async_sessionmaker[AsyncSession] = bundled.app.state.session_factory
     async with session_factory() as session:
@@ -584,6 +605,7 @@ async def test_a_reset_gives_the_bundled_songs_folder_back(
     chosen = tmp_path / "my-songs"
     chosen.mkdir()
     await bundled.client.patch("/api/v1/settings/songs.directory", json={"value": str(chosen)})
+    await scanned()
     # Removed by hand meanwhile: the reset makes it again, as the first start did.
     (bundled.usdx / "songs").rmdir()
     broadcast_events.clear()
@@ -596,9 +618,12 @@ async def test_a_reset_gives_the_bundled_songs_folder_back(
     assert response.json()["default"] == songs
     assert response.json()["is_set"] is True
     assert (bundled.usdx / "songs").is_dir()
-    # The same event a folder typed by hand sends, and nothing else: no scan follows either.
-    assert broadcast_events == [
-        {"event": "setting.changed", "key": "songs.directory", "value": None}
+    # The same events a folder typed by hand sends: the setting, and one scan after it.
+    await scanned()
+    assert [event["event"] for event in broadcast_events] == [
+        "setting.changed",
+        "songs.scan_started",
+        "songs.scan_finished",
     ]
     session_factory: async_sessionmaker[AsyncSession] = bundled.app.state.session_factory
     async with session_factory() as session:
