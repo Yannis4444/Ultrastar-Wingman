@@ -499,6 +499,36 @@ async def test_a_dismissed_download_leaves_the_panel(
     assert again.status_code == 200
 
 
+async def test_another_try_takes_the_failed_one_off_the_panel(
+    client: AsyncClient, fake_source: FakeSource, broadcast_events: list[dict[str, object]]
+) -> None:
+    await scanner.stop_scan()
+    fake_source.error = "no video url in the txt"
+    for number in ("1", "2"):
+        await client.post("/api/v1/downloads", json={"source": "fake", "source_song_id": number})
+    await idle()
+    failed = {
+        row["source_song_id"]: row["id"]
+        for row in (await client.get("/api/v1/downloads")).json()["downloads"]
+    }
+
+    fake_source.error = None
+    retry = {"source": "fake", "source_song_id": "1", "force": True}
+    await client.post("/api/v1/downloads", json=retry)
+    await idle()
+
+    # The song is there once, as it ended; the other song's failure is still unread.
+    rows = (await client.get("/api/v1/downloads")).json()["downloads"]
+    assert [(row["source_song_id"], row["status"]) for row in rows] == [
+        ("1", "finished"),
+        ("2", "failed"),
+    ]
+    assert any(
+        row["id"] == failed["1"] and row["dismissed_at"] is not None
+        for row in broadcast_downloads(broadcast_events)
+    )
+
+
 async def test_dismiss_refuses_an_unfinished_or_unknown_download(
     client: AsyncClient, fake_source: FakeSource
 ) -> None:

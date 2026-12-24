@@ -130,7 +130,7 @@ async def enqueue(
 ) -> Download:
     """Queue a download. Raises `UnknownSourceError`, `AlreadyQueuedError`, or
     `AlreadyDownloadedError` (unless `force`) — a duplicate download would produce a
-    second copy of a song we already have."""
+    second copy of a song we already have. Failed rows of the same song are dismissed."""
     song_source = get_source(source)
     unfinished = (
         await session.scalars(
@@ -147,9 +147,26 @@ async def enqueue(
     if not force and await session.get(Song, existing_song_id) is not None:
         raise AlreadyDownloadedError(existing_song_id)
 
+    # Another try stands for the one that failed: the old row would go on offering a retry
+    # of a song that is on its way, or in the library by then.
+    superseded = list(
+        await session.scalars(
+            select(Download).where(
+                Download.source == source,
+                Download.source_song_id == source_song_id,
+                Download.status == FAILED,
+                Download.dismissed_at.is_(None),
+            )
+        )
+    )
+    now = datetime.now(UTC)
+    for old in superseded:
+        old.dismissed_at = now
     row = Download(source=source, source_song_id=source_song_id, status=QUEUED)
     session.add(row)
     await session.commit()
+    for old in superseded:
+        await event_bus.broadcast(DownloadUpdated(download=read_download(old)))
     await event_bus.broadcast(DownloadUpdated(download=read_download(row)))
     if _queue is None:
         # Nothing is running to pick it up; the next startup re-queues it.

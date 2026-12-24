@@ -4,6 +4,7 @@ import { canRetry, type Repair, shortError } from "../downloads";
 import CheckOption from "./CheckOption";
 import DownloadHelp from "./DownloadHelp";
 import { Icon } from "./icons";
+import RowButton from "./RowButton";
 import { Ring } from "./UsdbSongItem";
 import "./DownloadsPanel.css";
 
@@ -143,24 +144,19 @@ export default function DownloadsPanel({
                 {mayManage &&
                   download.status === "failed" &&
                   canRetry(download.error, repair) && (
-                    <button
-                      type="button"
-                      className="icon-button icon-button-bordered downloads-retry"
-                      aria-label={`Retry download of ${name(download)}`}
+                    <RowButton
+                      icon="refresh"
+                      label={`Retry download of ${name(download)}`}
+                      className="icon-button-bordered downloads-retry"
                       onClick={() => onRetry(download)}
-                    >
-                      <Icon name="refresh" />
-                    </button>
+                    />
                   )}
                 {mayManage && !RUNNING.has(download.status) && (
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label={`Dismiss ${name(download)}`}
+                  <RowButton
+                    icon="close"
+                    label={`Dismiss ${name(download)}`}
                     onClick={() => onDismiss(download)}
-                  >
-                    <Icon name="close" />
-                  </button>
+                  />
                 )}
               </div>
               {download.status === "running" && (
