@@ -164,15 +164,21 @@ export default function SettingField({
     };
     toEnd();
     // Typing starts wherever the browser puts the caret, on the whole box.
+    // The browser puts a box it leaves back to its start, after the event.
+    let frame = 0;
+    const left = (): void => {
+      frame = requestAnimationFrame(toEnd);
+    };
     const whole = (): void => setCut(false);
     input.addEventListener("focus", whole);
-    input.addEventListener("blur", toEnd);
+    input.addEventListener("blur", left);
     const observer =
       typeof ResizeObserver === "undefined" ? null : new ResizeObserver(toEnd);
     observer?.observe(input);
     return () => {
       input.removeEventListener("focus", whole);
-      input.removeEventListener("blur", toEnd);
+      input.removeEventListener("blur", left);
+      cancelAnimationFrame(frame);
       observer?.disconnect();
     };
   }, [showsEnd, text]);
