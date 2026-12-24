@@ -12,7 +12,11 @@
   grid-template-columns: minmax(0, 1fr) clamp(300px, 24vw, 440px);
   gap: clamp(24px, 3vw, 64px);
   box-sizing: border-box;
+  /* What the page keeps free at its foot. */
+  --host-foot: clamp(24px, 3vh, 56px);
+
   padding: clamp(24px, 3vh, 56px);
+  padding-bottom: var(--host-foot);
   overflow: hidden;
   background-color: var(--bg);
 }
@@ -215,8 +219,12 @@
   pointer-events: none;
 }
 
-.host-idle .host-controls > :not(.host-link-refused) {
+.host-idle .host-controls > * {
   opacity: 0;
+}
+
+.host-idle:has(.host-scan-hint) .host-controls > .host-link-refused {
+  opacity: 1;
 }
 
 /* Tab still reaches the controls: pointer-events does not block focus.
@@ -495,34 +503,70 @@
 
 /* The one press this screen ever asks for. A primary is legitimate here: the
    host page has no other, and a browser that refuses to play until somebody
-   clicks is a fault the room has to be able to see and fix. */
-/* Fixed over everything and in the middle of the bottom edge, large: the rail
-   is down while the room picks singers, and a browser that plays nothing
-   until somebody clicks is a fault the whole room has to see from the sofa.
-   The pulse is the only motion, and it stops under reduced motion. Two classes:
-   beats `.button`'s own padding and font whatever the CSS import order. */
+   clicks is a fault the room has to be able to see and fix. In the middle of
+   the screen's foot, large, because the rail is down in a takeover and the
+   whole room has to see it from the sofa. It covers nothing: while it is drawn
+   the stage ends above it (below), and a takeover, whose foot has no music
+   row, lets it stand lower. The pulse is the only motion, and it stops under
+   reduced motion. Two classes: beats `.button`'s own padding and font whatever
+   the CSS import order. */
+.host-page {
+  --host-sound-font: clamp(22px, 3.2vh, 40px);
+  --host-sound-height: calc(2.6 * var(--host-sound-font));
+  --host-sound-bottom: 8vh;
+}
+
+.host-page.host-takeover {
+  --host-sound-bottom: clamp(24px, 3vh, 56px);
+}
+
 .button.host-sound-on {
   position: fixed;
   left: 50%;
-  bottom: 8vh;
+  bottom: var(--host-sound-bottom);
   z-index: 3;
   display: flex;
   align-items: center;
   gap: 0.5em;
+  height: var(--host-sound-height);
   min-height: 0;
-  padding: 0.6em 1.6em;
-  font-size: clamp(22px, 3.2vh, 40px);
+  padding: 0 1.6em;
+  font-size: var(--host-sound-font);
   font-weight: 700;
+  white-space: nowrap;
   transform: translateX(-50%);
   box-shadow: 0 0 0 6px
     color-mix(in srgb, var(--highlight-blue-light) 35%, transparent);
 }
 
-/* The bottom centre is the singers' cards' while the room fills them, and the
-   button would cover their names. Then it stands beside the cover, in the
-   middle of what is free to the right of it: level with the picture, under the
-   volume, over nothing — the title starts below the cover and the corner is on
-   the other side. */
+/* The button's row, and 12px for its ring, taken off the stage alone: the rail
+   stands beside the button, not over it. What the page reserves at its foot
+   anyway counts towards it. */
+.host-page:has(> .host-sound-on):not(:has(.host-selection-slots)) .host-stage {
+  margin-bottom: calc(
+    var(--host-sound-bottom) + var(--host-sound-height) + 12px -
+      var(--host-foot)
+  );
+}
+
+/* A single badge with a name of two lines and a sentence of three fills a
+   whole takeover, so the singer's picture and that badge each give up a step
+   while the button takes its row. */
+.host-page:has(> .host-sound-on)
+  .host-achievement-player
+  .host-achievement-avatar {
+  width: clamp(72px, 12vh, 180px);
+  height: clamp(72px, 12vh, 180px);
+}
+
+.host-page:has(> .host-sound-on) .host-achievement-row[data-count="1"] {
+  --badge: clamp(39px, 7.8vh, 91px);
+}
+
+/* The foot is the singers' cards' while the room fills them. Then the button
+   stands beside the cover, in the middle of what is free to the right of it:
+   level with the picture, under the volume, over nothing — the title starts
+   below the cover and the corner is on the other side. */
 .host-page:has(.host-selection-slots) .button.host-sound-on {
   top: calc(clamp(24px, 3vh, 56px) + var(--host-selection-cover) / 2);
   bottom: auto;
@@ -730,7 +774,7 @@
      too, and wrapping rather than holding two side columns a narrow window
      has no room for. */
   .host-page:not(.host-takeover):has(> .host-music) {
-    padding-bottom: clamp(24px, 3vh, 56px);
+    --host-foot: clamp(24px, 3vh, 56px);
   }
 
   .host-music,
@@ -757,19 +801,28 @@
     max-width: 100%;
   }
 
-  /* The cards wrap here and the page scrolls under anything fixed, so the
-     button takes a row of its own, between the corner and the song. */
-  .host-page:has(.host-selection-slots)
-    :is(.host-controls, .button.host-sound-on) {
+  /* The page scrolls under anything fixed, so the button takes a row of its
+     own, between the corner and the stage, whatever the stage shows. The type
+     is held at what a 360px window has the width for. */
+  .host-page {
+    --host-sound-font: 22px;
+  }
+
+  .host-controls,
+  .button.host-sound-on {
     order: -1;
   }
 
+  .button.host-sound-on,
   .host-page:has(.host-selection-slots) .button.host-sound-on {
     position: static;
-    /* `auto` for the reason the music row gives above. */
-    min-height: auto;
     justify-self: center;
     transform: none;
+  }
+
+  .host-page:has(> .host-sound-on):not(:has(.host-selection-slots))
+    .host-stage {
+    margin-bottom: 0;
   }
 
   .host-join {
