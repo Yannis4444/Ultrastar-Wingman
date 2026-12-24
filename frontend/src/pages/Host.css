@@ -675,7 +675,8 @@
 /* A 720p rail cannot hold the QR, five ranks and three wishes at a size the
    room can read. The wishes give up their tail here, and the standing ends
    after the last rank that still fits whole (`SessionLeaderboard.css`; measured
-   2026-11-08 with the music row: four ranks and one wish at 1280x720, five and
+   2026-11-08 with the music row: four ranks and one wish at 1280x720, a
+   party of exactly four included, five and
    one at 1366x768; without it four and two at 1280x720). A shorter "top N" is
    still the truth. Shrinking the type past its floors is not an option — the
    whole page is written to be read from the sofa.
