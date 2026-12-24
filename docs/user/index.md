@@ -35,7 +35,7 @@ faq:
     answer: Not officially. The download is for 64-bit Windows 10 and 11. Wingman can also be run from source on macOS and Linux, with your own Ultrastar Deluxe. That has been tried on a Mac. Phones, tablets, and other computers of any kind can join in their browser.
     links:
       - text: Run Wingman from source
-        href: https://github.com/Yannis4444/Ultrastar-Wingman#develop-it
+        href: https://github.com/Yannis4444/Ultrastar-Wingman#run-it-from-source
   - question: Does it work without internet?
     answer: Yes, once it is installed and has songs. Singing, wishes, and scores run on the karaoke PC and your own network. Downloading songs and the update check need the internet.
 ---

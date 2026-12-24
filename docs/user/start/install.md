@@ -94,4 +94,4 @@ the `.env` file switches this off.
 For the port, the data folder, and the `.env` file, see
 [Environment variables](../integrate/files.md#environment-variables). To run
 Wingman from source, follow the
-[repository README](https://github.com/Yannis4444/Ultrastar-Wingman#develop-it).
+[repository README](https://github.com/Yannis4444/Ultrastar-Wingman#run-it-from-source).

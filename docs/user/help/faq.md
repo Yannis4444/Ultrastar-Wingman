@@ -81,7 +81,7 @@ that runs Ultrastar Deluxe. See
 
 Wingman can also be run from source on macOS and Linux, with your own Ultrastar
 Deluxe. That has been tried on a Mac. To run it from source, follow the
-[repository README](https://github.com/Yannis4444/Ultrastar-Wingman#develop-it).
+[repository README](https://github.com/Yannis4444/Ultrastar-Wingman#run-it-from-source).
 
 Phones, tablets, and other computers of any kind can join in their browser.
 
