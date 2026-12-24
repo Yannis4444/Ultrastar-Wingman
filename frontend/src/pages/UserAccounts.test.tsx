@@ -534,6 +534,42 @@ test("each heading explains itself", async () => {
   ).toBeInTheDocument();
 });
 
+test("the way out of a forgotten password is told to who can take it", async () => {
+  getMe.mockResolvedValue(
+    meResponse([...PLAYER_CAPABILITIES, "users.view"], {
+      user: userRead(),
+      ...AS.trusted,
+    }),
+  );
+  renderPage();
+
+  await screen.findByText("Mallory");
+  expect(screen.queryByText(/forgotten password/)).not.toBeInTheDocument();
+  expect(screen.getByText(/Their scores come along/)).toBeInTheDocument();
+});
+
+test("a guest that could not be deleted says so, until the next write", async () => {
+  deletePlayer.mockRejectedValue({ detail: "boom" });
+  // Never answered: the old notice goes when a write starts, not when it lands.
+  updatePlayer.mockReturnValue(new Promise(() => {}));
+  renderPage();
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Delete Mallory" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not delete the player.",
+  );
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Hide Mallory from player selection" }),
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+  );
+});
+
 test("the eye takes a player out of the singer picker and back", async () => {
   updatePlayer.mockResolvedValue({
     data: player("mmm", "Mallory", false, true),
@@ -834,7 +870,7 @@ test("a rejected avatar upload is reported next to that person", async () => {
   );
   const alerts = await screen.findAllByRole("alert");
   expect(alerts).toHaveLength(1);
-  expect(alerts[0]).toHaveTextContent("Only jpeg, png, and webp images work");
+  expect(alerts[0]).toHaveTextContent("Only jpeg, png, and webp pictures work");
 });
 
 test("a roster that cannot be loaded says so", async () => {

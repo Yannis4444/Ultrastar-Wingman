@@ -7,6 +7,11 @@
   color: var(--color-darker);
 }
 
+/* At the head of the page, with the air every page leaves under its header. */
+.people-page-notice {
+  margin-top: 16px;
+}
+
 /* The §4 people row, the geometry the playlist's members and the tag's people
    already use: the list sits 8px in and the row pads 8px, so the content still
    starts on the 16px page gutter and a row's own band may bleed past it. */
