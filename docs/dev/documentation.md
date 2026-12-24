@@ -72,8 +72,18 @@ Developers. The sidebar shows only the chapters of the open tab, so a guest neve
 past the settings. A **chapter** is a group of pages in the sidebar: its label links to its
 index page and carries the app's glyph for it, set as `icon: wingman/<name>` in the front
 matter of that index page (section 13 has the config). Pages inside a chapter carry no icon.
-**Help** and **Developers** hold one folder each, so their pages stand in the tab without a
-chapter between.
+
+Every tab holds chapters, also **Help** and **Developers**, which hold one folder each. The
+sidebar leaves a tab's own index page out, so an index that stood directly in its tab was
+missing from its own sidebar. A chapter is never named like its tab: the breadcrumbs would
+say the word twice. The chapter of the Quick start is **Quick start**, of `help/` **Fix a
+problem**, of `integrate/` **API quick start**. One page stands in a tab without a chapter:
+the FAQ, under **Help**. It carries an `icon` of its own, and the sidebar draws it like a
+chapter of one page.
+
+Previous and next at the foot of a page stay inside the open tab, and call an index page by
+its chapter's label (`overrides/partials/footer.html`). The last page for guests does not
+lead on to the first page for hosts.
 
 A page's address follows its folder, not its tab. A page may therefore sit in a tab its
 folder does not suggest: `songs/download.md` is a setup step under **Get started**, and
@@ -91,7 +101,7 @@ is small.
 | Tab | Folder | File | Nav label | Audience | Purpose | Type |
 |---|---|---|---|---|---|---|
 | (none) | (root) | `index.md` | (not in the navigation) | Newcomer | What Wingman does for a party, and where to download it | Landing page |
-| Get started | `start/` | `index.md` | Get started | Host | The Quick start: from the download to the first song | How-to |
+| Get started | `start/` | `index.md` | Quick start | Host | The Quick start: from the download to the first song | How-to |
 | Get started | `start/` | `install.md` | Install Wingman | Host | Which download, install, start, update, uninstall, bringing an Ultrastar Deluxe along | How-to |
 | Get started | `start/` | `ultrastar-deluxe.md` | Use your own Ultrastar Deluxe | Host | Point Wingman at an installation, the song folder, evening out the volume | How-to |
 | Get started | `songs/` | `download.md` | Download songs | Host | The USDB account, search, download, the queue | How-to |
@@ -128,11 +138,11 @@ is small.
 | Host | `selector/` | `setup.md` | Set up the box | Administrator | The wizard, a step that fails, updating the firmware | How-to |
 | Host | `selector/` | `cards.md` | Cards and settings | Administrator | Assigning and claiming cards, unknown cards, the selector's settings | How-to |
 | Host | `settings/` | `index.md` | Settings | Host | Every setting with its default, one table per group | Reference |
-| Help | `help/` | `index.md` | Help | Everyone | Symptom, cause, fix, and the way to the other help pages | Index |
-| Help | `help/` | `faq.md` | Questions and answers | Everyone | Short answers that link to the owner of each fact | FAQ |
+| Help | `help/` | `index.md` | Fix a problem | Everyone | Symptom, cause, fix, and the way to the other help pages | Index |
 | Help | `help/` | `ultrastar-deluxe.md` | Ultrastar Deluxe problems | Host | The setup and launch failures, missing scores, `config.ini` | How-to |
 | Help | `help/` | `downloads.md` | Download problems | Host | A failed download's reason, a YouTube login for yt-dlp, the USDB login, yt-dlp options | How-to |
-| Developers | `integrate/` | `index.md` | Developers | Integrator | The API quick start, and who the section is for | Index |
+| Help | `help/` | `faq.md` | Questions and answers | Everyone | Short answers that link to the owner of each fact | FAQ |
+| Developers | `integrate/` | `index.md` | API quick start | Integrator | The API quick start, and who the section is for | Index |
 | Developers | `integrate/` | `recipes.md` | Recipes | Integrator | Four scripts to copy: Discord, OBS, a wish by title, a CSV export | How-to |
 | Developers | `integrate/` | `rest-api.md` | The REST API | Integrator | The schema, the families of endpoints, starting a song, errors | Reference |
 | Developers | `integrate/` | `authentication.md` | Authenticate a script | Integrator | Logging in, the guest cookie, the host token, capabilities | How-to |
@@ -140,8 +150,8 @@ is small.
 | Developers | `integrate/` | `devices.md` | Player selector devices | Integrator | The device token, the report endpoint, and the serial console | Reference |
 | Developers | `integrate/` | `files.md` | Files and configuration | Integrator | Environment variables, the data folder, backup, the database, song files | Reference |
 
-An index page's label is the label of its chapter or its tab. The landing page and the FAQ
-are the two pages outside the four types of section 3.
+An index page's label is the label of its chapter. The landing page and the FAQ are the two
+pages outside the four types of section 3.
 
 A page with less than about 25 lines of real content folds into its section index. Say so in
 the bundle report instead of shipping a stub. Do not add a page outside this table without
@@ -230,29 +240,90 @@ a different correct paragraph wastes review time.
 
 ### The landing page and the guides
 
-**The landing page** is for the host who has never heard of Wingman. It says what Wingman
-does for a party and leads to the download and the Quick start. Its text stands in
+**The landing page** is for the host who has never heard of Wingman. Its headline and the
+paragraph under it say what Wingman is, for what, and for whom: it names karaoke and
+Ultrastar Deluxe, and it says that guests pick and start songs on their own phones. A slogan
+is not a headline. The page leads to the download and the Quick start. Its text stands in
 `docs/overrides/home.html`, its look in `docs/user/assets/landing/home.css`, and the scroll
 reveals in `home.js` beside it. Its copy obeys section 4. Every claim on it has to be true
 today and is verified against the running app, like a page of the guide.
 
 What it holds and what it looks like was decided with the owner:
 
-- A centered hero with the TV and one phone.
-- Feature cards with real screenshots, out of the manifest in section 6.
-- What guests get, then three steps, then the questions.
-- The download again at the end.
+- A centered hero with the TV and one phone, standing side by side.
+- **How it works**: the phones, the karaoke PC and the TV as three stations, with what
+  connects them. It says that the microphones are connected to the PC and that a phone is
+  not one. Under it, the credit: Ultrastar Deluxe and USDB are separate projects that
+  Wingman builds on, each named with its link. The same credit stands in the footer.
+- **Features**: cards with real screenshots, out of the manifest in section 6. Only the hero
+  shows whole devices. A card shows pieces of a screen at close to their real size, so its
+  text can be read: the part that proves the card's claim, and where the card says two
+  things, a second piece in front of the first (a panel, or what the TV shows about it).
+- **What your guests get**, a plain list, beside a share picture.
+- **Set it up**: what you need (the PC, the microphones, the Wi-Fi), then three steps.
+- **FAQ**, five to seven questions a host would ask before installing.
+- **Download** at the end: which file to take, what Windows says about the unsigned setup,
+  the beta note, and a plain link to star the repository. No star count, no widget.
+- Section headings are plain words a visitor scans for.
 - Scroll reveals are subtle, and each block moves once. Without the script, or with reduced
   motion, the page is complete and still.
 - No eyebrow lines above headings, no two-tone or gradient headings, no glow, no emoji, no
   row of numbers, no interactive demo.
 - System fonts, and no request to a third party.
 
+**The Download buttons** in the bar and the hero lead to the Download block on the page, and
+only the button there leads to the releases page. The block says which file to take, so
+nobody lands on a list of three files without a word. No link names a versioned file: it
+would be stale after every release.
+
+**The bar at the top** is shared with the documentation pages: the same height, color, logo
+size, name, GitHub link, and Download button. Change it in `home.css` and in the
+documentation header together.
+
+**The beta note** is confident and honest: what the host screen does about updates, how to
+keep a way back, and where to report a bug. It never opens with a warning.
+
 The questions are data: the `faq` list in the front matter of `docs/user/index.md`. The page
 prints them, and `partials/seo.html` turns the same list into the FAQPage structured data.
 Change a question there and nowhere else. The long list of questions is `help/faq.md`.
 
 Links inside a template are checked by `docs/tools/check_site_links.py`, not by `--strict`.
+It checks every picture of a `srcset` too.
+
+**The landing page's pictures** are its own files, not the documentation screenshots. A
+screenshot is a whole screen, 780 or 1280 pixels wide, and a card shows a piece of one at
+400 pixels at the most. `docs/tools/make_landing_images.py` cuts each piece out of its
+screenshot (a crop box in the screenshot's own pixels), resizes it to the widths its
+`srcset` names, and writes WebP files to `docs/user/assets/landing/img/` as
+`<name>-<width>.webp`. The whole page weighs about 250 KB at 1x that way, against 3 MB with
+the PNGs.
+
+- The outputs are committed, and the build never runs the script. Run it again when a
+  screenshot the page uses is taken anew, or when a badge picture or the logo changes.
+- Pillow is not a dependency. Install it into a throwaway folder outside the repository and
+  point `PYTHONPATH` at it, as `installer/make_icon.py` does. The script's first lines show
+  the commands.
+- A new picture on the page is a new entry in the script's `PICTURES` list, at the widths
+  the template's `srcset` asks for. Give every `<img>` its `width` and `height`, a `sizes`
+  that matches the layout, and `loading="lazy" decoding="async"`. Only the hero pictures
+  load eagerly, and the TV there carries `fetchpriority="high"` and a preload link with the
+  same `imagesrcset` and `imagesizes`.
+- A phone or a TV is the `.device` component of `home.css`, and only the hero uses it: the
+  frame is the picture's own border in container units, so the bezel and the corner scale
+  with the device. Do not give a frame a pixel radius.
+- A card's picture is a `.piece`: no device around it, a hairline, a corner like the app's
+  own panels, and a soft shadow. These rules keep the grid one system:
+    - Cut a piece along the app's own lines: a panel's edge, or the hairline between two
+      rows. Never through a row or a line of text.
+    - Every piece is whole. The card never cuts one, and nothing fades out.
+    - At most two pieces on a card. The second stands in front of the lower right corner
+      of the first, and its top edge falls between two rows of the piece behind it (the
+      `lap` of the template's `piece` macro, in percent of the card's width).
+    - A piece is a real part of a real screenshot. Nothing is redrawn, recolored, tilted,
+      or put together from two states the app never shows.
+    - The `alt` text says what the piece shows, not which screen it was cut from.
+  When a screenshot is taken anew and the screen's layout has moved, check the crop boxes:
+  look at the written files before committing them.
 
 **The guides** (`guides/`) answer a search question for somebody who has never heard of
 Wingman: how to control Ultrastar Deluxe from a phone, where songs come from, what a karaoke
@@ -349,6 +420,8 @@ These rules are why:
 - **Who can do this.** A page whose task needs a permission says so in one line under
   the intro, always in this form: "Who can do this: helpers (the Trusted group) and
   administrators." Never repeat it further down, and never as a clause inside a step.
+  The paragraph ends in a line of its own that reads `{ .who }`, which is what draws it
+  as the quiet line with a rule before it (section 13).
 - **The words people search for.** The terminology table in section 4 still rules the
   prose. But a title, a description, or a first paragraph may carry the common word
   once, beside the house word: "the reel, Wingman's random song picker", "the wishlist
@@ -666,7 +739,7 @@ about, and the **Must be visible** column names that part alone.
 
 | Id | Page | Route | State to seed | Viewport | Must be visible |
 |---|---|---|---|---|---|
-| `home` | `party/index.md, index.md (landing page)` | `/` | Signed in as Leela, four wishes | 390x844 | The Wingman tile, the wishlist, the Random song entry |
+| `home` | `party/index.md` | `/` | Signed in as Leela, four wishes | 390x844 | The Wingman tile, the wishlist, the Random song entry |
 | `home-playing` | `party/: unused since the 2026-12 overhaul` | `/` | **launcher**: a song playing | 390x844 | The stage showing cover, title, artist, song controls |
 | `songs-list` | `songs/index.md, guides/phone-remote.md, index.md (landing page)` | `/songs` | Seeded library, two favorites, two sung | 390x844 | Search box, chip row, the order select beside the song count, rows with marks |
 | `songs-filter` | `songs/index.md, index.md (landing page)` | `/songs` | Filter panel open, Video on Yes, Decade set to 1980s | 390x844 | The hint line, both chip clouds, Video on Yes, the Decade chip showing 1980s, and a tag struck through on No |
@@ -674,7 +747,7 @@ about, and the **Must be visible** column names that part alone.
 | `song-comments` | `songs/song.md` | `/songs` | Song modal, comments sub-view, three comments | 390x844 | The comment list and the composer |
 | `song-edit` | `songs/fix-or-delete.md` | `/songs` | Song modal, details editor open | 390x844 | The six labeled inputs, the save row, and **Delete song** under it |
 | `player-selection` | `party/sing.md, index.md (landing page)` | `/songs` | Song modal, player selection open | 390x844 | Two singers picked on their microphone colors |
-| `wishlist` | `party/wishlist.md` | `/` | Not signed in, on the browser of a guest who made one of the wishes. Six wishes, two of them wished twice | 390x844 | The wishlist rows, a wish count, the take-back button on the guest's own wish, no trash button, and no picture on the **User** tab |
+| `wishlist` | `party/wishlist.md, index.md (landing page)` | `/` | Not signed in, on the browser of a guest who made one of the wishes. Six wishes, two of them wished twice | 390x844 | The wishlist rows, a wish count, the take-back button on the guest's own wish, no trash button, and no picture on the **User** tab |
 | `playlists` | `songs/playlists.md` | `/songs/playlists` | Three playlists, one global | 390x844 | The cover mosaics, the meta lines, the globe mark |
 | `playlist` | `songs/: unused since the 2026-12 overhaul` | `/songs/playlists/:id` | A playlist with eight songs | 390x844 | Header with the dice, the action row, song rows |
 | `playlist-manage` | `songs/playlists.md` | `/songs/playlists/:id/manage` | Same playlist, two members | 390x844 | Name, description, global checkbox, member rows |
@@ -682,7 +755,7 @@ about, and the **Must be visible** column names that part alone.
 | `playlist-reel` | `party/: unused since the 2026-12 overhaul` | `/songs/playlists/:id/spinner` | The same playlist as `playlist`, **This screen**, landed on one of its eight songs | 390x844 | The playlist's name in the header, the pills, the landed frame, **Spin** and **Play** |
 | `reel-host-spin` | `party/reel.md` | `/spinner` | Signed in as Leela, **Host screen**, **Pick from** on **Wishlist** (which the phone keeps afterwards), **Spin** pressed, the reel on the TV landed on a wish | 390x844 | **Host screen** chosen, the cover in the frame, the title and the artist of the song the TV picked with the wishlist trash beside them, the **Spin again** die and **Play**, and no close or **Cancel** |
 | `usdb-search` | `songs/download.md, guides/songs.md, index.md (landing page)` | `/usdb` | Search results for a common artist | 390x844 | Result rows and the download buttons |
-| `usdb-downloads` | `songs/download.md` | `/usdb` | One download at 60 percent, one queued | 390x844 | The downloads panel with both bars |
+| `usdb-downloads` | `songs/download.md, index.md (landing page)` | `/usdb` | One download at 60 percent, one queued | 390x844 | The downloads panel with both bars |
 | `tags-admin` | `tags/: unused since the 2026-12 overhaul` | `/user/tags` | Three tags of the party's own, beside Wingman's own `broken` | 390x844 | Tag rows, the Built-in heading, the eight built-in rows |
 | `tag-editor` | `tags/index.md` | `/user/tags/:id` | An existing tag with people rows | 390x844 | The **Permissions** rows, one per group with the three rights as columns, and the **Specific people** row |
 | `built-in-tags` | `tags/: unused since the 2026-12 overhaul` | `/user/tags/decade` | The Decade built-in | 390x844 | The reduced editor and the line saying why it is reduced |
@@ -706,12 +779,12 @@ about, and the **Must be visible** column names that part alone.
 | `host-screen` | `host-screen/index.md, start/index.md` | `/host` | A party going, four wishes, five singers scored | 1280x720 | QR card, join address, standing, most wished |
 | `host-playing` | `host-screen/: index.md (landing page)` | `/host` | **launcher**: a song playing | 1280x720 | The stage with the cover and the singers |
 | `host-results` | `scores/index.md, guides/karaoke-party.md, index.md (landing page)` | `/host` | **launcher**: the song just finished and its scores were written | 1280x720 | The results of the song that finished, the score summary beside its cover |
-| `host-achievements` | `achievements/: unused since the 2026-12 overhaul` | `/host` | **launcher**: the sing that completes the achievement the seed left one song short for Bender | 1280x720 | The badges landing for one singer, each with how many players hold it under its description, over the whole screen with no rail beside them, before the results appear |
+| `host-achievements` | `achievements/: index.md (landing page)` | `/host` | **launcher**: the sing that completes the achievement the seed left one song short for Bender | 1280x720 | The badges landing for one singer, each with how many players hold it under its description, over the whole screen with no rail beside them, before the results appear |
 | `host-manage` | `host-screen/: unused since the 2026-12 overhaul` | `/host/manage` | Host rights on that browser | 1280x720 | The management rows the host reaches from the TV |
 | `selector-admin` | `selector/cards.md` | `/user/devices` | The seeded device online, one known card and one unknown one on its readers | 390x844 | The **On the readers now** list, a named card and an **Unknown card** row |
 | `selector-device` | `selector/setup.md` | `/user/devices/:id` | The same device, running one firmware version behind the bundled image | 390x844 | The status lines, **Update firmware** and **Update over Wi-Fi**, the reader rows |
 | `user-my-cards` | `selector/: unused since the 2026-12 overhaul` | `/user` | Signed in as Leela, her own card and an unknown card both on a reader | 390x844 | The **My cards** heading, the unknown card's number with **This is mine**, and Leela's card with its glyph lit |
-| `host-picking` | `selector/index.md, index.md (landing page)` | `/host` | A selection open while the device is online, both cards on their slots | 1280x720 | The song in one centered column over *Picking singers*, the slots with the card holder and **Unknown card**, and no rail |
+| `host-picking` | `selector/index.md` | `/host` | A selection open while the device is online, both cards on their slots | 1280x720 | The song in one centered column over *Picking singers*, the slots with the card holder and **Unknown card**, and no rail |
 | `host-reel` | `host-screen/: index.md (landing page)` | `/host` | The selector's start button pressed while the device is online, with **Start a random song** set: a spun selection over both cards, the reel landed | 1280x720 | The reel at rest where the cover stands, the title and artist under it, *Picking singers*, the slots along the foot, and no rail |
 
 ## 7. Links and cross references
@@ -730,8 +803,17 @@ about, and the **Must be visible** column names that part alone.
   the user's agreement:
     - the repository's releases page, where the downloads are
     - the repository's README, for running from source (`start/install.md`)
-    - the repository's issues page, for reporting a bug (`help/index.md`)
-    - the repository itself, on the landing page alone
+    - the repository's issues page, for reporting a bug (`help/index.md`, and the beta note of
+      the landing page)
+    - the repository itself, in the bar and the footer of every page, and its license file in
+      the footer. The link that asks for a star is on the landing page alone
+    - https://usdx.eu, Ultrastar Deluxe's own site: the credit in the footer of every page,
+      and the landing page's text
+    - https://github.com/UltraStar-Deluxe/USDX, its source: the credit under **How it works**
+      on the landing page
+    - https://usdb.animux.de, USDB's own site: the credit in the footer of every page, and
+      wherever the landing page names USDB as the place to get songs
+    - https://zensical.org, the last line of the footer on the documentation pages
     - https://github.com/UltraStar-Deluxe/USDX/releases, for updating your own
       Ultrastar Deluxe (`start/ultrastar-deluxe.md`, `help/ultrastar-deluxe.md`)
     - https://github.com/UltraStar-Deluxe/songs, the freely licensed songs
@@ -905,7 +987,7 @@ Before a page is done:
     of 120 to 155 characters that no other page has.
 15. The page is inside its word budget (section 3).
 16. If the task needs a permission, one "Who can do this" line stands under the intro, and
-    nowhere else.
+    nowhere else. Its paragraph ends in `{ .who }`.
 17. Edge cases stand in the closing collapsible block, never between two steps.
 18. A fact another page owns is one sentence and a link (section 2).
 19. A renamed or removed heading had its inbound links checked, `DOCS_LINKS` included. A
@@ -913,27 +995,123 @@ Before a page is done:
 
 ## 13. Theme, branding and the light scheme
 
-The site looks like the app: same logo, same accent colors, same glyphs.
+The documentation pages and the landing page are one site. They share the bar at the top,
+the footer, the blue, the surfaces, and the system fonts. The landing page's look is
+`docs/user/assets/landing/home.css`. The look of every page behind it is
+`docs/user/assets/stylesheets/wingman.css`, on top of the theme. Change a shared part in
+both.
 
-**The light scheme stays, with branded accents only.** Both palettes carry
-`primary = "custom"` and `accent = "custom"`, and `extra_css` defines
-`--md-primary-fg-color` from `--highlight-blue-light` (`#4b92cd`) and `--md-accent-fg-color`
-from `--highlight-pink-light` (`#9e3b95`). Only the dark scheme takes the app's own
-background, under `[data-md-color-scheme="slate"]`. The dark scheme is the default, so the
-first thing a reader sees matches the app.
+**The light scheme stays, with branded colors only.** Both palettes carry
+`primary = "custom"` and `accent = "custom"`. Only the dark scheme takes the app's own
+background and surfaces, under `[data-md-color-scheme="slate"]`. The dark scheme is the
+default, so the first thing a reader sees matches the app.
 
 The rejected option was dropping light mode entirely. It would make every screenshot match
 its page, but it forces one appearance on readers who need a bright screen. The cost we
 accept instead: dark screenshots sit on a light page for those readers. Captions and the
 figure frame keep them readable as pictures of the app.
 
-That frame is a ring, not a border: a
-`box-shadow: 0 0 0 1px var(--md-default-fg-color--lightest)` on `.md-typeset figure img`. A
-ring costs the picture no width, so the figure still fits its column. It earns its place on
-the dark scheme, where a dark screenshot sits on a background of almost the same color and
-would otherwise have no edge at all.
+**One accent, the blue.** `--md-primary-fg-color` is `--highlight-blue-light` (`#4b92cd`):
+the Download button and the line under the open tab. The theme draws hover states, focus
+rings, and the selected sidebar row from the accent variables, and those are steps of the
+same blue: `#8cc0ee` on the dark page, `#1f5584` on white. A link is `#6fb0e3` on the dark
+page and `#2f6da3` on white. The app's pink is not used: the landing page has one hue, and a
+link that turned pink under the pointer said nothing.
 
-Config facts, all verified against zensical 0.0.57 (the site builds unchanged on 0.1.1, the pinned version):
+**Contrast.** Every text pair is AA in both schemes, and the comments in `wingman.css` name
+the ratios. Body text on the dark page is a step under white (`#dbe3e9`, 14.1:1), so a
+heading and a bold label, which stay white, stand out of a paragraph. Check a new color
+with the ratio, not by eye.
+
+### The bar and the footer
+
+`overrides/partials/header.html` is the landing page's bar with the theme's controls in it,
+in one row: the logo and the name as one link to the landing page, the tabs, the palette
+toggle, the search, the menu button of the drawer, GitHub, and **Download**.
+
+- The bar is 64px high from 721px of window and 56px below. The sidebars stick under it
+  through `--wm-header`.
+- The logo and the Download button stand at the same pixel as on the landing page, at
+  every width, so nothing jumps on the way from one to the other. The bar's row is the
+  landing page's `.wrap`: 1200px at the most, with 24px of padding at the sides, and 16px
+  up to 680px. Change those numbers in `home.css` and in `wingman.css` together, and
+  measure both pages afterwards in a window with a real scrollbar.
+- One scale and one width. The theme raises its root font size from 1600px of window and
+  again from 2000px, and the landing page does not, so `wingman.css` holds the root at
+  20px. The grid is 1192px, which puts the sidebar's text under the logo. From 681px to
+  1219px the article starts 24px from the edge, under the logo too.
+- The menu button stands after the search, not before the logo: the landing page has no
+  menu, and the logo keeps the left edge. `order` in `wingman.css` moves it, and the
+  template keeps the theme's order.
+- The tabs stand in the bar from 1220px. Below that the theme moves them into the drawer.
+  `navigation.tabs.sticky` stays in `features` although the header no longer reads it: the
+  theme's script hides the tabs on scroll without it.
+- The name is never replaced by the page title. The theme's `header-title` component, which
+  does that swap, is left out of the template.
+- **Download** leads to the Download block of the landing page, like the landing page's own
+  button: that block says which file to take. It shows from 480px, GitHub from 721px. A
+  phone has both at the top of the drawer (`overrides/partials/nav.html`), and the footer
+  has them at every width.
+- The theme's repository widget is left out, in the header and in the drawer. It asks
+  `api.github.com` for star counts on every page. GitHub is a plain link.
+- The script looks up `[data-md-component=header]` and throws when no element carries it.
+  Keep that attribute, the two labels (`for="__drawer"`, `for="__search"`), the palette form
+  with its script, and `partials/search.html`. `header-title`, `source`, and `logo` are
+  optional to the script.
+
+`overrides/partials/footer.html` replaces the theme's footer and its copyright line.
+Previous and next stay inside the open tab (section 2). Under them stand the license line
+and the credit to Ultrastar Deluxe and USDB, word for word as in the landing page's footer,
+then links to Home, the five tabs, Download, and GitHub. "This site is made with Zensical"
+is a courtesy the theme's MIT license does not ask for, and it stays as a quiet last line.
+
+### How a page reads
+
+`wingman.css` says why beside each rule. The decisions:
+
+- **Type.** 16px on 26px with no letter spacing. The theme's 15px with tight tracking is
+  tuned for Inter, and Segoe UI, San Francisco, and Roboto want neither. Tables are 14.4px
+  and notes 14.8px, not the theme's 12.8px.
+- **The "Who can do this:" line** is a quiet line with a rule before it, through the
+  `{ .who }` that ends its paragraph (section 3).
+- **Tables** are as wide as the column and carry a head on the card surface. Code in a
+  first column never wraps, so an event name or a setting stays whole. On a phone a wide
+  table scrolls inside its own frame and the page does not.
+- **Code in a sentence** stays on one line from 720px, so `--password` never reads as two
+  words. The longest one on the site has to fit the narrowest line (590px): check with a
+  long path before you add one. On a phone it wraps.
+- **A collapsible block** ("Less common cases") is a plain frame without a tint or an icon.
+  The four admonition types keep the theme's tints.
+- **A link that leaves the site** carries the app's `external-link` glyph after it, as a
+  link out of the app does. The stylesheet tests for `http` at the start of the address, so
+  keep links between pages relative (section 7).
+- **Focus** is one 2px ring in the accent blue on everything a keyboard reaches.
+- **Nothing floats over the text.** Below 960px the page's contents are a bar that sticks
+  under the header: "On this page" opens the list, and "Back to top" shows at the bar's
+  other end while the reader scrolls up. The theme's round button covered the ends of the
+  lines. A few lines of script in `main.html` close the list after a pick. From 960px
+  "Back to top" stands at the foot of the contents column.
+- **Print** uses the light colors from either scheme, without the bar, the sidebars, the
+  breadcrumbs, and the copy buttons.
+
+### Screenshots in a page
+
+Every picture is the app on its own background, which is the dark page's background too. A
+hairline ring says where the picture stops: a `box-shadow` on `.md-typeset figure img`, not
+a border, so it costs the picture no width. A phone's picture (`width="320"`) takes a
+phone's corner radius and is never taller than 76% of the window, so it fits one screen
+with its caption. A caption is small, upright, and quiet.
+
+**The lightbox** is `overrides/partials/lightbox.html`: a native `<dialog>` and forty lines
+of script, included by `main.html` on a page that holds a `<figure>`. The script turns each
+figure's picture into a link to its own file. Escape, the close button, and a click outside
+the picture close it, and the arrow keys step through the page's pictures. The theme's
+`glightbox` plugin is off: its script and stylesheet come from unpkg.com at run time, and
+no page of this site asks another host for anything. Never wrap an image in a link by hand.
+
+### Config facts
+
+All verified against zensical 0.1.1, the pinned version.
 
 - Setting `[project.markdown_extensions]` replaces zensical's defaults completely. List every
   extension the site uses: `admonition`, `attr_list`, `md_in_html`, `pymdownx.blocks.caption`,
@@ -946,6 +1124,7 @@ Config facts, all verified against zensical 0.0.57 (the site builds unchanged on
   `line_spans = "__span"`, and `pygments_lang_class = true`. The theme's stylesheet styles
   code lines through the `__span` ids, so a code block loses that styling without them.
 - `toc` and `tables` are always on, whatever the list says. Do not add them.
+- `attr_list` gives a paragraph a class through a last line of its own: `{ .who }`.
 - Custom icons go through the emoji extension's **`options`** table, not a top-level key:
   `"pymdownx.emoji" = { emoji_index = "zensical.extensions.emoji.twemoji", emoji_generator = "zensical.extensions.emoji.to_svg", options = { custom_icons = ["overrides/.icons"] } }`.
   A top-level `custom_icons` key raises `KeyError` at build time.
@@ -954,23 +1133,27 @@ Config facts, all verified against zensical 0.0.57 (the site builds unchanged on
   shortcode is left in the page as literal text, and `--strict` reports no issue.
 - Put the SVGs in `docs/overrides/.icons/wingman/`, outside `docs_dir`, or they ship as site
   assets. A file `wingman/heart.svg` becomes the shortcode `:wingman-heart:`, and the SVG is
-  inlined, so `attr_list` classes color it.
+  inlined, so `attr_list` classes color it. A template includes one as
+  `{% include ".icons/wingman/github.svg" %}`.
 - The Wingman SVGs are generated from `ICON_PATHS` in `frontend/src/components/icons.tsx` by
   a script, and never copied by hand. One glyph in the docs means the same thing as in the
   app. The script is `docs/tools/export_icons.py`. Rerun it from the repository root with
   `venv\Scripts\python.exe docs\tools\export_icons.py` whenever an icon changes.
-- The lightbox comes from the built-in glightbox extension: `[project.plugins]` with
-  `glightbox = {}`. Each image is wrapped in an `<a class="glightbox">` automatically, and the
-  theme's own bundle opens it.
-- The modern theme paints its bars and its admonitions from its own surfaces, and gives
-  neither one a variable of its own. `.md-header` takes `--md-default-bg-color--light` and
-  `.md-footer-meta` takes `--md-default-fg-color--lightest`, both shared with other elements,
-  so there is no header color to set. That is why `wingman.css` overrides `background-color`
-  on those two selectors directly, and scopes the override to
-  `[data-md-color-scheme="slate"]`: the light scheme keeps the theme's own bars, whose header
-  text is near-black. An admonition is the same story with one extra trap. The stylesheet
-  defines `--md-admonition-bg-color` and never reads it, so setting that variable does
-  nothing at all.
+- The modern theme gives its bars and its admonitions no variable of their own. `.md-header`
+  takes `--md-default-bg-color--light` and `.md-footer-meta` takes
+  `--md-default-fg-color--lightest`, both shared with other elements. That is why
+  `wingman.css` sets `background-color` on those two selectors directly. An admonition has
+  one extra trap: the stylesheet defines `--md-admonition-bg-color` and never reads it, so
+  setting that variable does nothing at all.
+- The theme's root font size is 20px, and its own sizes are rem. It would be 22px from
+  1600px of window and 24px from 2000px: `wingman.css` holds it at 20px ("The bar and the
+  footer" above).
+- The theme reserves the room of the scrollbar on every page (`scrollbar-gutter: stable`).
+  A headless browser with hidden scrollbars still leaves that room empty, so measure a
+  position against the landing page with scrollbars shown.
+- The search dialog lives in a shadow root. Only variables reach it: `--color-background`,
+  `--color-background-subtle`, and `--color-backdrop` as bare RGB triplets (`11 36 51`),
+  and `--md-accent-fg-color` for its marks and its focus ring.
 - Theme features to use: `navigation.tabs`, `navigation.tabs.sticky`,
   `navigation.sections`, `navigation.indexes`, `navigation.top`, `navigation.footer`,
   `navigation.tracking`, `navigation.path`, `toc.follow`, `content.code.copy`,
@@ -981,39 +1164,40 @@ Config facts, all verified against zensical 0.0.57 (the site builds unchanged on
   `icon: wingman/music`. The sidebar template includes `.icons/<that path>.svg`, which
   resolves through `theme.custom_dir = "overrides"` (relative to `zensical.toml`) into
   `docs/overrides/.icons/wingman/`. A wrong name fails the build. The same key on a page
-  that is not an index would put the glyph on that page's own row; no page uses it.
-- The selected tab, the selected sidebar row and the row under the pointer take the brand
-  blue, not the accent pink: `wingman.css` redefines the accent variables inside
-  `.md-sidebar--primary` and `.md-tabs`. Pink stays the accent everywhere else.
+  that is not an index puts the glyph on that page's own row. Only `help/faq.md` uses that.
 - `extra_css` paths are relative to `docs_dir`, so the stylesheet lives in the built site.
   Put it at `docs/user/assets/stylesheets/wingman.css` and write
   `extra_css = ["assets/stylesheets/wingman.css"]`.
-- `theme.logo` and `theme.favicon` are also relative to `docs_dir`. Copy
-  `frontend/public/logo.png` to `docs/user/assets/logo.png` for the logo. The favicon has its
-  own file in the app, `frontend/public/favicon-32x32.png`, and that is the better source for
+- `theme.logo` and `theme.favicon` are also relative to `docs_dir`. The logo is
+  `assets/landing/logo.png`, a 180px file drawn at 32px in the bar and in the drawer. The
+  landing page draws the same picture from its own `img/logo-<width>.webp`. The favicon has
+  its own file in the app, `frontend/public/favicon-32x32.png`, and that is the source for
   `theme.favicon`.
-- A section with an index page is a nested list whose first entry is the bare index path. A
-  tab with chapters nests twice:
+- A chapter is a nested list whose first entry is the bare path of its index page. A tab
+  holds chapters, so it nests twice:
 
 ```toml
 nav = [
   { "Get started" = [
-    { "Get started" = [
+    { "Quick start" = [
       "start/index.md",
       { "Install Wingman" = "start/install.md" },
     ] },
   ] },
   { "Help" = [
-    "help/index.md",
+    { "Fix a problem" = [
+      "help/index.md",
+      { "Download problems" = "help/downloads.md" },
+    ] },
     { "Questions and answers" = "help/faq.md" },
   ] },
 ]
 ```
 
-  With `navigation.indexes` on, the section's own label links to that index page.
+  With `navigation.indexes` on, the chapter's own label links to that index page. An index
+  page that stands directly in its tab is the tab's link and is missing from the sidebar.
 - A page outside `nav` still builds and lands in the sitemap. The landing page is one: the
   logo leads to it, and a tab for it would show no chapters.
-
 - TOML order matters. Plain keys such as `extra_css` and `nav` must stand before the first
   `[table]` or `[[table]]` header, or they become part of that table and are silently
   ignored.
@@ -1021,37 +1205,50 @@ nav = [
   sets `--md-text-font` and `--md-code-font` to the app's own system stacks instead, so no
   page asks Google for anything.
 
-Templates and plugins, as the site uses them on zensical 0.1.1:
+### Templates and plugins
 
-- `docs/overrides/` holds the templates beside the icons. `main.html` is every documentation
-  page: it extends the theme's `base.html` and puts `partials/seo.html` into the `extrahead`
-  block. That partial writes the Open Graph, Twitter, and JSON-LD tags. `partials/path.html`
-  replaces the theme's breadcrumbs so the way home reads "Ultrastar Wingman". Compare it with
-  the theme's own file after an update of zensical.
+As the site uses them on zensical 0.1.1. A partial under `overrides/partials/` with the
+name of one of the theme's replaces it. Each of ours is written from the theme's own file
+(`venv\Lib\site-packages\zensical_ui\templates\partials\`): compare them after an update of
+zensical.
+
+- `main.html` is every documentation page. It extends the theme's `base.html`, puts
+  `partials/seo.html` into the `extrahead` block (the Open Graph, Twitter, and JSON-LD
+  tags), includes `partials/lightbox.html` after the theme's script, and writes the tab
+  title: the page's title, then the site's name unless the title already holds it. It also
+  holds the script that closes the contents list of a narrow window.
+- `partials/header.html`, `partials/nav.html`, and `partials/footer.html` are described
+  under "The bar and the footer" above.
+- `partials/path.html` replaces the theme's breadcrumbs so the way home reads "Ultrastar
+  Wingman".
 - `template: home.html` in a page's front matter picks another template. `home.html` is a
-  complete document of its own and does not extend `base.html`. Do not extend `base.html`
-  with a header of your own either: the theme's script looks up
-  `[data-md-component=header]` and throws when no element carries it.
+  complete document of its own and does not extend `base.html`.
 - `navigation.instant` stays off. It swaps pages without loading them, and the landing page
   shares neither stylesheet nor script with the rest.
 - A template reads front matter as `page.meta.<key>` and the `[project.extra]` table as
-  `config.extra.<key>`.
+  `config.extra.<key>`. The navigation is `nav.items`: each item has a `title`, a `url`,
+  `children`, `is_index`, and `active`, which is true along the branch of the open page.
+  Reading a key of a value that is not there fails the build.
 - To tell the landing page from the others, compare `page.canonical_url` with
   `config.site_url`, as `seo.html` does. Do not rely on `page.is_homepage`.
 - The 404 page is `overrides/404.html`, a template, not a `404.md`. It has no `page`, so
   whatever it includes needs an `{% if page %}` guard. GitHub Pages serves it at any depth,
   so its links go through the `url` filter, which writes absolute addresses there.
 - Links inside a template also go through `url`, because the site lives under a project path.
-  `--strict` does not check them. `docs/tools/check_site_links.py` does.
+  `--strict` does not check them. `docs/tools/check_site_links.py` checks the landing page
+  and the 404 page.
 - A file under `docs_dir` that is not Markdown is copied as it is. That is how
   `assets/landing/` reaches the site, and `assets/social-preview.png`, the picture of a shared
   link. That one is a copy of `docs/social-preview/social-preview.png`: copy it again when
   the card is rendered anew.
-- Three plugins are on, each with its own table. `[project.plugins]` has `glightbox = {}`.
+- Two plugins are on, each with its own table.
   `[project.plugins.redirects.redirect_maps]` maps a merged page to its new one.
   `[project.plugins.llmstxt]` writes `llms.txt` and, through `full_output`, `llms-full.txt`.
   Its `sections` table lists pages by path or pattern, so a page added to a folder without a
   pattern needs its own entry (`party/` and `songs/`).
+- No page asks another host for anything: no web font, no script or stylesheet from a CDN,
+  no call to GitHub's API. Keep it that way, and check the network tab after an update of
+  zensical or a new plugin.
 - No `robots.txt` is shipped. A crawler reads it at the root of the host only, and the site
   lives under a project path, so the file would have no effect.
 
