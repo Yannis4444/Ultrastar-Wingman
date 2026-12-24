@@ -123,10 +123,10 @@
   -webkit-line-clamp: 2;
 }
 
-/* A card nobody has claimed yet. The empty-state colour, the same one an empty
-   slot wears in player selection: it is a gap to fill, not a fault. */
+/* A card nobody has claimed yet: quieter than a name, for it is a gap to fill
+   and not a fault, and still text to be read. */
 .devices-unknown {
-  color: var(--color-darkerer);
+  color: var(--color-darker);
 }
 
 /* A uid is a run of hex nobody reads as a word: the figures line up so two of

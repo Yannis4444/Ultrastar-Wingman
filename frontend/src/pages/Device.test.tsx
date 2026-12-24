@@ -183,9 +183,10 @@ test("a role that may not manage devices is told who does", async () => {
 test("an id no device has is a sentence, not a redirect", async () => {
   renderDevice({ id: "d-nope" });
 
+  expect(await screen.findByText(/This device is gone/)).toBeInTheDocument();
   expect(
-    await screen.findByText(/There is no such device/),
-  ).toBeInTheDocument();
+    screen.getByRole("link", { name: "Back to the player selector" }),
+  ).toHaveAttribute("href", "/user/devices");
   expect(screen.queryByText("The device list")).toBeNull();
 });
 
@@ -358,14 +359,16 @@ test("a button row counts its presses and maps to one action", async () => {
   );
 });
 
-test("deleting says the cards stay, and lands back on the list", async () => {
+test("deleting says what stops and that the cards stay, and lands back on the list", async () => {
   deleteDevice.mockResolvedValue({ data: undefined });
   renderDevice();
 
   fireEvent.click(await screen.findByRole("button", { name: "Delete device" }));
 
   expect(
-    await screen.findByText("Delete The box? The cards stay."),
+    await screen.findByText(
+      "Delete The box? The device stops working until you set it up again over USB. The cards stay.",
+    ),
   ).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));

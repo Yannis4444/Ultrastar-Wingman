@@ -342,6 +342,27 @@ test("a Wingman with no firmware image says so, and still lets a flashed board t
   );
 });
 
+test("the next step's heading takes the focus, and a closed port chooser says so", async () => {
+  const port = new FakePort();
+  renderWizard({ serial: port, firmware: false });
+  vi.spyOn(navigator.serial, "requestPort").mockRejectedValueOnce(
+    new DOMException("No port selected by the user.", "NotFoundError"),
+  );
+
+  const build = await screen.findByText("Build the box");
+  expect(build).not.toHaveFocus();
+  next();
+  expect(await screen.findByText("Flash the firmware")).toHaveFocus();
+
+  fireEvent.click(await screen.findByRole("button", { name: "Skip flashing" }));
+  expect(await screen.findByText(/No port was picked/)).toBeInTheDocument();
+
+  // The next press asks again, and the line goes.
+  fireEvent.click(screen.getByRole("button", { name: "Skip flashing" }));
+  await waitFor(() => expect(port.opens).toBe(1));
+  expect(screen.queryByText(/No port was picked/)).toBeNull();
+});
+
 test("a board that says nothing at boot is asked over the cable", async () => {
   const silent = new FakePort();
   // Opening the port resets the board on Windows, so the boot hello can be

@@ -312,8 +312,9 @@ export default function Device() {
               )}
 
               {devices.isSuccess && device === undefined && !vanished && (
-                <p className="settings-notice">
-                  There is no such device. It may have been deleted.
+                <p className="error-notice devices-notice" role="alert">
+                  This device is gone.{" "}
+                  <Link to="/user/devices">Back to the player selector</Link>
                 </p>
               )}
 
@@ -559,7 +560,7 @@ export default function Device() {
       {deleting && device !== undefined && (
         <ConfirmModal
           title="Delete this device?"
-          message={`Delete ${device.name}? The cards stay.`}
+          message={`Delete ${device.name}? The device stops working until you set it up again over USB. The cards stay.`}
           confirmLabel="Delete"
           danger
           onConfirm={() => remove.mutate({ path: { device_id: device.id } })}
