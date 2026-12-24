@@ -69,7 +69,10 @@ class SongUpdated(Event):
 
 
 class DownloadUpdated(Event):
-    """Every state change of a download, plus throttled progress while it runs."""
+    """Every state change of a download, plus throttled progress while it runs.
+
+    This and the download list (`GET /downloads`) name a song even when a tag hides it from
+    guests, which is accepted (the owner's decision of 2026-12-24)."""
 
     event: Literal["download.updated"] = "download.updated"
     download: DownloadRead
