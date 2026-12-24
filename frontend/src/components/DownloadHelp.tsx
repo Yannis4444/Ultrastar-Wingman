@@ -6,8 +6,10 @@ import {
   cookieTrouble,
   DOWNLOAD_HELP_LABEL,
   DOWNLOAD_HELP_URL,
+  isRepaired,
   isYtdlpFailure,
   needsSongsFolder,
+  type Repair,
   SONGS_FOLDER_LABEL,
   SONGS_FOLDER_SETTING,
 } from "../downloads";
@@ -18,6 +20,8 @@ import "./DownloadHelp.css";
 interface Props {
   /** The failed download's whole reason, as the backend gave it. */
   error: string | null | undefined;
+  /** What has been put right since: no link to a setting that is in order. */
+  repair: Repair;
   /** The surface's own class: where the block stands under its reason. */
   className: string;
 }
@@ -30,7 +34,7 @@ interface Props {
  * that setting alone, for whoever may change it: the reason says the rest, the
  * host included. Nothing for any other failure.
  */
-export default function DownloadHelp({ error, className }: Props) {
+export default function DownloadHelp({ error, repair, className }: Props) {
   const auth = useAuth();
   // `loaded`: `can` says yes while /auth/me is in flight.
   const mayManage = auth.loaded && auth.can("settings.manage");
@@ -48,7 +52,7 @@ export default function DownloadHelp({ error, className }: Props) {
   );
 
   if (needsSongsFolder(error))
-    return mayManage ? (
+    return mayManage && !isRepaired(error, repair) ? (
       <div className={className}>
         <div className="download-help-links">
           {settingLink(SONGS_FOLDER_SETTING, SONGS_FOLDER_LABEL)}

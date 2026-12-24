@@ -3,6 +3,7 @@ import {
   failedOnLogin,
   cookieTrouble,
   DOWNLOAD_HELP_URL,
+  isRepaired,
   isYtdlpFailure,
   needsSongsFolder,
   shortError,
@@ -66,7 +67,7 @@ test.each([
     "yt-dlp failed with exit code 1",
   ],
 ])("a yt-dlp run's failure is what yt-dlp said: %s", (reason, short) => {
-  expect(shortError(reason)).toBe(short);
+  expect(shortError(reason, HOST)).toBe(short);
 });
 
 test.each([
@@ -94,7 +95,7 @@ test.each([
   ],
   ["interrupted by restart", "interrupted by restart"],
 ])("any other failure is its first clause: %s", (reason, short) => {
-  expect(shortError(reason)).toBe(short);
+  expect(shortError(reason, HOST)).toBe(short);
 });
 
 /** Every code of `sources/usdb.py`'s `UsdbError`, as the backend words it. */
@@ -147,7 +148,7 @@ test.each([
     true,
   ],
 ])("a code of the song source is a sentence: %s", (reason, short, retry) => {
-  expect(shortError(reason)).toBe(short);
+  expect(shortError(reason, HOST)).toBe(short);
   // Without a songs folder, as far as anybody can see.
   expect(canRetry(reason, HOST)).toBe(retry);
 });
@@ -188,13 +189,26 @@ test.each([
 ])(
   "what only the host can put right sends to the host: %s",
   (reason, short, retry) => {
-    expect(shortError(reason, false)).toBe(short);
+    expect(shortError(reason, GUEST)).toBe(short);
     expect(canRetry(reason, GUEST)).toBe(retry);
     expect(
       canRetry(reason, { maySettings: false, folderSet: true, loggedIn: true }),
     ).toBe(true);
   },
 );
+
+test.each([
+  ["no_songs_directory — set it", "The songs folder was not set."],
+  ["no_credentials — set them", "Wingman had no USDB account."],
+  ["invalid_credentials — no", "USDB rejected the login."],
+])("a reason put right since asks nobody for anything: %s", (reason, said) => {
+  for (const reader of [HOST, GUEST]) {
+    const repair = { ...reader, folderSet: true, loggedIn: true };
+    expect(isRepaired(reason, repair)).toBe(true);
+    expect(shortError(reason, repair)).toBe(said);
+    expect(isRepaired(reason, reader)).toBe(false);
+  }
+});
 
 test("only the login's own failures make the page ask about it again", () => {
   expect(failedOnLogin("invalid_credentials — no")).toBe(true);
@@ -214,11 +228,12 @@ test("a retry is offered again once the songs folder is set", () => {
 });
 
 test("a failure with no reason says so, and a long one ends in an ellipsis", () => {
-  expect(shortError(null)).toBe("Download failed");
-  expect(shortError(undefined)).toBe("Download failed");
-  expect(shortError("")).toBe("Download failed");
+  expect(shortError(null, HOST)).toBe("Download failed");
+  expect(shortError(undefined, HOST)).toBe("Download failed");
+  expect(shortError("", HOST)).toBe("Download failed");
   const long = shortError(
     `yt-dlp failed with exit code 1: ERROR: [youtube] abc: ${"word ".repeat(40)}`,
+    HOST,
   );
   expect(long).toHaveLength(100);
   expect(long.endsWith("…")).toBe(true);

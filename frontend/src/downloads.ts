@@ -64,6 +64,8 @@ interface SourceFailure {
   /** The same for a reader who may not change the settings, where only the
    *  host can put it right. */
   asking?: string;
+  /** What is left to say once it is known to be put right. */
+  repaired?: string;
   /** `never`: the song's entry on the source is what is wrong, so a second try
    *  ends the same way. `folder`: not before the songs folder is set. `login`:
    *  not before the USDB login works. */
@@ -80,6 +82,7 @@ const SOURCE_FAILURES: Record<string, SourceFailure | undefined> = {
     message:
       "Wingman does not know where to put songs. Set the songs folder in the settings.",
     asking: "The songs folder is not set. Ask the host.",
+    repaired: "The songs folder was not set.",
     retry: "folder",
   },
   directory_exists: {
@@ -109,12 +112,14 @@ const SOURCE_FAILURES: Record<string, SourceFailure | undefined> = {
   no_credentials: {
     message: "Wingman has no USDB account yet. Log in to USDB, then try again.",
     asking: "Wingman has no USDB account yet. Ask the host.",
+    repaired: "Wingman had no USDB account.",
     retry: "login",
   },
   invalid_credentials: {
     message:
       "USDB rejected the login. Check the username and the password, then try again.",
     asking: "USDB rejected the login. Ask the host.",
+    repaired: "USDB rejected the login.",
     retry: "login",
   },
   login_failed: {
@@ -155,6 +160,15 @@ export interface Repair {
   folderSet: boolean;
   /** The USDB login is known to work by now. */
   loggedIn: boolean;
+}
+
+/** Whether what a download failed on is known to be put right since. */
+export function isRepaired(
+  error: string | null | undefined,
+  { folderSet, loggedIn }: Repair,
+): boolean {
+  const retry = sourceFailure(error)?.retry;
+  return (retry === "folder" && folderSet) || (retry === "login" && loggedIn);
 }
 
 /** Whether a second try can end any better than the first. */
@@ -237,17 +251,22 @@ function ytdlpReason(tail: string): string | null {
  * `yt-dlp: ` and what yt-dlp said instead (`ytdlpReason`), where the exit
  * code alone would tell nobody anything; the full reason stays where the
  * panel shows it. Without `maySettings` a reason only the host can put right
- * sends the reader to the host.
+ * sends the reader to the host, and one put right since only says what it was.
  */
 export function shortError(
   error: string | null | undefined,
-  maySettings = true,
+  repair: Repair,
 ): string {
   const text = (error ?? "").trim();
   if (text === "") return "Download failed";
   const refused = sourceFailure(text);
-  if (refused !== undefined)
-    return maySettings ? refused.message : (refused.asking ?? refused.message);
+  if (refused !== undefined) {
+    if (refused.repaired !== undefined && isRepaired(text, repair))
+      return refused.repaired;
+    return repair.maySettings
+      ? refused.message
+      : (refused.asking ?? refused.message);
+  }
   const ytdlp = YTDLP_EXIT.exec(text);
   if (ytdlp !== null) {
     const reason = ytdlpReason(ytdlp[2]);

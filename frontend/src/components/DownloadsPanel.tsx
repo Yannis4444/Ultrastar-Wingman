@@ -182,9 +182,7 @@ export default function DownloadsPanel({
               )}
               {download.error && (
                 <details className="downloads-error">
-                  <summary>
-                    {shortError(download.error, repair.maySettings)}
-                  </summary>
+                  <summary>{shortError(download.error, repair)}</summary>
                   <pre>{download.error}</pre>
                 </details>
               )}
@@ -193,6 +191,7 @@ export default function DownloadsPanel({
               {download.status === "failed" && (
                 <DownloadHelp
                   error={download.error}
+                  repair={repair}
                   className="downloads-help"
                 />
               )}

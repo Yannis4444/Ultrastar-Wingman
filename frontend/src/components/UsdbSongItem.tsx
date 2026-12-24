@@ -198,15 +198,19 @@ export default function UsdbSongItem({
         // header's close is the one way out.
         <Modal title="Download failed" onClose={() => setShowError(false)}>
           <p className="confirm-message">
-            {shortError(download?.error, repair.maySettings)}
+            {shortError(download?.error, repair)}
           </p>
-          <DownloadHelp error={download?.error} className="usdb-error-help" />
+          <DownloadHelp
+            error={download?.error}
+            repair={repair}
+            className="usdb-error-help"
+          />
         </Modal>
       )}
       {showError && canRetry(download?.error, repair) && (
         <ConfirmModal
           title="Download failed"
-          message={shortError(download?.error, repair.maySettings)}
+          message={shortError(download?.error, repair)}
           confirmLabel="Try again"
           onConfirm={() => {
             // `onDownload` already forces on a failed row (see Usdb.tsx).
@@ -215,7 +219,11 @@ export default function UsdbSongItem({
           }}
           onCancel={() => setShowError(false)}
         >
-          <DownloadHelp error={download?.error} className="usdb-error-help" />
+          <DownloadHelp
+            error={download?.error}
+            repair={repair}
+            className="usdb-error-help"
+          />
         </ConfirmModal>
       )}
     </div>

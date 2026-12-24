@@ -706,6 +706,19 @@ test("without the right to change settings a missing songs folder is the host's"
 const HELPER = TRUSTED.filter((capability) => capability !== "settings.manage");
 const TRY_AGAIN = { name: /^(Retry|Try again)/ };
 
+test("a folder that was set since is not asked for any more", async () => {
+  songsFolder("D:\\Songs");
+  for (const dialog of await failureSurfaces(NO_FOLDER, [
+    ...TRUSTED,
+    "settings.view",
+  ])) {
+    expect(
+      await within(dialog).findByText("The songs folder was not set."),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByRole("link", FOLDER_LINK)).toBeNull();
+  }
+});
+
 test("a helper's retry comes back the moment the host sets the songs folder", async () => {
   const surfaces = await failureSurfaces(NO_FOLDER, HELPER);
 
