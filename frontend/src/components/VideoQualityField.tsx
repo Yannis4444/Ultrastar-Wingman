@@ -27,7 +27,7 @@ function saveError(error: unknown): string {
   const detail = errorDetail(error);
   return detail !== null && missingPermission(error) === null
     ? detail
-    : errorMessage(error, "Could not save the download quality.");
+    : errorMessage(error, "Could not save the video quality.");
 }
 
 /**
@@ -113,7 +113,12 @@ export default function VideoQualityField({ setting, readOnly }: Props) {
             type="button"
             className="icon-button icon-button-bordered"
             aria-label="Reset Video quality"
-            title={`Reset to ${String(setting.default)}`}
+            // The default by the name it has on this list, never the yt-dlp
+            // format string it stands for.
+            title={`Reset to ${
+              options.find((preset) => preset.video_format === setting.default)
+                ?.label ?? "the default"
+            }`}
             disabled={save.isPending}
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {

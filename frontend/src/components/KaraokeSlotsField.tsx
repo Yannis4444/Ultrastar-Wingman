@@ -27,7 +27,7 @@ function saveError(error: unknown): string {
   const detail = errorDetail(error);
   return detail !== null && missingPermission(error) === null
     ? detail
-    : errorMessage(error, "Could not save the player slots.");
+    : errorMessage(error, "Could not save Singers at once.");
 }
 
 /**
@@ -103,8 +103,8 @@ export default function KaraokeSlotsField({ setting, readOnly }: Props) {
             <button
               type="button"
               className="icon-button icon-button-bordered karaoke-slots-reset"
-              aria-label="Reset the player slots"
-              title={`Reset to ${String(setting.default)}`}
+              aria-label="Reset Singers at once"
+              title={`Reset to ${parseSlots(setting.default).join(", ")}`}
               disabled={save.isPending}
               onClick={() =>
                 save.mutate({

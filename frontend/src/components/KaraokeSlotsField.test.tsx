@@ -184,6 +184,18 @@ test("a viewer who may not change settings gets no editable control", async () =
   expect(screen.getByLabelText("Singers at once")).toBeDisabled();
   expect(screen.getByLabelText("Slot 1")).toBeDisabled();
   expect(
-    screen.queryByRole("button", { name: "Reset the player slots" }),
+    screen.queryByRole("button", { name: "Reset Singers at once" }),
   ).toBeNull();
+});
+
+test("the reset is named after the field, and says the colors it goes back to", async () => {
+  renderField({ ...SETTING, value: "blue,red" });
+  await ready();
+
+  expect(
+    screen.getByRole("button", { name: "Reset Singers at once" }),
+  ).toHaveAttribute(
+    "title",
+    `Reset to ${String(SETTING.default).split(",").join(", ")}`,
+  );
 });

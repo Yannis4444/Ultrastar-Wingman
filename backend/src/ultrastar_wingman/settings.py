@@ -195,9 +195,12 @@ register(
         default="",
         group="Ultrastar Deluxe",
         # Not the songs folder of the Songs group, which only says where Wingman looks.
+        # When a song is copied: `karaoke.usdx._needs_copy`.
         description=(
-            "The folder Ultrastar Deluxe loads songs from. Wingman copies a song in here "
-            "when it has to."
+            "The folder Ultrastar Deluxe loads songs from. Wingman copies a song in here to "
+            "play it when the song lies outside this folder, or when a folder name on the way "
+            "to it has characters beyond plain letters and digits, such as an ä or an "
+            "apostrophe."
         ),
         advanced=True,
     )
@@ -301,8 +304,11 @@ register(
         value_type=bool,
         default=True,
         group="Downloads",
+        # New downloads only: the songs already there are the row below
+        # (`downloads.loudness_pass`), which a host has to start.
         description=(
-            "Evens out each download's loudness, so Ultrastar Deluxe plays every song equally loud."
+            "Evens out how loud each new download is, so downloaded songs play equally loud "
+            "in Ultrastar Deluxe. The row below does the songs already in the library."
         ),
     )
 )
@@ -405,8 +411,11 @@ register(
         value_type=bool,
         default=True,
         group="Karaoke",
+        # The host screen's reel alone: a spin on a phone neither marks a song nor
+        # weighs one down (`karaoke.reel`).
         description=(
-            "A song the room spun past comes up less often for half an hour. It is never left out."
+            "A song the reel on the host screen landed on and the room spun past comes up "
+            "less often there for half an hour. It is never left out."
         ),
     )
 )
@@ -500,7 +509,8 @@ register(
         default=True,
         group="Host screen",
         description=(
-            "Asks GitHub twice a day for a newer Wingman. Sends nothing about you or the party."
+            "Asks GitHub twice a day for a newer Wingman and says so in the corner of the "
+            "host screen. Sends nothing about you or the party."
         ),
     )
 )
