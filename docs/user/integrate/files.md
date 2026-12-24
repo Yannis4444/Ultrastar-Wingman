@@ -117,4 +117,5 @@ A file header names a file inside the same folder. Anything else is ignored.
   and `#EDITION`, and leaves the rest of the file alone.
 - Evening out the loudness writes `REPLAYGAIN_TRACK_GAIN` and
   `REPLAYGAIN_TRACK_PEAK` into the audio file's tags.
-- Deleting a song deletes its folder from the disk.
+- Deleting a song deletes its folder from the disk. A song in a folder that is no
+  longer one of your song folders only leaves the list, and its files stay.

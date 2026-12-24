@@ -43,6 +43,9 @@ Scores stay and still count for the singers. Wishes for the song are removed.
 Tags, comments, favorites, and playlist entries are hidden. They come back if
 you download the same song from USDB again.
 
+A song in a folder that is no longer one of your song folders only leaves the
+list. Its files stay on the disk.
+
 ## When Wingman refuses
 
 When you see one of these messages, the edit or the deletion did not happen.
