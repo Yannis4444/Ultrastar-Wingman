@@ -94,6 +94,12 @@
   font-size: 0.85em;
 }
 
+/* What another setting does to this one right now: the description's size, a
+   step lighter so it is read as the line that applies today. */
+.setting-note {
+  color: var(--color-dark);
+}
+
 .setting-error {
   margin: 8px 0 0 0;
 }

@@ -125,16 +125,61 @@
   color: var(--color-darker);
 }
 
-/* Two lines at most: a long account name wraps before it is cut, and a path
-   (`pathTail` keeps it short) breaks anywhere rather than widening the row. */
+/* The line in pieces (`settingsSummary.ts`). A piece that is a name (a
+   folder, an account, a provider) gives way with an ellipsis; a piece that
+   says how the group is set never does, so "2 more folders" and "no password"
+   are on the row whatever stands beside them. Pieces that do not fit one line
+   go to the next whole, so a line is as many lines as it has pieces at most.
+
+   The dot between two pieces is the second one's, drawn in its left padding,
+   and the row is pulled left by that padding under a box that clips it: a
+   piece that starts a line has no dot in front of it. */
 .settings-group-state-text {
-  display: -webkit-box;
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+}
+
+.settings-group-state-parts {
+  --state-dot: 0.9em;
+
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: calc(-1 * var(--state-dot));
+}
+
+.settings-group-state-part {
+  position: relative;
+  box-sizing: border-box;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  padding-left: var(--state-dot);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-group-state-dot {
+  position: absolute;
+  left: 0;
+  width: var(--state-dot);
+  text-align: center;
+}
+
+/* Never narrower than its words, unless it alone is wider than the row: only
+   then does it end in an ellipsis too, rather than push the page sideways. */
+.settings-group-state-keep {
+  flex-shrink: 0;
+}
+
+/* A path gives way at its start: its end is the folder's own name, the one
+   part that tells two libraries apart. The box runs right to left so the
+   overflow and its ellipsis fall on the left, and the `<bdo>` inside keeps
+   the path itself reading left to right. */
+.settings-group-state-from-start {
+  direction: rtl;
+  text-align: left;
 }
 
 /* Something that keeps a song from starting: the page's full white under the

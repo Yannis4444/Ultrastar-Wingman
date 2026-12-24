@@ -34,6 +34,11 @@ interface Props {
    * says the value was written, never that it works.
    */
   problem?: FieldProblem;
+  /**
+   * A second line of description the page adds for as long as it is true:
+   * what another setting does to this one right now.
+   */
+  note?: string;
 }
 
 interface SavedProps {
@@ -82,7 +87,12 @@ function saveError(error: unknown): string {
  * One typed setting row: input by value type, saved on blur or Enter, or a
  * select where the setting takes one of a list, saved on the change.
  */
-export default function SettingField({ setting, readOnly, problem }: Props) {
+export default function SettingField({
+  setting,
+  readOnly,
+  problem,
+  note,
+}: Props) {
   const queryClient = useQueryClient();
   // Non-null only while the user is editing, so a `setting.changed` broadcast
   // from another browser still reaches an untouched field.
@@ -334,6 +344,12 @@ export default function SettingField({ setting, readOnly, problem }: Props) {
           </>
         )}
       </p>
+
+      {note !== undefined && (
+        <p className="setting-description setting-note" role="status">
+          {note}
+        </p>
+      )}
 
       {/* A state, not the answer to a press: it was true before the page was
           opened and stays until the value works. An empty box is said in the

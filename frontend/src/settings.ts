@@ -19,6 +19,20 @@ const WORD_OVERRIDES: Record<string, string> = {
  *  download links straight to it. */
 export const COOKIES_SETTING = "downloads.cookies_from_browser";
 
+/** The host's own yt-dlp options, a secret: the page knows only whether there
+ *  are any (`is_set`), never what they say. */
+export const YTDLP_OPTIONS_SETTING = "downloads.ytdlp_arguments";
+
+/**
+ * What the Browser cookies field says while the host's own yt-dlp options are
+ * set. A cookie option among them replaces the browser chosen here
+ * (`downloads/ytdlp_arguments.py` `browser_cookie_args`), and the page cannot
+ * look whether there is one. The other field's description says so too, but a
+ * host looking at this select is not reading that one.
+ */
+export const COOKIES_REPLACED_NOTE =
+  "Extra yt-dlp options are set. A cookie option there replaces this setting.";
+
 /**
  * Settings whose key does not say what they do. A key is stored in every
  * database that ever wrote it, so it keeps its name and the label moves on:

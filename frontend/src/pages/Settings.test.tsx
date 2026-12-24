@@ -1083,6 +1083,11 @@ test("a stored format string no preset covers shows up as custom", async () => {
   expect(screen.getByLabelText("yt-dlp format string")).toHaveValue(
     "worstvideo+worstaudio",
   );
+  // The way back is named by the option it leads to, never by the format
+  // string that option stands for.
+  expect(
+    screen.getByRole("button", { name: "Reset Video quality" }),
+  ).toHaveAttribute("title", "Reset to High (1080p)");
 });
 
 test("a rejected format string is reported at the quality field", async () => {
@@ -1717,4 +1722,303 @@ test("a video quality option keeps the keyboard while it is saved, and writes on
     expect(screen.getByLabelText("Medium (720p)")).toBeChecked(),
   );
   expect(medium).toHaveFocus();
+});
+
+test("the keyboard ends on the chosen option when a press made during the save was not written", async () => {
+  const answer = heldSave();
+  await renderOpen();
+
+  const medium = await screen.findByLabelText("Medium (720p)");
+  medium.focus();
+  fireEvent.click(medium);
+  await waitFor(() => expect(medium).toBeChecked());
+
+  // A second press while the first is on its way: not written, and the
+  // keyboard is now on an option that is not the chosen one.
+  const small = screen.getByLabelText("Best available");
+  small.focus();
+  fireEvent.click(small);
+  expect(updateSetting).toHaveBeenCalledTimes(1);
+  expect(small).toHaveFocus();
+
+  answer({ data: { ...QUALITY, value: MEDIUM_FORMAT, is_set: true } });
+
+  // The write is over: the focus is where the mark is.
+  await waitFor(() => expect(medium).toHaveFocus());
+  expect(medium).toBeChecked();
+  expect(small).not.toBeChecked();
+});
+
+// --- what a line and a field may claim -------------------------------------------
+
+const PROGRAM_FILE = setting({
+  key: "usdx.executable",
+  group: "Ultrastar Deluxe",
+  description: "The program, if it is not ultrastardx.exe in that folder.",
+  advanced: true,
+});
+
+test("a program file that is not there is said at Program file, and its fold opens", async () => {
+  // The folder is right. Blaming it sent the host to the wrong field, with
+  // the right one folded away.
+  asAdmin();
+  listSettings.mockResolvedValue({
+    data: [
+      { ...BASE_PATH, value: "C:\\Games\\UltraStar Deluxe", is_set: true },
+      { ...PROGRAM_FILE, value: "C:\\nope\\ultrastardx.exe", is_set: true },
+      DIRECTORY,
+    ],
+  });
+  usdxStatus.mockResolvedValue({
+    data: {
+      configured: false,
+      problems: ["'usdx.executable' is not a file: C:\\nope\\ultrastardx.exe"],
+      bundled: false,
+      usdx_dir: null,
+    },
+  });
+  renderSettings();
+
+  await waitFor(() => expect(group("Ultrastar Deluxe").open).toBe(true));
+  const program = screen.getByLabelText("Program file");
+  const fold = program.closest("details.settings-advanced");
+  expect(fold).toHaveAttribute("open");
+  expect(program).toBeVisible();
+  expect(
+    program.closest(".setting-field")?.querySelector(".error-notice"),
+  ).toHaveTextContent(
+    "That file does not exist. Correct it, or empty the field and Wingman uses ultrastardx.exe in the Ultrastar Deluxe folder.",
+  );
+  // Nothing under the folder, and nothing at the head of the group.
+  const folder = screen
+    .getByLabelText("Ultrastar Deluxe folder")
+    .closest(".setting-field");
+  expect(folder?.querySelector(".error-notice, .setting-missing")).toBeNull();
+  expect(document.querySelector(".settings-group-problems")).toBeNull();
+  // Opened by the problem, not by the reader: not remembered as their choice.
+  expect(window.localStorage.getItem("wingman.settings.folds")).toBeNull();
+
+  // The line names the field too.
+  toggle(group("Ultrastar Deluxe"), false);
+  expect(stateOf("Ultrastar Deluxe")).toBe("Program file not found");
+
+  // And a fold the reader closes stays closed, problem or not.
+  toggle(group("Ultrastar Deluxe"), true);
+  toggle(fold as Element, false);
+  expect(fold).not.toHaveAttribute("open");
+});
+
+test("a program file without a folder asks for the folder, once and quietly", async () => {
+  asAdmin();
+  listSettings.mockResolvedValue({
+    data: [
+      BASE_PATH,
+      { ...PROGRAM_FILE, value: "C:\\usdx\\ultrastardx.exe", is_set: true },
+      DIRECTORY,
+    ],
+  });
+  usdxStatus.mockResolvedValue({
+    data: {
+      configured: false,
+      problems: [
+        "'usdx.config_file' is not set and cannot be derived from 'usdx.base_path'",
+        "'usdx.avatars_dir' is not set and cannot be derived from 'usdx.base_path'",
+        "'usdx.ultrastar_db' is not set and cannot be derived from 'usdx.base_path'",
+        "'usdx.songs_dir' is not set and cannot be derived from 'usdx.base_path'",
+      ],
+      bundled: false,
+      usdx_dir: null,
+    },
+  });
+  renderSettings();
+
+  await waitFor(() => expect(group("Ultrastar Deluxe").open).toBe(true));
+  // Four red sentences about files stood here, and none said what to do.
+  expect(document.querySelector(".settings-group-problems")).toBeNull();
+  expect(
+    screen
+      .getByLabelText("Ultrastar Deluxe folder")
+      .closest(".setting-field")
+      ?.querySelector(".setting-missing"),
+  ).toHaveTextContent("Needed before a song can start.");
+  // The program file is fine, so its fold has no reason to open.
+  expect(
+    screen.getByLabelText("Program file").closest("details.settings-advanced"),
+  ).not.toHaveAttribute("open");
+});
+
+const YTDLP_OPTIONS = setting({
+  key: "downloads.ytdlp_arguments",
+  group: "Downloads",
+  value: null,
+  default: null,
+  secret: true,
+  advanced: true,
+  description: "Extra yt-dlp options for every download.",
+});
+
+test("with the host's own yt-dlp options set, nothing claims which cookies are used", async () => {
+  // A cookie option among them replaces the browser chosen here, and they are
+  // a secret: the page cannot look, so it does not guess.
+  listSettings.mockResolvedValue({
+    data: [
+      { ...USERNAME, value: "singer", is_set: true },
+      PASSWORD,
+      { ...COOKIES, value: "chrome", is_set: true },
+      { ...YTDLP_OPTIONS, is_set: true },
+    ],
+  });
+  renderSettings();
+
+  await waitFor(() =>
+    expect(stateOf("Downloads")).toBe("USDB: singer · own yt-dlp options"),
+  );
+  toggle(group("Downloads"), true);
+  const field = screen
+    .getByLabelText("Browser cookies")
+    .closest(".setting-field");
+  expect(field?.querySelector(".setting-note")).toHaveTextContent(
+    "Extra yt-dlp options are set. A cookie option there replaces this setting.",
+  );
+});
+
+test("without yt-dlp options of the host's own, the cookies field says nothing more", async () => {
+  listSettings.mockResolvedValue({
+    data: [{ ...COOKIES, value: "chrome", is_set: true }, YTDLP_OPTIONS],
+  });
+  await renderOpen();
+
+  const field = (await screen.findByLabelText("Browser cookies")).closest(
+    ".setting-field",
+  );
+  expect(field?.querySelector(".setting-note")).toBeNull();
+  toggle(group("Downloads"), false);
+  expect(stateOf("Downloads")).toBe("No USDB account · Chrome cookies");
+});
+
+const SSO = [
+  setting({
+    key: "auth.oidc_enabled",
+    group: "Single sign-on",
+    value_type: "bool",
+    value: true,
+    default: false,
+    is_set: true,
+    description: "Adds a login button.",
+  }),
+  setting({
+    key: "auth.oidc_issuer",
+    group: "Single sign-on",
+    description: "The provider's issuer URL.",
+  }),
+  setting({
+    key: "auth.oidc_client_id",
+    group: "Single sign-on",
+    description: "The client ID.",
+  }),
+  setting({
+    key: "auth.oidc_display_name",
+    group: "Single sign-on",
+    value: "SSO",
+    default: "SSO",
+    description: "What the login button says.",
+  }),
+];
+
+test("single sign-on switched on without a provider is not called on, and says what is missing", async () => {
+  listSettings.mockResolvedValue({ data: SSO });
+  renderSettings();
+
+  // The login page offers no button yet, so "On" would be false.
+  await waitFor(() =>
+    expect(stateOf("Single sign-on")).toBe("On, but not set up"),
+  );
+  const state = group("Single sign-on").querySelector(".settings-group-state");
+  expect(state).toHaveClass("settings-group-state-problem");
+  // Marked, and not opened by itself: no song waits for a login button.
+  expect(group("Single sign-on").open).toBe(false);
+
+  toggle(group("Single sign-on"), true);
+  for (const label of ["Provider address", "Client ID"]) {
+    expect(
+      screen
+        .getByLabelText(label)
+        .closest(".setting-field")
+        ?.querySelector(".setting-missing"),
+    ).toHaveTextContent("Needed before the login button appears.");
+  }
+});
+
+test("single sign-on with its provider and client is on, under its button's name", async () => {
+  listSettings.mockResolvedValue({
+    data: [
+      SSO[0],
+      { ...SSO[1], value: "https://login.example", is_set: true },
+      { ...SSO[2], value: "wingman", is_set: true },
+      SSO[3],
+    ],
+  });
+  await renderOpen();
+
+  await screen.findByLabelText("Provider address");
+  expect(document.querySelector(".setting-missing")).toBeNull();
+  toggle(group("Single sign-on"), false);
+  expect(stateOf("Single sign-on")).toBe("On · SSO");
+  expect(
+    group("Single sign-on").querySelector(".settings-group-state"),
+  ).not.toHaveClass("settings-group-state-problem");
+});
+
+test("a line's pieces say which of them may be cut", async () => {
+  listSettings.mockResolvedValue({
+    data: [
+      {
+        ...DIRECTORY,
+        value:
+          "D:\\Karaoke\\A Very Long Folder Name For The Library Of The Whole Family",
+      },
+      { ...ADDITIONAL, value: "E:\\more\nF:\\old", is_set: true },
+      { ...USERNAME, value: "a-very-long-account-name-at-usdb", is_set: true },
+      { ...PASSWORD, is_set: false },
+    ],
+  });
+  renderSettings();
+
+  await waitFor(() =>
+    expect(stateOf("Songs")).toBe(
+      "D:\\Karaoke\\A Very Long Folder Name For The Library Of The Whole Family · 2 more folders",
+    ),
+  );
+  const pieces = (name: string) =>
+    [...group(name).querySelectorAll(".settings-group-state-part")].map(
+      (piece) => [
+        piece.textContent,
+        piece.classList.contains("settings-group-state-keep"),
+        piece.classList.contains("settings-group-state-from-start"),
+      ],
+    );
+  // The folder gives way at its start, the count of further folders never.
+  expect(pieces("Songs")).toEqual([
+    [
+      "D:\\Karaoke\\A Very Long Folder Name For The Library Of The Whole Family",
+      false,
+      true,
+    ],
+    [" · 2 more folders", true, false],
+  ]);
+  // The account's name gives way; the missing password and the cookies stay.
+  expect(pieces("Downloads")).toEqual([
+    ["USDB: a-very-long-account-name-at-usdb", false, false],
+    [" · no password", true, false],
+    [" · no browser cookies", true, false],
+  ]);
+});
+
+test("a help link keeps its words as its name where it may wrap", async () => {
+  await renderOpen();
+
+  // The glyph is held to the last word by a joiner the name does not carry.
+  expect(
+    await screen.findByRole("link", { name: "Help with connecting phones" }),
+  ).toBeVisible();
 });

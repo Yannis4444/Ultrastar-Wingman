@@ -1,5 +1,9 @@
 import type { SettingRead } from "./api";
-import { groupSummary, type SummaryInput } from "./settingsSummary";
+import {
+  groupSummary,
+  singleSignOnGaps,
+  type SummaryInput,
+} from "./settingsSummary";
 
 function setting(
   key: string,
@@ -45,18 +49,29 @@ test("Ultrastar Deluxe is named by the end of its folder", () => {
         setting("usdx.base_path", "C:\\Games\\Karaoke\\UltraStar Deluxe"),
       ]),
     ),
-  ).toEqual({ text: "…\\Karaoke\\UltraStar Deluxe", problem: false });
+  ).toMatchObject({
+    text: "…\\Karaoke\\UltraStar Deluxe",
+    // A path gives way at its start: its end is the folder's own name.
+    parts: [{ text: "…\\Karaoke\\UltraStar Deluxe", cut: "start" }],
+    problem: false,
+  });
 });
 
 test.each([
   [NOT_SET, "Folder not set"],
   [
-    "'usdx.executable' is not a file: C:\\nope\\ultrastardx.exe",
+    "'usdx.base_path' holds no ultrastardx.exe: C:\\nope\\ultrastardx.exe",
     "No ultrastardx.exe in the folder",
   ],
+  // The override under Advanced: the folder may be right, and is not blamed.
+  [
+    "'usdx.executable' is not a file: C:\\nope\\ultrastardx.exe",
+    "Program file not found",
+  ],
+  // A program typed in by hand and no folder: still the folder to fill in.
   [
     "'usdx.config_file' is not set and cannot be derived from 'usdx.base_path'",
-    "A path is missing",
+    "Folder not set",
   ],
 ])("the Ultrastar Deluxe problem %s reads %s", (problem, text) => {
   expect(
@@ -64,19 +79,19 @@ test.each([
       "Ultrastar Deluxe",
       input([setting("usdx.base_path", "C:\\nope")], { problems: [problem] }),
     ),
-  ).toEqual({ text, problem: true });
+  ).toMatchObject({ text, problem: true, unfinished: false });
 });
 
 test("an Ultrastar Deluxe whose paths were all typed in says so", () => {
   expect(
     groupSummary("Ultrastar Deluxe", input([setting("usdx.base_path", "")])),
-  ).toEqual({ text: "Paths set one by one", problem: false });
+  ).toMatchObject({ text: "Paths set one by one", problem: false });
 });
 
 test("a bundled Ultrastar Deluxe says where it comes from, or what is wrong with it", () => {
   expect(
     groupSummary("Ultrastar Deluxe", input([], { bundled: true })),
-  ).toEqual({ text: "Comes with this installation", problem: false });
+  ).toMatchObject({ text: "Comes with this installation", problem: false });
   for (const [problem, text] of [
     [
       "the bundled Ultrastar Deluxe is missing: C:\\x",
@@ -96,13 +111,13 @@ test("a bundled Ultrastar Deluxe says where it comes from, or what is wrong with
         "Ultrastar Deluxe",
         input([], { bundled: true, problems: [problem] }),
       ),
-    ).toEqual({ text, problem: true });
+    ).toMatchObject({ text, problem: true });
   }
 });
 
 test("Songs is the end of its folder, and how many more there are", () => {
   const folder = setting("songs.directory", "D:\\Karaoke\\Library\\songs");
-  expect(groupSummary("Songs", input([folder]))).toEqual({
+  expect(groupSummary("Songs", input([folder]))).toMatchObject({
     text: "…\\Library\\songs",
     problem: false,
   });
@@ -113,8 +128,15 @@ test("Songs is the end of its folder, and how many more there are", () => {
         folder,
         setting("songs.additional_directories", "E:\\more\n\n  \nF:\\old"),
       ]),
-    )?.text,
-  ).toBe("…\\Library\\songs · 2 more folders");
+    ),
+  ).toMatchObject({
+    text: "…\\Library\\songs · 2 more folders",
+    // The folder gives way, the count never does.
+    parts: [
+      { text: "…\\Library\\songs", cut: "start" },
+      { text: "2 more folders", cut: null },
+    ],
+  });
   expect(
     groupSummary(
       "Songs",
@@ -131,7 +153,7 @@ test("a songs folder that is missing or not there is a problem", () => {
         problems: ["'songs.directory' is not set"],
       }),
     ),
-  ).toEqual({ text: "Folder not set", problem: true });
+  ).toMatchObject({ text: "Folder not set", problem: true });
   expect(
     groupSummary(
       "Songs",
@@ -139,11 +161,11 @@ test("a songs folder that is missing or not there is a problem", () => {
         problems: ["'songs.directory' is not a directory: D:\\gone"],
       }),
     ),
-  ).toEqual({ text: "Folder not found", problem: true });
+  ).toMatchObject({ text: "Folder not found", problem: true });
   // A reader the status tells nothing still reads the plain fact.
   expect(
     groupSummary("Songs", input([setting("songs.directory", "")])),
-  ).toEqual({ text: "Folder not set", problem: false });
+  ).toMatchObject({ text: "Folder not set", problem: false });
 });
 
 test("Downloads says whose account and whose cookies", () => {
@@ -163,7 +185,13 @@ test("Downloads says whose account and whose cookies", () => {
         setting("downloads.cookies_from_browser", "firefox"),
       ]),
     ),
-  ).toEqual({ text: "USDB: singer · Firefox cookies", problem: false });
+  ).toMatchObject({
+    text: "USDB: singer · Firefox cookies",
+    problem: false,
+    unfinished: false,
+  });
+  // However long the account's name is, it is the piece that gives way: the
+  // missing password and the cookies stay on the line.
   expect(
     groupSummary(
       "Downloads",
@@ -171,8 +199,52 @@ test("Downloads says whose account and whose cookies", () => {
         setting("usdb.username", "singer"),
         { ...password, is_set: false },
       ]),
+    ),
+  ).toMatchObject({
+    text: "USDB: singer · no password · no browser cookies",
+    parts: [
+      { text: "USDB: singer", cut: "end" },
+      { text: "no password", cut: null },
+      { text: "no browser cookies", cut: null },
+    ],
+  });
+});
+
+test("Downloads claims nothing about cookies while the host's own yt-dlp options are set", () => {
+  // They are a secret and may name a cookie source, which then replaces the
+  // browser chosen here. The page cannot look, so the line does not guess.
+  const options = setting("downloads.ytdlp_arguments", null, {
+    secret: true,
+    is_set: true,
+  });
+  const account = [
+    setting("usdb.username", "singer"),
+    setting("usdb.password", null, { secret: true, is_set: true }),
+  ];
+
+  for (const browser of ["", "edge"]) {
+    const text = groupSummary(
+      "Downloads",
+      input([
+        ...account,
+        options,
+        setting("downloads.cookies_from_browser", browser),
+      ]),
+    )?.text;
+    expect(text).toBe("USDB: singer · own yt-dlp options");
+    expect(text).not.toContain("cookies");
+  }
+  // Cleared again, the line is about the browser again.
+  expect(
+    groupSummary(
+      "Downloads",
+      input([
+        ...account,
+        { ...options, is_set: false },
+        setting("downloads.cookies_from_browser", "edge"),
+      ]),
     )?.text,
-  ).toBe("USDB: singer, no password · no browser cookies");
+  ).toBe("USDB: singer · Edge cookies");
 });
 
 test("no line ever carries a secret, whatever a list holds", () => {
@@ -270,10 +342,70 @@ test("single sign-on is off, or on under the name of its button", () => {
       "Single sign-on",
       input([
         setting("auth.oidc_enabled", true),
+        setting("auth.oidc_issuer", "https://login.example"),
+        setting("auth.oidc_client_id", "wingman"),
         setting("auth.oidc_display_name", "Company login"),
       ]),
-    )?.text,
-  ).toBe("On · Company login");
+    ),
+  ).toMatchObject({
+    text: "On · Company login",
+    // "On" is the state and stays; the provider's name gives way.
+    parts: [
+      { text: "On", cut: null },
+      { text: "Company login", cut: "end" },
+    ],
+    problem: false,
+    unfinished: false,
+  });
+});
+
+test("single sign-on switched on without its provider or client is not called on", () => {
+  // The backend offers the login button only once all three are there
+  // (`auth/oidc.py`), so "On" alone would be false.
+  const on = setting("auth.oidc_enabled", true);
+  const name = setting("auth.oidc_display_name", "SSO");
+  const issuer = setting("auth.oidc_issuer", "https://login.example");
+  const client = setting("auth.oidc_client_id", "wingman");
+
+  for (const settings of [
+    [on, name],
+    [on, name, issuer],
+    [on, name, client, setting("auth.oidc_issuer", "   ")],
+  ]) {
+    expect(groupSummary("Single sign-on", input(settings))).toMatchObject({
+      text: "On, but not set up",
+      // Marked, and never opened by itself: no song waits for it.
+      problem: false,
+      unfinished: true,
+    });
+  }
+  expect(singleSignOnGaps([on, name])).toEqual([
+    "auth.oidc_issuer",
+    "auth.oidc_client_id",
+  ]);
+  expect(singleSignOnGaps([on, issuer])).toEqual(["auth.oidc_client_id"]);
+  expect(singleSignOnGaps([on, issuer, client])).toEqual([]);
+  // Switched off, nothing waits for either field.
+  expect(singleSignOnGaps([setting("auth.oidc_enabled", false)])).toEqual([]);
+});
+
+test("a line's text is its pieces joined by a middle dot", () => {
+  const summary = groupSummary(
+    "Host screen",
+    input([setting("host.check_for_updates", false)], {
+      joinUrl: "https://a-very-long-name-for-the-party.example",
+    }),
+  );
+  expect(summary?.parts).toEqual([
+    {
+      text: "Phones open a-very-long-name-for-the-party.example",
+      cut: "end",
+    },
+    { text: "update check off", cut: null },
+  ]);
+  expect(summary?.text).toBe(
+    summary?.parts.map((part) => part.text).join(" · "),
+  );
 });
 
 test("a group nobody wrote a line for has none", () => {

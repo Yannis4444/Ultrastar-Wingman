@@ -27,11 +27,19 @@ import {
 import { useSettingFromHash } from "../hooks/useSettingFromHash";
 import { useWingmanEvent, type WingmanEvent } from "../hooks/useWingmanEvents";
 import {
+  COOKIES_REPLACED_NOTE,
+  COOKIES_SETTING,
   readOpenFolds,
   SONGS_FOLDER_SETTING,
   writeOpenFold,
+  YTDLP_OPTIONS_SETTING,
 } from "../settings";
-import { groupSummary, type SummaryInput } from "../settingsSummary";
+import {
+  groupSummary,
+  SINGLE_SIGN_ON_NEEDED,
+  singleSignOnGaps,
+  type SummaryInput,
+} from "../settingsSummary";
 import "./Settings.css";
 
 interface SettingChanged extends WingmanEvent {
@@ -160,8 +168,11 @@ export default function Settings() {
   // way it always opens, every group closed under one line of how it is set,
   // and a group with a problem open by itself.
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
-  // The folds of seldom-used settings this device left open.
+  // The folds of seldom-used settings this device left open, and what the
+  // reader did to one on this visit, which outranks both that memory and a
+  // problem that opened it.
   const [folds, setFolds] = useState(readOpenFolds);
+  const [foldToggled, setFoldToggled] = useState<Record<string, boolean>>({});
 
   useSettingFromHash(settings.data !== undefined);
 
@@ -204,8 +215,21 @@ export default function Settings() {
   );
   // Said under the field that fixes each, and at the head of the Ultrastar
   // Deluxe group where no field does.
-  const fieldProblems = useMemo(() => usdxFieldProblems(problems), [problems]);
   const groupProblems = useMemo(() => usdxGroupProblems(problems), [problems]);
+  // Single sign-on switched on without its provider or its client: the two
+  // fields the login button waits for say so, the way an empty folder does.
+  const fieldProblems = useMemo(() => {
+    const byField = usdxFieldProblems(problems);
+    for (const key of singleSignOnGaps(settings.data ?? []))
+      byField[key] = { text: SINGLE_SIGN_ON_NEEDED, missing: true };
+    return byField;
+  }, [problems, settings.data]);
+  // The host's own yt-dlp options may name a cookie source, which the page
+  // cannot see: while there are any, the Browser cookies field says what that
+  // would mean for it.
+  const ownYtdlpOptions =
+    settings.data?.find((row) => row.key === YTDLP_OPTIONS_SETTING)?.is_set ===
+    true;
 
   const summaryInput: SummaryInput = {
     settings: settings.data ?? [],
@@ -226,6 +250,11 @@ export default function Settings() {
             setting={setting}
             readOnly={!mayManage}
             problem={fieldProblems[setting.key]}
+            note={
+              setting.key === COOKIES_SETTING && ownYtdlpOptions
+                ? COOKIES_REPLACED_NOTE
+                : undefined
+            }
           />
         )}
         {Action && <Action />}
@@ -283,6 +312,17 @@ export default function Settings() {
         // itself: the one thing on the page that has to be done must not wait
         // behind a tap.
         const open = toggled[group] ?? summary?.problem === true;
+        // A stored value behind Advanced that does not work (a program file
+        // that is not there) opens the fold it is in: the sentence under that
+        // field is the only place that says which field it is.
+        const foldOpen =
+          foldToggled[group] ??
+          (folds.has(group) ||
+            advanced.some(
+              (setting) => fieldProblems[setting.key]?.missing === false,
+            ));
+        const marked =
+          summary?.problem === true || summary?.unfinished === true;
         return (
           <details
             key={group}
@@ -312,14 +352,46 @@ export default function Settings() {
                 {summary !== null && (
                   <span
                     className={
-                      summary.problem
+                      marked
                         ? "settings-group-state settings-group-state-problem"
                         : "settings-group-state"
                     }
                   >
-                    {summary.problem && <Icon name="alert" />}
+                    {marked && <Icon name="alert" />}
+                    {/* In pieces, so a line too long for the row gives way in
+                        the name and keeps what it says about the group. */}
                     <span className="settings-group-state-text">
-                      {summary.text}
+                      <span className="settings-group-state-parts">
+                        {summary.parts.map((part, index) => (
+                          <span
+                            // A line's pieces never move: the index is theirs.
+                            key={index}
+                            className={`settings-group-state-part${
+                              part.cut === null
+                                ? " settings-group-state-keep"
+                                : part.cut === "start"
+                                  ? " settings-group-state-from-start"
+                                  : ""
+                            }`}
+                          >
+                            {/* The dot between two pieces, real text so the
+                                line reads the same when it is read out or
+                                copied; `Settings.css` places it. */}
+                            {index > 0 && (
+                              <span className="settings-group-state-dot">
+                                {" \u00b7 "}
+                              </span>
+                            )}
+                            {part.cut === "start" ? (
+                              // Cut at its start (`Settings.css`), read left
+                              // to right all the same.
+                              <bdo dir="ltr">{part.text}</bdo>
+                            ) : (
+                              part.text
+                            )}
+                          </span>
+                        ))}
+                      </span>
                     </span>
                   </span>
                 )}
@@ -351,10 +423,13 @@ export default function Settings() {
               // for the program file still looks under Ultrastar Deluxe.
               <details
                 className="settings-advanced"
-                open={folds.has(group)}
+                open={foldOpen}
                 onToggle={(event) => {
                   const now = event.currentTarget.open;
-                  if (now === folds.has(group)) return;
+                  // The page's own doing (a problem, the device's memory) is
+                  // not the reader's choice, and is not remembered as one.
+                  if (now === foldOpen) return;
+                  setFoldToggled((old) => ({ ...old, [group]: now }));
                   writeOpenFold(group, now);
                   setFolds(readOpenFolds());
                 }}
