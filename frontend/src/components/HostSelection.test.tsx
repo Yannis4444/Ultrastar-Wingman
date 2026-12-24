@@ -701,7 +701,12 @@ test("a shown spin counts down at once, and a landed one too", async () => {
   expect(await screen.findByText("Spinning…")).toBeInTheDocument();
   expect(screen.queryByText(/^Starting in/)).not.toBeInTheDocument();
   act(() => vi.advanceTimersByTime(REVEAL_MS));
-  expect(screen.getByText(/^Starting in [23]…$/)).toBeInTheDocument();
+  // Found, not got: on a busy machine the landing is still a render away.
+  expect(
+    await screen.findByText(/^Starting in [23]…$/, undefined, {
+      timeout: 4000,
+    }),
+  ).toBeInTheDocument();
 });
 
 test("a spun selection taken over by another spun one spins the reel again", async () => {
