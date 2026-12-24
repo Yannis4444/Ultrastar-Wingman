@@ -2,7 +2,6 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { SelectionRead, SongRead, SpinRequest } from "../api";
 import {
-  getPlayerSelectionOptions,
   listKaraokeSlotsOptions,
   listPlayersOptions,
   openPlayerSelectionMutation,
@@ -11,12 +10,15 @@ import {
 } from "../api/@tanstack/react-query.gen";
 import { REVEAL_MS } from "../components/SongReel";
 import { parseServerTime } from "../duration";
-import { errorDetail, errorMessage } from "../errors";
+import { errorDetail } from "../errors";
 import { rememberedAssignment, slotBody } from "../playerSlots";
+import { lostReason, selectionMessage } from "../selectionErrors";
+import { useOtherSelection } from "./useOtherSelection";
 import {
   latest,
   useSelectionLock,
   type SelectionAdoption,
+  type SelectionLostReason,
 } from "./useSelectionLock";
 
 /**
@@ -26,7 +28,8 @@ import {
  * that takes the room's selection lock and spins, `spun` a song picked on the
  * host screen (shown here once the reel there has landed), `blocked` somebody
  * else holding the lock, `empty` a scope with nothing in it, and `lost` this
- * phone's selection gone out from under it — taken over, or expired.
+ * phone's selection gone out from under it — taken over, or closed
+ * (`HostSpin.lostBy`).
  */
 export type HostSpinPhase =
   "idle" | "opening" | "spun" | "blocked" | "empty" | "lost";
@@ -107,6 +110,8 @@ export interface HostSpin {
   asked: SpinRequest | null;
   /** The state's own sentence: the empty pool. `null` otherwise. */
   emptyLine: string | null;
+  /** Why the selection went, while `lost`: only a replaced one was taken. */
+  lostBy: SelectionLostReason;
   /** The other selection's song while `blocked`, once it has been read. */
   blockedTitle: string | undefined;
   /** A refusal said over the action row; the state under it stands. */
@@ -158,6 +163,7 @@ export function useHostSpin({ active }: { active: boolean }): HostSpin {
   const [phase, setPhase] = useState<HostSpinPhase>("idle");
   const [selection, setSelection] = useState<SelectionRead | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [lostBy, setLostBy] = useState<SelectionLostReason>("closed");
   const [asked, setAsked] = useState<SpinRequest | null>(null);
   // The song handed over to the player selection, kept on the page after it.
   const [kept, setKept] = useState<SongRead | null>(null);
@@ -176,11 +182,10 @@ export function useHostSpin({ active }: { active: boolean }): HostSpin {
     [],
   );
 
-  // What somebody else is picking, so the blocked line can name their song.
-  const other = useQuery({
-    ...getPlayerSelectionOptions(),
-    enabled: phase === "blocked",
-  });
+  // What somebody else is picking, so the blocked line can name their song. Once
+  // they are done the page holds nothing and waits for nobody: `idle`.
+  const other = useOtherSelection(phase === "blocked");
+  const standing: HostSpinPhase = other.gone ? "idle" : phase;
 
   /** Draw what the server says, never an older state than what is on the screen. */
   const apply = (next: SelectionRead): void => {
@@ -188,13 +193,14 @@ export function useHostSpin({ active }: { active: boolean }): HostSpin {
   };
 
   const lock = useSelectionLock({
-    onLost: () => lose(),
+    onLost: (reason) => lose(reason),
     onChanged: apply,
   });
 
   /** The selection is not this phone's any more: the token is dead, say so. */
-  const lose = (): void => {
+  const lose = (reason: SelectionLostReason): void => {
     lock.forget();
+    setLostBy(reason);
     setNotice(null);
     setSelection(null);
     setPhase("lost");
@@ -255,7 +261,7 @@ export function useHostSpin({ active }: { active: boolean }): HostSpin {
             return;
           }
           setNotice(
-            errorMessage(error, detail ?? "Could not spin on the host screen."),
+            selectionMessage(error, "Could not spin on the host screen."),
           );
           setPhase("idle");
         },
@@ -277,17 +283,17 @@ export function useHostSpin({ active }: { active: boolean }): HostSpin {
       },
       (error: unknown) => {
         if (!lock.isCurrent(ticket)) return;
-        const detail = errorDetail(error);
-        if (detail === "not_the_opener" || detail === "no_selection") {
-          lose();
+        const reason = lostReason(error);
+        if (reason !== null) {
+          lose(reason);
           return;
         }
         // The selection stands with its song: only the line says why nothing
         // moved on the TV.
         setNotice(
-          detail === "empty_pool"
+          errorDetail(error) === "empty_pool"
             ? emptyPoolLine(scope)
-            : errorMessage(error, detail ?? "Could not spin again."),
+            : selectionMessage(error, "Could not spin again."),
         );
       },
     );
@@ -353,14 +359,12 @@ export function useHostSpin({ active }: { active: boolean }): HostSpin {
       },
       (error: unknown) => {
         if (!lock.isCurrent(ticket)) return;
-        const detail = errorDetail(error);
-        if (detail === "not_the_opener" || detail === "no_selection") {
-          lose();
+        const reason = lostReason(error);
+        if (reason !== null) {
+          lose(reason);
           return;
         }
-        setNotice(
-          errorMessage(error, detail ?? "Could not move on to the singers."),
-        );
+        setNotice(selectionMessage(error, "Could not move on to the singers."));
       },
     );
   };
@@ -397,14 +401,16 @@ export function useHostSpin({ active }: { active: boolean }): HostSpin {
   const spun = phase === "spun" && selection !== null;
 
   return {
-    phase,
+    phase: standing,
     selection,
     revealed,
-    shown: spun && revealed ? selection.song : phase === "idle" ? kept : null,
+    shown:
+      spun && revealed ? selection.song : standing === "idle" ? kept : null,
     asked,
     emptyLine:
       phase === "empty" && asked !== null ? emptyPoolLine(asked.scope) : null,
-    blockedTitle: other.data?.selection?.song.title,
+    lostBy,
+    blockedTitle: other.title,
     notice,
     label: spun ? (revealed ? "Spin again" : "Show it") : "Spin",
     rolling: phase === "opening" || (spun && !revealed),

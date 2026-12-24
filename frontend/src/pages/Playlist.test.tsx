@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -266,9 +267,7 @@ test("the summary line says what the header cannot", async () => {
 
   expect(await screen.findByText("The good ones")).toBeInTheDocument();
   expect(
-    screen.getByText(
-      "2 songs · 48 min · Global · shared by Bob · write access",
-    ),
+    screen.getByText("2 songs · 48 min · Global · shared by Bob · edit access"),
   ).toBeInTheDocument();
 });
 
@@ -620,20 +619,26 @@ test("Add songs blames the search once the library holds songs", async () => {
   expect(view.queryByText(/The library is empty/)).not.toBeInTheDocument();
 });
 
-test("one song being added does not lock the rest of the library", async () => {
+test("one song being added keeps the keyboard and does not lock the rest of the library", async () => {
   // Filling a playlist is a run of taps: only the row waiting for its answer
-  // goes quiet.
+  // ignores the next one.
   addPlaylistEntry.mockReturnValue(new Promise(() => {}));
   renderPlaylist(detail());
 
   fireEvent.click(await screen.findByRole("button", { name: "Add songs" }));
   const view = within(await screen.findByRole("dialog", { name: "Add songs" }));
-  fireEvent.click(await view.findByRole("button", { name: /Hey Jude/ }));
+  const row = await view.findByRole("button", { name: /Hey Jude/ });
+  row.focus();
+  fireEvent.click(row);
 
-  await waitFor(() =>
-    expect(view.getByRole("button", { name: /Hey Jude/ })).toBeDisabled(),
+  await waitFor(() => expect(row).toHaveAttribute("aria-busy", "true"));
+  expect(row).toHaveFocus();
+  fireEvent.click(row);
+  expect(addPlaylistEntry).toHaveBeenCalledTimes(1);
+  expect(view.getByRole("button", { name: /Africa/ })).toHaveAttribute(
+    "aria-busy",
+    "false",
   );
-  expect(view.getByRole("button", { name: /Africa/ })).toBeEnabled();
 });
 
 test("tapping a song that is already on the list takes it off", async () => {
@@ -745,7 +750,9 @@ test("an empty playlist says where songs come from", async () => {
 });
 
 test("a deleted playlist points back at the list", async () => {
-  renderPlaylist(new Error("gone"));
+  renderPlaylist(
+    Object.assign(new Error("404"), { detail: "unknown playlist 'p1'" }),
+  );
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "This playlist is gone.",
@@ -846,4 +853,168 @@ test("a playlist row wears the built-in marks the party configured", async () =>
   );
   // Sung is off the rows, so no microphone even where there would be one.
   expect(container.querySelector(".song-mark-sung")).toBeNull();
+});
+
+/** Opens edit mode on three songs and takes one out by keyboard. */
+async function takeOut(title: string): Promise<void> {
+  renderPlaylist(trio());
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  const remove = screen.getByRole("button", {
+    name: `Remove ${title} from the playlist`,
+  });
+  remove.focus();
+  fireEvent.click(remove);
+}
+
+test.each([
+  // The row under it moves up into its place; the last one has none under it.
+  ["Hey Jude", "Yesterday"],
+  ["Yesterday", "Hey Jude"],
+])(
+  "taking out %s hands the keyboard to the remove button of %s",
+  async (gone, next) => {
+    removePlaylistEntry.mockResolvedValue({ data: undefined });
+    await takeOut(gone);
+
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", {
+          name: `Remove ${next} from the playlist`,
+        }),
+      ),
+    );
+    expect(screen.queryByText(gone)).not.toBeInTheDocument();
+  },
+);
+
+test("a song that would not go keeps the keyboard on its own remove button", async () => {
+  removePlaylistEntry.mockRejectedValue({ detail: "not_found" });
+  await takeOut("Hey Jude");
+
+  await screen.findByRole("alert");
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Remove Hey Jude from the playlist" }),
+    ),
+  );
+});
+
+test("taking out the only song leaves the keyboard on Done", async () => {
+  removePlaylistEntry.mockResolvedValue({ data: undefined });
+  renderPlaylist(detail());
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  const remove = screen.getByRole("button", { name: /^Remove / });
+  remove.focus();
+  fireEvent.click(remove);
+
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Done" }),
+    ),
+  );
+});
+
+test("a move by arrow says where the song is now", async () => {
+  reorderPlaylistEntries.mockResolvedValue({ data: trio() });
+  renderPlaylist(trio());
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  expect(screen.getByRole("status")).toBeEmptyDOMElement();
+
+  fireEvent.click(screen.getByRole("button", { name: "Move Africa down" }));
+  await waitFor(() =>
+    expect(screen.getByRole("status")).toHaveTextContent("Moved to 2 of 3"),
+  );
+});
+
+test("a playlist that could not be loaded is not called gone", async () => {
+  renderPlaylist(new TypeError("Failed to fetch"));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not load the playlist.",
+  );
+  expect(screen.queryByText(/This playlist is gone/)).not.toBeInTheDocument();
+
+  getPlaylist.mockResolvedValue({ data: detail() });
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+  await waitFor(() =>
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+  );
+});
+
+test("a refetch that failed on the way keeps the songs on the page", async () => {
+  renderPlaylist(detail());
+  await screen.findByText("Africa");
+
+  getPlaylist.mockRejectedValue(new TypeError("Failed to fetch"));
+  FakeSocket.deliver({ event: "playlists.changed", playlist_id: "p1" });
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not load the playlist.",
+  );
+  expect(screen.getByText("Africa")).toBeInTheDocument();
+});
+
+test("the add-songs search says when the library could not be loaded", async () => {
+  listSongs.mockRejectedValue(new TypeError("Failed to fetch"));
+  renderPlaylist(detail());
+
+  fireEvent.click(await screen.findByRole("button", { name: "Add songs" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not load the songs.",
+  );
+  expect(screen.queryByText("No song matches that.")).not.toBeInTheDocument();
+});
+
+test("the add-songs search finds a song the way the Songs page does", async () => {
+  listSongs.mockResolvedValue({
+    data: {
+      songs: [
+        song({ id: "local:dq", title: "Dancing Queen", artist: "ABBA" }),
+        song({ id: "local:beyonce", title: "Halo", artist: "Beyoncé" }),
+      ],
+    },
+  });
+  renderPlaylist(detail());
+  fireEvent.click(await screen.findByRole("button", { name: "Add songs" }));
+  const view = within(await screen.findByRole("dialog"));
+  const search = view.getByLabelText("Search songs");
+
+  // Words of the artist and the title in any order, and no accents needed.
+  fireEvent.change(search, { target: { value: "abba dancing" } });
+  expect(await view.findByText("Dancing Queen")).toBeInTheDocument();
+  expect(view.queryByText("Halo")).not.toBeInTheDocument();
+
+  fireEvent.change(search, { target: { value: "beyonce" } });
+  expect(view.getByText("Halo")).toBeInTheDocument();
+});
+
+test("an empty playlist offers no edit mode", async () => {
+  renderPlaylist(detail({ entries: [], song_count: 0 }));
+  await screen.findByRole("heading", { name: "No songs yet" });
+  // Nothing to edit, so there is no pencil to begin with.
+  expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+});
+
+test("Done on a list emptied in edit mode leaves the focus on Edit until it moves on", async () => {
+  removePlaylistEntry.mockResolvedValue({ data: undefined });
+  const one = detail({ entries: [detail().entries[0]], song_count: 1 });
+  renderPlaylist(one);
+  fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+  getPlaylist.mockResolvedValue({
+    data: detail({ entries: [], song_count: 0 }),
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: /^Remove .* from the playlist$/ }),
+  );
+  const done = await screen.findByRole("button", { name: "Done" });
+  await waitFor(() => expect(done).toHaveFocus());
+
+  fireEvent.click(done);
+
+  const edit = screen.getByRole("button", { name: "Edit" });
+  expect(edit).toHaveFocus();
+  act(() => edit.blur());
+  expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
 });

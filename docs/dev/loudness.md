@@ -227,12 +227,12 @@ is dropped without a word, on load and so on save.
 
 **Part 2, the library pass (built).** `downloads/loudness_pass.py`, behind `GET`, `POST` and
 `DELETE /downloads/loudness` (`settings.manage`) and the `loudness.changed` event; the row is
-*Songs already in the library* under **Normalize loudness** on the Settings page
+*Songs already in the library* under **Even out loudness** on the Settings page
 (`LoudnessPassRow`). Open to the user's veto:
 
 - **Opt-in** (the orchestrator's ruling): nothing runs on a rescan or at startup; the host
   presses **Even out** and watches it run, because it rewrites the host's own files. It runs
-  whatever the **Normalize loudness** switch says, which tags the downloads. Ultrastar
+  whatever the **Even out loudness** switch says, which tags the downloads. Ultrastar
   Deluxe only hears the tags while its own **ReplayGain** option is on, and that switch is
   also what turns the option on before every song: with it off, the option stays as the
   host set it, and the pass tags files that may play untouched.
@@ -306,7 +306,7 @@ and in Ultrastar Deluxe. Open to the user's veto:
 - **Without Web Audio** — no `AudioContext`, one that cannot be made, or an element it cannot
   route — the factor goes into the element's `volume`, **down only**
   (`volume × min(factor, 1)`): a loud song comes down, a quiet one plays as it is.
-- **Not gated on Normalize loudness.** The host evens out every song whose numbers are on its
+- **Not gated on Even out loudness.** The host evens out every song whose numbers are on its
   row, whatever the switch says: the switch is what tags downloads and turns USDX's option on,
   and a song measured once keeps its numbers.
 

@@ -42,10 +42,13 @@ async def test_list_settings_returns_definitions_with_defaults(client: AsyncClie
         "value": "",
         "value_type": "str",
         "default": "",
-        "group": "USDB",
-        "description": "Account used to search and download songs from usdb.animux.de.",
+        "group": "Downloads",
+        "description": (
+            "Your account at usdb.animux.de. Wingman searches and downloads songs with it."
+        ),
         "secret": False,
         "advanced": False,
+        "choices": None,
         "is_set": False,
     }
     assert by_key["usdb.password"]["secret"] is True
@@ -99,9 +102,29 @@ async def test_patch_unknown_setting_is_404(client: AsyncClient) -> None:
 async def test_patch_with_a_wrong_type_is_rejected(client: AsyncClient) -> None:
     response = await client.patch("/api/v1/settings/usdb.username", json={"value": 5})
     assert response.status_code == 422
+    assert response.json()["detail"] == "Enter text."
 
     listed = {item["key"]: item for item in (await client.get("/api/v1/settings")).json()}
     assert listed["usdb.username"]["value"] == ""
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "reason"),
+    [
+        ("downloads.parallel", 0, "Enter a whole number from 1 to 10."),
+        ("downloads.parallel", 2.5, "Enter a whole number."),
+        ("sound.master_volume", 101, "Enter a whole number from 0 to 100."),
+        ("usdb.base_url", "usdb", "The address has to start with http:// or https://."),
+        ("host.join_url", "a b", "Take the spaces out of the address."),
+        ("downloads.normalize_loudness", "yes", "Choose on or off."),
+    ],
+)
+async def test_a_refused_value_is_answered_with_a_sentence_and_no_key(
+    client: AsyncClient, key: str, value: object, reason: str
+) -> None:
+    response = await client.patch(f"/api/v1/settings/{key}", json={"value": value})
+    assert response.status_code == 422
+    assert response.json() == {"detail": reason}
 
 
 def test_bootstrap_settings_read_the_wingman_env_prefix(

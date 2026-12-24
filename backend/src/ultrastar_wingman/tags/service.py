@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth.model import Group, User
 from ..auth.permissions import ADMIN, GUEST, NotAssignableError, UnknownGroupError
+from ..db import sql_lower
 from ..events import SongTagsChanged, TagsChanged, event_bus
 from ..players.model import Player
 from ..players.schema import avatar_version
@@ -383,7 +384,7 @@ async def assignments(
 async def _check_name(session: AsyncSession, name: str, tag_id: str | None) -> None:
     """Raises `DuplicateTagNameError`. Case-insensitive, like the unique index behind it —
     which would otherwise turn a second "Broken" into a 500."""
-    query = select(Tag).where(func.lower(Tag.name) == name.lower())
+    query = select(Tag).where(func.lower(Tag.name) == sql_lower(name))
     if tag_id is not None:
         query = query.where(Tag.id != tag_id)
     clash = await session.scalar(query)

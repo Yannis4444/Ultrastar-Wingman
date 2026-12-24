@@ -25,6 +25,8 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from conftest import ADMIN_TOKEN, add_session, add_user
+from ultrastar_wingman.auth.deps import COOKIE_NAME
 from ultrastar_wingman.auth.model import utcnow
 from ultrastar_wingman.downloads import loudness
 from ultrastar_wingman.karaoke import service, usdx_window
@@ -416,6 +418,27 @@ async def test_a_duet_records_who_came_first_and_how_big_the_field_was(
         await session.execute(select(Score.player_name, Score.placement, Score.field_size))
     )
     assert remaining == [("Alex", 1, 2)]
+
+
+async def test_two_singers_apart_only_in_an_umlauts_case_keep_their_own_scores(
+    client: AsyncClient, session: AsyncSession, configured: FakeUsdx, song: str
+) -> None:
+    upper = await add_player(client, "Ä")
+    lower = await add_player(client, "ä")
+    configured.behave(scores=[("Ä", 7000, 2000, 3), ("ä", 8500, 2001, 3)])
+
+    await sing(
+        client,
+        song,
+        [{"color": "blue", "player_id": upper["id"]}, {"color": "red", "player_id": lower["id"]}],
+    )
+    await service.wait_for_sing_end()
+
+    scores = await session.scalars(select(Score).order_by(Score.id))
+    assert [(score.player_id, score.score) for score in scores] == [
+        (upper["id"], 7000),
+        (lower["id"], 8500),
+    ]
 
 
 async def test_two_singers_on_the_same_score_share_the_first_place(
@@ -1023,6 +1046,89 @@ async def test_an_unconfigured_usdx_is_a_clear_error(
     assert (await client.get("/api/v1/karaoke/current")).json() == {"sing": None}
 
 
+@pytest.mark.parametrize("who", ["guest", "account", "viewer", "admin"])
+async def test_only_a_caller_who_may_see_the_settings_reads_what_is_missing(
+    client: AsyncClient,
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    fake_usdx: FakeUsdx,
+    who: str,
+) -> None:
+    """The problems name settings and paths of the host's machine. Every door to a sing says
+    them to the same readers as the status does, and to everybody else only that it is not
+    set up."""
+    song = await add_song(session, make_song_dir(fake_usdx.songs_dir, "Artist - Title"))
+    player = await add_player(client, "Yannis")
+    await SettingsService(session).set("usdx.executable", "C:/secret/place/ultrastardx.exe")
+    slots = [{"color": "blue", "player_id": player["id"]}]
+    viewers = await client.post(
+        "/api/v1/groups", json={"name": "Viewers", "capabilities": ["settings.view"]}
+    )
+    groups = [viewers.json()["id"]] if who == "viewer" else []
+    cookies = {COOKIE_NAME: ADMIN_TOKEN} if who == "admin" else {}
+    if who in ("account", "viewer"):
+        user_id = await add_user(session_factory, "somebody", groups=groups)
+        await add_session(session_factory, "their-token", user_id)
+        cookies = {COOKIE_NAME: "their-token"}
+
+    async with AsyncClient(
+        transport=client._transport, base_url=client.base_url, cookies=cookies
+    ) as caller:
+        opened = await caller.post(
+            "/api/v1/karaoke/selection", json={"song_id": song, "slots": slots}
+        )
+        assert opened.status_code == 201, opened.text
+        started = await caller.post(
+            "/api/v1/karaoke/selection/start", json={"token": opened.json()["token"]}
+        )
+        await caller.delete(
+            "/api/v1/karaoke/selection", headers={"X-Selection-Token": opened.json()["token"]}
+        )
+        sung = await caller.post("/api/v1/karaoke/sing", json={"song_id": song, "slots": slots})
+        status = (await caller.get("/api/v1/karaoke/status")).json()
+
+    assert status["configured"] is False
+    for response in (started, sung):
+        assert response.status_code == 400
+        assert response.json()["detail"] == {
+            "error": "usdx_not_configured",
+            "problems": status["problems"],
+        }
+        assert ("C:" in response.text) is (who in ("viewer", "admin"))
+    assert bool(status["problems"]) is (who in ("viewer", "admin"))
+
+
+@pytest.mark.parametrize("who", ["guest", "admin"])
+async def test_a_program_that_did_not_start_is_not_told_as_one_that_is_not_set_up(
+    client: AsyncClient, session: AsyncSession, configured: FakeUsdx, song: str, who: str
+) -> None:
+    """A guest learns that it did not start, which an empty list would hide, and neither the
+    path nor what Windows said."""
+    broken = configured.base / "not-an-executable.exe"
+    broken.write_bytes(b"")
+    await SettingsService(session).set("usdx.executable", str(broken))
+    player = await add_player(client, "Yannis")
+
+    async with AsyncClient(
+        transport=client._transport,
+        base_url=client.base_url,
+        cookies={COOKIE_NAME: ADMIN_TOKEN} if who == "admin" else {},
+    ) as caller:
+        response = await caller.post(
+            "/api/v1/karaoke/sing",
+            json={"song_id": song, "slots": [{"color": "blue", "player_id": player["id"]}]},
+        )
+
+    assert response.status_code == 400
+    detail = response.json()["detail"]
+    assert detail["error"] == "usdx_not_configured"
+    if who == "guest":
+        assert detail["problems"] == ["cannot start Ultrastar Deluxe"]
+        assert broken.name not in response.text
+    else:
+        assert detail["problems"][0].startswith(f"cannot start '{broken}': ")
+
+
 async def test_the_status_of_a_configured_usdx_is_clean(
     client: AsyncClient, configured: FakeUsdx
 ) -> None:
@@ -1090,9 +1196,47 @@ async def test_a_missing_executable_is_a_clear_error(
     )
 
     assert response.status_code == 400
-    assert response.json()["detail"]["error"] == "usdx_not_configured"
+    detail = response.json()["detail"]
+    assert detail["error"] == "usdx_not_configured"
+    # The override is what is wrong, so the problem names it and not the folder.
+    assert detail["problems"] == [
+        f"'usdx.executable' is not a file: {configured.base / 'not-there.exe'}"
+    ]
     # Nothing was recorded for a song that never started.
     assert list(await session.scalars(select(Sing))) == []
+
+
+async def test_a_folder_without_the_program_is_the_folder_s_problem(
+    client: AsyncClient, session: AsyncSession, configured: FakeUsdx
+) -> None:
+    """No override: the program was looked for in the folder, and the folder is named."""
+    await SettingsService(session).reset("usdx.executable")
+
+    body = (await client.get("/api/v1/karaoke/status")).json()
+
+    assert body["configured"] is False
+    assert body["problems"] == [
+        f"'usdx.base_path' holds no ultrastardx.exe: {configured.base / 'ultrastardx.exe'}"
+    ]
+
+
+async def test_a_program_without_a_folder_misses_the_other_four_paths(
+    client: AsyncClient, session: AsyncSession, configured: FakeUsdx
+) -> None:
+    """The override alone is not an installation: the rest is worked out from the folder."""
+    await SettingsService(session).reset("usdx.base_path")
+
+    problems = (await client.get("/api/v1/karaoke/status")).json()["problems"]
+
+    assert problems == [
+        f"'{key}' is not set and cannot be derived from 'usdx.base_path'"
+        for key in (
+            "usdx.config_file",
+            "usdx.avatars_dir",
+            "usdx.ultrastar_db",
+            "usdx.songs_dir",
+        )
+    ]
 
 
 # --- USDX for its own settings -----------------------------------------------------------

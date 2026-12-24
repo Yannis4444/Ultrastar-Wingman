@@ -40,14 +40,16 @@ def parse_slot_colors(raw: str) -> list[str]:
     if len(names) not in PLAYER_COUNTS:
         allowed = ", ".join(str(count) for count in PLAYER_COUNTS[:-1])
         raise InvalidSlotColorsError(
-            f"{len(names)} slot(s): Ultrastar Deluxe plays {allowed} or "
-            f"{PLAYER_COUNTS[-1]} players on one screen"
+            f"Choose {allowed}, or {PLAYER_COUNTS[-1]} singers. Ultrastar Deluxe cannot "
+            f"show {len(names)} on one screen."
         )
     unknown = [name for name in names if name not in COLOR_NAMES]
     if unknown:
-        raise InvalidSlotColorsError(f"unknown color(s): {', '.join(unknown)}")
+        raise InvalidSlotColorsError(
+            f"Ultrastar Deluxe does not know the color {', '.join(unknown)}."
+        )
     if len(set(names)) != len(names):
-        raise InvalidSlotColorsError("every player needs a color of their own")
+        raise InvalidSlotColorsError("Give every singer a color of their own.")
     return names
 
 

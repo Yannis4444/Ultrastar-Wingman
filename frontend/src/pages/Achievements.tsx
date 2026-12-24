@@ -27,12 +27,18 @@ import { useAuth } from "../auth";
 import AchievementBadge from "../components/AchievementBadge";
 import EmptyState from "../components/EmptyState";
 import { Icon } from "../components/icons";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import Modal from "../components/Modal";
 import PageHeader from "../components/PageHeader";
 import PickerRow from "../components/PickerRow";
 import { SettingSaved } from "../components/SettingField";
-import { errorDetail, errorMessage, missingPermission } from "../errors";
+import {
+  askForAccess,
+  errorDetail,
+  errorMessage,
+  missingPermission,
+} from "../errors";
 import {
   useReorderFocus,
   type ReorderDirection,
@@ -830,8 +836,8 @@ export default function Achievements() {
         <>
           {!allowed && (
             <p className="settings-notice">
-              Achievements are looked after by the host. Ask the host for
-              access.
+              Achievements are looked after by the host.{" "}
+              {askForAccess(auth.user)}
             </p>
           )}
 
@@ -840,9 +846,12 @@ export default function Achievements() {
               {catalogue.isPending && <Loading />}
 
               {catalogue.isError && (
-                <p className="error-notice achievements-notice" role="alert">
-                  Could not load the achievements.
-                </p>
+                <LoadError
+                  className="achievements-notice"
+                  message="Could not load the achievements."
+                  error={catalogue.error}
+                  onRetry={() => void catalogue.refetch()}
+                />
               )}
 
               {settings !== undefined && (
@@ -850,7 +859,7 @@ export default function Achievements() {
                   <AchievementSettingRow
                     id="enabled"
                     label="Enabled"
-                    description="Off for the whole app: nobody earns anything and no badge is drawn."
+                    description="When this is off, nobody earns anything and no badge is drawn."
                     saved={savedField === "enabled"}
                     inline
                   >

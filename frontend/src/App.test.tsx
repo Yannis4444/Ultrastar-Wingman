@@ -1,7 +1,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import App from "./App";
+import { meResponse, userRead } from "./test/auth";
 import { FakeSocket } from "./test/fakeSocket";
 
 // Home asks for the running song, the library, the wishlist and the version;
@@ -30,9 +37,12 @@ vi.mock("./api/sdk.gen", async (importOriginal) => ({
   listPlaylists: vi.fn(async () => ({ data: { playlists: [] } })),
 }));
 
-function renderApp(entry: string | { pathname: string; state?: unknown }) {
+function renderApp(
+  entry: string | { pathname: string; state?: unknown },
+  client = new QueryClient(),
+) {
   return render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
         <App />
       </MemoryRouter>
@@ -155,4 +165,167 @@ test("a groups change makes every open page read who it is again", async () => {
   await waitFor(() =>
     expect(vi.mocked(getMe).mock.calls.length).toBeGreaterThan(before),
   );
+});
+
+test("without an answer to who is reading, every page says so and asks again", async () => {
+  const { getMe } = await import("./api/sdk.gen");
+  const answer = vi.mocked(getMe).getMockImplementation();
+  vi.mocked(getMe).mockRejectedValue(new TypeError("Failed to fetch"));
+  renderApp("/user");
+
+  // From the first failure on, not after the last retry.
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Wingman does not answer. Check that it is running, then try again.",
+  );
+  expect(screen.queryByRole("heading", { name: "You" })).toBeNull();
+  expect(screen.getByRole("link", { name: "Songs" })).toBeInTheDocument();
+
+  vi.mocked(getMe).mockImplementation(answer!);
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+  expect(
+    await screen.findByRole("heading", { name: "You" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("a second try that fails too never draws the page, and keeps the keyboard", async () => {
+  const { getMe } = await import("./api/sdk.gen");
+  const answer = vi.mocked(getMe).getMockImplementation();
+  vi.mocked(getMe).mockRejectedValue(new TypeError("Failed to fetch"));
+  // The retries are over.
+  renderApp(
+    "/user/groups/new",
+    new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  );
+  await screen.findByRole("alert");
+  const again = screen.getByRole("button", { name: "Try again" });
+  let fail: (error: Error) => void = () => {};
+  vi.mocked(getMe).mockImplementation(
+    () => new Promise((_, reject) => (fail = reject)) as never,
+  );
+  vi.mocked(getMe).mockClear();
+  again.focus();
+  fireEvent.click(again);
+  await waitFor(() => expect(getMe).toHaveBeenCalled());
+
+  // Asked, and nobody knows who is reading yet: no editor for an unknown.
+  expect(screen.getByRole("alert")).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+
+  await act(async () => fail(new TypeError("Failed to fetch")));
+  expect(screen.getByRole("alert")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
+  vi.mocked(getMe).mockImplementation(answer!);
+});
+
+test("Try again asks at once, also between two automatic tries", async () => {
+  const { getMe } = await import("./api/sdk.gen");
+  const answer = vi.mocked(getMe).getMockImplementation();
+  vi.mocked(getMe).mockRejectedValue(new TypeError("Failed to fetch"));
+  renderApp(
+    "/user",
+    // Long enough that no automatic try is the one that answers.
+    new QueryClient({ defaultOptions: { queries: { retryDelay: 60_000 } } }),
+  );
+  await screen.findByRole("alert");
+
+  vi.mocked(getMe).mockImplementation(answer!);
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+  expect(
+    await screen.findByRole("heading", { name: "You" }),
+  ).toBeInTheDocument();
+});
+
+const ADMIN_PAGES = [
+  "/user/groups",
+  "/user/groups/new",
+  "/user/tags",
+  "/user/tags/new",
+  "/user/tags/favorites",
+  "/user/achievements",
+  "/user/achievements/new",
+  "/user/devices",
+  "/user/devices/new",
+  "/user/devices/d1",
+  "/user/accounts",
+];
+
+test.each(ADMIN_PAGES)(
+  "%s tells a guest to log in and an account to ask the host",
+  async (path) => {
+    const { getMe } = await import("./api/sdk.gen");
+    const answer = vi.mocked(getMe).getMockImplementation();
+    const { unmount } = renderApp(path);
+    expect(
+      await screen.findByText(/ Log in or ask the host for access\.$/),
+    ).toBeInTheDocument();
+    unmount();
+
+    vi.mocked(getMe).mockResolvedValue(
+      meResponse([], { user: userRead() }) as never,
+    );
+    renderApp(path);
+    expect(
+      await screen.findByText(/\. Ask the host for access\.$/),
+    ).toBeInTheDocument();
+    vi.mocked(getMe).mockImplementation(answer!);
+  },
+);
+
+test("the TV keeps its stage while nobody knows who is reading", async () => {
+  const { getMe } = await import("./api/sdk.gen");
+  const answer = vi.mocked(getMe).getMockImplementation();
+  vi.mocked(getMe).mockClear().mockRejectedValue(new TypeError("no network"));
+  renderApp("/host");
+  await waitFor(() => expect(getMe).toHaveBeenCalled());
+
+  expect(screen.getByText("Scan to join")).toBeInTheDocument();
+  expect(screen.queryByText(/Wingman does not answer/)).toBeNull();
+  vi.mocked(getMe).mockImplementation(answer!);
+});
+
+test("a page open through a restart catches up when the connection is back", async () => {
+  const { getMe, listPlaylists } = await import("./api/sdk.gen");
+  const answer = vi.mocked(getMe).getMockImplementation();
+  vi.mocked(getMe).mockResolvedValue(meResponse(["playlists.view"]) as never);
+  vi.mocked(listPlaylists).mockClear();
+  renderApp("/songs/playlists");
+  await waitFor(() => expect(listPlaylists).toHaveBeenCalledTimes(1));
+
+  FakeSocket.deliver({ event: "server.ready", version: "1" });
+  FakeSocket.deliver({ event: "server.ready", version: "1" });
+
+  await waitFor(() => expect(listPlaylists).toHaveBeenCalledTimes(2));
+  vi.mocked(getMe).mockImplementation(answer!);
+});
+
+test("an address without a page says so and leads home", async () => {
+  renderApp("/nope");
+
+  expect(
+    screen.getByRole("heading", { name: "Page not found" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText("There is no page at this address."),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute(
+    "href",
+    "/",
+  );
+  expect(document.title).toBe("Page not found · Ultrastar Wingman");
+});
+
+test("the page is the main landmark and names the browser tab", () => {
+  renderApp("/");
+
+  expect(document.title).toBe("Home · Ultrastar Wingman");
+  // The tab bar is beside it, not in it: jumping to the content skips the bar.
+  expect(screen.getByRole("main")).not.toContainElement(
+    screen.getByRole("navigation"),
+  );
+
+  fireEvent.click(screen.getByRole("link", { name: "Songs" }));
+  expect(document.title).toBe("Songs · Ultrastar Wingman");
 });

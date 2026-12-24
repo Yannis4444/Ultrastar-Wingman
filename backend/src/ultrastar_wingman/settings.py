@@ -6,10 +6,12 @@ Definitions are code, values are data: adding a setting means adding one
 
 import json
 import logging
+import re
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 
 from sqlalchemy import String, Text, delete, select
+from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -20,8 +22,8 @@ from .db import Base
 # `downloads.ytdlp_arguments` and `updates.versions` are leaves on purpose — they must never
 # import this module back, or the services that do close the circle.
 from .downloads.video_quality import DEFAULT_VIDEO_FORMAT, validate_video_format
-from .downloads.ytdlp_arguments import validate_ytdlp_args
-from .join_url import validate_join_url
+from .downloads.ytdlp_arguments import COOKIE_BROWSERS, validate_ytdlp_args
+from .join_url import validate_base_url, validate_join_url, validate_web_address
 from .karaoke.slots import DEFAULT_SLOT_COLORS_SETTING, validate_slot_colors
 from .karaoke.weighting import FAIR_WISHES, REST_SKIPPED
 from .sound import (
@@ -41,9 +43,13 @@ logger = logging.getLogger(__name__)
 SettingValue = str | int | bool | float
 
 # Beyond the type: raises `ValueError` when the value is of the right type but still
-# unusable (a color list USDX could not be pointed at). Kept as a plain callable so a
-# domain module owns its own rules and the registry stays domain-agnostic.
+# unusable (a color list USDX could not be pointed at), with a whole sentence saying what
+# to enter instead: the settings page shows it under the field. Kept as a plain callable so
+# a domain module owns its own rules and the registry stays domain-agnostic.
 Validator = Callable[[SettingValue], None]
+
+# What a typed value is stored as, for one that comes in more forms than its reader takes.
+Normalizer = Callable[[SettingValue], SettingValue]
 
 
 class Setting(Base):
@@ -68,7 +74,16 @@ class SettingDefinition:
     # these away inside their group instead of putting them in a group of their own: what
     # they belong to does not change, only how loudly they are shown.
     advanced: bool = False
+    # The only values a `str` setting takes, in the order the UI offers them: it draws a
+    # select instead of a text box. Checked before `validate`, which then need not.
+    choices: tuple[str, ...] | None = None
+    # The least and the most an `int` setting takes. A stored number outside them, from before
+    # there was a limit, reads as the nearer one; `validate` is what refuses a new one.
+    bounds: tuple[int, int] | None = None
     validate: Validator | None = None
+    # Applied to a written value before the checks, never to a stored one: what it returns is
+    # what is stored, answered and shown.
+    normalize: Normalizer | None = None
 
 
 class UnknownSettingError(LookupError):
@@ -77,14 +92,27 @@ class UnknownSettingError(LookupError):
         self.key = key
 
 
+# What a value of the wrong type is answered with, by the type the setting takes.
+_TYPE_REASONS: dict[type[SettingValue], str] = {
+    int: "Enter a whole number.",
+    float: "Enter a number.",
+    bool: "Choose on or off.",
+    str: "Enter text.",
+}
+
+
 class SettingTypeError(TypeError):
+    """`str()` names the key and the types, for a log; `reason` is for whoever typed it."""
+
     def __init__(self, key: str, expected: type[SettingValue], got: type[object]) -> None:
         super().__init__(f"setting '{key}' expects {expected.__name__}, got {got.__name__}")
         self.key = key
+        self.reason = _TYPE_REASONS[expected]
 
 
 class SettingValueError(ValueError):
-    """Right type, unusable value — the definition's own validator said no."""
+    """Right type, unusable value — the definition's own validator said no. `reason` is its
+    sentence, without the key: what an API answers, because a page shows it under a label."""
 
     def __init__(self, key: str, reason: str) -> None:
         super().__init__(f"setting '{key}': {reason}")
@@ -132,26 +160,146 @@ def compute_default(key: str, computed: ComputedDefault) -> None:
     COMPUTED_DEFAULTS[key] = computed
 
 
+# Every worker runs its own yt-dlp and ffmpeg, and USDB is one small site: more than this
+# at once only makes each of them slower.
+MAX_PARALLEL_DOWNLOADS = 10
+
+
+def _validate_parallel(value: SettingValue) -> None:
+    if not 1 <= int(value) <= MAX_PARALLEL_DOWNLOADS:
+        raise ValueError(f"Enter a whole number from 1 to {MAX_PARALLEL_DOWNLOADS}.")
+
+
+def _path(value: SettingValue) -> SettingValue:
+    """A path as a program takes it: Explorer's *Copy as path* puts it in quotes."""
+    text = str(value).strip()
+    if len(text) > 1 and text[0] == text[-1] == '"':
+        text = text[1:-1].strip()
+    return text
+
+
+def _paths(value: SettingValue) -> SettingValue:
+    return "\n".join(str(_path(line)) for line in str(value).splitlines())
+
+
+# The program at the end of a path, as a shortcut's target has it.
+_USDX_PROGRAM = re.compile(r"[\\/]+ultrastardx\.exe$", re.IGNORECASE)
+
+
+def _usdx_folder(value: SettingValue) -> SettingValue:
+    """The Ultrastar Deluxe folder, also from the path of the program in it."""
+    text = str(_path(value))
+    folder = _USDX_PROGRAM.sub("", text)
+    if folder != text and (not folder or folder.endswith(":")):
+        # A root keeps its slash: `C:` alone is whatever folder is current on that drive.
+        return text[: len(folder) + 1]
+    return folder
+
+
+def _validate_issuer(value: SettingValue) -> None:
+    if str(value).strip():  # empty is the default: no provider yet
+        validate_web_address(value)
+
+
+# The groups are named in the words the Settings page heads them with, and the page orders
+# them by what a host needs first (`GROUP_ORDER` in `frontend/src/pages/Settings.tsx`).
+# Inside a group the order is the one the settings are registered in below: what a normal
+# host touches first, the `advanced` ones last. A description is one or two short sentences
+# for somebody who has never heard of yt-dlp or OIDC (docs/dev/documentation.md section 11);
+# the page's labels are `frontend/src/settings.ts`'s.
+
+# --- Ultrastar Deluxe ------------------------------------------------------------------
+# Not listed at all by a Wingman that brings its own Ultrastar Deluxe (`usdx_paths.KEYS`).
+
 register(
     SettingDefinition(
-        key="usdb.username",
+        key="usdx.base_path",
         value_type=str,
         default="",
-        group="USDB",
-        description="Account used to search and download songs from usdb.animux.de.",
+        group="Ultrastar Deluxe",
+        description=(
+            "The folder that contains ultrastardx.exe. Wingman finds everything else in it."
+        ),
+        normalize=_usdx_folder,
     )
 )
+register(
+    SettingDefinition(
+        key="usdx.executable",
+        value_type=str,
+        default="",
+        group="Ultrastar Deluxe",
+        description="The program, if it is not ultrastardx.exe in that folder.",
+        advanced=True,
+        normalize=_path,
+    )
+)
+register(
+    SettingDefinition(
+        key="usdx.config_file",
+        value_type=str,
+        default="",
+        group="Ultrastar Deluxe",
+        description=(
+            "config.ini, where Wingman writes the singers, their colors, and their pictures."
+        ),
+        advanced=True,
+        normalize=_path,
+    )
+)
+register(
+    SettingDefinition(
+        key="usdx.avatars_dir",
+        value_type=str,
+        default="",
+        group="Ultrastar Deluxe",
+        description="The folder Ultrastar Deluxe reads player pictures from.",
+        advanced=True,
+        normalize=_path,
+    )
+)
+register(
+    SettingDefinition(
+        key="usdx.songs_dir",
+        value_type=str,
+        default="",
+        group="Ultrastar Deluxe",
+        # Not the songs folder of the Songs group, which only says where Wingman looks.
+        # When a song is copied: `karaoke.usdx._needs_copy`.
+        description=(
+            "The folder Ultrastar Deluxe loads songs from. Wingman copies a song here if it "
+            "cannot start from its own folder."
+        ),
+        advanced=True,
+        normalize=_path,
+    )
+)
+register(
+    SettingDefinition(
+        key="usdx.ultrastar_db",
+        value_type=str,
+        default="",
+        group="Ultrastar Deluxe",
+        description="Ultrastar.db, where Wingman reads the scores after a song.",
+        advanced=True,
+        normalize=_path,
+    )
+)
+
+# --- Songs -----------------------------------------------------------------------------
+
 register(
     SettingDefinition(
         key="songs.directory",
         value_type=str,
         default="",
         group="Songs",
+        # No rescan follows a change (CLAUDE.md, `songs/`), so the sentence says to run one.
         description=(
-            "The folder Wingman scans for songs. Usually that is the one Ultrastar Deluxe "
-            "already uses, but any folder works. Ultrastar Deluxe itself always loads "
-            "from its own songs folder, whatever this one says."
+            "Where Wingman looks for songs and saves downloads. Rescan on the Songs tab "
+            "after a change."
         ),
+        normalize=_path,
     )
 )
 register(
@@ -160,21 +308,162 @@ register(
         value_type=str,
         default="",
         group="Songs",
-        description="Further directories to scan for songs, one path per line.",
+        description=(
+            "More folders to look for songs in, one per line. Rescan on the Songs tab "
+            "after a change."
+        ),
+        advanced=True,
+        normalize=_paths,
+    )
+)
+
+# --- Downloads -------------------------------------------------------------------------
+# The USDB account first: nothing is searched or downloaded without it. Then the browser
+# whose cookies most hosts need before a video downloads at all.
+
+register(
+    SettingDefinition(
+        key="usdb.username",
+        value_type=str,
+        default="",
+        group="Downloads",
+        description=(
+            "Your account at usdb.animux.de. Wingman searches and downloads songs with it."
+        ),
+    )
+)
+register(
+    SettingDefinition(
+        key="usdb.password",
+        value_type=str,
+        default="",
+        group="Downloads",
+        description="The password of that account. Never shown again once saved.",
+        secret=True,
+    )
+)
+register(
+    SettingDefinition(
+        key="downloads.cookies_from_browser",
+        value_type=str,
+        default="",
+        group="Downloads",
+        description=(
+            "Many videos need a browser signed in to YouTube. On Windows, sign in with Firefox "
+            "on the karaoke PC, then choose it."
+        ),
+        choices=COOKIE_BROWSERS,
+    )
+)
+register(
+    SettingDefinition(
+        key="downloads.video_format",
+        value_type=str,
+        default=DEFAULT_VIDEO_FORMAT,
+        group="Downloads",
+        # The presets and the string each one stands for are what the settings UI puts on
+        # the screen; repeating them here would only be the same list twice.
+        description="How sharp the video is. A smaller video downloads faster.",
+        validate=validate_video_format,
+    )
+)
+register(
+    SettingDefinition(
+        # `downloads.loudness.NORMALIZE_SETTING`; also what switches Ultrastar Deluxe's own
+        # ReplayGain option on (`karaoke.usdx_config.write_player_config`).
+        key="downloads.normalize_loudness",
+        value_type=bool,
+        default=True,
+        group="Downloads",
+        # New downloads only: the songs already there are `downloads.loudness_pass`, which a
+        # host has to start, in a row a reader without `settings.manage` does not see. So the
+        # sentence points at no row.
+        description=(
+            "Makes new downloads play equally loud in Ultrastar Deluxe. Songs already in the "
+            "library stay as they are."
+        ),
+    )
+)
+register(
+    SettingDefinition(
+        key="downloads.parallel",
+        value_type=int,
+        default=2,
+        group="Downloads",
+        description=(
+            "How many songs download at the same time. Close Wingman and start it again "
+            "after a change."
+        ),
+        bounds=(1, MAX_PARALLEL_DOWNLOADS),
+        validate=_validate_parallel,
+    )
+)
+register(
+    SettingDefinition(
+        key="usdb.base_url",
+        value_type=str,
+        default="https://usdb.animux.de",
+        group="Downloads",
+        description="Change this only if USDB moves to another address.",
+        validate=validate_base_url,
         advanced=True,
     )
 )
+register(
+    SettingDefinition(
+        key="downloads.ffmpeg",
+        value_type=str,
+        default="ffmpeg",
+        group="Downloads",
+        description=(
+            "Takes the audio out of a video. Left as it is, Wingman uses the system's ffmpeg "
+            "or, on Windows, downloads its own."
+        ),
+        advanced=True,
+        normalize=_path,
+    )
+)
+register(
+    SettingDefinition(
+        key="downloads.ytdlp_path",
+        value_type=str,
+        default="",
+        group="Downloads",
+        description="The yt-dlp program. Left empty, Wingman downloads and updates its own.",
+        advanced=True,
+        normalize=_path,
+    )
+)
+register(
+    SettingDefinition(
+        key="downloads.ytdlp_arguments",
+        value_type=str,
+        default="",
+        group="Downloads",
+        description=(
+            "For every download, such as --proxy. Quote a value with a space. A backslash "
+            "stays as typed. Never shown again."
+        ),
+        # A `--password` or `--video-password` here must not reach the settings page in
+        # plain text, nor — above all — the websocket every guest phone holds, which only a
+        # secret's masking keeps it off.
+        secret=True,
+        advanced=True,
+        validate=validate_ytdlp_args,
+    )
+)
+
+# --- Karaoke ---------------------------------------------------------------------------
+
 register(
     SettingDefinition(
         key="karaoke.player_colors",
         value_type=str,
         default=DEFAULT_SLOT_COLORS_SETTING,
         group="Karaoke",
-        description=(
-            "The singing slots, as Ultrastar Deluxe color names separated by commas. How "
-            "many there are is how many players sing at once: 1, 2, 3, 4, or 6. Those are "
-            "the counts Ultrastar Deluxe plays on one screen."
-        ),
+        # Stored as Ultrastar Deluxe color names separated by commas; the page draws a
+        # count and a color per slot, and the sentence is about those.
+        description="How many people sing at once, and the microphone color of each.",
         validate=validate_slot_colors,
     )
 )
@@ -187,9 +476,7 @@ register(
         default=True,
         group="Karaoke",
         description=(
-            "Wishlist (weighted) gives everybody who wished a fair share: each further wish "
-            "of the same person counts a little less, so a long wishlist does not drown out "
-            "a short one. Off: every wish counts the same."
+            "On Wishlist (weighted), each further wish of the same person counts a little less."
         ),
     )
 )
@@ -199,49 +486,25 @@ register(
         value_type=bool,
         default=True,
         group="Karaoke",
+        # The host screen's reel alone: a spin on a phone neither marks a song nor
+        # weighs one down (`karaoke.reel`).
         description=(
-            "When the reel on the host screen lands on a song and the room spins again "
-            "instead of singing it, that song comes up less often for the next half hour. "
-            "It is never left out."
+            "A song the reel on the host screen landed on and the room spun past comes up "
+            "less often for half an hour."
         ),
     )
 )
-register(
-    SettingDefinition(
-        key="host.join_url",
-        value_type=str,
-        default="",
-        group="Host",
-        description=(
-            "The address guests open on their phones, e.g. http://192.168.0.5:1234. It is "
-            "what the QR code on the host screen encodes. Empty picks the machine's LAN "
-            "address automatically. That is right unless a VPN or a second network card "
-            "makes Wingman guess wrong."
-        ),
-        validate=validate_join_url,
-    )
-)
-register(
-    SettingDefinition(
-        # `updates.service`: off, Wingman sends GitHub nothing at all.
-        key=CHECK_FOR_UPDATES,
-        value_type=bool,
-        default=True,
-        group="Host",
-        description=(
-            "Ask GitHub twice a day whether a newer Wingman is out, and say so on the host "
-            "screen. The question carries nothing about you or this party. Off, Wingman "
-            "never asks."
-        ),
-    )
-)
+
+# --- Sound -----------------------------------------------------------------------------
+# Each of the two switches stands right above the volume of what it switches.
+
 register(
     SettingDefinition(
         key=MASTER_VOLUME,
         value_type=int,
         default=100,
         group="Sound",
-        description="Everything the host screen plays is scaled by this one.",
+        description="Everything the host screen plays. Ultrastar Deluxe has its own volume.",
         validate=validate_volume,
     )
 )
@@ -251,27 +514,9 @@ register(
         value_type=int,
         default=100,
         group="Sound",
-        description="The background music between songs.",
-        validate=validate_volume,
-    )
-)
-register(
-    SettingDefinition(
-        key=PREVIEW_VOLUME,
-        value_type=int,
-        default=100,
-        group="Sound",
-        description="The song being picked, while the singers are chosen.",
-        validate=validate_volume,
-    )
-)
-register(
-    SettingDefinition(
-        key=EFFECTS_VOLUME,
-        value_type=int,
-        default=100,
-        group="Sound",
-        description="Wingman's own sound effects on the host screen.",
+        description=(
+            "How loud the background music is. Switch that music on with the gear on Home."
+        ),
         validate=validate_volume,
     )
 )
@@ -281,7 +526,19 @@ register(
         value_type=bool,
         default=True,
         group="Sound",
-        description="Play the song being picked on the host screen while the singers are chosen.",
+        description=(
+            "Plays the song being picked on the host screen while the singers are chosen."
+        ),
+    )
+)
+register(
+    SettingDefinition(
+        key=PREVIEW_VOLUME,
+        value_type=int,
+        default=100,
+        group="Sound",
+        description="How loud the song being picked plays.",
+        validate=validate_volume,
     )
 )
 register(
@@ -295,106 +552,57 @@ register(
 )
 register(
     SettingDefinition(
-        key="usdx.base_path",
+        key=EFFECTS_VOLUME,
+        value_type=int,
+        default=100,
+        group="Sound",
+        description="How loud Wingman's sound effects are on the host screen.",
+        validate=validate_volume,
+    )
+)
+
+# --- Host screen -----------------------------------------------------------------------
+
+register(
+    SettingDefinition(
+        key="host.join_url",
         value_type=str,
         default="",
-        group="USDX",
+        group="Host screen",
+        # The page puts the address this comes out as in front of the sentence
+        # (`JoinUrlField`): empty means "guess it", and the guess has to be readable.
         description=(
-            "Ultrastar Deluxe installation directory. The executable, config.ini, avatars "
-            "directory, songs directory, and Ultrastar.db are derived from it unless "
-            "overridden below."
+            "The address in the QR code on the host screen. Leave it empty unless phones "
+            "cannot open Wingman."
+        ),
+        validate=validate_join_url,
+    )
+)
+register(
+    SettingDefinition(
+        # `updates.service`: off, Wingman sends GitHub nothing at all.
+        key=CHECK_FOR_UPDATES,
+        value_type=bool,
+        default=True,
+        group="Host screen",
+        description=(
+            "Asks GitHub twice a day for a newer Wingman and says so on the host screen. "
+            "Sends nothing about you or the party."
         ),
     )
 )
-register(
-    SettingDefinition(
-        key="usdx.executable",
-        value_type=str,
-        default="",
-        group="USDX",
-        description="Overrides the derived <base path>/ultrastardx.exe.",
-        advanced=True,
-    )
-)
-register(
-    SettingDefinition(
-        key="usdx.config_file",
-        value_type=str,
-        default="",
-        group="USDX",
-        description="Overrides the derived <base path>/config.ini (players, colors, avatars).",
-        advanced=True,
-    )
-)
-register(
-    SettingDefinition(
-        key="usdx.avatars_dir",
-        value_type=str,
-        default="",
-        group="USDX",
-        description=(
-            "Overrides the derived <base path>/avatars. Ultrastar Deluxe reads avatars from here."
-        ),
-        advanced=True,
-    )
-)
-register(
-    SettingDefinition(
-        key="usdx.songs_dir",
-        value_type=str,
-        default="",
-        group="USDX",
-        description=(
-            "Overrides the derived <base path>/songs, Ultrastar Deluxe's own songs "
-            "directory. Before it starts a song from another folder, or one with special "
-            "characters in its path, Wingman copies the song in here. This is not "
-            "'songs.directory': that one only says where Wingman looks for songs."
-        ),
-        advanced=True,
-    )
-)
-register(
-    SettingDefinition(
-        key="usdx.ultrastar_db",
-        value_type=str,
-        default="",
-        group="USDX",
-        description=(
-            "Overrides the derived <base path>/Ultrastar.db. Wingman only reads it, to import "
-            "the scores Ultrastar Deluxe wrote after a song."
-        ),
-        advanced=True,
-    )
-)
-register(
-    SettingDefinition(
-        key="usdb.password",
-        value_type=str,
-        default="",
-        group="USDB",
-        description="Password of the usdb.animux.de account.",
-        secret=True,
-    )
-)
-register(
-    SettingDefinition(
-        key="usdb.base_url",
-        value_type=str,
-        default="https://usdb.animux.de",
-        group="USDB",
-        description="Base URL of the USDB instance. Every USDB request is built from it.",
-        advanced=True,
-    )
-)
+
+# --- Single sign-on --------------------------------------------------------------------
+
 register(
     SettingDefinition(
         key="auth.oidc_enabled",
         value_type=bool,
         default=False,
-        group="Auth",
+        group="Single sign-on",
         description=(
-            "Offer login through an OIDC provider (Keycloak and friends) next to the local "
-            "accounts. Needs the issuer and client id below."
+            "Adds a login button for your own login provider. Needs the provider address and "
+            "the client ID."
         ),
     )
 )
@@ -403,11 +611,9 @@ register(
         key="auth.oidc_issuer",
         value_type=str,
         default="",
-        group="Auth",
-        description=(
-            "Issuer URL of the OIDC provider, e.g. https://keycloak.example/realms/party. "
-            "Everything else is read from <issuer>/.well-known/openid-configuration."
-        ),
+        group="Single sign-on",
+        description="The provider's issuer URL, such as https://login.example/realms/party.",
+        validate=_validate_issuer,
     )
 )
 register(
@@ -415,8 +621,8 @@ register(
         key="auth.oidc_client_id",
         value_type=str,
         default="",
-        group="Auth",
-        description="Client id Wingman is registered as at the provider.",
+        group="Single sign-on",
+        description="The client ID Wingman has at the provider.",
     )
 )
 register(
@@ -424,11 +630,10 @@ register(
         key="auth.oidc_client_secret",
         value_type=str,
         default="",
-        group="Auth",
-        description=(
-            "Client secret. Leave empty for a public client: Wingman always sends PKCE, "
-            "which is what protects the code exchange."
-        ),
+        group="Single sign-on",
+        # Wingman always sends PKCE, which is what protects the code exchange of a public
+        # client: that is why the secret may stay empty.
+        description="Leave it empty for a public client. Never shown again once saved.",
         secret=True,
     )
 )
@@ -437,8 +642,8 @@ register(
         key="auth.oidc_display_name",
         value_type=str,
         default="SSO",
-        group="Auth",
-        description="What the login button is called, e.g. the name of your company login.",
+        group="Single sign-on",
+        description="What the login button says, such as the name of your company login.",
     )
 )
 register(
@@ -446,94 +651,12 @@ register(
         key="auth.oidc_scopes",
         value_type=str,
         default="openid profile",
-        group="Auth",
+        group="Single sign-on",
+        # The name proposed at a first login is taken from `profile` and `email`.
         description=(
-            "Space-separated scopes requested at login. `openid` is required. The name "
-            "proposed at a first login is taken from `profile` and `email`."
+            "What Wingman asks the provider for, separated by spaces. openid is required."
         ),
         advanced=True,
-    )
-)
-register(
-    SettingDefinition(
-        key="downloads.parallel",
-        value_type=int,
-        default=2,
-        group="Downloads",
-        description="How many songs are downloaded at the same time. Applied on restart.",
-    )
-)
-register(
-    SettingDefinition(
-        # `downloads.loudness.NORMALIZE_SETTING`; also what switches Ultrastar Deluxe's own
-        # ReplayGain option on (`karaoke.usdx_config.write_player_config`).
-        key="downloads.normalize_loudness",
-        value_type=bool,
-        default=True,
-        group="Downloads",
-        description=(
-            "Even out each download's loudness, so Ultrastar Deluxe plays every song equally loud."
-        ),
-    )
-)
-register(
-    SettingDefinition(
-        key="downloads.ffmpeg",
-        value_type=str,
-        default="ffmpeg",
-        group="Downloads",
-        description=(
-            "ffmpeg executable, used to extract the audio track from the video. The default "
-            "means: the system's ffmpeg, or a copy Wingman downloads itself (Windows only)."
-        ),
-        advanced=True,
-    )
-)
-register(
-    SettingDefinition(
-        key="downloads.video_format",
-        value_type=str,
-        default=DEFAULT_VIDEO_FORMAT,
-        group="Downloads",
-        # The presets and the string each one stands for are what the settings UI puts on
-        # the screen; repeating them here would only be the same list twice.
-        description=(
-            "Which YouTube stream yt-dlp downloads, as a yt-dlp format string. A video is "
-            "always downloaded: Ultrastar Deluxe plays it, and the mp3 is extracted from it."
-        ),
-        validate=validate_video_format,
-    )
-)
-register(
-    SettingDefinition(
-        key="downloads.ytdlp_path",
-        value_type=str,
-        default="",
-        group="Downloads",
-        description=(
-            "yt-dlp executable. Empty means Wingman downloads and updates its own copy "
-            "in the data directory."
-        ),
-        advanced=True,
-    )
-)
-register(
-    SettingDefinition(
-        key="downloads.ytdlp_arguments",
-        value_type=str,
-        default="",
-        group="Downloads",
-        description=(
-            "Extra yt-dlp options for every download, such as --cookies-from-browser "
-            "firefox for age-restricted videos. Quote an argument that holds a space. A "
-            "backslash stays as typed. Never shown again, because it may hold a password."
-        ),
-        # A `--password` or `--video-password` here must not reach the settings page in
-        # plain text, nor — above all — the websocket every guest phone holds, which only a
-        # secret's masking keeps it off.
-        secret=True,
-        advanced=True,
-        validate=validate_ytdlp_args,
     )
 )
 
@@ -587,9 +710,10 @@ class SettingsService:
 
     async def set(self, key: str, value: SettingValue) -> SettingValue:
         definition = self.definition(key)
+        if definition.normalize is not None and type(value) is definition.value_type:
+            value = definition.normalize(value)
         checked = self._check(definition, value)
-        await self._session.merge(Setting(key=key, value=json.dumps(checked)))
-        await self._session.commit()
+        await self._store(key, checked)
         # The name only, never the value: a password and a client secret are settings too. A
         # volume is a slider on every phone's player, written on each pause in the drag, so a
         # line per write is noise and not news.
@@ -609,9 +733,22 @@ class SettingsService:
         checked = self._check(definition, value)
         if computed.prepare is not None and not await computed.prepare(checked):
             return None
-        await self._session.merge(Setting(key=key, value=json.dumps(checked)))
-        await self._session.commit()
+        await self._store(key, checked)
         return checked
+
+    async def _store(self, key: str, value: SettingValue) -> None:
+        """One statement, never a look and then an insert: two browsers may write the same
+        setting for the first time at once, and the second one is an update."""
+        stored = json.dumps(value)
+        statement = (
+            insert(Setting)
+            .values(key=key, value=stored)
+            .on_conflict_do_update(index_elements=[Setting.key], set_={"value": stored})
+            .returning(Setting)
+        )
+        # `populate_existing`: a row this session has read already takes the new value.
+        await self._session.scalars(statement, execution_options={"populate_existing": True})
+        await self._session.commit()
 
     async def reset(self, key: str) -> SettingValue:
         """Back to what a fresh install has: the computed default stored where there is one
@@ -635,6 +772,9 @@ class SettingsService:
             checked = float(value)
         else:
             raise SettingTypeError(definition.key, definition.value_type, type(value))
+        if definition.choices is not None and checked not in definition.choices:
+            offered = ", ".join(choice or "empty" for choice in definition.choices)
+            raise SettingValueError(definition.key, f"Choose one of: {offered}.")
         if definition.validate is not None:
             try:
                 definition.validate(checked)
@@ -644,7 +784,11 @@ class SettingsService:
 
     def _decode(self, definition: SettingDefinition, raw: str) -> SettingValue:
         try:
-            return self._check(definition, json.loads(raw))
+            value = json.loads(raw)
+            if definition.bounds is not None and type(value) is int:
+                least, most = definition.bounds
+                value = min(max(value, least), most)
+            return self._check(definition, value)
         except (json.JSONDecodeError, SettingTypeError, SettingValueError):
             logger.warning(
                 "stored value of '%s' does not match its definition, falling back to the default",

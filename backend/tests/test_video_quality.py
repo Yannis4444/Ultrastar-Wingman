@@ -66,7 +66,7 @@ async def test_a_rejected_format_is_reported_at_the_field(client: AsyncClient) -
     response = await client.patch(f"/api/v1/settings/{SETTING}", json={"value": "best; whoami"})
 
     assert response.status_code == 422
-    assert "must not contain ;" in response.json()["detail"]
+    assert response.json()["detail"] == "Take ; out of the format string."
 
 
 async def test_the_presets_are_served_with_their_format_strings(client: AsyncClient) -> None:

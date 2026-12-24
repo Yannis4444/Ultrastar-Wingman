@@ -26,8 +26,11 @@ the host types the name into the singer picker.
 ## Keep the scores you sang as a guest
 
 Register under the name you sang as. That player becomes yours, with every score
-and badge on it. Capitals make no difference. Under any other name you start
-with a new, empty player.
+and badge on it. Capitals make no difference, except on letters such as Ä and É:
+*Ägnes* and *ägnes* can be two singers. Under any other name you start with a
+new, empty player.
+
+Logging in never minds capitals, unless two accounts differ in nothing else.
 
 A name that already belongs to an account cannot be taken over.
 
@@ -35,7 +38,7 @@ A name that already belongs to an account cannot be taken over.
 
 1. Open the **User** tab.
 2. To register, tap **New account**. To log in, stay on **Existing account**.
-3. Type your **Name**, 3 to 32 characters long.
+3. Type your **Name**, up to 32 characters long.
 4. Type your **Password**, at least 8 characters long.
 5. Tap **Create account** or **Log in**.
 
@@ -49,9 +52,9 @@ Once you are logged in, the **User** tab shows your picture, your groups, your
 [badges](../achievements/index.md). Tap your picture to change it.
 
 ??? note "Less common cases"
-    - **A guest name of one or two letters** cannot be registered, because an
-      account name needs three. An administrator can move its scores to another
-      player. See [Correct a score](../scores/party.md#correct-a-score).
+    - **You forgot your password.** Ask the host. They can let you register
+      again with your scores kept. See
+      [Forgot a password](players.md#forgot-a-password).
     - **The host screen's browser** holds every right without being an account.
       It has no favorites, playlists, or scores of its own. **Log in as a user**
       on its **User** tab ends its host rights, so use your account on a phone or

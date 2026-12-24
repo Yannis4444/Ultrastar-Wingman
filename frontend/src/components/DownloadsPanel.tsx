@@ -1,14 +1,10 @@
 import { useState } from "react";
 import type { DownloadRead } from "../api";
-import {
-  DOWNLOAD_HELP_LABEL,
-  DOWNLOAD_HELP_URL,
-  isYtdlpFailure,
-  shortError,
-} from "../downloads";
+import { canRetry, type Repair, shortError } from "../downloads";
 import CheckOption from "./CheckOption";
-import ExternalLink from "./ExternalLink";
+import DownloadHelp from "./DownloadHelp";
 import { Icon } from "./icons";
+import RowButton from "./RowButton";
 import { Ring } from "./UsdbSongItem";
 import "./DownloadsPanel.css";
 
@@ -23,6 +19,9 @@ interface DownloadsPanelProps {
    * `downloads.manage` — the panel only reports without it.
    */
   mayManage: boolean;
+  /** What the reader can put right, and what has been: a retry that can only
+   *  fail the same way is not offered. */
+  repair: Repair;
   /** What went wrong with the last action started from here, if anything. */
   error: string | null;
 }
@@ -31,7 +30,10 @@ const RUNNING = new Set(["queued", "running"]);
 
 function name(download: DownloadRead): string {
   // Title and artist only exist once the song text was parsed.
-  if (download.title) return `${download.artist ?? "?"} – ${download.title}`;
+  if (download.title)
+    return download.artist
+      ? `${download.title} by ${download.artist}`
+      : download.title;
   return `${download.source.toUpperCase()} #${download.source_song_id}`;
 }
 
@@ -78,6 +80,7 @@ export default function DownloadsPanel({
   onDismiss,
   onClearFinished,
   mayManage,
+  repair,
   error,
 }: DownloadsPanelProps) {
   const [sessionOnly, setSessionOnly] = useState(true);
@@ -136,26 +139,24 @@ export default function DownloadsPanel({
                 <span className="downloads-name">{name(download)}</span>
                 {/* Retrying queues a new download, which is `downloads.manage`
                     like everything else here: without it the button could only
-                    ever answer 403. */}
-                {mayManage && download.status === "failed" && (
-                  <button
-                    type="button"
-                    className="icon-button icon-button-bordered downloads-retry"
-                    aria-label={`Retry download of ${name(download)}`}
-                    onClick={() => onRetry(download)}
-                  >
-                    <Icon name="refresh" />
-                  </button>
-                )}
+                    ever answer 403. Nor is it there where a second try can only
+                    fail the same way. */}
+                {mayManage &&
+                  download.status === "failed" &&
+                  canRetry(download.error, repair) && (
+                    <RowButton
+                      icon="refresh"
+                      label={`Try again: ${name(download)}`}
+                      className="icon-button-bordered downloads-retry"
+                      onClick={() => onRetry(download)}
+                    />
+                  )}
                 {mayManage && !RUNNING.has(download.status) && (
-                  <button
-                    type="button"
-                    className="icon-button"
-                    aria-label={`Dismiss ${name(download)}`}
+                  <RowButton
+                    icon="close"
+                    label={`Dismiss ${name(download)}`}
                     onClick={() => onDismiss(download)}
-                  >
-                    <Icon name="close" />
-                  </button>
+                  />
                 )}
               </div>
               {download.status === "running" && (
@@ -177,20 +178,19 @@ export default function DownloadsPanel({
               )}
               {download.error && (
                 <details className="downloads-error">
-                  <summary>{shortError(download.error)}</summary>
+                  <summary>{shortError(download.error, repair)}</summary>
                   <pre>{download.error}</pre>
                 </details>
               )}
               {/* Under the reason, never inside its summary: a tap there
                   unfolds the text. Only where the help can help. */}
-              {download.status === "failed" &&
-                isYtdlpFailure(download.error) && (
-                  <p className="downloads-help">
-                    <ExternalLink href={DOWNLOAD_HELP_URL}>
-                      {DOWNLOAD_HELP_LABEL}
-                    </ExternalLink>
-                  </p>
-                )}
+              {download.status === "failed" && (
+                <DownloadHelp
+                  error={download.error}
+                  repair={repair}
+                  className="downloads-help"
+                />
+              )}
             </li>
           ))}
         </ul>

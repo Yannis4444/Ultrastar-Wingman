@@ -14,6 +14,10 @@ export interface RecentlyPlayed {
   /** Song id -> when it last started, for the clock time on the row. */
   startedAt: Map<string, string>;
   isPending: boolean;
+  /** Why there is no list to draw, `null` while there is one. */
+  loadError: unknown;
+  /** Ask for the list again. */
+  retry: () => void;
 }
 
 /**
@@ -47,6 +51,8 @@ export function useRecentlyPlayed(): RecentlyPlayed {
   useWingmanEvent("karaoke.ended", refresh);
 
   const rows = sings.data?.sings;
+  const loadError = sings.data === undefined ? sings.error : null;
+  const { refetch } = sings;
   return useMemo(() => {
     const played = (rows ?? []).filter(
       (sing): sing is SingRead & { song: SongRead } => sing.song !== null,
@@ -57,6 +63,8 @@ export function useRecentlyPlayed(): RecentlyPlayed {
         played.map((sing) => [sing.song_id, sing.started_at] as const),
       ),
       isPending: enabled && sings.isPending,
+      loadError,
+      retry: () => void refetch(),
     };
-  }, [rows, enabled, sings.isPending]);
+  }, [rows, enabled, sings.isPending, loadError, refetch]);
 }

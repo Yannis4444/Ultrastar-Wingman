@@ -40,6 +40,7 @@ from ..songs import scanner
 from ..songs.model import Song
 from ..songs.schema import song_label
 from . import loudness, media
+from .home_paths import hide_home
 from .schema import (
     LoudnessCounts,
     LoudnessPassEnd,
@@ -108,7 +109,8 @@ def _public() -> LoudnessPassRead:
         done=_progress.done,
         counts=_progress.counts.model_copy(),
         ended=_progress.ended,
-        error=_progress.error,
+        # It rides the anonymous socket too, and a failed ffmpeg download quotes a path.
+        error=None if _progress.error is None else hide_home(_progress.error),
     )
 
 

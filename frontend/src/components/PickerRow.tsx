@@ -17,8 +17,11 @@ interface PickerRowProps {
    * person put in or taken out of a group and not a song on a list.
    */
   marks?: "list" | "plus";
-  /** While the round trip for this very row is in flight. */
+  /** The row cannot be pressed at all; its meta line says why. */
   disabled?: boolean;
+  /** A write this row waits for is under way: a press is ignored. Not
+   *  `disabled`, which would drop the keyboard's focus off the pressed row. */
+  busy?: boolean;
   onClick: () => void;
 }
 
@@ -44,6 +47,7 @@ export default function PickerRow({
   pressed,
   marks = "list",
   disabled,
+  busy = false,
   onClick,
 }: PickerRowProps) {
   const mark = MARKS[marks];
@@ -54,7 +58,10 @@ export default function PickerRow({
         className="picker-row"
         aria-pressed={pressed}
         disabled={disabled}
-        onClick={onClick}
+        aria-busy={busy}
+        onClick={() => {
+          if (!busy) onClick();
+        }}
       >
         {lead}
         <span className="picker-row-text">

@@ -53,6 +53,7 @@ from ultrastar_wingman.images import MAX_IMAGE_BYTES
 from ultrastar_wingman.library.model import Wish
 from ultrastar_wingman.players import service as players_service
 from ultrastar_wingman.players.model import Player
+from ultrastar_wingman.settings import Setting
 
 OK = "/user?login=ok"
 # Where a subject Wingman has no account for lands: the form that asks what to call it.
@@ -329,8 +330,9 @@ async def test_a_username_taken_by_a_local_account_is_suffixed_in_the_preset(
         ({"name": "Full Name"}, "Full Name"),
         ({"email": "jane.doe@example.com"}, "jane.doe"),
         ({"preferred_username": "x" * 40}, "x" * 32),
-        # Too short to be a username here, so the next candidate wins.
-        ({"preferred_username": "ab", "name": "Fallback"}, "Fallback"),
+        ({"preferred_username": "Jo", "name": "Fallback"}, "Jo"),
+        # Nothing left to be a username, so the next candidate wins.
+        ({"preferred_username": "  ", "name": "Fallback"}, "Fallback"),
         ({}, f"sso-{SUBJECT[:8]}"),
     ],
 )
@@ -415,6 +417,24 @@ async def test_a_guest_player_of_the_chosen_name_becomes_the_account(
     async with session_factory() as session:
         player = (await session.scalars(select(Player))).one()
         assert (player.name, player.user_id, player.registered) == ("Yannis", user.id, True)
+
+
+async def test_a_chosen_name_with_a_capital_umlaut_takes_over_its_guest(
+    anonymous_client: AsyncClient,
+    session_factory: async_sessionmaker[AsyncSession],
+    provider: FakeProvider,
+) -> None:
+    await configure(session_factory)
+    async with session_factory() as session:
+        session.add(Player(name="Ägnes"))
+        await session.commit()
+    await login(anonymous_client, provider)
+
+    assert (await complete(anonymous_client, "Ägnes")).status_code == 200
+
+    user = await only_user(session_factory)
+    async with session_factory() as session:
+        assert (await session.scalars(select(Player))).one().user_id == user.id
 
 
 async def test_a_taken_name_is_refused_and_the_login_survives_it(
@@ -533,7 +553,7 @@ async def test_a_subject_that_won_the_race_is_logged_into_its_account(
 
 @pytest.mark.parametrize(
     "username",
-    [pytest.param("ab", id="too short"), pytest.param("x" * 33, id="too long")],
+    [pytest.param("  ", id="empty"), pytest.param("x" * 33, id="too long")],
 )
 async def test_a_name_outside_the_bounds_is_refused(
     anonymous_client: AsyncClient,
@@ -995,6 +1015,29 @@ async def test_an_unreachable_provider_is_reported(
 
     assert response.status_code == 302
     assert response.headers["location"] == error("discovery_failed")
+
+
+async def test_a_provider_address_without_https_is_refused_and_a_stored_one_offers_no_button(
+    client: AsyncClient,
+    session_factory: async_sessionmaker[AsyncSession],
+    provider: FakeProvider,
+) -> None:
+    """Nobody could log in with it, and the button would have said they can."""
+    await configure(session_factory)
+    url = "/api/v1/settings/auth.oidc_issuer"
+    refused = await client.patch(url, json={"value": "login.example/realms/party"})
+    assert refused.status_code == 422
+    assert refused.json()["detail"] == "The address has to start with http:// or https://."
+    assert (await client.get("/api/v1/auth/oidc/config")).json()["enabled"] is True
+
+    # Stored before the rule: it reads as not set, which is what the settings page then says.
+    async with session_factory() as session:
+        row = await session.get(Setting, "auth.oidc_issuer")
+        assert row is not None
+        row.value = '"login.example/realms/party"'
+        await session.commit()
+    assert (await client.get("/api/v1/auth/oidc/config")).json()["enabled"] is False
+    assert (await client.patch(url, json={"value": ""})).status_code == 200
 
 
 async def test_a_discovery_document_from_another_issuer_is_refused(

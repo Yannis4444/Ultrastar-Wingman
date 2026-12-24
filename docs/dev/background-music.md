@@ -426,7 +426,7 @@ its name says: the TV's block.
 
   idle:            [ logo 88px ]
                   Ultrastar Wingman
-        Nothing is playing. Pick a song and press play.
+        Nothing is playing. Pick a song and tap Sing.
 ```
 
 **One height in every mode**, 200 px: 16 of padding, the 88 px head, 8, and the 72 px the sing's
@@ -550,7 +550,7 @@ about the background track. The gesture unlock plays whichever element should be
   description.
 - `pages/Host.tsx` — one quiet line, `.host-music-line`, a child of `.host-page` fixed along
   the foot of the screen: centred on the TV, as wide as the page's padding allows (one line,
-  ellipsis only for the pathological title), under *Turn on sound* at 8vh, and the page
+  ellipsis only for the pathological title), under *Turn on sound*, and the page
   reserves its height as bottom padding (`:has(> .host-music-line)`) so tall score bars on a
   short TV shrink above it; the narrow-screen query puts it back in the flow. Under whatever
   the stage shows — the brand, the scores — and not drawn during a takeover (the badges, the
@@ -559,7 +559,7 @@ about the background track. The gesture unlock plays whichever element should be
   overlay for the same reason — `.host-controls` is invisible the moment the mouse stops
   moving, which on a TV is always — and, since 824bd65, not in `.host-rail` either, which is
   down while the room picks singers: it is fixed at the bottom centre of the screen, large and
-  pulsing, at 8vh over the music line.
+  pulsing, over the music line, and the stage ends above it while it is drawn (ui-guidelines §7).
 - `icons.tsx` — `pause`, `skip`, `volume`. No mute, so no `volume-off`. Control glyphs, so none
   joins `PICKER_ICON_NAMES`.
 - `index.css` — one shared `.range-input`; there is no slider in the app today and §1.7 forbids

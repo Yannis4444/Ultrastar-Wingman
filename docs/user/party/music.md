@@ -58,8 +58,8 @@ An administrator sets the volumes in the **Sound** group of the
 |---|---|---|
 | **Master volume** | Everything the host screen plays | The host screen |
 | **Music volume** | The background music | The player on **Home** |
-| **Preview volume** | The song being picked | |
-| **Effects volume** | The sounds of new badges | |
+| **Song preview volume** | The song being picked | |
+| **Sound effects volume** | The sounds of new badges | |
 
 The master volume scales the other three: 50 and 50 play at a quarter of full.
 To make all songs about equally loud, see

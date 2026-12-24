@@ -151,8 +151,25 @@
   padding: 0;
 }
 
-.songs-chip-icon .icon {
+.songs-chip-icon .icon,
+.songs-chip-count .icon {
   font-size: 1.25em;
+}
+
+/* The Filter chip beside a pressed Recent: narrowing the list and not the
+   pressed one, so it wears its count and not its word. Tight, because with
+   every chip there and Recent pressed a 390px phone has 14px to spare for it:
+   two digits have to fit on the line. */
+.chip.songs-chip-count {
+  gap: 4px;
+  padding: 0 6px;
+  color: var(--color);
+}
+
+/* The ring is drawn inside the chip: the row scrolls, so it clips, and the
+   global ring lost its top edge and the first chip's left one to that. */
+.songs-chips .chip:focus-visible {
+  outline-offset: -2px;
 }
 
 /* Wraps too: the group is one flex item of the row above, so without this the
@@ -259,13 +276,8 @@
   border-radius: var(--border-radius);
 }
 
-.songs-notice button {
-  font: inherit;
-  color: var(--color);
-  background: none;
-  border: none;
-  text-decoration: underline;
-  cursor: pointer;
+.songs-load-error {
+  margin: 0 16px 16px 16px;
 }
 
 /* Placeholders keep the list from jumping once the songs arrive. */

@@ -480,6 +480,22 @@ async def test_a_finished_party_is_no_longer_the_current_session(
     assert response.json() == {"sings": []}
 
 
+async def test_the_listing_says_which_party_is_running_and_none_once_it_is_over(
+    client: AsyncClient, session: AsyncSession, running: dict[str, Any]
+) -> None:
+    """What the host screen's standing and its last result go by: the newest party on record
+    is not tonight's just because it is the newest."""
+    during = (await client.get("/api/v1/stats/sessions")).json()["sessions"]
+    assert [row["id"] for row in during if row["current"]] == [running["live"].id]
+
+    running["live"].last_activity_at = datetime.now(UTC) - timedelta(hours=7)
+    await session.commit()
+
+    after = (await client.get("/api/v1/stats/sessions")).json()["sessions"]
+    assert len(after) == 2
+    assert [row["id"] for row in after if row["current"]] == []
+
+
 async def test_the_current_session_ends_exactly_at_the_session_gap(session: AsyncSession) -> None:
     """The same boundary `attach_to_session` applies, asserted without the wall clock."""
     party = await service.attach_to_session(session, START)

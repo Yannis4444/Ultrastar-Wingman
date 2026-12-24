@@ -28,7 +28,23 @@
      scroll-margin under it — reads the one term instead of restating it. */
   --bottom-nav-height: calc(50px + max(10px, env(safe-area-inset-bottom)));
 
+  /* The tallest bar that sticks to the top of a page: the songs' search, 66px.
+     The title bar of the USDB page and the group names of the settings are
+     lower. A taller one raises this. */
+  --top-bar-height: 66px;
+
   color-scheme: dark;
+}
+
+/* A control scrolled into view because it took the focus stops above the fixed
+   nav instead of behind it, and under whatever bar sticks to the top, with room
+   for its ring: tabbing backwards parks it at the top edge. Every page alike,
+   so a page with a new bar needs no rule of its own. It adds to whatever
+   `scroll-margin-bottom` the control has of its own, so none of those counts
+   the nav a second time. */
+html {
+  scroll-padding-top: calc(var(--top-bar-height) + 8px);
+  scroll-padding-bottom: calc(var(--bottom-nav-height) + 8px);
 }
 
 body {
@@ -116,9 +132,9 @@ p {
   background-color: var(--highlight-blue-dark);
 }
 
-.button:disabled {
-  color: var(--color-dark);
-  cursor: default;
+/* A link drawn as a button is a button to look at. */
+a.button {
+  text-decoration: none;
 }
 
 .button-primary {
@@ -151,6 +167,26 @@ p {
 
 .button-danger:hover:enabled {
   background-color: var(--highlight-red-light);
+}
+
+/* A button that cannot be pressed gives up its fill and grays its word, the look
+   SPIN and the share panel's row have: with the primary's fill left on, Play
+   over empty slots looked ready to go. `.button` twice, so it outranks the
+   panel modal's primary above.
+
+   Many of these are off only while their own request is on the wire, which on
+   the party's network is a few hundredths of a second, and a gray that came and
+   went that fast read as a flash. So the look is delayed on the way in and never
+   on the way out: a button that is off for longer than a blink grays, one that is
+   merely busy does not move. A step and not a fade, so reduced motion needs no
+   branch of its own. */
+.button.button:is(:disabled, [aria-disabled="true"]) {
+  color: var(--color-darkerer);
+  background-color: var(--input-bg);
+  cursor: default;
+  transition:
+    color 0s 0.2s,
+    background-color 0s 0.2s;
 }
 
 .text-input {
@@ -253,6 +289,19 @@ textarea.text-input-quiet {
 
 /* One visible keyboard-focus ring for the whole app. */
 :focus-visible {
+  outline: 2px solid var(--highlight-blue-light);
+  outline-offset: 2px;
+}
+
+/* The whole page takes the focus only from a control that left it without a
+   heading to go to (`focus.ts`): a ring round everything points at nothing. */
+main:focus {
+  outline: none;
+}
+
+/* A `.button` that is a `<label>` over a hidden file input: the input holds the
+   focus and nobody sees it, so the label wears its ring. */
+label.button:has(input:focus-visible) {
   outline: 2px solid var(--highlight-blue-light);
   outline-offset: 2px;
 }

@@ -32,8 +32,24 @@ interface KaraokeStarted extends WingmanEvent {
 
 /** What the idle tile says under the brand. */
 const IDLE_TITLE = "Nothing is playing";
-const IDLE_HINT = "Pick a song and press play.";
+const IDLE_HINT = "Pick a song and tap Sing.";
 const BRAND = "Ultrastar Wingman";
+
+/** How long a press that did not stick is said for. */
+const REFUSED_MS = 5000;
+
+/** Whether an error is new enough to be talked about: true for `REFUSED_MS`
+ *  from the moment it came up, and again for the next one. */
+function useJustFailed(error: unknown): boolean {
+  const [over, setOver] = useState(false);
+  useEffect(() => {
+    setOver(false);
+    if (error === null) return;
+    const timer = setTimeout(() => setOver(true), REFUSED_MS);
+    return () => clearTimeout(timer);
+  }, [error]);
+  return error !== null && !over;
+}
 
 /**
  * The player at the top of Home: one tile, three modes, one control row.
@@ -103,6 +119,18 @@ export default function HomeStage() {
   const canManage = auth.loaded && auth.can("music.manage");
   const favorite = song !== null && favorites.ids.has(song.id);
   const wished = song !== null && wishlist.mine(song.id);
+
+  // The heart and the wish answer on the press and flip back when it did not
+  // stick, which a glance away misses. The tile is one height with no line to
+  // spare, so the artist's gives way for a moment; the sentences are short
+  // enough for it at 360px.
+  const heartFailed = useJustFailed(favorites.error);
+  const wishFailed = useJustFailed(wishlist.error);
+  const refused = heartFailed
+    ? "Could not save the favorite."
+    : wishFailed
+      ? "Could not save the wish."
+      : null;
 
   // Rendered outside the block as well as instead of it, so the end of a sing
   // closes the block and leaves an open modal standing.
@@ -177,6 +205,11 @@ export default function HomeStage() {
   return (
     <>
       <section className="home-stage" aria-labelledby="home-stage-heading">
+        {/* Mounted before it is filled: a live region that appears with its
+            text in it is not reliably read out. */}
+        <p className="visually-hidden" role="status">
+          {refused}
+        </p>
         {/* The gear is in every mode, in the corner, out of every row. */}
         {canManage && (
           <button
@@ -200,9 +233,12 @@ export default function HomeStage() {
               {BRAND}
             </h1>
             {/* A reader without `music.view` cannot know whether music is
-                playing, so the tile must not claim it is not. */}
+                playing, and nobody can before both answers are in, or after
+                one failed: the tile must not claim it is not. */}
             <p className="home-stage-hint">
-              {canView ? `${IDLE_TITLE}. ${IDLE_HINT}` : IDLE_HINT}
+              {canView && current.isSuccess && state !== undefined
+                ? `${IDLE_TITLE}. ${IDLE_HINT}`
+                : IDLE_HINT}
             </p>
           </div>
         ) : (
@@ -243,7 +279,15 @@ export default function HomeStage() {
                 >
                   {song.title}
                 </p>
-                <p className="home-stage-artist">{song.artist}</p>
+                <p
+                  className={
+                    refused === null
+                      ? "home-stage-artist"
+                      : "home-stage-artist home-stage-refused"
+                  }
+                >
+                  {refused ?? song.artist}
+                </p>
 
                 {mode === "music" && state !== undefined && (
                   <div className="home-stage-progress">

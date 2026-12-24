@@ -16,6 +16,7 @@ import {
   deleteSongMutation,
   editSongMutation,
   getPlaylistQueryKey,
+  getSongOptions,
   listPlaylistsOptions,
   listPlaylistsQueryKey,
   listPlayersOptions,
@@ -40,6 +41,7 @@ import { streamingLinks } from "../streamingLinks";
 import { tagColorClass, tagGlyph } from "../tags";
 import ConfirmModal from "./ConfirmModal";
 import { Icon, type IconName } from "./icons";
+import LoadError from "./LoadError";
 import Loading from "./Loading";
 import Modal from "./Modal";
 import PickerRow from "./PickerRow";
@@ -48,6 +50,7 @@ import PlayerSelection from "./PlayerSelection";
 import PlaylistCover from "./PlaylistCover";
 import RankedScoreList from "./RankedScoreList";
 import ScoreStrip from "./ScoreStrip";
+import RowButton from "./RowButton";
 import ScoreOverview from "./ScoreOverview";
 import SongCover from "./SongCover";
 // The control row is shared with the Home stage.
@@ -72,6 +75,10 @@ interface SongDetailsProps {
    */
   onSing?: (() => void) | null;
 }
+
+/** What the modal is showing: the song itself, or one of its sub-views. */
+type View =
+  "main" | "scores" | "playlists" | "streaming" | "tags" | "comments" | "edit";
 
 /** One song's comments changed — somebody said something, or one was deleted. */
 interface CommentsChanged extends WingmanEvent {
@@ -126,6 +133,16 @@ type EditForm = Record<
   "title" | "artist" | "language" | "genre" | "year" | "edition",
   string
 >;
+
+/** What is typed, and the values the form was filled from: the song on screen
+ *  may move on while the draft waits. */
+interface EditDraft {
+  form: EditForm;
+  expected: SongMetadata;
+  /** The backend refused it because the file had changed. It is not offered
+   *  again. */
+  outdated: boolean;
+}
 
 /** The form filled in with what a song says now. */
 function formOf(song: SongRead): EditForm {
@@ -231,15 +248,29 @@ export default function SongDetails({
   // Sub-views swap the modal content; closing them returns to the song. Always
   // from the song itself: the one caller that opened straight into the picker
   // was Currently Playing's playlist button, and that button is gone.
-  const [view, setView] = useState<
-    "main" | "scores" | "playlists" | "streaming" | "tags" | "comments" | "edit"
-  >("main");
+  const [view, setView] = useState<View>("main");
+  // The button that opened each sub-view: closing the view, by its own close,
+  // Escape or the browser's Back, gives the keyboard back to it. The buttons
+  // unmount with the song's view, so `Modal` cannot remember them itself.
+  const openers = useRef(new Map<View, HTMLButtonElement>());
+  const left = useRef<View>("main");
+  useEffect(() => {
+    if (view === "main" && left.current !== "main")
+      openers.current.get(left.current)?.focus();
+    left.current = view;
+  }, [view]);
+  const opens = (target: View) => (node: HTMLButtonElement | null) => {
+    if (node === null) openers.current.delete(target);
+    else openers.current.set(target, node);
+  };
   // The song as the editor last saved it. The song itself is a prop — a row out
   // of whatever listing opened this modal — so without this the hero would go
   // on showing the old title until that listing has fetched itself again.
   const [saved, setSaved] = useState<SongRead | null>(null);
-  // What is in the editor's fields. Filled from the song when it opens.
-  const [form, setForm] = useState<EditForm | null>(null);
+  // What is in the editor's fields. Filled from the song when it first opens,
+  // and kept until it is saved or the song modal closes: like the comment's
+  // draft, half an edit survives a Back out of the sub-view.
+  const [edit, setEdit] = useState<EditDraft | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // There is no has_audio flag; the preview 404s for songs without audio and
   // the element's error event is the only signal.
@@ -377,7 +408,7 @@ export default function SongDetails({
     setNotice(
       errorDetail(error) === "missing_tag_permission:assign"
         ? "That tag is not yours to set. Ask the host."
-        : errorMessage(error, "Could not change the tag."),
+        : errorMessage(error, "Could not change the tag.", auth.user),
     );
 
   const setTag = useMutation({
@@ -473,11 +504,22 @@ export default function SongDetails({
       // library, the playlists, the wishlist, the reel — is asked again, since
       // each of them carries its own copy of the row.
       setSaved(updated);
+      setEdit(null);
       void queryClient.invalidateQueries();
       setView("main");
     },
     onError: (error) => {
-      const refusal = EDIT_REFUSALS[errorDetail(error) ?? ""];
+      const detail = errorDetail(error);
+      if (detail === "song_file_changed") {
+        // The draft stays readable until the editor is closed, and opening it
+        // again shows what the song says now, which this modal's own copy does
+        // not know yet.
+        setEdit((draft) => draft && { ...draft, outdated: true });
+        void queryClient
+          .fetchQuery(getSongOptions({ path: { song_id: song.id } }))
+          .then(setSaved, () => undefined);
+      }
+      const refusal = EDIT_REFUSALS[detail ?? ""];
       setNotice(
         refusal ??
           errorMessage(
@@ -549,7 +591,8 @@ export default function SongDetails({
     return <PlayerSelection song={shown} onClose={onClose} />;
   }
 
-  if (view === "edit" && form !== null) {
+  if (view === "edit" && edit !== null) {
+    const { form, expected } = edit;
     const incomplete = form.title.trim() === "" || form.artist.trim() === "";
     // One request at a time: a save landing after the folder is gone is a 404
     // into a modal that is already closing, and the other way round it would
@@ -563,7 +606,6 @@ export default function SongDetails({
           stacked
           onClose={() => {
             setNotice(null);
-            setForm(null);
             setView("main");
           }}
         >
@@ -578,7 +620,7 @@ export default function SongDetails({
                 // What the fields say, and what they were filled from: the
                 // second is how the backend knows whether the file moved on
                 // meanwhile.
-                body: { values: valuesOf(form), expected: metadataOf(shown) },
+                body: { values: valuesOf(form), expected },
               });
             }}
           >
@@ -594,7 +636,10 @@ export default function SongDetails({
                   value={form[name]}
                   disabled={!canEditSong || busy}
                   onChange={(event) =>
-                    setForm({ ...form, [name]: event.target.value })
+                    setEdit({
+                      ...edit,
+                      form: { ...form, [name]: event.target.value },
+                    })
                   }
                 />
               </label>
@@ -720,9 +765,12 @@ export default function SongDetails({
         {/* The listing is the whole picker; without it the reader would face a
             "New playlist…" row alone and read it as "you have none". */}
         {playlists.isError && (
-          <p className="song-details-notice" role="alert">
-            Could not load your playlists.
-          </p>
+          <LoadError
+            className="song-details-load-error"
+            message="Could not load your playlists."
+            error={playlists.error}
+            onRetry={() => void playlists.refetch()}
+          />
         )}
         <ul className="picker-list">
           {mine.map((list) => (
@@ -734,7 +782,7 @@ export default function SongDetails({
               // The listing filled this in for the song the picker is about; a
               // row never asks for the playlist itself to find out.
               pressed={list.contains === true}
-              disabled={busy}
+              busy={busy}
               onClick={() => {
                 setNotice(null);
                 if (list.contains === true) {
@@ -870,6 +918,12 @@ export default function SongDetails({
       >
         {tags.isPending ? (
           <Loading />
+        ) : tags.isError ? (
+          <LoadError
+            className="song-details-load-error"
+            message="Could not load the tags."
+            onRetry={tags.refetch}
+          />
         ) : useful ? (
           <ul className="picker-list">
             {tags.tags.map((tag) => {
@@ -916,8 +970,9 @@ export default function SongDetails({
                     type="button"
                     className="picker-row"
                     aria-pressed={on}
-                    disabled={busy}
+                    aria-busy={busy}
                     onClick={() => {
+                      if (busy) return;
                       setNotice(null);
                       const path = { song_id: song.id, tag_id: tag.id };
                       if (on) clearTag.mutate({ path });
@@ -932,9 +987,7 @@ export default function SongDetails({
             })}
           </ul>
         ) : (
-          <p className="song-details-notice">
-            No tags on this song, and none of them is yours to set.
-          </p>
+          <p className="song-details-notice">No tags on this song.</p>
         )}
         {notice && (
           <p className="song-details-notice" role="alert">
@@ -952,7 +1005,7 @@ export default function SongDetails({
     const whoMayWrite = auth.isHost
       ? "The host screen has no name to sign a comment with. Say it from your own phone."
       : auth.user === null
-        ? "Comments carry a name, so writing one takes an account. Log in to say something."
+        ? "Comments carry a name, so writing one takes an account. Log in or create one on the User tab."
         : "You may not comment. Ask the host for access.";
     return (
       <>
@@ -967,9 +1020,12 @@ export default function SongDetails({
         >
           {comments.isPending && <Loading />}
           {comments.isError && (
-            <p className="song-details-notice" role="alert">
-              Could not load the comments.
-            </p>
+            <LoadError
+              className="song-details-load-error"
+              message="Could not load the comments."
+              error={comments.error}
+              onRetry={() => void comments.refetch()}
+            />
           )}
           {comments.isSuccess && said.length === 0 && (
             <p className="song-details-notice">
@@ -995,18 +1051,16 @@ export default function SongDetails({
                   {/* Your own words are always yours; anybody else's takes
                       `comments.moderate`, which is what `can_delete` says. */}
                   {comment.can_delete && (
-                    <button
-                      type="button"
-                      className="icon-button icon-button-danger"
-                      aria-label={`Delete ${authorName(comment.author)}'s comment`}
-                      disabled={unsay.isPending}
+                    <RowButton
+                      icon="trash"
+                      label={`Delete ${authorName(comment.author)}'s comment`}
+                      danger
+                      busy={unsay.isPending}
                       onClick={() => {
                         setNotice(null);
                         setDeleting(comment);
                       }}
-                    >
-                      <Icon name="trash" />
-                    </button>
+                    />
                   )}
                 </li>
               ))}
@@ -1084,6 +1138,26 @@ export default function SongDetails({
 
   const wished = wishlist.mine(song.id);
   const favorite = favorites.ids.has(song.id);
+  // What went wrong with the controls above the line, one sentence each: a
+  // failed heart and a failed wish are two different things to try again.
+  // A right that is missing for both reads the same, and is said once.
+  const sentences = [
+    notice,
+    wishlist.error === null
+      ? null
+      : errorMessage(
+          wishlist.error,
+          "Could not change your wish. Try again.",
+          auth.user,
+        ),
+    favorites.error === null
+      ? null
+      : errorMessage(
+          favorites.error,
+          "Could not change your favorites. Try again.",
+        ),
+  ].filter((problem) => problem !== null);
+  const problems = [...new Set(sentences)];
   const hasControls =
     favorites.available || auth.can("karaoke.sing") || auth.can("wishlist.add");
   // The one way into the editor, and with it into deleting the song: one
@@ -1126,6 +1200,7 @@ export default function SongDetails({
               ))}
               {canOpenEditor && (
                 <button
+                  ref={opens("edit")}
                   type="button"
                   className="icon-button song-facts-edit"
                   aria-label="Edit details"
@@ -1133,8 +1208,14 @@ export default function SongDetails({
                   onClick={() => {
                     setNotice(null);
                     // Filled from what is on screen, which is what the backend
-                    // is told the edit was based on when it is saved.
-                    setForm(formOf(shown));
+                    // is told the edit was based on when it is saved — unless
+                    // an unsaved draft is still there.
+                    if (edit === null || edit.outdated)
+                      setEdit({
+                        form: formOf(shown),
+                        expected: metadataOf(shown),
+                        outdated: false,
+                      });
                     setView("edit");
                   }}
                 >
@@ -1217,15 +1298,11 @@ export default function SongDetails({
           </div>
         )}
 
-        {(notice || wishlist.error !== null) && (
-          <p className="song-details-notice" role="alert">
-            {notice ??
-              errorMessage(
-                wishlist.error,
-                "Could not change your wish. Log in or ask the host for access.",
-              )}
+        {problems.map((problem) => (
+          <p key={problem} className="song-details-notice" role="alert">
+            {problem}
           </p>
-        )}
+        ))}
 
         {/* The action bar (§5): one flat row under a hairline. The counts
             first, each opening what it counts, then the two errands. Two
@@ -1239,6 +1316,7 @@ export default function SongDetails({
                 never runs, so the button is absent for that reason too. */}
             {best.length > 0 && (
               <button
+                ref={opens("scores")}
                 type="button"
                 className="song-action-count song-action-scores"
                 aria-label={countLabel("Best scores", best[0].score)}
@@ -1258,6 +1336,7 @@ export default function SongDetails({
                 assignments failed, would be a claim nobody checked. */}
             {tags.tags.length > 0 && (
               <button
+                ref={opens("tags")}
                 type="button"
                 className="song-action-count"
                 aria-label={countLabel("Tags", tagCount)}
@@ -1277,6 +1356,7 @@ export default function SongDetails({
                 account, and that is said inside. Zero once the listing says
                 so and not a moment earlier. */}
             <button
+              ref={opens("comments")}
               type="button"
               className="song-action-count"
               aria-label={countLabel("Comments", commentCount)}
@@ -1299,6 +1379,7 @@ export default function SongDetails({
                 inside is for, and the listing has not been asked for yet. */}
             {canManagePlaylists && (
               <button
+                ref={opens("playlists")}
                 type="button"
                 className="icon-button"
                 aria-label="Add to playlist"
@@ -1313,6 +1394,7 @@ export default function SongDetails({
                 right in Wingman. The button opens a view inside; the links in
                 there are what leave. */}
             <button
+              ref={opens("streaming")}
               type="button"
               className="icon-button"
               aria-label="Open in a streaming service"

@@ -67,6 +67,14 @@
   list-style: none;
 }
 
+/* A phone-shaped window has no width for a row of three or four: they stand
+   under each other there, and the page scrolls down instead of sideways. */
+@media (max-width: 700px) {
+  .host-achievement-row {
+    flex-wrap: wrap;
+  }
+}
+
 /* A single badge alone in the middle of a TV would be lost at the size four of
    them share, so the fewer there are the larger they land — and the wider the
    column under each one, which is what keeps a one-line sentence on one line

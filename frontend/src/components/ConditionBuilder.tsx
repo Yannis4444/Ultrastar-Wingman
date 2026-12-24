@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import type { Condition, SelectorClause, SongRead } from "../api";
+import type { Condition, SelectorClause } from "../api";
 import { listSongsOptions } from "../api/@tanstack/react-query.gen";
 import {
   COMBINE_FROM,
@@ -31,7 +31,9 @@ import {
   type SongMode,
 } from "../achievements";
 import { useAuth } from "../auth";
+import { songMatcher } from "../songSearch";
 import { Icon } from "./icons";
+import LoadError from "./LoadError";
 import Loading from "./Loading";
 import PickerRow from "./PickerRow";
 import SongCover from "./SongCover";
@@ -61,20 +63,6 @@ function blank(): Condition {
     comparator: ">=",
     value: 9000,
   };
-}
-
-/**
- * The needle the songs page and the playlist picker both match on, spelled out
- * here a third time rather than lifted into a helper: it is five lines, and the
- * three surfaces are free to disagree about what "a match" means without one of
- * them having to argue the other two out of it.
- */
-function matches(song: SongRead, needle: string): boolean {
-  return (
-    song.id === needle ||
-    song.title.toLowerCase().includes(needle) ||
-    song.artist.toLowerCase().includes(needle)
-  );
 }
 
 /** How many search hits the inline list draws before it asks for a better
@@ -165,10 +153,9 @@ function SongPicker({
   const songs = library.data?.songs ?? [];
   const byId = new Map(songs.map((song) => [song.id, song]));
   const chosen = new Set(ids);
-  const needle = search.trim().toLowerCase();
-  const hits = needle
-    ? songs.filter((song) => matches(song, needle)).slice(0, MAX_HITS)
-    : [];
+  const needle = search.trim();
+  const hits =
+    needle === "" ? [] : songs.filter(songMatcher(needle)).slice(0, MAX_HITS);
 
   return (
     <>
@@ -179,10 +166,22 @@ function SongPicker({
           placeholder="Title or artist"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
+          // The list below follows the typing. Enter would be the editor
+          // form's Save.
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.preventDefault();
+          }}
         />
       </label>
 
       {library.isLoading && <Loading />}
+      {library.isError && (
+        <LoadError
+          message="Could not load the songs."
+          error={library.error}
+          onRetry={() => void library.refetch()}
+        />
+      )}
 
       {needle !== "" && (
         <ul className="picker-list condition-hits">
@@ -205,7 +204,7 @@ function SongPicker({
         </ul>
       )}
 
-      {needle !== "" && hits.length === 0 && !library.isLoading && (
+      {needle !== "" && hits.length === 0 && library.isSuccess && (
         <p className="condition-help">No song matches that.</p>
       )}
 
@@ -234,7 +233,10 @@ function SongPicker({
                     {song ? song.title : id}
                   </span>
                   <span className="condition-chosen-meta">
-                    {song ? song.artist : "Not in the library"}
+                    {/* Known only once the library has answered. */}
+                    {song
+                      ? song.artist
+                      : library.isSuccess && "Not in the library"}
                   </span>
                 </span>
                 <button

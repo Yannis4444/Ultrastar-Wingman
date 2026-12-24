@@ -32,7 +32,7 @@ device**. The wizard has six steps:
 
 1. **Build**: compare your wiring with the pin table.
 2. **Flash**: click **Connect and flash** and pick the board's port. If the
-   board already runs the firmware, click **Skip flashing**.
+   board already runs the firmware, click **Skip flashing** and pick its port.
 3. **Configure**: name the box, enter the Wi-Fi network and its password, check
    **Wingman address**, and click **Send to the device**.
 4. **Connect**: wait until the box reaches Wingman. This takes a few seconds.
@@ -105,5 +105,5 @@ and cards stay.
   page. This needs the cable and the `localhost` page.
 - **A second box**: click :wingman-plus: **Set up a device** again. It always
   adds a new box, and two boxes cannot share a microphone color.
-- **A box you no longer use**: click **Delete device** on its page. The cards
-  stay.
+- **A box you no longer use**: click **Delete device** on its page. The box stops
+  working until you set it up again. The cards stay.

@@ -1,5 +1,5 @@
 import type { ScoreWithContext, SessionRead, SongRead } from "./api";
-import { parseServerTime, shortDate } from "./duration";
+import { cardDate, shortDate, shortTime } from "./duration";
 import {
   allSessionsMeta,
   bestScoreOf,
@@ -100,13 +100,9 @@ test("a session shows its own name, and its start time when it has none", () => 
   expect(sessionLabel({ ...base, name: "Yannis' birthday" })).toBe(
     "Yannis' birthday",
   );
-  // Node's locale decides the format, so the expectation is built the same way.
-  // The time keeps two nameless parties on the same day apart.
-  const started = new Date(parseServerTime(base.started_at));
-  const label = `Party ${started.toLocaleDateString()}, ${started.toLocaleTimeString(
-    [],
-    { hour: "2-digit", minute: "2-digit" },
-  )}`;
+  // The cards' and the meta line's own date, spelled-out month and all. The
+  // time keeps two nameless parties on the same day apart.
+  const label = `Party ${cardDate(base.started_at)}, ${shortTime(base.started_at)}`;
   expect(sessionLabel(base)).toBe(label);
   // The backend accepts an empty name; it must not read as a nameless session.
   expect(sessionLabel({ ...base, name: "" })).toBe(label);

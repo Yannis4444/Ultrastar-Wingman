@@ -46,6 +46,8 @@ MUSIC_KEYS: frozenset[str] = VOLUME_KEYS | {REEL_PREVIEW, SOUND_EFFECTS}
 MIN_VOLUME = 0
 MAX_VOLUME = 100
 
+_REASON = f"Enter a whole number from {MIN_VOLUME} to {MAX_VOLUME}."
+
 
 def validate_volume(value: object) -> None:
     """A percentage. Raises `ValueError` with a sentence that reads as a hint under the
@@ -53,6 +55,6 @@ def validate_volume(value: object) -> None:
     # `bool` is an `int` in Python and the registry would widen it; a checkbox is not a
     # volume, and "True percent" is not a thing to store.
     if isinstance(value, bool) or not isinstance(value, int):
-        raise ValueError("a whole number of percent")
+        raise ValueError(_REASON)
     if not MIN_VOLUME <= value <= MAX_VOLUME:
-        raise ValueError(f"between {MIN_VOLUME} and {MAX_VOLUME} percent")
+        raise ValueError(_REASON)

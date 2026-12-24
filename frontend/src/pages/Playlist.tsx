@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  useEffect,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -21,6 +22,7 @@ import {
 import { useAuth } from "../auth";
 import EmptyState from "../components/EmptyState";
 import { Icon } from "../components/icons";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import Modal from "../components/Modal";
 import PageHeader from "../components/PageHeader";
@@ -29,7 +31,7 @@ import SongCover from "../components/SongCover";
 import SongDetails from "../components/SongDetails";
 import SongListItem from "../components/SongListItem";
 import { formatTotalDuration } from "../duration";
-import { errorDetail, errorMessage } from "../errors";
+import { askForAccess, errorDetail, errorMessage } from "../errors";
 import { useFavorites } from "../hooks/useFavorites";
 import {
   useReorderFocus,
@@ -38,21 +40,14 @@ import {
 import { useSungSongs } from "../hooks/useSungSongs";
 import { useTags } from "../hooks/useTags";
 import { useWingmanEvent, type WingmanEvent } from "../hooks/useWingmanEvents";
+import { ACCESS_LABELS, playlistGone } from "../playlistAccess";
+import { songMatcher } from "../songSearch";
 import { markTags } from "../tags";
 import "./Playlists.css";
 
 interface PlaylistsChanged extends WingmanEvent {
   /** Null when several lists changed at once (an account was deleted). */
   playlist_id: string | null;
-}
-
-/** The same needle the songs page matches on. */
-function matches(song: SongRead, needle: string): boolean {
-  return (
-    song.id === needle ||
-    song.title.toLowerCase().includes(needle) ||
-    song.artist.toLowerCase().includes(needle)
-  );
 }
 
 /** The array with the item at `from` put at `to`. */
@@ -79,7 +74,7 @@ function summary(playlist: PlaylistDetail): string {
   if (playlist.my_access !== "owner" && playlist.owner_username !== null)
     parts.push(`shared by ${playlist.owner_username}`);
   if (playlist.my_access !== null && playlist.my_access !== "owner")
-    parts.push(`${playlist.my_access} access`);
+    parts.push(`${ACCESS_LABELS[playlist.my_access].toLowerCase()} access`);
   return parts.join(" · ");
 }
 
@@ -102,6 +97,36 @@ export default function Playlist() {
   const [order, setOrder] = useState<string[] | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);
   const rows = useRef<HTMLUListElement>(null);
+  /** What the last move with an arrow did, for a reader who cannot see it. */
+  const [announced, setAnnounced] = useState("");
+  /** Edit mode's remove buttons by song, and the pencil that ends it: where
+   *  the keyboard goes once the button it pressed is gone with its row. */
+  const removers = useRef(new Map<string, HTMLButtonElement>());
+  const pencil = useRef<HTMLButtonElement>(null);
+  /** Edit mode was just left over an empty list, whose pencil would go in the
+   *  same press and drop the keyboard at the top of the page: it stays until
+   *  the focus has moved on. */
+  const [pencilHeld, setPencilHeld] = useState(false);
+  /** The song whose remove button takes the focus next, `null` when there is
+   *  no row left. A new object per removal, so each one is answered once. */
+  const [focusAfter, setFocusAfter] = useState<{ id: string | null } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (focusAfter === null) return;
+    const active = document.activeElement;
+    // Only where the removal cost the reader their place: not after a focus
+    // they moved themselves while it was on its way.
+    if (
+      active !== null &&
+      active !== document.body &&
+      !(active instanceof HTMLButtonElement && active.disabled)
+    )
+      return;
+    const next =
+      focusAfter.id === null ? undefined : removers.current.get(focusAfter.id);
+    (next ?? pencil.current)?.focus();
+  }, [focusAfter]);
   /** Where the dragged row currently sits — a ref, so a move does not re-render
    *  the pointer handler out from under the gesture. */
   const dragFrom = useRef<number | null>(null);
@@ -113,6 +138,9 @@ export default function Playlist() {
   if (shown !== playlistId) {
     setShown(playlistId);
     setOrder(null);
+    setAnnounced("");
+    setFocusAfter(null);
+    setPencilHeld(false);
     setDragged(null);
     setAdding(false);
     setSearch("");
@@ -125,6 +153,9 @@ export default function Playlist() {
     ...getPlaylistOptions({ path: { playlist_id: playlistId } }),
     enabled: allowed && playlistId !== "",
   });
+
+  // Deleted, or no longer shared with this reader.
+  const gone = playlist.isError && playlistGone(playlist.error);
 
   const playlistKey = getPlaylistQueryKey({
     path: { playlist_id: playlistId },
@@ -228,7 +259,9 @@ export default function Playlist() {
   // A copy needs an account of its own to belong to.
   const canCopy = auth.user !== null && auth.can("playlists.manage");
 
-  const save = (next: string[]) => {
+  const save = (next: string[], announcement = "") => {
+    // Emptied first, or two songs moved to the same place would say it once.
+    setAnnounced("");
     const previous = order ?? stored;
     setOrder(next);
     if (sameOrder(next, stored)) return;
@@ -237,18 +270,30 @@ export default function Playlist() {
       // A refused move puts the rows back where the server still has them: the
       // notice says what went wrong, and the list must not go on claiming the
       // order it failed to save.
-      { onError: () => setOrder(previous) },
+      {
+        onSuccess: () => setAnnounced(announcement),
+        onError: () => setOrder(previous),
+      },
     );
   };
 
   /** Take a song out from inside edit mode, and put it back if the server says no. */
   const drop = (song: SongRead) => {
     const previous = order ?? stored;
+    const at = previous.indexOf(song.id);
     setError(null);
+    setAnnounced("");
     setOrder(previous.filter((id) => id !== song.id));
     removeEntry.mutate(
       { path: { playlist_id: playlistId, song_id: song.id } },
-      { onError: () => setOrder(previous) },
+      {
+        onSuccess: () =>
+          setFocusAfter({ id: previous[at + 1] ?? previous[at - 1] ?? null }),
+        onError: () => {
+          setOrder(previous);
+          setFocusAfter({ id: song.id });
+        },
+      },
     );
   };
 
@@ -256,7 +301,7 @@ export default function Playlist() {
     if (order === null) return;
     const to = index + delta;
     if (to < 0 || to >= order.length) return;
-    save(moved(order, index, to));
+    save(moved(order, index, to), `Moved to ${to + 1} of ${order.length}`);
   };
 
   /** One of a reorder row's two arrows: the same button but for the way it
@@ -352,13 +397,10 @@ export default function Playlist() {
       ? removeEntry.variables.path.song_id
       : null;
 
-  const needle = search.trim().toLowerCase();
-  const found = (library.data?.songs ?? []).filter(
-    (song) => needle === "" || matches(song, needle),
-  );
+  const found = (library.data?.songs ?? []).filter(songMatcher(search));
 
   return (
-    <div className="playlists-page page-foot">
+    <div className="playlists-page playlist-page page-foot">
       <PageHeader
         title={playlist.data?.name ?? "Playlist"}
         back="/songs/playlists"
@@ -367,7 +409,7 @@ export default function Playlist() {
             reel that can never spin. The gradient of the Random-song button
             rides on the glyph itself here — the way into the reel looks the
             same wherever it is offered. */}
-        {playlist.isSuccess && songs.length > 0 && (
+        {playlist.data !== undefined && !gone && songs.length > 0 && (
           <Link
             className="icon-button playlist-spin"
             to={`/songs/playlists/${encodeURIComponent(playlistId)}/spinner`}
@@ -377,7 +419,7 @@ export default function Playlist() {
             <Icon name="dice" gradient />
           </Link>
         )}
-        {canManage && (
+        {canManage && !gone && (
           <Link
             className="icon-button"
             to={`/songs/playlists/${encodeURIComponent(playlistId)}/manage`}
@@ -400,14 +442,25 @@ export default function Playlist() {
 
             {playlist.isPending && <Loading />}
 
-            {playlist.isError && (
+            {gone && (
               <p className="error-notice playlists-notice" role="alert">
                 This playlist is gone.{" "}
                 <Link to="/songs/playlists">Back to the playlists</Link>
               </p>
             )}
 
-            {playlist.isSuccess && (
+            {/* What the last answer held stays under it: a list on screen is
+                not taken away because asking again failed. */}
+            {playlist.isError && !gone && (
+              <LoadError
+                className="playlists-notice"
+                message="Could not load the playlist."
+                error={playlist.error}
+                onRetry={() => void playlist.refetch()}
+              />
+            )}
+
+            {playlist.data !== undefined && !gone && (
               <>
                 {playlist.data.description !== null && (
                   <p className="playlist-description">
@@ -435,9 +488,11 @@ export default function Playlist() {
                     {/* Nothing to reorder or take out of an empty list — the
                         same reason the dice waits for a first song. It stays
                         while edit mode is open, so emptying the list from
-                        inside it still has a way out. */}
-                    {canEdit && (songs.length > 0 || editing) && (
+                        inside it still has a way out, and after that while it
+                        holds the keyboard. */}
+                    {canEdit && (songs.length > 0 || editing || pencilHeld) && (
                       <button
+                        ref={pencil}
                         type="button"
                         className="icon-button icon-button-bordered"
                         aria-pressed={editing}
@@ -445,8 +500,13 @@ export default function Playlist() {
                         title={editing ? "Done" : "Edit"}
                         onClick={() => {
                           setError(null);
+                          setAnnounced("");
                           setOrder(editing ? null : stored);
+                          setPencilHeld(
+                            document.activeElement === pencil.current,
+                          );
                         }}
+                        onBlur={() => setPencilHeld(false)}
                       >
                         <Icon name="pencil" />
                       </button>
@@ -459,8 +519,9 @@ export default function Playlist() {
                           playlist.data.followed ? "Unfollow" : "Follow"
                         }
                         title={playlist.data.followed ? "Unfollow" : "Follow"}
-                        disabled={follow.isPending || unfollow.isPending}
+                        aria-busy={follow.isPending || unfollow.isPending}
                         onClick={() => {
+                          if (follow.isPending || unfollow.isPending) return;
                           setError(null);
                           const path = { playlist_id: playlistId };
                           if (playlist.data.followed) unfollow.mutate({ path });
@@ -475,6 +536,12 @@ export default function Playlist() {
                       </button>
                     )}
                   </div>
+                )}
+
+                {editing && (
+                  <p className="visually-hidden" role="status">
+                    {announced}
+                  </p>
                 )}
 
                 {songs.length === 0 ? (
@@ -526,6 +593,11 @@ export default function Playlist() {
                               {arrow(song, index, "up")}
                               {arrow(song, index, "down")}
                               <button
+                                ref={(node) => {
+                                  if (node === null)
+                                    removers.current.delete(song.id);
+                                  else removers.current.set(song.id, node);
+                                }}
                                 type="button"
                                 aria-label={`Remove ${song.title} from the playlist`}
                                 disabled={removeEntry.isPending}
@@ -577,7 +649,7 @@ export default function Playlist() {
           </>
         ) : (
           <p className="settings-notice">
-            Playlists are not open to you. Log in or ask the host for access.
+            Playlists are not open to you. {askForAccess(auth.user)}
           </p>
         ))}
 
@@ -593,6 +665,14 @@ export default function Playlist() {
             onChange={(event) => setSearch(event.target.value)}
           />
           {library.isLoading && <Loading />}
+          {library.isError && (
+            <LoadError
+              className="playlists-notice"
+              message="Could not load the songs."
+              error={library.error}
+              onRetry={() => void library.refetch()}
+            />
+          )}
           <ul className="picker-list">
             {/* Every match, the way the songs page lists its own library: a
                 cap would only hide the song somebody came here to add. */}
@@ -603,7 +683,7 @@ export default function Playlist() {
                 title={song.title}
                 meta={song.artist}
                 pressed={holds.has(song.id)}
-                disabled={busySong === song.id}
+                busy={busySong === song.id}
                 onClick={() => toggleMembership(song)}
               />
             ))}

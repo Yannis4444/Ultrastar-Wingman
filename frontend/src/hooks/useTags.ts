@@ -46,6 +46,8 @@ export interface Tags {
    * has to ask before it prints a number.
    */
   isError: boolean;
+  /** Ask again for whichever listing failed. */
+  refetch: () => void;
   /**
    * Both listings answered, so the lists above are the whole truth. True as
    * well for a reader who may not see songs at all: nothing was asked for, and
@@ -100,6 +102,9 @@ export function useTags(): Tags {
     enabled: available,
   });
 
+  const { refetch: refetchTags } = tags;
+  const { refetch: refetchAssignments } = assignments;
+
   useWingmanEvent("tags.changed", () => {
     void queryClient.invalidateQueries({ queryKey: listTagsQueryKey() });
     void queryClient.invalidateQueries({
@@ -148,6 +153,10 @@ export function useTags(): Tags {
       // Nothing was asked for when the reader may not see songs, so there is
       // nothing that can have failed — and nothing left to wait for either.
       isError: available && (tags.isError || assignments.isError),
+      refetch: () => {
+        if (tags.isError) void refetchTags();
+        if (assignments.isError) void refetchAssignments();
+      },
       isSuccess:
         auth.loaded &&
         (!available || (tags.isSuccess && assignments.isSuccess)),
@@ -164,5 +173,7 @@ export function useTags(): Tags {
     assignments.isError,
     tags.isSuccess,
     assignments.isSuccess,
+    refetchTags,
+    refetchAssignments,
   ]);
 }

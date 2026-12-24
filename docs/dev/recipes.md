@@ -88,15 +88,28 @@ changed `input`. The output is identical to `npm run generate-api`.
    the domain module that knows it through `compute_default(key, …)`: it is
    what `GET /settings` reports as `default` and what a reset stores, after
    its `prepare` has made it usable — never read in place of a missing row.
+   An `int` with limits gets `bounds=(least, most)` beside the `validate` that refuses
+   a new value outside them: a stored one from before the limits reads as the nearer.
+   A value that comes in more forms than its reader takes (a path pasted in quotes) gets
+   `normalize`, run on a write alone, before the checks.
+   A `str` that takes one of a fixed list gets `choices=(…)`, in the order to
+   offer them and with the default among them: the service refuses anything
+   else (422) and the page draws a select. Name the options in
+   `CHOICE_LABELS` in `frontend/src/settings.ts`; one without a name shows its
+   raw value.
 2. Read it where needed via `SettingsService`; react to changes by
    subscribing to `setting.changed` if the value is consumed by a long-lived
    object.
 3. The Settings page renders every registered setting by group automatically
    (`pages/Settings.tsx`, `SettingField`). Only add a bespoke field component
    (`KaraokeSlotsField`, `VideoQualityField`) when the value needs structure
-   a text/number/toggle cannot give — and register it in the page's field map.
+   a text/number/toggle/select cannot give — and register it in the page's field map.
 4. Test the validator in `tests/test_settings_service.py`; add the setting to
    the table of its group in `docs/user/settings/index.md`.
+5. To link to a setting from inside the app, use `settingPath(key)`
+   (`/settings#<key>`): the page unfolds, scrolls to and focuses it. A bespoke
+   field puts `id={settingRowId(setting.key)}` on its outermost element, which
+   is all that needs (`hooks/useSettingFromHash.ts`).
 
 ## Add a WebSocket event
 

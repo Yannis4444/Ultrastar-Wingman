@@ -15,6 +15,7 @@ import {
   updateDeviceMutation,
 } from "../api/@tanstack/react-query.gen";
 import { useAuth } from "../auth";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
 import PlayerAvatar from "../components/PlayerAvatar";
@@ -45,7 +46,7 @@ import {
   serverAddress,
   serverAddressProblem,
 } from "../deviceSetup";
-import { errorMessage } from "../errors";
+import { askForAccess, errorDetail, errorMessage } from "../errors";
 import { useWingmanEvent } from "../hooks/useWingmanEvents";
 import "./Devices.css";
 import "./Device.css";
@@ -133,6 +134,10 @@ const PINS: { signal: string; gpio: string; note: string }[] = [
 const FAULT_NOTE =
   "Answers with garbage. Check the wiring, or read the build guide about MISO on cheap clones.";
 
+/** What the browser's port chooser leaves when it was closed. */
+const NO_PORT_NOTE =
+  "No port was picked. Plug the board in with a USB cable, then try again.";
+
 /** Why the flash step is dark on a phone. */
 const NEEDS_LOCALHOST =
   "Flashing a board needs a USB cable and a browser page Wingman serves from this computer.";
@@ -168,6 +173,17 @@ export default function DeviceSetup() {
   });
   const [deviceId, setDeviceId] = useState<string | null>(reenteredId);
 
+  // The press that walked a step may have gone with it (*Skip flashing*), or
+  // stand far below the new step's start, so the new step's heading takes the
+  // focus. Not on arrival: a page just opened keeps the browser's own.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const focusedStepRef = useRef(step);
+  useEffect(() => {
+    if (focusedStepRef.current === step) return;
+    focusedStepRef.current = step;
+    headingRef.current?.focus();
+  }, [step]);
+
   /* ------------------------------------------------------------ the queries */
 
   const devices = useQuery({ ...listDevicesOptions(), enabled: allowed });
@@ -180,6 +196,8 @@ export default function DeviceSetup() {
     enabled: allowed,
     retry: false,
   });
+  const noFirmware =
+    firmware.isError && errorDetail(firmware.error) === "no_firmware";
 
   useWingmanEvent("devices.changed", () => {
     void queryClient.invalidateQueries({ queryKey: listDevicesQueryKey() });
@@ -213,6 +231,7 @@ export default function DeviceSetup() {
   const [accepted, setAccepted] = useState(false);
   const [lines, setLines] = useState<string[]>([]);
   const [cableError, setCableError] = useState<string | null>(null);
+  const [noPort, setNoPort] = useState(false);
 
   // Web Serial lives in a secure context only, and `http://192.168.0.5:8080`
   // is not one. Read on every render, so a test can put a fake in place.
@@ -333,10 +352,12 @@ export default function DeviceSetup() {
    *  picker was closed without picking one, which is not a failure. */
   const connectCable = async (): Promise<boolean> => {
     setCableError(null);
+    setNoPort(false);
     let port: SerialPort;
     try {
       port = await navigator.serial.requestPort();
     } catch {
+      setNoPort(true);
       return false;
     }
     // Whatever was open goes first, this very port included: the browser hands
@@ -413,12 +434,14 @@ export default function DeviceSetup() {
   const flash = async (): Promise<void> => {
     if (build === null || flashing) return;
     setFlashError(null);
+    setNoPort(false);
     setWritten(0);
     let port: SerialPort;
     try {
       port = await navigator.serial.requestPort();
     } catch {
       // The picker was closed without picking a port. Nothing happened.
+      setNoPort(true);
       return;
     }
     // The console this page may already hold is let go first. A `Transport`
@@ -745,7 +768,7 @@ export default function DeviceSetup() {
       {/* Nothing until /auth/me answered: `can` says yes while it is in flight. */}
       {auth.loaded && !allowed && (
         <p className="settings-notice">
-          The player selector is set up by the host. Ask the host for access.
+          The player selector is set up by the host. {askForAccess(auth.user)}
         </p>
       )}
 
@@ -767,7 +790,9 @@ export default function DeviceSetup() {
 
           {step === BUILD && (
             <>
-              <h2>Build the box</h2>
+              <h2 ref={headingRef} tabIndex={-1}>
+                Build the box
+              </h2>
               <p className="section-note">
                 One ESP32 and up to six readers. The pins are fixed, so one
                 firmware fits every build.
@@ -810,7 +835,9 @@ export default function DeviceSetup() {
 
           {step === FLASH && (
             <>
-              <h2>Flash the firmware</h2>
+              <h2 ref={headingRef} tabIndex={-1}>
+                Flash the firmware
+              </h2>
 
               {!canFlash && (
                 <p className="section-note">
@@ -826,7 +853,16 @@ export default function DeviceSetup() {
                 <>
                   {firmware.isPending && <Loading />}
 
-                  {firmware.isError && (
+                  {firmware.isError && !noFirmware && (
+                    <LoadError
+                      className="devices-notice"
+                      message="Could not load the firmware."
+                      error={firmware.error}
+                      onRetry={() => void firmware.refetch()}
+                    />
+                  )}
+
+                  {noFirmware && (
                     <p className="section-note">
                       This Wingman carries no firmware image. Install a build of
                       Wingman that has one, then come back. A board that already
@@ -889,7 +925,14 @@ export default function DeviceSetup() {
                       >
                         Skip flashing
                       </button>{" "}
-                      if this board already runs the firmware.
+                      if this board already runs the firmware. Plug it in first,
+                      then pick its port.
+                    </p>
+                  )}
+
+                  {noPort && (
+                    <p className="section-note" role="status">
+                      {NO_PORT_NOTE}
                     </p>
                   )}
                 </>
@@ -899,7 +942,9 @@ export default function DeviceSetup() {
 
           {step === CONFIGURE && (
             <>
-              <h2>Wi-Fi and Wingman</h2>
+              <h2 ref={headingRef} tabIndex={-1}>
+                Wi-Fi and Wingman
+              </h2>
 
               {!canFlash && <p className="section-note">{NEEDS_LOCALHOST}</p>}
 
@@ -917,6 +962,11 @@ export default function DeviceSetup() {
                       Connect the device
                     </button>
                   </div>
+                  {noPort && (
+                    <p className="section-note" role="status">
+                      {NO_PORT_NOTE}
+                    </p>
+                  )}
                 </>
               )}
 
@@ -1043,7 +1093,9 @@ export default function DeviceSetup() {
 
           {step === CONNECT && (
             <>
-              <h2>The first report</h2>
+              <h2 ref={headingRef} tabIndex={-1}>
+                The first report
+              </h2>
               {online ? (
                 <p className="section-note">The device reached Wingman.</p>
               ) : (
@@ -1089,7 +1141,9 @@ export default function DeviceSetup() {
 
           {step === DISCOVER && (
             <>
-              <h2>Find the readers</h2>
+              <h2 ref={headingRef} tabIndex={-1}>
+                Find the readers
+              </h2>
               <p className="section-note">
                 Put a card on each reader, in the order of your slots.
               </p>
@@ -1170,7 +1224,9 @@ export default function DeviceSetup() {
 
           {step === MAP && (
             <>
-              <h2>What everything does</h2>
+              <h2 ref={headingRef} tabIndex={-1}>
+                What everything does
+              </h2>
               <p className="section-note">
                 This is what the discovery found. Change anything that is not
                 right.

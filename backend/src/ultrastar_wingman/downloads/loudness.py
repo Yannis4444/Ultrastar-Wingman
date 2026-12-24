@@ -55,7 +55,7 @@ logger = logging.getLogger(__name__)
 
 NORMALIZE_SETTING = "downloads.normalize_loudness"
 # The download's step while the tag is written, as the downloads panel shows it.
-LOUDNESS_STEP = "normalizing loudness"
+LOUDNESS_STEP = "evening out loudness"
 
 GAIN_TAG = "REPLAYGAIN_TRACK_GAIN"
 PEAK_TAG = "REPLAYGAIN_TRACK_PEAK"

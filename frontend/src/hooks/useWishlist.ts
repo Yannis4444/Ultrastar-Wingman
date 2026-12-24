@@ -21,6 +21,11 @@ const FAIR_WISHES_SETTING = "karaoke.fair_wishes";
 export interface Wishlist {
   wishes: WishRead[];
   isPending: boolean;
+  /** Why there is no list to draw, `null` while there is one or none was asked
+      for. A failed refetch keeps the wishes it had. */
+  loadError: unknown;
+  /** Ask for the list again. */
+  retry: () => void;
   /** Whether this browser (account or guest cookie) wished for the song. */
   mine: (songId: string) => boolean;
   wish: (songId: string) => void;
@@ -80,6 +85,8 @@ export function useWishlist(): Wishlist {
   return {
     wishes,
     isPending: wishlist.isPending,
+    loadError: wishlist.data === undefined ? wishlist.error : null,
+    retry: () => void wishlist.refetch(),
     mine: (songId) =>
       wishes.some((wish) => wish.song.id === songId && wish.mine),
     wish: (songId) => add.mutate({ body: { song_id: songId } }),

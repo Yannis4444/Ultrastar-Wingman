@@ -36,12 +36,14 @@ import { openModals } from "../components/modalStack";
 import SessionLeaderboard from "../components/SessionLeaderboard";
 import SongCover from "../components/SongCover";
 import { errorMessage, usdxLaunchRefusal } from "../errors";
+import { usePageTitle } from "../hooks/usePageTitle";
 import { useSelectorStatus } from "../hooks/useSelectorStatus";
 import { useSessionStanding } from "../hooks/useSessionStanding";
 import { useWingmanEvent, type WingmanEvent } from "../hooks/useWingmanEvents";
 import { type Music, useMusic } from "../hooks/useMusic";
 import { useMusicSinkStatus } from "../hooks/useMusicSink";
 import { useWishlist } from "../hooks/useWishlist";
+import { HOST_LINK_RECOVERY } from "../hostLink";
 import {
   type HostShortcut,
   hostShortcut,
@@ -433,8 +435,8 @@ function HostLegend({ entries }: { entries: LegendEntry[] }) {
  * also what it says while its check is switched off or has had no answer.
  *
  * The backend checks a few seconds after it starts, and this page is usually
- * open by then, so the answer is asked again when it changes, and when the
- * socket comes back (a restarted Wingman may be the update itself).
+ * open by then, so the answer is asked again when it changes. A restarted
+ * Wingman may be the update itself, and `useCatchUp` asks again after one.
  */
 function HostUpdate() {
   const queryClient = useQueryClient();
@@ -444,7 +446,6 @@ function HostUpdate() {
   const refresh = () =>
     void queryClient.invalidateQueries({ queryKey: getUpdateStatusQueryKey() });
   useWingmanEvent("updates.changed", refresh);
-  useWingmanEvent("server.ready", refresh);
 
   const available = allowed ? (status.data?.available ?? null) : null;
   if (available === null) return null;
@@ -459,7 +460,7 @@ function HostUpdate() {
 }
 
 /**
- * The stage while USDX is idle and nothing has been scored: whose screen this
+ * The stage while USDX is idle and this party has scored nothing: whose screen this
  * is, and what to do about it. It is the only state that says the name — a TV
  * playing a song does not need to be told which app it is, and the rail needs
  * the room.
@@ -516,10 +517,10 @@ function HostWishes({ wishes }: { wishes: WishRead[] }) {
  * check; the old app trusted `X-Forwarded-For`, which any client can set).
  */
 export default function Host() {
+  usePageTitle("Host screen");
   const queryClient = useQueryClient();
   const auth = useAuth();
   const idle = useIdle();
-  const [error, setError] = useState<string | null>(null);
   const [askStop, setAskStop] = useState(false);
   const [fullscreenRefused, setFullscreenRefused] = useState(false);
   // A refusal answers one press, so it goes with the overlay once the mouse
@@ -544,12 +545,14 @@ export default function Host() {
       await queryClient.cancelQueries();
       await queryClient.invalidateQueries();
     },
-    onError: () =>
-      setError(
-        "That host link does not work any more. It can only be used once. " +
-          "Check the server log for the current one.",
-      ),
   });
+  // Not for a browser that is the host anyway: an old link opened there a
+  // second time has nothing left to do, and nothing went wrong.
+  const linkRefused = exchange.isError && auth.loaded && !auth.isHost;
+  // Not while a link is being exchanged: the guest it still is will be the host
+  // in a moment.
+  const notHost =
+    auth.loaded && !auth.isHost && !exchange.isPending && !linkRefused;
 
   const { mutate } = exchange;
   useEffect(() => {
@@ -710,12 +713,26 @@ export default function Host() {
       className={`host-page${takeover ? " host-takeover" : ""}${idle ? " host-idle" : ""}`}
       onClick={dropClickFocus}
     >
+      {/* The page's name for a screen reader: on the screen the stage says what
+          is going on, and the brand only names the app while it is idle. */}
+      <h1 className="visually-hidden">Host screen</h1>
       {/* The screen's half of the chrome; the music's is at the foot. Hiding
           is opacity-only so the strings stay in the DOM and Tab still reaches
           the buttons. First in the page, as it is first on the screen: Tab
           starts in the corner and goes on to the music under the stage, which
           a narrow page also puts between the stage and the rail. */}
       <div className="host-controls">
+        {/* The one line here that does not fade: a refusal answers a press and
+            may go, this answers nothing the reader could press again, and it is
+            all that says why the controls are missing. First, so that it stands
+            in the corner and not in the middle of the stage once the rest has
+            faded from around it. */}
+        {linkRefused && (
+          <p className="error-notice host-error host-link-refused" role="alert">
+            That host link does not work any more: each one works once.{" "}
+            {HOST_LINK_RECOVERY}
+          </p>
+        )}
         <div className="host-controls-row">
           {/* The host's own manage view, not the phone's user page: this
               screen has no tab bar to find its way back from. */}
@@ -791,8 +808,14 @@ export default function Host() {
           </a>
         </div>
         {/* No line says this browser holds host rights: drawn only where it
-            is true, it would say nothing (§7). */}
+            is true, it would say nothing (§7). The other way round it says why
+            there is no gear and no sound, and what to do about it. */}
         <HostLegend entries={legend} />
+        {notHost && (
+          <p className="host-note">
+            This browser is not the host. {HOST_LINK_RECOVERY}
+          </p>
+        )}
         {/* Under the legend rather than over it, so the line arriving a few
             seconds after the page moves nothing that was already there. */}
         <HostUpdate />
@@ -802,11 +825,6 @@ export default function Host() {
             {sentence}
           </p>
         ))}
-        {error && (
-          <p className="error-notice host-error" role="alert">
-            {error}
-          </p>
-        )}
         {fullscreenRefused && (
           <p className="error-notice host-error" role="alert">
             The browser would not go full screen. Press F11 instead.
@@ -836,6 +854,7 @@ export default function Host() {
           fallback={<HostBrand scan={false} />}
         />
         <HostResults
+          scores={standing.scores}
           players={standing.players}
           fallback={takeover ? null : <HostBrand />}
           suppressed={earned !== "idle" || picked}
@@ -877,7 +896,10 @@ export default function Host() {
           {/* First in the rail because it is the one thing a guest is looking
               for — nothing below it may push it off the top. */}
           <div className="host-join">
+            {/* Hidden from a screen reader: a picture it can do nothing with,
+                and the address it holds is printed under it. */}
             <QRCode
+              aria-hidden="true"
               value={joinUrl}
               size={512}
               viewBox="0 0 512 512"

@@ -2485,6 +2485,10 @@ export type SettingRead = {
      */
     advanced: boolean;
     /**
+     * Choices
+     */
+    choices: Array<string> | null;
+    /**
      * Is Set
      */
     is_set: boolean;
@@ -3666,7 +3670,7 @@ export type LookupUsersErrors = {
      */
     401: unknown;
     /**
-     * The query is shorter than two characters.
+     * The query is empty or longer than a name.
      */
     422: unknown;
 };

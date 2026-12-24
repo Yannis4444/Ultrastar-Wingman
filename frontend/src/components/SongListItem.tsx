@@ -6,9 +6,28 @@ import {
   tagColorClass,
   tagGlyph,
 } from "../tags";
-import { Icon } from "./icons";
+import { Icon, type IconName } from "./icons";
 import SongCover from "./SongCover";
 import "./SongListItem.css";
+
+/** A passive mark after the title. Its glyph and its tooltip say nothing to a
+ *  screen reader, so the words stand in the row's name as well. */
+function SongMark({
+  className,
+  words,
+  icon,
+}: {
+  className: string;
+  words: string;
+  icon: IconName;
+}) {
+  return (
+    <span className={`song-mark ${className}`} title={words}>
+      <Icon name={icon} />
+      <span className="visually-hidden">, {words}</span>
+    </span>
+  );
+}
 
 interface SongListItemProps {
   song: SongRead;
@@ -70,49 +89,44 @@ export default function SongListItem({
         <span className="song-title" title={song.title}>
           <span className="song-title-text">{song.title}</span>
           {sung && builtIns.sung.show_in_list && (
-            <span
-              className={`song-mark song-mark-sung ${tagColorClass(builtIns.sung.color)}`}
-              title="You sang this"
-            >
-              <Icon name="mic" />
-            </span>
+            <SongMark
+              className={`song-mark-sung ${tagColorClass(builtIns.sung.color)}`}
+              words="You sang this"
+              icon="mic"
+            />
           )}
           {favorite && builtIns.favorites.show_in_list && (
-            <span
-              className={`song-mark song-mark-favorite ${tagColorClass(builtIns.favorites.color)}`}
-              title="In your favorites"
-            >
-              <Icon name="heart" />
-            </span>
+            <SongMark
+              className={`song-mark-favorite ${tagColorClass(builtIns.favorites.color)}`}
+              words="In your favorites"
+              icon="heart"
+            />
           )}
           {/* The two facets the file answers, after the two per-reader marks
               and before the tags (§1.4). They are off the rows by default —
               half a library is a duet — and a party that wants them turns them
               on in the Tags admin. */}
           {song.is_duet && builtIns.duet.show_in_list && (
-            <span
-              className={`song-mark song-mark-duet ${tagColorClass(builtIns.duet.color)}`}
-              title="A duet"
-            >
-              <Icon name="users" />
-            </span>
+            <SongMark
+              className={`song-mark-duet ${tagColorClass(builtIns.duet.color)}`}
+              words="A duet"
+              icon="users"
+            />
           )}
           {song.has_video && builtIns.video.show_in_list && (
-            <span
-              className={`song-mark song-mark-video ${tagColorClass(builtIns.video.color)}`}
-              title="Has a video"
-            >
-              <Icon name="video" />
-            </span>
+            <SongMark
+              className={`song-mark-video ${tagColorClass(builtIns.video.color)}`}
+              words="Has a video"
+              icon="video"
+            />
           )}
           {(tags ?? []).map((tag) => (
-            <span
+            <SongMark
               key={tag.id}
-              className={`song-mark song-mark-tag ${tagColorClass(tag.color)}`}
-              title={tag.name}
-            >
-              <Icon name={tagGlyph(tag.icon)} />
-            </span>
+              className={`song-mark-tag ${tagColorClass(tag.color)}`}
+              words={tag.name}
+              icon={tagGlyph(tag.icon)}
+            />
           ))}
         </span>
         <span className="song-artist">{song.artist}</span>

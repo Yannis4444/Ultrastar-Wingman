@@ -21,7 +21,7 @@ own record or a badge takes an account.
     |---|---|
     | A party | **Scores**, then **Share this party** |
     | One score | **Scores**, tap the score, then **Share** |
-    | A singer's stats at a party | **Scores**, **group by player**, open the singer, then **Share stats** |
+    | A singer's stats at a party | **Scores**, group **By player**, open the singer, then **Share stats** |
     | Your stats of all time | **User**, **All my scores**, then **Share my stats** |
     | A badge you earned | **User**, tap the badge, then **Share** |
 

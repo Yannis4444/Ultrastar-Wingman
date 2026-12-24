@@ -88,7 +88,11 @@ last line are cut off (the host's music line, `LastSong`, `HostAchievements`,
 box takes the room as `padding-bottom` and gives it back as a negative margin; the host's
 large titles do the same with 2px, because hinting puts a row of pixels under 1.3 at 56px. A
 tight leading is for headings that overflow visibly, never for one under `overflow: hidden`. Bottom-nav destinations (`Songs`, `Scores`) show **no page heading** — the tab names
-them, so their `h1` is `visually-hidden`; `Home` and `User` keep theirs.
+them, so their `h1` is `visually-hidden`; `Home` and `User` keep theirs. Each destination owns
+an equal share of the bar (`flex: 1 1 0`), and its 12px caption is the accent a step towards
+white (`color-mix`: the blue 90%, the active pink 60%), because on `--footer-bg` the tokens
+themselves are 4.18:1 and 2.34:1. Every page names the browser tab, "Songs · Ultrastar
+Wingman" (`usePageTitle`, called by `PageHeader`).
 
 ## 3. Icons
 
@@ -156,7 +160,9 @@ exception). Tests identify glyphs with `iconNames()` from `src/test/icons.ts`.
   background, `.icon-button-danger` for destructive, `.icon-button-text` the same box widened
   to a word or two after its glyph, for a control that must not outweigh the icon buttons
   beside it (the host corner's *Open Ultrastar Deluxe*, §7). Always `aria-label`, `title` on
-  toolbar-level buttons.
+  toolbar-level buttons. A `.button` that is `disabled` (or `aria-disabled`) gives up its fill:
+  `--color-darkerer` on `--input-bg`, primary and danger alike, 0.2s after it went off, so one
+  that is only busy with a quick request does not flash.
 - **The editor action row** (`components/EditorActions.tsx`) ends a full-page editor: one
   sticky row on `--bg` under a hairline `border-top`, carrying the view's one primary Save,
   one quiet 0.85em line, and the editor's other action — a danger Delete, a plain Reset — at
@@ -166,10 +172,13 @@ exception). Tests identify glyphs with `iconNames()` from `src/test/icons.ts`.
   behind it. That term is **one token** (`index.css`), and `BottomNav.css` sets the nav's
   `height` from it, the caption's `line-height` declared, never measured (`normal` comes out
   of the font's metrics and differs per phone). Everything that reckons with the nav —
-  `#root`'s bottom padding, this row, the scroll-margin under it — reads that one token. The
-  page's focusables carry a `scroll-margin-bottom` clearing **the nav plus the row plus a
-  control's own height** (a radio pill's focused box is its hidden input at the label's top
-  edge). The quiet line says why Save will not go, that a press went nowhere and where the
+  `#root`'s bottom padding, this row, `html`'s `scroll-padding-bottom` — reads that one token.
+  That scroll padding keeps every focused control of every page above the nav, and its
+  `scroll-padding-top` (`--top-bar-height`, the tallest bar that sticks to a page's top, and
+  8px) clear of a sticky bar: one rule, no page has a `scroll-margin-top` of its own. An editor's
+  focusables add a `scroll-margin-bottom` of 140px for **the row plus a control's own height**
+  (a radio pill's focused box is its hidden input at the label's top edge), never the nav
+  again. The quiet line says why Save will not go, that a press went nowhere and where the
   `role="alert"` sentence for it is, and *Saved* in `--highlight-blue-light` when one
   landed; that slot takes any write's acknowledgement (`savedLabel`, *"Reset — the shipped
   achievement is back."* for a reset).
@@ -246,8 +255,10 @@ exception). Tests identify glyphs with `iconNames()` from `src/test/icons.ts`.
   var(--highlight-blue-light)`). A column is never a group: a 44px head cannot hold a name
   somebody typed, and a phone cannot hold five columns, so where several groups are granted
   something they are **rows** with the actions as columns (the tag editor, §7). A box another
-  group already grants (User's, in a group that adds to it) is drawn ticked and disabled with
-  its reason in `title` and a `visually-hidden` sentence; a right the reader may not hand out
+  group already grants (User's, in a group that adds to it, and in the tag editor in a person's
+  row too) is drawn ticked and disabled with
+  its reason in `title` and a `visually-hidden` sentence, and one `.section-note` per page says it
+  without a mouse: *The gray ticks are rights every account has through User.*; a right the reader may not hand out
   is drawn off and disabled the same way. In a capability list or a grant grid Admin is never
   a column or a row; where the grid has to say so, `.perm-hint` does (the tag editor), and the
   Groups page lists Admin as a row that is no link (§7). The icon picker is
@@ -293,9 +304,32 @@ exception). Tests identify glyphs with `iconNames()` from `src/test/icons.ts`.
   outside the reason's `<summary>`, as a 40px tall box that starts under the summary, never
   over it, and gives the air under its words back: the
   downloads panel's row and the result row's *Download failed* dialog, for a yt-dlp failure
-  alone (`downloads.ts`), never for one the page cannot help with.
+  (`downloads.ts`), never for one the page cannot help with. One of the song source's own codes
+  (`no_songs_directory`, `no_video`, …) reads as a sentence saying what to do, never as the code;
+  for a missing songs folder the link is the router one to that setting; a reader without
+  `settings.manage` reads *Ask the host.* in the sentence where only the host can put it right; and
+  *Try again* is not there where a second try can only fail the same way, or for a reader without `downloads.manage`; the dialog names its song first (*"Mamma Mia" by ABBA could not be downloaded.*). Both draw it through
+  `DownloadHelp`, which for a failure over cookies puts one line above the links and, for
+  `settings.manage`, a link to the *Browser cookies* setting before the help: a router
+  `Link` in `.external-link`'s look **without** the glyph, because it stays in Wingman.
+  Everybody else reads *Ask the host.* at the end of the line. *Log in* on *Your scores* for
+  a guest wears the same look, for the same reason.
 - **`Loading`** (`components/Loading.tsx`) is the only loading indicator — every `Suspense`
   fallback and `isPending` branch uses it. `SongSpinner` is the reel, not a loader.
+- **`LoadError`** (`components/LoadError.tsx`) is what stands where a load failed: *Could not
+  load the <thing>.* in the `.error-notice` look with a **Try again** `.button`. A failed request
+  is never drawn as an empty state, a *gone* notice is for a 404 alone, and while an answer is
+  pending the page says nothing it would have to take back: `Loading`, or no line at all. A
+  refetch that fails keeps what is on screen.
+- **`LazyPage`** (`components/LazyPage.tsx`) is how a route's code is fetched on the first
+  visit, never `React.lazy`: a page whose code did not arrive is a `LoadError` in the page's
+  place, with the tab bar under it, and comes by itself when the connection is back.
+- **The keyboard keeps its place through every write.** A control waiting for its own write is
+  `aria-busy` and ignores a press, never `disabled`, which drops the focus on the body; a Save
+  with nothing left to save stays focusable while it is focused (`SaveButton`). A control that
+  leaves with its own press hands the focus on (`focus.ts`): a row's to the next row's same
+  button, else the previous one's, else the list's heading (`RowButton`; a match that was added
+  leads back to the search field), *Try again* to the heading of what arrived.
 
 ## 5. Modals
 
@@ -344,7 +378,8 @@ panel holds (the party picker's *show all*), never for a row's own action.
   lead to, and `tag` goes only when the reader may neither see nor set a single tag.
 - **Sub-views** replace the modal body, the header's close — and the browser's Back — acting as back: Best scores, Add to
   playlist, Open in a streaming service, Tags, Comments, Edit details, Player selection, and Add
-  songs (same mechanism, from the playlist page), each opened by the button that names it.
+  songs (same mechanism, from the playlist page), each opened by the button that names it, which
+  gets the keyboard focus back when the sub-view closes.
   **Open in a streaming service**'s sub-view is one `.song-option` per service, Spotify,
   Apple Music, YouTube Music, Tidal, Deezer, its `brand-*` mark (§3; a pasted path is no dependency, §1.8) before the name and a trailing
   `external-link` where a chevron would promise a view inside: each a plain `<a>` to the service's search
@@ -355,7 +390,8 @@ panel holds (the party picker's *show all*), never for a row's own action.
   a "New playlist…" row (`plus`). **Edit details** (the fact line's `pencil`) is the one place
   a song is changed at all — everything the party's helpers do to it, in one errand rather than
   a row each. It carries the details as labelled quiet inputs in their own order — title,
-  artist, Language, Genre, Year, Edition — one primary Save, `.song-details-notice` for what the
+  artist, Language, Genre, Year, Edition, an unsaved draft kept while the song modal is open —
+  one primary Save, `.song-details-notice` for what the
   backend refused, and at the foot, held off the form's rhythm, a `.button-danger` **Delete
   song** (`songs.delete`) through a `ConfirmModal` that names the song and says the files go
   with it. Nothing on the way there is red (§1.6). The pencil appears for `songs.edit` or
@@ -366,7 +402,7 @@ panel holds (the party picker's *show all*), never for a row's own action.
   `--color-darker`) on one line · the body underneath, `overflow-wrap: anywhere` · a trailing
   `.icon-button-danger` `trash` for the author and `comments.moderate`, through `ConfirmModal`
   (`danger`). The composer at the foot: a quiet `<textarea>` (2 rows) and a 40px `send`
-  `.icon-button`, disabled while empty. Reading needs only `songs.view`; a reader without
+  `.icon-button`, disabled while empty; the draft is kept while the song modal is open. Reading needs only `songs.view`; a reader without
   `comments.write` gets one line naming who may write in the composer's place.
 - **One achievement, large** — what a badge on the user page opens — is bare too: a picture
   wants the page behind it darkened and blurred, not a tile drawn around it. In order: the
@@ -444,7 +480,9 @@ saved) where a jump to the top would throw away the place they were working in.
   every mode, out of every row, because a host who switched the music off needs a way back
   in. **No progress or time for a sing** on phones, as before; the background song gets both,
   because nothing else in the room shows them. A reader without `music.view` is told the hint
-  alone, never *Nothing is playing*: they cannot know. Then the setup banner → wishlist → the
+  alone, never *Nothing is playing*: they cannot know. A heart or a wish that did not stick
+  takes the artist's line for five seconds (*Could not save the favorite.* / *Could not save the
+  wish.*) and is read out, because the tile has no line to spare. Then the setup banner → wishlist → the
   Random song entry.
 - **Songs** puts the page's one loud input in its sticky toolbar: the `search` glyph, the field,
   and a trailing `close` `.icon-button` that clears it, drawn only while something is typed and
@@ -454,7 +492,10 @@ saved) where a jump to the top would throw away the place they were working in.
   "Filter · N" pressed, N being the criteria off *Any*. The chips are presets over
   that state: Favorites and Sung set exactly their own criterion to *Yes*, All returns to the
   defaults, Filter lights for anything else. Recent is its own exclusive mode (a time-ordered
-  list, not a criterion); the criteria still apply inside it. A `hide_by_default` tag keeps its
+  list, not a criterion): pressing it clears a Favorites or Sung preset like any other chip
+  would, while what was set in the panel still applies inside it, and the unpressed Filter chip
+  then carries its number beside the glyph. A search that only the filter leaves empty says so
+  (*No song matches "x" with this filter.*). A `hide_by_default` tag keeps its
   songs out of the list and the reel while its criterion sits on *No*; that default is all the
   reel reads — no choice made in the panel, tag or facet, reaches it. The **Filter panel** is
   its one hint line over two clouds of the filter chips of §4, each a `role="group"` named
@@ -478,14 +519,15 @@ saved) where a jump to the top would throw away the place they were working in.
   `.icon-button` (*Shuffle again*) stands beside it. Not drawn in Recent mode. Kept per device
   (`localStorage` in try/catch); a kept *Random* shuffles anew on entry.
 - **Playlists** (`/songs/playlists`): flat `h2` groups — *Your playlists*, *Shared with you*,
-  *Global* — then a collapsed `<details>` *Hidden* for unfollowed shared lists, rendered only
-  when it has rows; global lists never hide. A row is a 40px cover mosaic (2×2 of the first
+  *Global* — then a collapsed `<details>` *Hidden* for unfollowed shared lists (`chevron-right` /
+  `chevron-down` at the row's end), rendered only when it has rows; global lists never hide. A row is a 40px cover mosaic (2×2 of the first
   covers; one cover fills the box, none falls back to the `list` glyph square), the name with a
   passive `globe` mark when global, a meta line "12 songs · 48 min · by alice" (the owner named
   outside *Your playlists*) and a chevron. The header `+` opens the New playlist panel and
   navigates into what it creates. No edit or delete control on a row — management lives behind
   the detail page's gear. One `EmptyState` for the page, not one per group.
-- **Playlist** (`/songs/playlists/:id`): `PageHeader` with the name, `back` to the list,
+- **Playlist** (`/songs/playlists/:id`): `PageHeader` with the name (up to two lines, where every other
+  sub-page's title keeps to one), `back` to the list,
   trailing the gradient dice and, for `can_manage`, a `gear` into the manage page. Then a
   summary line (description; "12 songs · 48 min · Global · shared by alice · your access") and
   an action row of at most three `.icon-button-bordered`s: **Add songs** (`list-plus`,
@@ -495,19 +537,25 @@ saved) where a jump to the top would throw away the place they were working in.
   to remove — and moves nothing else. **The focus goes back to the arrow that was pressed**
   once the answer lands, or to the row's other arrow where the move used that one up, and a
   refused order puts it back the same way: the achievements admin's rule below, out of the
-  same `useReorderFocus` hook and written out there once.
+  same `useReorderFocus` hook and written out there once. A saved move by arrow is said in a
+  hidden `role="status"` line, *Moved to 3 of 8*, and a removal hands the focus to the next
+  row's `close`, else the previous one's, else the pencil. An empty playlist has no pencil, but
+  the one *Done* was pressed on stays until the focus has moved on.
   "Save a copy" (`copy`), for `playlists.manage` holders, is
   a text row at the foot, not a fourth icon; song rows are `SongListItem`s. **Manage**
   (`/songs/playlists/:id/manage`) is a §6 sub-page gated on `can_manage`: Name and Description
-  as quiet inputs, one "Global — everyone can see it" checkbox, the Members people-rows under a
-  quiet "Add people" search, one primary Save, and Delete (`.button-danger` + `ConfirmModal`) at
-  the foot.
+  as quiet inputs, one "Global: everyone can see it" checkbox, the Members people-rows under a
+  quiet "Add people" search (access *Read* / *Edit* / *Manage*, `playlistAccess.ts`, the API's
+  `read` / `write` / `admin`), one primary Save, and Delete (`.button-danger` + `ConfirmModal`) at
+  the foot, which leaves by a REPLACE with the list's cached queries dropped. A playlist known
+  to be gone draws the notice and no form.
 - **Random song** (`/spinner`, and the playlist reel): what the reel may land on is one quiet
   `<select>` labelled *Pick from* — All songs, Favorites, Wishlist, Wishlist (weighted) — over
   the pool caption, never a bank of pills. An empty option is `disabled`; a playlist's reel
   drops the select and keeps the caption. The pool is kept per device (`spinScope.ts`, a hand
   pick alone writes it); a kept pool the page cannot offer on entry — not the reader's, or
-  empty once it has arrived — opens on *All songs* for that visit, settled once so nothing
+  empty once it has arrived (one that failed to load is neither: the page says so) — opens on
+  *All songs* for that visit, settled once so nothing
   arriving later moves the select. Only *All songs* is filtered by the
   `hide_by_default` tags: a favorite, a wish and a playlist are the reader's own choice.
   **Where the reel runs** is the column's first row: §4's pills, *This screen* · *Host
@@ -554,7 +602,9 @@ saved) where a jump to the top would throw away the place they were working in.
   (a press tries again): somebody else picking (*Somebody is picking singers for <title>.*,
   Play's place a `.button` *Take over* through a danger `ConfirmModal`), an empty pool
   (`emptyPoolLine`; on *Spin again* the landed song stays and the sentence is the notice
-  below), the selection taken or expired (*Somebody else took over the selection.*). Any other
+  below), the selection taken (*Somebody else took over the selection.*) or closed, by the host
+  screen or by its idle clock (*The selection was closed.*). The *Somebody is picking* line and
+  its *Take over* go again once nobody is. Any other
   refusal is one `.error-notice` over the action row, the state under it unchanged. **One
   way out, and no close or Cancel**: the pills back on *This screen* give the room back (the
   lock's `keepalive` DELETE) and the TV returns to its stage; leaving the page or the tab
@@ -601,15 +651,15 @@ saved) where a jump to the top would throw away the place they were working in.
   where an avatar stands and nothing in the trailing cell, so any number of groups fits at
   360px; in the row of a group that is not built in, an action User holds on this tag is
   ticked and disabled, *Every account holds this through User.* Then "Specific people" —
-  people-rows with the same three checkboxes. Save is the page's one primary and, with the
+  people-rows with the same three checkboxes, locked the same way (a warning about a person counts what User gives, and their other groups, never names an administrator, and says nothing where the reader may not list the accounts). Save is the page's one primary and, with the
   danger Delete an existing tag has —
   whose `ConfirmModal` says how many songs lose it — rides in the sticky action row of §4. A **built-in** opens that editor on a reserved id
   (`/user/tags/favorites`, `/user/tags/duet`, …) — one row idiom, one editor, and a 32-hex tag
   id cannot collide with a word. A mark keeps Color and "Show in song list" (`heart` pink,
   `mic` blue, both shown in the list by default); a boolean facet those two plus "Show in
   filter" (neutral, off the rows, in the filter); a valued facet "Show in filter" alone, on by
-  default too. Every checkbox keeps its explaining line, Save is the usual one, and one line
-  says why the rest is gone: no name, icon, hiding, permissions, people or Delete.
+  default too. Every checkbox keeps its explaining line, Save is the usual one, and a hint
+  of two lines on a phone says whose mark it is or where the value comes from, in place of the rest: no name, icon, hiding, permissions, people or Delete.
 - **Achievements admin** (`/user/achievements`, a `ManageMenu` entry gated on
   `achievements.manage`): the three private settings at the head — no glyph on any of them,
   the Settings page's own idiom being one icon per group and none per field — then the
@@ -715,8 +765,8 @@ saved) where a jump to the top would throw away the place they were working in.
   on Escape, and opening one closes any other: the page holds one tip at a time
   (`hooks/useChartTip.ts`, for every chart at once). `.chart-plot` carries
   `touch-action: manipulation` so two quick taps are not a zoom.
-  *Chronological* joins the sort select for every grouping but *group by player* (which falls
-  back to *best score*), and only orders the rows and the list, never swaps a chart.
+  *Chronological* joins the sort select for every grouping but *By player* (which falls
+  back to *Best score*), and only orders the rows and the list, never swaps a chart.
 - **Score overviews** are one shape wherever a phone adds a set of scores up — an open score
   group on `/scores` and `/user/stats` (whose own head stays the strip), the record on
   `/user`, the song modal's Best scores — drawn by `ScoreOverview` (replacing `ScoreSummary`
@@ -850,9 +900,9 @@ saved) where a jump to the top would throw away the place they were working in.
   `--highlight-blue-light` with a `chevron-right` — never `.home-entry`, whose 48px glyph row is
   `ManageMenu`'s idiom.
 - **People** (`/user/accounts`, `PeopleAdmin`) gives each of its two `h2`s one `.section-note`:
-  *Accounts* says a forgotten password is no disaster — delete the account, register the name
+  *Accounts* says, to `users.manage` alone, a forgotten password is no disaster — delete the account, register the name
   again, the player keeps every score — *Guests* that a guest is taken over by whoever registers
-  that name. A row's trailing controls run eye, groups, delete. The groups control
+  that name, scores and all. A row's trailing controls run eye, groups, delete. The groups control
   (`users.manage`) is a `<button>` in the role select's old look (`.people-groups`:
   `--highlight-blue-light` text, right-aligned, a `chevron-down`, 40px tall) — the account's
   groups in the tile's words (`groupWords`), one line ellipsed with the whole in `title`,
@@ -893,18 +943,53 @@ saved) where a jump to the top would throw away the place they were working in.
   ([permission-groups.md](permission-groups.md) §9.1). The **group editor**
   (`/user/groups/:groupId`, `/new` registered first) runs in the tag editor's order: the name
   (quiet input; a built-in's name is the `h1` alone, over one line saying a built-in keeps its
-  name), then every capability as the capability list of §4 — the area headings with their
+  name), then every capability as the capability list of §4, under the gray-ticks note where it adds to User — the area headings with their
   glyphs, the verb, the sentence, one checkbox column and no head — then, for a group with
   members, one `.section-note` naming the count and *Put people in it on Players & accounts*,
   then `EditorActions`: Save, and for a group that is not built in a danger Delete whose
   `ConfirmModal` says *Its 3 members lose the rights it gives them. Their accounts stay.*
   Membership is never edited here: the accounts page is its one place.
-- **Settings** groups are `<details class="settings-group" open>` with a section icon, the
-  `summary` `position: sticky; top: 0` on `--bg` so the section being scrolled stays named (the
-  nested *Advanced* summary is not sticky). Fields are flat `.setting-field` rows of two lines:
+- **Settings** is a status list: seven groups, each a `<details class="settings-group">`
+  **closed under one line of state** (`.settings-group-name` over `.settings-group-state`, the
+  description's 13.6px in `--color-darker`, two lines at most, a path cut to its last folders),
+  in the order a party needs them: Ultrastar Deluxe, Songs, Downloads, Karaoke, Sound, Host
+  screen, Single sign-on. Why: the owner's request of 2026-12-24 that the page not overwhelm a
+  host who is no technician, with every option kept. So the page is seven rows on one phone
+  screen, a row says how its group is set without being opened, and one line under the header
+  says *Changes save as you make them.* **A group that keeps a song from starting opens
+  itself**, and closed it would say so in white under the gold `alert`: the one thing on the
+  page that has to be done never waits behind a tap. A group that is switched on and not
+  finished (single sign-on without its provider) wears the same mark and stays closed: no
+  song waits for it. **A line never claims what the page cannot know** (with the host's own
+  yt-dlp options set, a secret, it says *own yt-dlp options* and nothing about cookies) **and
+  gives way in a name, never in its state**: a path is cut at its start, an account or a
+  provider at its end, and *2 more folders*, *no password* and *On* stay whole, on a second
+  line where one is not enough. A problem stands under the field that fixes it, an override's
+  under the override, whose *Advanced* fold opens for it. What the backend reports stands where it is
+  fixed, under the field: quiet words and `alert` for a field that is only empty (*Needed
+  before a song can start.*), the red `.error-notice` for a stored value that is wrong, never
+  two red notices on a fresh install. Nothing else on a state line is marked (*no browser
+  cookies* is said, not flagged: it is no fault the backend reports). What a reader opens or
+  closes holds for the visit and is not remembered, so the page always opens the same way; the
+  *Advanced* folds are remembered per device. A closed group's row is 56px and static; an open
+  group's `summary` is `position: sticky; top: 0` on `--bg` with its section icon, so the
+  section being scrolled stays named (the nested *Advanced* summary is not sticky). A control is
+  busy (`aria-busy`), never `disabled`, while its change is being saved, because a disabled
+  control drops the keyboard's focus. A reset that goes away with its own press hands the focus to
+  the field it reset. A plain reset is one tap; clearing a **secret**, and a reset
+  that would empty a path, which nothing can bring back, ask first (`ConfirmModal`, danger, the
+  consequence in its words). What a field still holds when the page goes away (Back, a closing
+  tab) is saved then. A refusal is a
+  sentence saying what to enter, under the field, never the setting's key. A description wraps anywhere, its link with it, so the
+  page does not scroll sideways at 200% text. Fields are flat `.setting-field` rows of two lines:
   label, *Saved* and the reset `.icon-button-bordered` on the first, the quiet input alone on
   the second, which makes every input on the page one width. A `bool` is the exception — its
-  checkbox ends the label's line and there is no second. Every field keeps its 0.85em
+  checkbox ends the label's line and there is no second. A setting that takes one of a fixed
+  list (`choices`) is a quiet `<select>` in the input's place, saved on the change.
+  `/settings#<key>` unfolds the groups around that setting, scrolls its row below the sticky
+  summary and focuses its control (of a list of radios the chosen one), without an animation;
+  a link that leads there from a dialog or a banner hands over where it came from, and the
+  page's back arrow returns to it. Every field keeps its 0.85em
   description, ending in the setting's `ExternalLink` where it has one (§4); complex settings get their own sub-page, not an inline block. A group's
   `advanced=True` settings follow its ordinary ones in a nested
   `<details class="settings-advanced">` labelled *Advanced*, closed by default — never a section
@@ -922,9 +1007,16 @@ saved) where a jump to the top would throw away the place they were working in.
   overlay for the same reason — `.host-controls` is invisible the moment the mouse stops, which
   on a TV is always — and not in `.host-rail` either, which is down while the room picks
   singers: `.host-sound-on` is a large primary fixed at the bottom centre of the screen
-  (`bottom: 8vh`, over everything, above the music line), pulsing outside reduced motion,
+  (`bottom: 8vh`, above the music line; in a takeover, which has no such line, on the page's
+  padding), pulsing outside reduced motion,
   because a browser that plays nothing until somebody clicks is a fault the whole room has to
-  see from the sofa.
+  see from the sofa. **It covers nothing, in any state**: while it is drawn the stage gives up
+  its row and 12px and lays out in the height that is left, which moves the stage once, at the
+  press (over the badges the singer's picture, and a badge standing alone, are a step smaller
+  meanwhile). While the slot cards are drawn, whose foot that is, it stands beside the cover
+  instead, centred on the cover's height and in the free space between the cover and the right
+  edge, under the volume, and nothing moves. Under 1101px, where the page scrolls, it is always
+  a row in the flow between the corner and the stage. Its label never wraps.
   **The chrome is two groups**, revealed on pointer movement and faded together by the page's single `useIdle` — never a second idle timer: the screen's at the top left (`.host-controls`), the music's at the foot (`.host-music`, its two cells `.host-reveal`, held up and let go of as the top left is).
   The full-screen button is one of them, in `.host-controls` so a takeover never takes it down,
   and stays there in full screen as the way out: a host with a mouse alone has no Esc. Keyboard focus
@@ -937,7 +1029,15 @@ saved) where a jump to the top would throw away the place they were working in.
   on a plain 40px `.icon-button` `<a>` to `links.ts`' `DOCS_URL`, `target="_blank" rel="noopener
   noreferrer"`, its name and `title` the one word, for every browser like full screen, last so
   nothing before it moves; **the legend is the corner's last line**, 12px under that row, only
-  **the update line** and a `.host-error` ever following it. The update line (`.host-update`, for
+  the not-the-host line, **the update line** and a `.host-error` ever following it. A browser
+  that is not the host reads one line in the legend's voice (`.host-note`): *This browser is not
+  the host. Close Wingman, start it again, and open the new link from the Host UI line in its
+  console window.* A refused host link says the same after *That host link does not work any
+  more: each one works once.* as an `.error-notice`, first in the corner, in place of that line
+  (`.host-link-refused`). It **stays without the mouse for as long as the stage is the brand**, with
+  or without a standing beside it. Over a running song, its scores, the badges or a pick it
+  fades and returns with the chrome like every other line, because there it would stand on a
+  title for good. The update line (`.host-update`, for
   `settings.manage` alone, drawn only while `GET /updates` names a newer release) is the legend's
   14px `--color-darker` voice: *Update available.* and one `ExternalLink` (§4), *Download Wingman
   <version>*, to that release's page on GitHub (`links.ts` `releaseUrl` over the tag, never an
@@ -979,7 +1079,8 @@ saved) where a jump to the top would throw away the place they were working in.
   during a sing and with the music off it is the row alone, centred. In a takeover, whose foot is the
   cards' and the badges', the group without the line moves to the top right the rail has left,
   `.host-controls` keeping to the other half. The page reserves `max(40px, var(--host-music-line-height))`
-  at its foot whenever either is drawn; under 1101px both take their place in the flow. A key whose control is not drawn is ignored.
+  at its foot whenever either is drawn; under 1101px both take their place in the flow, and so
+  does the corner, above the stage, keeping its room while it is faded. A key whose control is not drawn is ignored.
   **Keyboard shortcuts**, on `/host` alone: `Space` or `K` play/pause, `N` skip,
   `ArrowUp` / `ArrowDown` master volume by 5 (one write per pause), `F` full screen where its
   button is drawn; each `preventDefault`s, none takes Esc. A press with Ctrl, Alt or Meta, from
@@ -992,12 +1093,16 @@ saved) where a jump to the top would throw away the place they were working in.
   Full screen — listing only keys whose control is drawn. Verify at 1280×720 and up,
   and re-check it after touching any shared component (`CurrentlyPlaying`, `LastSong`,
   `SongCover`, `SessionLeaderboard`). **The standing ends after a whole row**, at every height and
-  whoever has sung: `SessionLeaderboard` draws five at most, all five share the rail's height out
-  with the wishes as before, and the list — a wrapping flex column under `overflow: clip` — sends a
+  whoever has sung: `SessionLeaderboard` draws five at most, keeps the height of all of them on a
+  screen taller than 820px and shares the rail's height out with the wishes below that (on a 720p
+  TV four rows take the tighter size five have, so a party of four shows four), and the list — a wrapping flex column under `overflow: clip` — sends a
   row it cannot hold whole into a second column out of sight; never a fade over a row still half
   there, and no line counting the rest, a shorter top N being the truth as it is for the wishes.
-  **The wishes end after a whole row** the same way (`.host-wishes-list`), under the 720p rule
-  that a rail with a standing gives up its wishes' tail first.
+  **The wishes end after a whole row** the same way (`.host-wishes-list`), under the rule, at
+  every height, that a rail with a standing gives up its wishes' tail first (1920×1080 with the
+  music row: five ranks and two wishes). **The standing and the last result are the running
+  party's**: the session the backend calls `current`. Six hours after its last song, both are
+  gone and the stage is the brand with its scan line, as on a fresh instance.
   `LastSong` keeps `ScoreSummary` — the numbers as
   `IconStat`s with their words, named, no Songs; read across a room, the phones' overview
   would be too small — in the naming column beside the cover and under the artist line, wrapping there instead of
@@ -1025,7 +1130,7 @@ saved) where a jump to the top would throw away the place they were working in.
   seconds in between. The song stands at the top as **one centred column** (a long title must
   never move the reel) — the cover, or the reel in its place, at
   `min(28vh, 24vw)`, two lines always reserved for the title (`-webkit-line-clamp: 2` on
-  `line-height` 1.3), the artist, and one line that reads
+  `line-height` 1.3), the artist on one ellipsed line, and one line that reads
   *Spinning…*, *Picking singers* or *Starting in N…*: the countdown takes the line's place,
   never a line of its own (the head's height is budgeted to it) — over **one card per slot** along
   the foot (capped at 26vh wide, the rest of that budget), in the host's order

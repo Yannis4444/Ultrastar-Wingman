@@ -8,8 +8,10 @@ import {
 import { useAuth } from "../auth";
 import EmptyState from "../components/EmptyState";
 import { Icon } from "../components/icons";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
+import { askForAccess } from "../errors";
 import { useWingmanEvent } from "../hooks/useWingmanEvents";
 import {
   type BuiltInTag,
@@ -91,8 +93,8 @@ export default function Tags() {
         <>
           {!allowed && (
             <p className="settings-notice">
-              Tags are set up by trusted accounts and the host. Ask the host for
-              access.
+              Tags are set up by trusted accounts and the host.{" "}
+              {askForAccess(auth.user)}
             </p>
           )}
 
@@ -101,9 +103,12 @@ export default function Tags() {
               {tags.isPending && <Loading />}
 
               {tags.isError && (
-                <p className="error-notice tags-notice" role="alert">
-                  Could not load the tags.
-                </p>
+                <LoadError
+                  className="tags-notice"
+                  message="Could not load the tags."
+                  error={tags.error}
+                  onRetry={() => void tags.refetch()}
+                />
               )}
 
               {tags.isSuccess && rows.length === 0 && (

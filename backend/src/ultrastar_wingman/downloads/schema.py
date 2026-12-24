@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from .home_paths import hide_home
 from .model import Download
 
 # What the pass over the library is doing (`loudness_pass`): nothing, working through the
@@ -92,7 +93,8 @@ def read_download(download: Download) -> DownloadRead:
         status=download.status,
         progress=download.progress,
         step=download.step,
-        error=download.error,
+        # Stored without it already (`service._update`), but for a row of an older Wingman.
+        error=None if download.error is None else hide_home(download.error),
         song_id=download.song_id,
         current_session=download.current_session,
         dismissed_at=download.dismissed_at,

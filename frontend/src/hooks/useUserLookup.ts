@@ -2,8 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { lookupUsersOptions } from "../api/@tanstack/react-query.gen";
 
-/** The backend answers nothing shorter, so nothing shorter is asked. */
-const MIN_QUERY = 2;
+/** From here on the backend reads the query as the start of a name. A single
+ *  letter finds only the account called exactly that. */
+const MIN_PREFIX = 2;
 
 /** Long enough that typing a name is one request, short enough to feel live. */
 const DEBOUNCE_MS = 250;
@@ -27,16 +28,19 @@ export function useUserLookup(enabled: boolean) {
     return () => clearTimeout(timer);
   }, [search]);
 
-  const searching = needle.length >= MIN_QUERY;
   const suggestions = useQuery({
     ...lookupUsersOptions({ query: { q: needle } }),
-    enabled: enabled && searching,
+    enabled: enabled && needle !== "",
   });
+  // One letter that is nobody's whole name is somebody still typing, not a
+  // search that found nothing.
+  const searching =
+    needle.length >= MIN_PREFIX || (suggestions.data?.users.length ?? 0) > 0;
 
   return {
     search,
     setSearch,
-    /** Whether a request for the current needle is on its way or answered. */
+    /** Whether there is a request for the current needle to say anything about. */
     searching,
     suggestions,
     /** Empty the field without waiting for the debounce to catch up. */

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import type { ScoreWithContext, SongRead } from "../api";
 import {
   listPlayerScoresOptions,
@@ -7,6 +8,7 @@ import {
 } from "../api/@tanstack/react-query.gen";
 import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
 import ScoreGroupList from "../components/ScoreGroupList";
@@ -15,9 +17,11 @@ import ScoreStrip from "../components/ScoreStrip";
 import ShareCardPanel, { type ShareTarget } from "../components/ShareCardPanel";
 import SingView from "../components/SingView";
 import SongDetails from "../components/SongDetails";
-import { errorMessage } from "../errors";
+import { askForAccess } from "../errors";
 import { playerStatsShareable } from "../shareCard/possible";
 import { groupScores, sortGroups, type Sorting } from "../stats";
+// The look of a link in a line of text, here for one that stays in Wingman.
+import "../components/ExternalLink.css";
 // The rules are the Scores page's; this view is the same list with one singer
 // in it, so it shares the stylesheet instead of restating it.
 import "./Scores.css";
@@ -26,10 +30,10 @@ import "./Scores.css";
  * page also offers *chronological*; here every row is a song rather than a
  * point in the evening, and the whole history is not an evening. */
 const SORTINGS: { value: Sorting; label: string }[] = [
-  { value: "alphabetically", label: "alphabetically" },
-  { value: "average", label: "average score" },
-  { value: "best", label: "best score" },
-  { value: "worst", label: "worst score" },
+  { value: "alphabetically", label: "Alphabetical" },
+  { value: "average", label: "Average score" },
+  { value: "best", label: "Best score" },
+  { value: "worst", label: "Worst score" },
 ];
 
 /** The list itself, once it is known that there is a player to list. */
@@ -48,9 +52,12 @@ function History({ playerId }: { playerId: string }) {
 
   if (scores.isError) {
     return (
-      <p className="error-notice scores-session-error" role="alert">
-        {errorMessage(scores.error, "Could not load your scores.")}
-      </p>
+      <LoadError
+        className="scores-session-error"
+        message="Could not load your scores."
+        error={scores.error}
+        onRetry={() => void scores.refetch()}
+      />
     );
   }
 
@@ -213,7 +220,14 @@ export default function UserStats() {
       {auth.loaded &&
         (!auth.can("stats.view") ? (
           <p className="settings-notice">
-            Statistics are not open to you. Log in or ask the host for access.
+            Statistics are not open to you. {askForAccess(auth.user)}
+          </p>
+        ) : auth.user === null ? (
+          <p className="scores-notice">
+            <Link to="/user" className="external-link">
+              Log in
+            </Link>{" "}
+            to see your scores.
           </p>
         ) : playerId === null ? (
           <p className="settings-notice">

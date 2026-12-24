@@ -240,7 +240,7 @@ export interface CardLayout {
   background: CardBackground;
   elements: CardElement[];
   /** Whether every text and the logo are painted over a halo (`HALO`): on a
-   * Mosaic, where sharp covers stand behind them. */
+   * Mosaic and on a Cover, where pictures stand behind them. */
   halo: boolean;
 }
 
@@ -249,8 +249,9 @@ export interface CardLayout {
 export const SCRIM_ALPHA = { cover: 0.7, mosaic: 0.84 } as const;
 
 /**
- * What a Mosaic's text and logo stand on (§3.1): a scrim alone let a cover's
- * lettering through the grey labels, so each is painted `passes` times with a
+ * What the text and logo of a Mosaic or a Cover stand on (§3.1): a scrim alone
+ * let a cover's lettering through the grey labels and a white cover wash them
+ * out, so each is painted `passes` times with a
  * `--bg` shadow at 90% blurred `blur` px and no offset, then plainly on top.
  * A shadow rather than `ctx.filter`, which WebKit does not hold to.
  */
@@ -402,7 +403,12 @@ const BRAND_WORDS = [run("Ultrastar Wingman", CARD_COLORS.textDarker)];
  * same line — the party · date of a score, or what a party is ranked by. On
  * every card of every kind (§1.8): it is not an option.
  */
-function brand(b: Builder, bottom: number, note: string | null): void {
+function brand(
+  b: Builder,
+  bottom: number,
+  note: string | null,
+  noteTail = "",
+): void {
   const top = bottom - BRAND_LOGO;
   const wordsLeft = MARGIN + BRAND_LOGO + 16;
   b.push({
@@ -422,7 +428,7 @@ function brand(b: Builder, bottom: number, note: string | null): void {
   if (note === null) return;
   const wordsRight = wordsLeft + b.width(BRAND_WORDS, MIN_BRAND_TEXT);
   const room = RIGHT - (wordsRight + 32);
-  const fitted = fitLine(note, [MIN_TEXT], "normal", room, b.measure);
+  const fitted = fitLine(note, [MIN_TEXT], "normal", room, b.measure, noteTail);
   b.text(
     "brand-note",
     [run(fitted.text, CARD_COLORS.textDarker)],
@@ -627,7 +633,7 @@ function scoreDarkSquare(b: Builder, content: ScoreCardContent): void {
   const flagW = flagWidth(b, content);
   singerRow(b, content, 730, MARGIN, CONTENT - (flagW > 0 ? flagW + 32 : 0));
   if (flagW > 0) flag(b, content, RIGHT - flagW, 730 + AVATAR / 2);
-  brand(b, 1080 - MARGIN, content.eyebrow);
+  brand(b, 1080 - MARGIN, content.eyebrow, content.eyebrowTail);
 }
 
 interface StackItem {
@@ -707,6 +713,7 @@ function scoreCentred(
       "normal",
       CONTENT,
       b.measure,
+      content.eyebrowTail,
     );
     items.push({
       height: lineHeight(MIN_TEXT),
@@ -812,7 +819,7 @@ function scoreCentred(
   });
 
   stack(items, area.top, brandTop - 40, story ? 440 : 300, story ? 280 : 180);
-  brand(b, area.bottom, story ? null : content.eyebrow);
+  brand(b, area.bottom, story ? null : content.eyebrow, content.eyebrowTail);
 }
 
 // ---------------------------------------------------------------------------
@@ -1896,7 +1903,14 @@ function playerHeadSquare(b: Builder, content: PlayerCardContent): void {
   const line =
     content.line === null
       ? null
-      : fitLine(content.line, [MIN_TEXT], "normal", room, b.measure);
+      : fitLine(
+          content.line,
+          [MIN_TEXT],
+          "normal",
+          room,
+          b.measure,
+          content.lineTail,
+        );
   const column =
     lineHeight(56) + (line === null ? 0 : 4 + lineHeight(MIN_TEXT));
   const top = MARGIN + (size - column) / 2;
@@ -1947,6 +1961,7 @@ function playerNameStory(
     "normal",
     CONTENT,
     b.measure,
+    content.lineTail,
   );
   b.text(
     "head",
@@ -2430,10 +2445,11 @@ function achievementColumn(
 }
 
 /**
- * A Mosaic's words (§3.1): the covers stay visible behind them, so the
- * `#888` that reads on flat `--bg` takes `#ccc`, each over its halo.
+ * The words over a picture, a Mosaic's covers or a Cover's wash (§3.1): it
+ * stays visible behind them, so the `#888` that reads on flat `--bg` takes
+ * `#ccc`, each over its halo.
  */
-function onMosaic(elements: CardElement[]): CardElement[] {
+function overPictures(elements: CardElement[]): CardElement[] {
   return elements.map((element) =>
     element.kind === "text"
       ? {
@@ -2466,15 +2482,13 @@ export function layoutScoreCard(
   } else {
     scoreCentred(b, content, options.format);
   }
+  const url = options.look === "cover" ? content.cover.url : null;
   return {
     width: CARD_WIDTH,
     height: CARD_HEIGHT[options.format],
-    background:
-      options.look === "cover" && content.cover.url !== null
-        ? { kind: "cover", url: content.cover.url }
-        : { kind: "dark" },
-    elements: b.elements,
-    halo: false,
+    background: url === null ? { kind: "dark" } : { kind: "cover", url },
+    elements: url === null ? b.elements : overPictures(b.elements),
+    halo: url !== null,
   };
 }
 
@@ -2540,7 +2554,7 @@ export function layoutPartyCard(
           cells: mosaicCells(content.covers.filter(loaded), height),
         }
       : { kind: "dark" },
-    elements: mosaic ? onMosaic(b.elements) : b.elements,
+    elements: mosaic ? overPictures(b.elements) : b.elements,
     halo: mosaic,
   };
 }

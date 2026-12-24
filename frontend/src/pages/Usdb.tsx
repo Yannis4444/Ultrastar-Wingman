@@ -6,25 +6,40 @@ import {
   dismissDownloadMutation,
   dismissFinishedDownloadsMutation,
   listDownloadsOptions,
+  listSettingsOptions,
+  listSettingsQueryKey,
   listSongsOptions,
   updateSettingMutation,
   usdbSearchOptions,
   usdbStatusOptions,
   usdbStatusQueryKey,
+  usdxStatusOptions,
+  usdxStatusQueryKey,
 } from "../api/@tanstack/react-query.gen";
 import { useAuth } from "../auth";
 import DownloadsPanel from "../components/DownloadsPanel";
+import ExternalLink from "../components/ExternalLink";
 import { Icon } from "../components/icons";
+import LoadError from "../components/LoadError";
+import Loading from "../components/Loading";
 import Modal from "../components/Modal";
 import PageHeader from "../components/PageHeader";
 import SongDetails from "../components/SongDetails";
 import UsdbSongItem, { Ring } from "../components/UsdbSongItem";
+import {
+  failedOnLogin,
+  needsSongsFolder,
+  type Repair,
+  SONGS_FOLDER_SETTING,
+} from "../downloads";
 import { errorDetail, errorMessage } from "../errors";
 import {
   applyDownload,
   downloadKey,
   useDownloadEvents,
 } from "../hooks/useDownloadEvents";
+import { useWingmanEvent, type WingmanEvent } from "../hooks/useWingmanEvents";
+import { USDB_SITE } from "../songSources";
 import "./Usdb.css";
 
 const STATUS_MESSAGES: Record<string, string> = {
@@ -32,8 +47,14 @@ const STATUS_MESSAGES: Record<string, string> = {
   invalid_credentials: "USDB rejected those credentials.",
   login_failed: "The USDB login failed.",
   unreachable: "USDB could not be reached.",
-  no_songs_directory: "The song library directory is not configured yet.",
 };
+
+interface SettingChanged extends WingmanEvent {
+  key: string;
+}
+
+/** The settings the USDB login is made with. */
+const LOGIN_SETTINGS = ["usdb.username", "usdb.password"];
 
 interface Sort {
   /** `<order>-<direction>`, the way the old app encoded the pair. */
@@ -150,7 +171,10 @@ export default function Usdb() {
   const maySeeDownloads = auth.can("downloads.view");
   const mayManageDownloads = auth.can("downloads.manage");
 
-  const status = useQuery({ ...usdbStatusOptions(), enabled: maySearch });
+  const status = useQuery({
+    ...usdbStatusOptions(),
+    enabled: auth.loaded && maySearch,
+  });
   const loggedIn = status.data?.logged_in === true;
 
   const sort = SORTS.find((one) => one.value === submitted.sort) ?? SORTS[0];
@@ -172,7 +196,7 @@ export default function Usdb() {
   // like any other song instead of dead-ending in a checkmark.
   const library = useQuery({
     ...listSongsOptions(),
-    enabled: auth.can("songs.view"),
+    enabled: auth.loaded && auth.can("songs.view"),
   });
   const localSongs = useMemo(() => {
     const map = new Map<string, SongRead>();
@@ -184,7 +208,7 @@ export default function Usdb() {
   // still running and the panel has to keep showing it.
   const downloads = useQuery({
     ...listDownloadsOptions(),
-    enabled: maySeeDownloads,
+    enabled: auth.loaded && maySeeDownloads,
   });
   const byKey = useMemo(() => {
     const map = new Map<string, DownloadRead>();
@@ -196,6 +220,61 @@ export default function Usdb() {
     return map;
   }, [downloads.data]);
 
+  // Asked for only once a download failed for want of a songs folder: a retry
+  // is offered when the folder has been set since. A reader who may not see the
+  // settings has the USDX status alone to tell it by: Wingman that is ready to
+  // sing has a songs folder. Both are asked again when the folder changes.
+  const mayViewSettings = auth.can("settings.view");
+  const folderMissed = (downloads.data?.downloads ?? []).some(
+    (row) => row.status === "failed" && needsSongsFolder(row.error),
+  );
+  const settings = useQuery({
+    ...listSettingsOptions(),
+    enabled: auth.loaded && mayViewSettings && folderMissed,
+  });
+  const usdx = useQuery({
+    ...usdxStatusOptions(),
+    enabled:
+      auth.loaded && !mayViewSettings && auth.can("songs.view") && folderMissed,
+  });
+  useWingmanEvent<SettingChanged>("setting.changed", ({ key }) => {
+    if (key === SONGS_FOLDER_SETTING) {
+      void queryClient.invalidateQueries({ queryKey: listSettingsQueryKey() });
+      void queryClient.invalidateQueries({ queryKey: usdxStatusQueryKey() });
+    }
+    // The host put the login right in the settings: the backend tries the new
+    // one, and the search and *Try again* come back without a reload.
+    if (LOGIN_SETTINGS.includes(key) && maySearch)
+      void queryClient.invalidateQueries({ queryKey: usdbStatusQueryKey() });
+  });
+  // A folder that was named before its drive was there is found by a scan.
+  useWingmanEvent("songs.scan_finished", () => {
+    void queryClient.invalidateQueries({ queryKey: usdxStatusQueryKey() });
+  });
+  const songsFolder = settings.data?.find(
+    (setting) => setting.key === SONGS_FOLDER_SETTING,
+  )?.value;
+  const repair: Repair = {
+    maySettings: auth.loaded && auth.can("settings.manage"),
+    folderSet:
+      (typeof songsFolder === "string" && songsFolder.trim() !== "") ||
+      (!mayViewSettings && usdx.data?.configured === true),
+    loggedIn,
+  };
+
+  // A download that failed on the USDB login is newer word about it than what
+  // this page asked for when it opened: asked again, the login card stands
+  // where "Log in to USDB" points.
+  const loginFailure = (downloads.data?.downloads ?? []).find(
+    (row) => row.status === "failed" && failedOnLogin(row.error),
+  );
+  const loginFailedAt =
+    loginFailure && `${loginFailure.id} ${loginFailure.updated_at}`;
+  useEffect(() => {
+    if (loginFailedAt !== undefined && maySearch)
+      void queryClient.invalidateQueries({ queryKey: usdbStatusQueryKey() });
+  }, [loginFailedAt, maySearch, queryClient]);
+
   const startDownload = useMutation({
     ...createDownloadMutation(),
     onSuccess: () => setDownloadError(null),
@@ -203,7 +282,7 @@ export default function Usdb() {
       setDownloadError(
         errorDetail(error) === "already_queued"
           ? "That song is already in the download queue."
-          : errorMessage(error, "Could not start the download."),
+          : errorMessage(error, "Could not start the download.", auth.user),
       ),
   });
 
@@ -221,7 +300,7 @@ export default function Usdb() {
       setDownloadError(
         errorDetail(error) === "still_running"
           ? "That download is still running."
-          : errorMessage(error, "Could not dismiss the download."),
+          : errorMessage(error, "Could not dismiss the download.", auth.user),
       ),
   });
   const clearFinished = useMutation({
@@ -232,7 +311,11 @@ export default function Usdb() {
     },
     onError: (error) =>
       setDownloadError(
-        errorMessage(error, "Could not clear the finished downloads."),
+        errorMessage(
+          error,
+          "Could not clear the finished downloads.",
+          auth.user,
+        ),
       ),
   });
 
@@ -305,14 +388,25 @@ export default function Usdb() {
     window.scrollTo({ top: 0 });
   }, [page, submitted]);
 
+  // `can` says yes until /auth/me answered, and a page drawn on that would show
+  // the search to somebody who is about to read that it is not open to them.
+  if (!auth.loaded) {
+    return (
+      <div className="usdb-page">
+        <PageHeader title="USDB" back="/songs" />
+        <Loading />
+      </div>
+    );
+  }
+
   if (!maySearch) {
     return (
       <div className="usdb-page">
         <PageHeader title="USDB" back="/songs" />
         <p className="usdb-notice usdb-muted">
-          Searching and downloading songs needs access the host has to grant.
-          Log in on the User tab, or ask the host to give your account the
-          rights.
+          {auth.user === null
+            ? "Searching and downloading songs needs access the host has to grant. Log in on the User tab, or ask the host to give your account the rights."
+            : "You may not search USDB or download songs. Ask the host for access."}
         </p>
       </div>
     );
@@ -344,9 +438,12 @@ export default function Usdb() {
       </PageHeader>
 
       {status.isError && (
-        <p className="error-notice usdb-notice" role="alert">
-          Could not ask the backend about USDB.
-        </p>
+        <LoadError
+          className="usdb-notice"
+          message="Could not check the USDB login."
+          error={status.error}
+          onRetry={() => void status.refetch()}
+        />
       )}
 
       {status.data && !loggedIn && (
@@ -354,6 +451,16 @@ export default function Usdb() {
           <p className="usdb-login-message" role="alert">
             {statusMessage(status.data.error)}
           </p>
+          {/* USDB is a site of its own, and a host adding a first song may
+              never have heard of it. */}
+          {status.data.error === "no_credentials" &&
+            auth.can("settings.manage") && (
+              <p className="usdb-login-hint">
+                Create a free account on{" "}
+                <ExternalLink href={USDB_SITE}>usdb.animux.de</ExternalLink>,
+                then log in here.
+              </p>
+            )}
           {/* The credentials are settings, so only who may change settings
               gets the form — everybody else just sees why USDB is unusable. */}
           {auth.can("settings.manage") && (
@@ -478,14 +585,20 @@ export default function Usdb() {
       {/* Everything below the hairline is the answer to the search above it. */}
       <section className="usdb-results-section" aria-label="Search results">
         {search.isError ? (
-          <p className="error-notice usdb-notice" role="alert">
-            {statusMessage(errorDetail(search.error))}
-          </p>
+          <LoadError
+            className="usdb-notice"
+            message={statusMessage(errorDetail(search.error))}
+            error={search.error}
+            onRetry={() => void search.refetch()}
+          />
         ) : status.isError ? null : (
           // Nothing to say about a search that was never possible: the notice
           // above already reports that the backend could not be asked.
           <p className="usdb-status">
-            {resultLine(loggedIn, search.isPending, results, page)}
+            {/* Not yet known whether Wingman is logged in: nothing to say. */}
+            {status.isPending
+              ? ""
+              : resultLine(loggedIn, search.isPending, results, page)}
           </p>
         )}
 
@@ -500,6 +613,8 @@ export default function Usdb() {
                   key={song.usdb_id}
                   song={song}
                   download={row}
+                  repair={repair}
+                  mayManage={mayManageDownloads}
                   onDownload={() => start("usdb", id, row?.status === "failed")}
                   onOpen={local ? () => setSelected(local) : undefined}
                 />
@@ -542,16 +657,28 @@ export default function Usdb() {
 
       {panelOpen && (
         <Modal title="Downloads" onClose={() => setPanelOpen(false)}>
-          <DownloadsPanel
-            downloads={rows}
-            onRetry={retry}
-            onDismiss={(row) =>
-              dismiss.mutate({ path: { download_id: row.id } })
-            }
-            onClearFinished={() => clearFinished.mutate({})}
-            mayManage={mayManageDownloads}
-            error={downloadError}
-          />
+          {downloads.isPending ? (
+            <Loading />
+          ) : downloads.isLoadingError ? (
+            <LoadError
+              className="usdb-notice"
+              message="Could not load the downloads."
+              error={downloads.error}
+              onRetry={() => void downloads.refetch()}
+            />
+          ) : (
+            <DownloadsPanel
+              downloads={rows}
+              onRetry={retry}
+              onDismiss={(row) =>
+                dismiss.mutate({ path: { download_id: row.id } })
+              }
+              onClearFinished={() => clearFinished.mutate({})}
+              mayManage={mayManageDownloads}
+              repair={repair}
+              error={downloadError}
+            />
+          )}
         </Modal>
       )}
 

@@ -37,13 +37,13 @@ The figures under the name count the evening:
 
 | Group | One row is |
 |---|---|
-| **group by player** | A singer, with all their scores |
-| **group by song** | A song, with everybody who sang it |
-| **don't group** | A single score |
+| **By player** | A singer, with all their scores |
+| **By song** | A song, with everybody who sang it |
+| **Not grouped** | A single score |
 
-**Sort** decides the order: **alphabetically**, **average score**, **best
-score**, **chronological**, or **worst score**. To see who is winning, group by
-player and sort by **best score**.
+**Sort** decides the order: **Alphabetical**, **Average score**, **Best
+score**, **Chronological**, or **Worst score**. To see who is winning, group by
+player and sort by **Best score**.
 
 Tap a row to open it. You see how many sings are behind it, its **Best**,
 **Average**, and **Worst**, and every single score. From four scores on, a bar
@@ -118,7 +118,7 @@ The party going on now always stays on the list.
 Ultrastar Deluxe files a score under whoever was picked for that microphone. If
 two people swapped, move the score:
 
-1. Set **Group** to **don't group**.
+1. Set **Group** to **Not grouped**.
 2. Tap :wingman-pencil: **Correct the score** on the row.
 3. Tap the player who really sang, then confirm with **Move**.
 
@@ -135,7 +135,7 @@ they were, even after a score is moved or deleted.
       [Why a song has no score](index.md#why-a-song-has-no-score).
     - **Sings says "2 scored of 4 started".** Two songs were stopped before the
       end.
-    - **Sort has no chronological.** It is missing while you group by player.
+    - **Sort has no Chronological.** It is missing while you group by player.
     - **A label covers the chart.** Tap outside the chart to close it.
     - **A singer is missing from The evening's colors.** Everybody after the five
       best shares gray.

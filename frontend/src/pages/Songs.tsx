@@ -6,21 +6,28 @@ import {
   listSongsOptions,
   listSongsQueryKey,
   rescanSongsMutation,
+  usdxStatusOptions,
+  usdxStatusQueryKey,
 } from "../api/@tanstack/react-query.gen";
 import { useAuth } from "../auth";
 import AddSongsModal from "../components/AddSongsModal";
+import EmptyState from "../components/EmptyState";
 import FilterPanel, { type FilterRow } from "../components/FilterPanel";
 import { Icon, type IconName } from "../components/icons";
+import LoadError from "../components/LoadError";
 import SongDetails from "../components/SongDetails";
 import SongListItem from "../components/SongListItem";
 import { shortTime } from "../duration";
 import { errorMessage } from "../errors";
 import { useDownloadEvents } from "../hooks/useDownloadEvents";
 import { useFavorites } from "../hooks/useFavorites";
+import { usePageTitle } from "../hooks/usePageTitle";
 import { useRecentlyPlayed } from "../hooks/useRecentlyPlayed";
 import { useSungSongs } from "../hooks/useSungSongs";
 import { useTags } from "../hooks/useTags";
 import { useWingmanEvent } from "../hooks/useWingmanEvents";
+import { settingPath } from "../settings";
+import { songMatcher } from "../songSearch";
 import {
   newShuffleSeed,
   readSongSort,
@@ -61,13 +68,22 @@ import "./Songs.css";
  * and Sung are presets over one criteria state and Filter is "anything else",
  * so exactly one of the four is ever pressed. Recent is a mode of its own — a
  * time-ordered list rather than a criterion — and while it is on it is the
- * pressed chip, with the criteria still narrowing what it holds.
+ * pressed chip. It drops a Favorites or Sung preset the way the presets drop
+ * each other; what the reader set in the panel still narrows it, and the Filter
+ * chip then wears its count without being the pressed one.
  */
 const ALL = "all";
 const FAVORITES = "favorites";
 const RECENT = "recent";
 const SUNG = "sung";
 const FILTER = "filter";
+
+/** The setting that says where the library is. */
+const SONGS_FOLDER_SETTING = "songs.directory";
+
+/** The two things `GET /karaoke/status` can report about that folder. */
+const FOLDER_UNSET = /^'songs\.directory' is not set/;
+const FOLDER_MISSING = /^'songs\.directory' is not a directory/;
 
 /**
  * The clock time a song last started, on the recently-played tab only. The 24h
@@ -92,7 +108,9 @@ function recentTime(
  * one saying which list the reader is looking at.
  *
  * `label` is the accessible name and stays put; `text` is what the pressed chip
- * shows, which for Filter counts the criteria and therefore moves.
+ * shows, which for Filter counts the criteria and therefore moves. `count` is
+ * that number on a Filter chip that is not the pressed one and still narrows the
+ * list (Recent): beside its glyph, and in its name.
  *
  * `opensPanel` is the Filter chip alone: every other chip switches the list
  * where it stands, and a button that instead opens a dialog has to say so
@@ -104,6 +122,7 @@ function FilterChip({
   icon,
   iconClassName,
   on,
+  count,
   opensPanel,
   onClick,
 }: {
@@ -112,34 +131,37 @@ function FilterChip({
   icon: IconName;
   iconClassName?: string;
   on: boolean;
+  count?: number;
   opensPanel?: boolean;
   onClick: () => void;
 }) {
+  const counted = !on && count !== undefined;
+  const name = counted ? `${label} · ${count}` : label;
   return (
     <button
       type="button"
-      className={on ? "chip chip-on" : "chip songs-chip-icon"}
+      className={
+        on
+          ? "chip chip-on"
+          : counted
+            ? "chip songs-chip-count"
+            : "chip songs-chip-icon"
+      }
       aria-pressed={on}
       aria-haspopup={opensPanel ? "dialog" : undefined}
-      aria-label={label}
-      title={label}
+      aria-label={name}
+      title={name}
       onClick={onClick}
     >
       <Icon name={icon} className={iconClassName} />
       {on && (text ?? label)}
+      {counted && count}
     </button>
   );
 }
 
-function matches(song: SongRead, needle: string): boolean {
-  return (
-    song.id === needle ||
-    song.title.toLowerCase().includes(needle) ||
-    song.artist.toLowerCase().includes(needle)
-  );
-}
-
 export default function Songs() {
+  usePageTitle("Songs");
   const queryClient = useQueryClient();
   const auth = useAuth();
   const favorites = useFavorites();
@@ -179,7 +201,7 @@ export default function Songs() {
       setNotice(
         error?.status === "running"
           ? "A scan is already running."
-          : errorMessage(error, "Could not start the scan."),
+          : errorMessage(error, "Could not start the scan.", auth.user),
       ),
   });
 
@@ -193,6 +215,8 @@ export default function Songs() {
   useWingmanEvent("songs.scan_finished", () => {
     setScanning(false);
     void queryClient.invalidateQueries({ queryKey: listSongsQueryKey() });
+    // A scan that came back empty may have found no folder to look in.
+    void queryClient.invalidateQueries({ queryKey: usdxStatusQueryKey() });
   });
   // Somebody with `songs.delete` took a song out of the library. Same treatment
   // as a finished scan: the list this page shows is what changed.
@@ -280,7 +304,8 @@ export default function Songs() {
   };
 
   const all = songs.data?.songs;
-  const needle = search.trim().toLowerCase();
+  const needle = search.trim();
+  const matches = useMemo(() => songMatcher(needle), [needle]);
   // Recent has a list of its own; every other state reads the whole library and
   // lets the criteria do the narrowing.
   const base = recentMode
@@ -293,32 +318,53 @@ export default function Songs() {
   // Same reason: an empty history in flight would flash "you have not sung
   // anything yet" over a full record — but only when the answer is asked for.
   const waitingForSung = criteria.sung !== "any" && sung.isPending;
+  const waitingForFavorites =
+    criteria.favorite !== "any" && favorites.available && !favorites.loaded;
+
+  // What the list is narrowed by and could not be read: an empty list would then
+  // claim that nothing was favorited, or sung. The library's own failure has its
+  // notice below.
+  const unread = recentMode
+    ? recent.loadError !== null && {
+        message: "Could not load the recently played songs.",
+        ...recent,
+      }
+    : criteria.favorite !== "any" && favorites.loadError !== null
+      ? { message: "Could not load your favorites.", ...favorites }
+      : criteria.sung !== "any" &&
+        sung.loadError !== null && {
+          message: "Could not load your scores.",
+          ...sung,
+        };
+  const isUnread = unread !== false;
 
   const shown = useMemo(() => {
+    if (isUnread) return undefined;
     // Until the tags are in, the list would show what a tag is about to hide —
     // a `broken` song flashing past is exactly what the flag exists to prevent.
-    if (tags.isPending || waitingForSung) return undefined;
+    if (tags.isPending || waitingForSung || waitingForFavorites)
+      return undefined;
     const visible = base?.filter((song) =>
       passesSongCriteria(song, tags.bySong, criteria, {
         favorite: favorites.ids.has(song.id),
         sung: sung.ids.has(song.id),
       }),
     );
-    const found = needle
-      ? visible?.filter((song) => matches(song, needle))
-      : visible;
+    const found = visible?.filter(matches);
     // Recent is a time-ordered list of its own and keeps that order; every
     // other state is the library in the order the select says.
     return recentMode || found === undefined
       ? found
       : sortSongs(found, sort, seed);
   }, [
+    isUnread,
     base,
-    needle,
+    matches,
     criteria,
     tags.bySong,
     tags.isPending,
     waitingForSung,
+    waitingForFavorites,
     favorites.ids,
     sung.ids,
     recentMode,
@@ -344,6 +390,37 @@ export default function Songs() {
         sung: sung.ids.has(song.id),
       }),
     );
+
+  // A search that found nothing while a filter is on: is the song there without
+  // it? Then the sentence has to name the filter, or the reader concludes the
+  // party does not have the song. Asked with the defaults a visit opens on, so a
+  // song a hidden-by-default tag puts away is not given away here.
+  const untouched = useMemo(
+    () => effectiveCriteria(tags.tags, tags.builtIns, NO_OVERRIDES),
+    [tags.tags, tags.builtIns],
+  );
+  const filterHidesMatch =
+    needle !== "" &&
+    preset !== ALL &&
+    shown?.length === 0 &&
+    (base ?? []).some(
+      (song) =>
+        matches(song) &&
+        passesSongCriteria(song, tags.bySong, untouched, {
+          favorite: favorites.ids.has(song.id),
+          sung: sung.ids.has(song.id),
+        }),
+    );
+
+  // An empty library whose folder is not set, or not there, says so to whoever
+  // may see the settings: no rescan and no download helps before that is fixed.
+  const libraryEmpty = all?.length === 0;
+  const status = useQuery({
+    ...usdxStatusOptions(),
+    enabled: libraryEmpty && auth.loaded && auth.can("settings.view"),
+  });
+  const folderProblem = (problem: RegExp): boolean =>
+    status.data?.problems.some((each) => problem.test(each)) ?? false;
 
   // The facets the party offers as filter chips, in *Built-in* order (§7). A
   // facet with *Show in filter* off is not a criterion at all, so it is not
@@ -374,6 +451,75 @@ export default function Songs() {
   const canAddSongs = SONG_SOURCES.some((source) =>
     auth.can(source.capability),
   );
+  const canRescan = auth.can("songs.rescan");
+
+  // Seeing the settings is not changing them: whoever may only look is told what
+  // is wrong and whom to ask, not sent to a field that is off for them.
+  const folderAction = (label: string): ReactNode =>
+    auth.can("settings.manage") && (
+      <Link
+        className="button button-primary"
+        to={settingPath(SONGS_FOLDER_SETTING)}
+      >
+        {label}
+      </Link>
+    );
+
+  /** The library itself is empty: what this reader can do about it. */
+  const emptyLibrary = (): ReactNode => {
+    if (status.isLoading) return null;
+    if (folderProblem(FOLDER_UNSET))
+      return (
+        <EmptyState
+          icon="music"
+          title="No songs yet"
+          action={folderAction("Set the songs folder")}
+        >
+          {auth.can("settings.manage")
+            ? "Wingman does not know where your songs folder is."
+            : "Wingman does not know where the songs folder is. Ask the host."}
+        </EmptyState>
+      );
+    if (folderProblem(FOLDER_MISSING))
+      return (
+        <EmptyState
+          icon="music"
+          title="Songs folder not found"
+          action={folderAction("Check the songs folder")}
+        >
+          {auth.can("settings.manage")
+            ? "The songs folder does not exist. Check the spelling, and whether the drive it is on is connected."
+            : "The songs folder does not exist. Ask the host."}
+        </EmptyState>
+      );
+    if (canAddSongs)
+      return (
+        <EmptyState
+          icon="music"
+          title="No songs yet"
+          action={
+            <button
+              type="button"
+              className="button button-primary"
+              onClick={() => setAddingSongs(true)}
+            >
+              Add songs
+            </button>
+          }
+        >
+          {canRescan
+            ? "Add songs from USDB, or copy them into the songs folder and rescan."
+            : "Add songs from USDB."}
+        </EmptyState>
+      );
+    return (
+      <p className="songs-notice">
+        {canRescan
+          ? "No songs yet. Copy some into the songs folder and rescan."
+          : "No songs yet. Ask the host to add some."}
+      </p>
+    );
+  };
 
   // One filter chip per criterion, in the order §7 fixes: the two built-in
   // marks and the facets the party shows in the filter (the *Built-in* cloud),
@@ -509,7 +655,14 @@ export default function Songs() {
                   label="Recent"
                   icon="clock"
                   on={pressed === RECENT}
-                  onClick={() => setRecentMode(true)}
+                  onClick={() => {
+                    // The other one-tap presets give way to it, as they do to
+                    // each other: kept, they would narrow this list to a
+                    // handful of songs with nothing lit to say why.
+                    if (pressed === FAVORITES || pressed === SUNG)
+                      setOverrides(NO_OVERRIDES);
+                    setRecentMode(true);
+                  }}
                 />
               )}
               {sung.available && (
@@ -530,6 +683,11 @@ export default function Songs() {
                   text={`Filter · ${criteriaOffAny(criteria)}`}
                   icon="filter"
                   on={pressed === FILTER}
+                  count={
+                    recentMode && preset !== ALL
+                      ? criteriaOffAny(criteria)
+                      : undefined
+                  }
                   opensPanel
                   onClick={() => setFiltering(true)}
                 />
@@ -589,7 +747,7 @@ export default function Songs() {
             <Icon name="shuffle" />
           </button>
         )}
-        {auth.can("songs.rescan") && (
+        {canRescan && (
           <button
             type="button"
             className="icon-button songs-count-reload"
@@ -622,7 +780,8 @@ export default function Songs() {
       {/* The recently-played tab has a list of its own, so it waits for that one. */}
       {((recentMode ? recent.isPending : songs.isPending) ||
         tags.isPending ||
-        waitingForSung) && (
+        waitingForSung ||
+        waitingForFavorites) && (
         <div className="songs-skeleton" aria-label="Loading songs">
           {[0, 1, 2, 3, 4].map((row) => (
             <span key={row} />
@@ -631,20 +790,32 @@ export default function Songs() {
       )}
 
       {songs.isError && (
-        <p className="songs-notice songs-notice-error" role="alert">
-          Could not load the song library.{" "}
-          <button type="button" onClick={() => void songs.refetch()}>
-            Retry
-          </button>
-        </p>
+        <LoadError
+          className="songs-load-error"
+          message="Could not load the song library."
+          error={songs.error}
+          onRetry={() => void songs.refetch()}
+        />
+      )}
+      {unread && (
+        <LoadError
+          className="songs-load-error"
+          message={unread.message}
+          error={unread.loadError}
+          onRetry={unread.retry}
+        />
       )}
 
       {shown && (
         <>
-          {shown.length === 0 ? (
+          {shown.length === 0 && libraryEmpty && !recentMode && !needle ? (
+            emptyLibrary()
+          ) : shown.length === 0 ? (
             <p className="songs-notice">
               {needle
-                ? `No song matches "${search.trim()}".`
+                ? filterHidesMatch
+                  ? `No song matches "${needle}" with this filter.`
+                  : `No song matches "${needle}".`
                 : allHidden
                   ? "Every song here carries a tag that keeps it out of the list."
                   : recentMode
@@ -655,11 +826,7 @@ export default function Songs() {
                       ? "No favorites yet. Open a song and tap the heart."
                       : pressed === SUNG
                         ? "You have not sung anything yet. Songs you get a score on show up here."
-                        : pressed === FILTER
-                          ? "No song matches the filter."
-                          : canAddSongs
-                            ? "The library is empty. Add songs from an online source, or run a rescan once they are on disk."
-                            : "The library is empty. Run a rescan once songs are on disk."}
+                        : "No song matches the filter."}
             </p>
           ) : (
             <div className="songs-list">

@@ -123,7 +123,8 @@ export default function AccountGroups({
               // way: the body is the whole set as the listing has it, so a
               // second tap before the first answer would send a set without
               // the first flip, and whichever answer landed last would win.
-              disabled={why !== null || write.isPending}
+              disabled={why !== null}
+              busy={write.isPending}
               onClick={() => {
                 setError(null);
                 write.mutate({

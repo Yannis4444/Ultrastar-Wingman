@@ -238,21 +238,117 @@ test("a short password never reaches the backend", async () => {
   renderUser();
 
   fireEvent.click(await screen.findByRole("button", { name: "New account" }));
-  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Bo" } });
+  // Any name a guest may sing under, or their scores could never be theirs.
+  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Jo" } });
+  const password = screen.getByLabelText("Password");
+  fireEvent.change(password, { target: { value: "sh" } });
+  // Nobody is told off in the middle of typing.
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(password).not.toHaveAttribute("aria-invalid");
 
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "at least 3 characters",
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+  const alert = await screen.findByRole("alert");
+  expect(alert).toHaveTextContent("at least 8 characters");
+  expect(password).toHaveAttribute("aria-invalid", "true");
+  expect(password).toHaveAccessibleDescription(alert.textContent ?? "");
+  expect(register).not.toHaveBeenCalled();
 
-  fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Bob" } });
-  fireEvent.change(screen.getByLabelText("Password"), {
-    target: { value: "short" },
-  });
+  fireEvent.change(password, { target: { value: "long enough" } });
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(password).not.toHaveAttribute("aria-invalid");
+});
+
+test("the keyboard leaves the name as it is typed", async () => {
+  getMe.mockResolvedValue(meResponse(["songs.view", "players.view"]));
+  renderUser();
+
+  const name = await screen.findByLabelText("Name");
+  for (const form of ["Existing account", "New account"]) {
+    fireEvent.click(screen.getByRole("button", { name: form }));
+    expect(name).toHaveAttribute("autocapitalize", "none");
+    expect(name).toHaveAttribute("autocorrect", "off");
+    expect(name).toHaveAttribute("spellcheck", "false");
+  }
+});
+
+test("a short password is said once the field has been left", async () => {
+  getMe.mockResolvedValue(meResponse(["songs.view", "players.view"]));
+  renderUser();
+
+  const password = await screen.findByLabelText("Password");
+  fireEvent.blur(password);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+  fireEvent.change(password, { target: { value: "short" } });
+  fireEvent.blur(password);
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "at least 8 characters",
   );
-  expect(screen.getByRole("button", { name: "Create account" })).toBeDisabled();
-  expect(register).not.toHaveBeenCalled();
+});
+
+test("leaving an empty password says nothing, then or at the first letter", async () => {
+  getMe.mockResolvedValue(meResponse(["songs.view", "players.view"]));
+  renderUser();
+
+  const password = await screen.findByLabelText("Password");
+  fireEvent.blur(password);
+  fireEvent.change(password, { target: { value: "s" } });
+
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("the length error goes while typing and comes back on the next blur", async () => {
+  getMe.mockResolvedValue(meResponse(["songs.view", "players.view"]));
+  renderUser();
+
+  const password = await screen.findByLabelText("Password");
+  fireEvent.change(password, { target: { value: "short" } });
+  fireEvent.blur(password);
+  expect(screen.getByRole("alert")).toHaveTextContent("at least 8 characters");
+
+  fireEvent.change(password, { target: { value: "shorte" } });
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(password).not.toHaveAttribute("aria-invalid");
+
+  fireEvent.blur(password);
+  expect(screen.getByRole("alert")).toHaveTextContent("at least 8 characters");
+});
+
+test("retyping after a wrong password is not told off at the first letter", async () => {
+  getMe.mockResolvedValue(meResponse(["songs.view", "players.view"]));
+  login.mockRejectedValue({ detail: "invalid_credentials" });
+  renderUser();
+
+  fireEvent.change(await screen.findByLabelText("Name"), {
+    target: { value: "Alice" },
+  });
+  const password = screen.getByLabelText("Password");
+  fireEvent.change(password, { target: { value: "not this one" } });
+  fireEvent.blur(password);
+  fireEvent.click(screen.getByRole("button", { name: "Log in" }));
+  await screen.findByText(/Wrong name or password/);
+
+  fireEvent.change(password, { target: { value: "h" } });
+
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("a wrong password says what to do about a forgotten one", async () => {
+  getMe.mockResolvedValue(meResponse(["songs.view", "players.view"]));
+  login.mockRejectedValue({ detail: "invalid_credentials" });
+  renderUser();
+
+  fireEvent.change(await screen.findByLabelText("Name"), {
+    target: { value: "Alice" },
+  });
+  fireEvent.change(screen.getByLabelText("Password"), {
+    target: { value: "not this one" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Log in" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Wrong name or password. If you forgot it, ask the host: your scores can be kept.",
+  );
 });
 
 test("a taken username is reported on the register form", async () => {
@@ -271,8 +367,16 @@ test("a taken username is reported on the register form", async () => {
 
   await waitFor(() => expect(register).toHaveBeenCalledTimes(1));
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "That name is taken",
+    "That name is taken. Pick another one, or log in.",
   );
+  const name = screen.getByLabelText("Name");
+  expect(name).toHaveAttribute("aria-invalid", "true");
+  expect(screen.getByLabelText("Password")).not.toHaveAttribute("aria-invalid");
+
+  // The sentence is about the name that stood there, and goes with it.
+  fireEvent.change(name, { target: { value: "Alicia" } });
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(name).not.toHaveAttribute("aria-invalid");
 });
 
 test("an ordinary account has nothing to manage", async () => {
@@ -362,7 +466,12 @@ test("the host screen gets an identity tile, and the login form only on request"
   expect(screen.getByText("Admin")).toHaveClass("user-identity-groups");
   expect(screen.queryByLabelText("Password")).not.toBeInTheDocument();
 
+  expect(screen.queryByText(/ends this browser's host rights/)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Log in as a user" }));
+  // What it costs is said before the login, not found out after it.
+  expect(
+    screen.getByText(/ends this browser's host rights/),
+  ).toBeInTheDocument();
 
   expect(screen.getByLabelText("Password")).toBeInTheDocument();
   expect(screen.getByLabelText("Name")).toBeInTheDocument();
@@ -493,7 +602,7 @@ test("an unknown SSO failure falls back to the generic notice", async () => {
   renderUser("/user?login=error:something_new");
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "The sign-in did not work.",
+    "The login did not work.",
   );
 });
 
@@ -904,7 +1013,9 @@ test("a rejected own picture is reported in the tile, not twice", async () => {
   const alerts = await screen.findAllByRole("alert");
   // One uploader, one failure: the tile says it once.
   expect(alerts).toHaveLength(1);
-  expect(alerts[0]).toHaveTextContent("Only jpeg, png, and webp images work");
+  expect(alerts[0]).toHaveTextContent(
+    "That file is not a jpeg, png, or webp picture. Pick another one.",
+  );
 });
 
 test("an oversized own picture never leaves the browser", async () => {

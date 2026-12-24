@@ -1,5 +1,7 @@
 """The host's own yt-dlp arguments (`downloads.ytdlp_arguments`): one line of text, split into
-the argument list every download run gets ahead of Wingman's own.
+the argument list every download run gets ahead of Wingman's own. And the browser whose
+cookies yt-dlp borrows (`downloads.cookies_from_browser`), which is one more argument in
+front of those.
 
 A leaf like `video_quality`: `settings.py` imports it for the validator, so it must never
 import the registry back.
@@ -15,6 +17,7 @@ that a quote character can only be written inside the other kind of quote (`'a"b
 import json
 import re
 import shlex
+import unicodedata
 from collections.abc import Callable, Sequence
 
 # Far below what Windows accepts on one command line (32767 characters) together with
@@ -24,6 +27,26 @@ MAX_LENGTH = 4000
 # Ends yt-dlp's options: everything Wingman adds behind the host's arguments — the progress
 # template, the format, the output file — would be read as URLs to download.
 END_OF_OPTIONS = "--"
+
+# What `downloads.cookies_from_browser` may hold: nothing chosen, or a browser yt-dlp can read.
+# Firefox leads because it is the one that works on Windows. A keyring, a profile or a
+# container is not offered here: that is what the host's own arguments are for.
+COOKIE_BROWSERS = (
+    "",
+    "firefox",
+    "brave",
+    "chrome",
+    "chromium",
+    "edge",
+    "opera",
+    "safari",
+    "vivaldi",
+    "whale",
+)
+
+# How every option of yt-dlp's that names a cookie source starts, or refuses one: `--cookies`,
+# `--cookies-from-browser` and their `--no-` forms, any prefix yt-dlp accepts included.
+_COOKIE_OPTIONS = ("--cook", "--no-cook")
 
 # What a value of the host's arguments reads as in anything Wingman shows or logs.
 REDACTED = "***"
@@ -47,11 +70,22 @@ def split_ytdlp_args(value: str) -> list[str]:
         return list(lexer)
     except ValueError as error:
         raise ValueError(
-            "a quote is never closed: end each quoted argument with the quote it starts with"
+            "A quote is never closed. End each quoted option with the quote it starts with."
         ) from error
 
 
-def redactor(args: Sequence[str]) -> Callable[[str], str]:
+def browser_cookie_args(browser: str, host_args: Sequence[str]) -> list[str]:
+    """The arguments that make yt-dlp borrow the cookies of `browser`, to go in front of
+    `host_args`. None without a browser, and none where the host's own arguments already say
+    where cookies come from: yt-dlp would load both sources, and the host's word wins."""
+    if not browser:
+        return []
+    if any(arg.partition("=")[0].startswith(_COOKIE_OPTIONS) for arg in host_args):
+        return []
+    return ["--cookies-from-browser", browser]
+
+
+def redactor(args: Sequence[str], places: Sequence[str] = ()) -> Callable[[str], str]:
     """What turns a line of yt-dlp's output into one that may be shown: every value among
     `args` — an argument that is not an option, what follows the `=` of a long one, or a
     short one with its value attached — replaced by `REDACTED` wherever it stands as a word
@@ -75,7 +109,12 @@ def redactor(args: Sequence[str]) -> Callable[[str], str]:
     fails with `could not find firefox cookies database in 'C:\\\\...\\\\profile'`, a folder
     that names the host's Windows account. The name stays: it is yt-dlp's word (`firefox`,
     `node`, or `youtube` in `--extractor-args youtube:...`, which every YouTube message
-    carries), never the host's."""
+    carries), never the host's.
+
+    `places` are folders hidden with everything they contain left readable. yt-dlp quotes
+    paths Wingman or the host never typed out, such as the profile of a browser whose
+    cookies it cannot read, and `C:\\Users\\me\\AppData` names the host's Windows account
+    where `***\\AppData` does not (`_place_pattern`)."""
     plain = {value for arg in args for value in _values_of(arg) if value}
     plain |= {place for value in plain for place in _places_of(value) if place}
     values = sorted(
@@ -86,12 +125,67 @@ def redactor(args: Sequence[str]) -> Callable[[str], str]:
         key=len,
         reverse=True,
     )
-    if not values:
+    patterns = []
+    if values:
+        patterns.append(r"(?<!\w)(?:" + "|".join(re.escape(value) for value in values) + r")(?!\w)")
+    patterns += [found for place in places if (found := _place_pattern(place)) is not None]
+    if not patterns:
         return lambda line: line
-    pattern = re.compile(
-        r"(?<!\w)(?:" + "|".join(re.escape(value) for value in values) + r")(?!\w)"
-    )
-    return lambda line: pattern.sub(REDACTED, line)
+    compiled = [re.compile(pattern) for pattern in patterns]
+    return lambda line: _hide(line, compiled)
+
+
+def _hide(line: str, patterns: Sequence[re.Pattern[str]]) -> str:
+    """Every match of any of `patterns` in `line` replaced, overlapping ones as one. Each
+    pattern looks at the line as it came: a value of the host's that is part of a place
+    (`C:`, `Users`) would otherwise cut the place apart and leave the rest of it standing."""
+    spans = sorted(match.span() for pattern in patterns for match in pattern.finditer(line))
+    shown: list[str] = []
+    end = 0
+    for start, stop in spans:
+        if start >= end:
+            shown += [line[end:start], REDACTED]
+        end = max(end, stop)
+    return "".join([*shown, line[end:]])
+
+
+# A character outside ASCII in every form yt-dlp's output may give it: itself, the
+# replacement character of a line that was not UTF-8 or a `?`, an escape (`\xfc`, `\u0142`),
+# or the bytes of a URL (`%C3%BC`). Every form starts with another character and has one
+# length, so a run of them is read in one way only.
+_NON_ASCII = (
+    r"[^\x00-\x7f]|\?|%[0-9a-fA-F]{2}"
+    r"|\\+(?:x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8})"
+)
+
+
+def _place_pattern(place: str) -> str | None:
+    """A folder at the start of a longer path, however it is written: any run of slashes or
+    backslashes separates two names, which covers a `repr`'s doubled backslashes and a URL's
+    forward slashes, and the case does not count, as on Windows. `None` for a bare root or
+    drive, which names nobody and would hide the start of every path."""
+    names = re.split(r"[\\/]+", unicodedata.normalize("NFC", place).rstrip("\\/"))
+    if not any(name for name in names if not name.endswith(":")):
+        return None
+    written = [
+        "".join(
+            # A URL's space.
+            re.escape(run).replace(r"\ ", "(?: |%20)") if run.isascii() else _non_ascii(run, name)
+            for run in re.findall(r"[\x00-\x7f]+|[^\x00-\x7f]+", name)
+        )
+        for name in names
+    ]
+    return r"(?i:" + r"[\\/]+".join(written) + r")(?!\w)"
+
+
+def _non_ascii(run: str, name: str) -> str:
+    """The characters outside ASCII in a row in `name`, also with the accents written on their
+    own behind the plain letters (`u` and a combining mark) and also left out, as a code page
+    without them does. Not left out of a name that would then say nothing."""
+    letters = {char for char in unicodedata.normalize("NFD", run) if char.isascii()}
+    plain = "".join(f"{re.escape(letter)}|" for letter in sorted(letters))
+    may_be_missing = re.search(r"[A-Za-z0-9]", name) is not None
+    return f"(?:{plain}{_NON_ASCII})" + ("*" if may_be_missing else "+")
 
 
 def _values_of(arg: str) -> tuple[str, ...]:
@@ -157,20 +251,19 @@ def _asks_for_a_password(args: Sequence[str]) -> bool:
 def validate_ytdlp_args(value: object) -> None:
     text = str(value)
     if len(text) > MAX_LENGTH:
-        raise ValueError(f"the arguments are at most {MAX_LENGTH} characters")
+        raise ValueError(f"The options are at most {MAX_LENGTH} characters long.")
     # A NUL cannot be handed to a program at all (the download would fail on an exception
     # rather than a message), and no other control character is meant either. Whitespace
     # is the separator, so a pasted tab or line break is just that.
     if any(not character.isprintable() and not character.isspace() for character in text):
-        raise ValueError("the arguments must not contain control characters")
+        raise ValueError("Take the control characters out of the options.")
     args = split_ytdlp_args(text)
     if END_OF_OPTIONS in args:
         raise ValueError(
-            "remove the bare --, which would end yt-dlp's options before Wingman's own"
+            "Take out the bare --. It would end yt-dlp's options before Wingman's own."
         )
     if _asks_for_a_password(args):
         raise ValueError(
-            "give the password with the username (--password, or --ap-password for "
-            "--ap-username): yt-dlp would stop to ask for it, and the download would wait "
-            "forever"
+            "Give the password with the username: --password, or --ap-password for "
+            "--ap-username. Without it yt-dlp stops to ask, and the download waits forever."
         )

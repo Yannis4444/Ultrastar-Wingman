@@ -66,3 +66,38 @@ test("a toggled favorite is a new set", async () => {
   await waitFor(() => expect(result.current.ids.has("s2")).toBe(true));
   expect(result.current.ids).not.toBe(before);
 });
+
+test("a heart pressed without a listing makes none up, and asks for it", async () => {
+  const offline = new TypeError("Failed to fetch");
+  listFavorites.mockRejectedValue(offline);
+  const { result } = render();
+  await waitFor(() => expect(result.current.loadError).toBe(offline));
+
+  // Refused: what could not be loaded still says so, and nothing is lit.
+  addFavorite.mockRejectedValueOnce(new Error("no"));
+  result.current.toggle("s2");
+  await waitFor(() => expect(result.current.error).not.toBeNull());
+  await waitFor(() => expect(result.current.loadError).toBe(offline));
+  expect(result.current.ids.size).toBe(0);
+
+  // Saved: the whole listing, not this one song.
+  listFavorites.mockResolvedValue({ data: { song_ids: ["s1", "s2"] } });
+  result.current.toggle("s2");
+  await waitFor(() => expect([...result.current.ids]).toEqual(["s1", "s2"]));
+});
+
+test("a favorite that would not save is off again, and says why until the next one", async () => {
+  const { result } = render();
+  await waitFor(() => expect(result.current.ids.has("s1")).toBe(true));
+  expect(result.current.error).toBeNull();
+
+  const failure = new TypeError("Failed to fetch");
+  addFavorite.mockRejectedValueOnce(failure);
+  result.current.toggle("s2");
+  await waitFor(() => expect(result.current.error).toBe(failure));
+  expect(result.current.ids.has("s2")).toBe(false);
+
+  result.current.toggle("s2");
+  await waitFor(() => expect(result.current.ids.has("s2")).toBe(true));
+  await waitFor(() => expect(result.current.error).toBeNull());
+});

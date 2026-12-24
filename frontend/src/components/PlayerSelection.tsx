@@ -1,29 +1,39 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { PlayerRead, SelectionRead, SongRead } from "../api";
 import {
-  getPlayerSelectionOptions,
   listKaraokeSlotsOptions,
   listPlayersOptions,
+  listPlayersQueryKey,
   openPlayerSelectionMutation,
   setPlayerSelectionSlotsMutation,
   startPlayerSelectionMutation,
 } from "../api/@tanstack/react-query.gen";
 import { useAuth } from "../auth";
 import { parseServerTime } from "../duration";
-import { errorDetail, errorMessage, usdxProblems } from "../errors";
+import { errorDetail, usdxProblems } from "../errors";
+import { useOtherSelection } from "../hooks/useOtherSelection";
 import {
   latest,
   useSelectionLock,
   type SelectionAdoption,
+  type SelectionLostReason,
 } from "../hooks/useSelectionLock";
 import { useSelectorStatus } from "../hooks/useSelectorStatus";
+import { useWingmanEvent } from "../hooks/useWingmanEvents";
 import {
   rememberedAssignment,
   slotBody,
   writeAssignment,
   type Assignment,
 } from "../playerSlots";
+import {
+  LOST_LINES,
+  lostReason,
+  playerIsGone,
+  selectionMessage,
+  songIsGone,
+} from "../selectionErrors";
 import AddPlayerForm from "./AddPlayerForm";
 import ConfirmModal from "./ConfirmModal";
 import { Icon } from "./icons";
@@ -45,11 +55,12 @@ const FILTER_FROM = 12;
 
 /**
  * What the modal is doing. `opening` is the request that takes the room's
- * selection lock, `blocked` is somebody else holding it, and `lost` is this
- * phone's selection gone out from under it — taken over, or expired. Only
- * `picking` shows a roster: in the other three there is nothing to tap.
+ * selection lock, `blocked` is somebody else holding it, `lost` is this phone's
+ * selection gone out from under it — taken over, or closed — and `gone` is the
+ * song having left the library, which no retry gets past. Only `picking` shows
+ * a roster: in the others there is nothing to tap.
  */
-type Phase = "opening" | "picking" | "blocked" | "lost";
+type Phase = "opening" | "picking" | "blocked" | "lost" | "gone";
 
 /**
  * Whole seconds left until `target`, at least one, `null` without one. The
@@ -96,6 +107,7 @@ export default function PlayerSelection({
   onClose,
   adopt,
 }: PlayerSelectionProps) {
+  const queryClient = useQueryClient();
   const auth = useAuth();
   // Whether the room is picking with cards. It is why the board opened empty
   // (the backend drops the remembered slots while a device is online), so the
@@ -106,6 +118,11 @@ export default function PlayerSelection({
   // what seeds the very first request.
   const slots = useQuery(listKaraokeSlotsOptions());
   const players = useQuery(listPlayersOptions());
+  // The line under the list sends whoever is missing to the host: once the host
+  // has added them, they are here without the picker being opened again.
+  useWingmanEvent("players.changed", () => {
+    void queryClient.invalidateQueries({ queryKey: listPlayersQueryKey() });
+  });
 
   // An adopted selection is already open: straight to picking on it.
   const [phase, setPhase] = useState<Phase>(adopt ? "picking" : "opening");
@@ -122,6 +139,7 @@ export default function PlayerSelection({
   const [askTakeOver, setAskTakeOver] = useState(false);
   const [filter, setFilter] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  const [lostBy, setLostBy] = useState<SelectionLostReason>("closed");
   // Non-null while the setup guide is up: the backend's problem list.
   const [setupProblems, setSetupProblems] = useState<string[] | null>(null);
 
@@ -140,11 +158,15 @@ export default function PlayerSelection({
   const queuedRef = useRef<Assignment | null>(null);
   const desiredRef = useRef<Assignment | null>(null);
 
-  // What somebody else is picking, so the blocked head can name their song.
-  const other = useQuery({
-    ...getPlayerSelectionOptions(),
-    enabled: phase === "blocked",
-  });
+  // What somebody else is picking, so the blocked head can name their song and
+  // move on once they are done.
+  const other = useOtherSelection(phase === "blocked");
+  const waiting = phase === "blocked" && !other.gone;
+  // The question is over with the selection it asked about, and must not come
+  // back up over the next one.
+  useEffect(() => {
+    if (!waiting) setAskTakeOver(false);
+  }, [waiting]);
 
   const drawn = selection?.slots ?? [];
   const colorNames = drawn.map((slot) => slot.color);
@@ -187,14 +209,15 @@ export default function PlayerSelection({
       // Play closes the selection: the broadcast that says so is the answer to
       // this phone's own request, and the modal is already on its way out.
       if (reason === "closed" && startingRef.current) return;
-      lose();
+      lose(reason);
     },
     onChanged: apply,
   });
 
   /** The selection is not this phone's any more: the token is dead, say so. */
-  const lose = (): void => {
+  const lose = (reason: SelectionLostReason): void => {
     lock.forget();
+    setLostBy(reason);
     queuedRef.current = null;
     desiredRef.current = null;
     pendingRef.current = false;
@@ -204,6 +227,14 @@ export default function PlayerSelection({
     // was about, and the head has one line to say.
     setNotice(null);
     setPhase("lost");
+  };
+
+  /** What a refused request says, with whatever it proved stale read again. */
+  const refuse = (error: unknown, fallback: string): void => {
+    setNotice(selectionMessage(error, fallback));
+    if (playerIsGone(error))
+      void queryClient.invalidateQueries({ queryKey: listPlayersQueryKey() });
+    if (songIsGone(error)) setPhase("gone");
   };
 
   const open = useMutation({
@@ -220,13 +251,8 @@ export default function PlayerSelection({
         setPhase("blocked");
         return;
       }
-      setNotice(
-        errorMessage(
-          error,
-          errorDetail(error) ?? "Could not start picking singers.",
-        ),
-      );
       setPhase("lost");
+      refuse(error, "Could not start picking singers.");
     },
   });
 
@@ -234,12 +260,12 @@ export default function PlayerSelection({
     ...setPlayerSelectionSlotsMutation(),
     onSuccess: apply,
     onError: (error) => {
-      const detail = errorDetail(error);
-      if (detail === "not_the_opener" || detail === "no_selection") {
-        lose();
+      const reason = lostReason(error);
+      if (reason !== null) {
+        lose(reason);
         return;
       }
-      setNotice(errorMessage(error, detail ?? "Could not move the singers."));
+      refuse(error, "Could not move the singers.");
     },
     onSettled: () => {
       pendingRef.current = false;
@@ -273,15 +299,21 @@ export default function PlayerSelection({
       onClose();
     },
     onError: (error) => {
-      const detail = errorDetail(error);
-      if (detail === "already_playing") {
-        // Replacing means stopping the running song, which is its own capability.
+      if (errorDetail(error) === "already_playing") {
+        // Replacing means stopping the running song, which is its own
+        // capability. Everybody else waits, as one does.
         if (auth.can("karaoke.stop")) setAskReplace(true);
-        else setNotice("Another song is playing. Ask the host to stop it.");
+        else
+          setNotice(
+            auth.can("wishlist.add")
+              ? "Another song is playing. Wait until it is over, or put this one on the wishlist."
+              : "Another song is playing. Wait until it is over.",
+          );
         return;
       }
-      if (detail === "not_the_opener" || detail === "no_selection") {
-        lose();
+      const reason = lostReason(error);
+      if (reason !== null) {
+        lose(reason);
         return;
       }
       // USDX not being set up is not the singer's mistake to read as an error —
@@ -291,12 +323,7 @@ export default function PlayerSelection({
         setSetupProblems(problems);
         return;
       }
-      setNotice(
-        errorMessage(
-          error,
-          detail ?? "Could not start the song. Check the USDX settings.",
-        ),
-      );
+      refuse(error, "Could not start the song. Try again.");
     },
     // The selection stands again once a failed start is over, so a slot the
     // device fills after it is drawn instead of read as a take-over.
@@ -427,10 +454,14 @@ export default function PlayerSelection({
       (selection !== null
         ? assignment
         : rememberedAssignment(playerRows ?? [], colors));
+    // Somebody deleted since would refuse the open, this time and every time.
+    const there: Assignment = {};
+    for (const [color, id] of Object.entries(next))
+      if (playerRows?.some((player) => player.id === id)) there[color] = id;
     setNotice(null);
     setPhase("opening");
     openSelection({
-      body: { song_id: current.id, slots: slotBody(colors, next), force },
+      body: { song_id: current.id, slots: slotBody(colors, there), force },
     });
   };
 
@@ -477,8 +508,6 @@ export default function PlayerSelection({
         ? "All slots are full. Tap a slot to change it."
         : "Tap a player to fill the next free slot.";
 
-  const blockedTitle = other.data?.selection?.song.title;
-
   const slotName = (
     player: PlayerRead | null,
     cardUid: string | null,
@@ -495,14 +524,14 @@ export default function PlayerSelection({
                 {notice}
               </p>
             )}
-            {phase === "blocked" && (
+            {waiting && (
               <div className="player-selection-taken">
                 <p className="player-selection-taken-line">
-                  {blockedTitle === undefined ? (
+                  {other.title === undefined ? (
                     "Somebody else is picking singers."
                   ) : (
                     <>
-                      Somebody is picking singers for <em>{blockedTitle}</em>.
+                      Somebody is picking singers for <em>{other.title}</em>.
                     </>
                   )}
                 </p>
@@ -515,20 +544,20 @@ export default function PlayerSelection({
                 </button>
               </div>
             )}
-            {phase === "lost" && (
+            {/* Offered, never taken by itself: a phone put away while it waited
+                would otherwise lock the room for nobody. */}
+            {phase === "blocked" && other.gone && (
               <div className="player-selection-taken">
-                {notice === null && (
-                  <p className="player-selection-taken-line">
-                    Somebody else took over the selection.
-                  </p>
-                )}
-                <button
-                  type="button"
-                  className="button button-primary"
-                  onClick={() => reopen(false)}
-                >
-                  Pick again
-                </button>
+                <p className="player-selection-taken-line" role="status">
+                  Nobody else is picking singers any more.
+                </p>
+              </div>
+            )}
+            {phase === "lost" && notice === null && (
+              <div className="player-selection-taken">
+                <p className="player-selection-taken-line">
+                  {LOST_LINES[lostBy]}
+                </p>
               </div>
             )}
           </div>
@@ -599,7 +628,15 @@ export default function PlayerSelection({
                         type="button"
                         className="icon-button"
                         aria-label={`Clear slot ${slot.color}`}
-                        onClick={() => clear(slot.color)}
+                        onClick={(event) => {
+                          // This button goes with the singer, and the focus it
+                          // holds would fall to the page behind the dialog.
+                          const slotButton =
+                            event.currentTarget.previousElementSibling;
+                          if (slotButton instanceof HTMLElement)
+                            slotButton.focus();
+                          clear(slot.color);
+                        }}
                       >
                         <Icon name="close" />
                       </button>
@@ -701,11 +738,33 @@ export default function PlayerSelection({
             {picking && auth.can("players.manage") && (
               <AddPlayerForm onAdded={(player) => assign(player.id)} />
             )}
+            {/* Where the form above stands for whoever may add a name: without
+                it a singer nobody has added yet was at a dead end. An empty
+                roster has its own line. */}
+            {picking &&
+              auth.loaded &&
+              !auth.can("players.manage") &&
+              roster.length > 0 && (
+                <p className="player-selection-hint">
+                  {auth.user === null
+                    ? "Not in the list? Ask the host to add you, or create an account on the User tab."
+                    : "Somebody missing? Ask the host to add them."}
+                </p>
+              )}
 
             <div className="player-selection-actions">
               <button type="button" className="button" onClick={cancel}>
                 Cancel
               </button>
+              {((phase === "blocked" && other.gone) || phase === "lost") && (
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={() => reopen(false)}
+                >
+                  {phase === "lost" ? "Pick again" : "Pick singers"}
+                </button>
+              )}
               {picking && (
                 <button
                   type="button"
@@ -738,7 +797,7 @@ export default function PlayerSelection({
         />
       )}
 
-      {askTakeOver && (
+      {askTakeOver && waiting && (
         <ConfirmModal
           title="Take over the selection"
           message="Whoever is picking now loses their singers."

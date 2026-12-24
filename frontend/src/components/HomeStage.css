@@ -192,6 +192,11 @@
   text-overflow: ellipsis;
 }
 
+/* A press that did not stick, in the artist's place for a moment. */
+.home-stage-refused {
+  color: var(--color);
+}
+
 .home-stage-progress {
   display: flex;
   align-items: center;

@@ -38,7 +38,6 @@ const {
   launchUsdx,
   listAchievements,
   listKaraokeColors,
-  listLatestScores,
   listPlayers,
   listSessionScores,
   listSessions,
@@ -60,7 +59,6 @@ const {
   launchUsdx: vi.fn(),
   listAchievements: vi.fn(),
   listKaraokeColors: vi.fn(),
-  listLatestScores: vi.fn(),
   listPlayers: vi.fn(),
   listSessionScores: vi.fn(),
   listSessions: vi.fn(),
@@ -85,7 +83,6 @@ vi.mock("../api/sdk.gen", async (importOriginal) => ({
   launchUsdx,
   listAchievements,
   listKaraokeColors,
-  listLatestScores,
   listPlayers,
   listSessionScores,
   listSessions,
@@ -205,7 +202,6 @@ function withScores() {
   getMe.mockResolvedValue(
     meResponse(["stats.view"], { is_host: true, ...AS.host }),
   );
-  listLatestScores.mockResolvedValue({ data: { scores: PARTY } });
   listSongScores.mockResolvedValue({ data: { scores: PARTY } });
   listSessions.mockResolvedValue({ data: { sessions: [SESSION] } });
   listSessionScores.mockResolvedValue({ data: { scores: PARTY } });
@@ -240,7 +236,6 @@ beforeEach(() => {
   vi.stubGlobal("WebSocket", FakeSocket);
   getMe.mockReset();
   exchangeHostToken.mockReset();
-  listLatestScores.mockReset();
   listSongScores.mockReset();
   listSessions.mockReset();
   listSessionScores.mockReset();
@@ -261,7 +256,6 @@ beforeEach(() => {
     data: { achievements: [], settings: achievementSettings() },
   });
   listKaraokeColors.mockResolvedValue({ data: { colors: [] } });
-  listLatestScores.mockResolvedValue({ data: { scores: [] } });
   listPlayers.mockResolvedValue({ data: { players: [] } });
   listSessions.mockResolvedValue({ data: { sessions: [] } });
   listSessionScores.mockResolvedValue({ data: { scores: [] } });
@@ -336,13 +330,49 @@ test("no token in the URL means no exchange", async () => {
   expect(exchangeHostToken).not.toHaveBeenCalled();
 });
 
-test("a used token says so and points at the server log", async () => {
+test("a used token says how to get a new one, and keeps the class the fade asks for", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   exchangeHostToken.mockRejectedValue({ detail: "invalid_host_token" });
   renderHost("/host?hostToken=already-used");
 
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "can only be used once",
+  const refusal = await screen.findByRole("alert");
+  expect(refusal).toHaveTextContent(
+    "That host link does not work any more: each one works once. Close " +
+      "Wingman, start it again, and open the new link from the Host UI line " +
+      "in its console window.",
   );
+  // The class the stylesheet leaves out of the fade while the stage is the brand.
+  expect(refusal).toHaveClass("host-link-refused");
+  // It says everything the quiet line says, so that one is not there twice.
+  expect(screen.queryByText(/This browser is not the host/)).toBeNull();
+
+  act(() => vi.advanceTimersByTime(3100));
+  expect(document.querySelector(".host-page")).toHaveClass("host-idle");
+  expect(screen.getByRole("alert")).toBe(refusal);
+});
+
+test("a used token in a browser that is the host already is nothing to report", async () => {
+  getMe.mockResolvedValue(
+    meResponse(["settings.view"], { is_host: true, ...AS.host }),
+  );
+  exchangeHostToken.mockRejectedValue({ detail: "invalid_host_token" });
+  renderHost("/host?hostToken=already-used");
+
+  await screen.findByRole("link", { name: "Manage" });
+  await waitFor(() => expect(exchangeHostToken).toHaveBeenCalled());
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a browser that is not the host says so in the corner, and what to do", async () => {
+  renderHost("/host");
+
+  const line = await screen.findByText(
+    "This browser is not the host. Close Wingman, start it again, and open " +
+      "the new link from the Host UI line in its console window.",
+  );
+  expect(document.querySelector(".host-controls")).toContainElement(line);
+  // A line in the corner's own voice, not a fault.
+  expect(line).not.toHaveClass("error-notice");
 });
 
 test("the host's own browser carries no line about host rights", async () => {
@@ -354,6 +384,8 @@ test("the host's own browser carries no line about host rights", async () => {
   // Drawn only where it is true, the line would say nothing (§7).
   await screen.findByText("Scan to join");
   expect(screen.queryByText(/host rights/i)).toBeNull();
+  // Nor the line for everybody else, which would be wrong here.
+  expect(screen.queryByText(/not the host/i)).toBeNull();
 });
 
 test("the QR encodes the server's join URL and prints it readably", async () => {
@@ -371,6 +403,18 @@ test("an https join URL keeps its scheme in the printed line", async () => {
   // Only `http://` may be dropped: a guest typing the line instead of scanning
   // it has to land on the protocol the host configured.
   expect(await screen.findByText("https://party.example")).toBeInTheDocument();
+});
+
+test("a screen reader gets the page's name, and not a picture without one", async () => {
+  const { container } = renderHost("/host");
+
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "Host screen" }),
+  ).toBeInTheDocument();
+  expect(container.querySelector(".host-join svg")).toHaveAttribute(
+    "aria-hidden",
+    "true",
+  );
 });
 
 test("the overlay opens the host's own manage view, not the user page", async () => {
@@ -608,18 +652,71 @@ test("between songs the stage shows the last song and the rail the standing", as
   expect(screen.getByText("Scan to join")).toBeInTheDocument();
 });
 
-test("the standing reads every party, the ones off the Scores list included", async () => {
-  // The standing is the newest party by activity, and a party the host took
-  // off the Scores page's picker is still a party the room sang at. Without
-  // this the TV would fall back to the evening before it once the room went
-  // home. The backend ignores the parameter for whoever may not hold it.
+test("a party that is over is neither tonight's standing nor the last result", async () => {
+  // The guests of the next party, before its first song: last week's newest
+  // party is still the newest one on record.
   withScores();
+  listSessions.mockResolvedValue({
+    data: { sessions: [{ ...SESSION, current: false }] },
+  });
   renderHost("/host");
 
+  expect(
+    await screen.findByText("Scan the code to pick a song"),
+  ).toBeInTheDocument();
+  await waitFor(() => expect(listSessions).toHaveBeenCalled());
+  await act(async () => undefined);
+  expect(screen.queryByLabelText("Party leaderboard")).toBeNull();
+  expect(screen.queryByLabelText("Last song")).toBeNull();
+  // Nothing of it is even asked for.
+  expect(listSessionScores).not.toHaveBeenCalled();
+});
+
+test("a TV left on overnight lets go of the party once it is over", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  withScores();
+  renderHost("/host");
   await screen.findByLabelText("Party leaderboard");
-  expect(listSessions.mock.calls[0][0]).toMatchObject({
-    query: { include_hidden: true },
+  await screen.findByLabelText("Last song");
+
+  // No event says that a party ended, so the page asks now and then.
+  listSessions.mockResolvedValue({
+    data: { sessions: [{ ...SESSION, current: false }] },
   });
+  await act(() => vi.advanceTimersByTimeAsync(5 * 60 * 1000 + 100));
+
+  await waitFor(() =>
+    expect(screen.queryByLabelText("Party leaderboard")).toBeNull(),
+  );
+  expect(screen.queryByLabelText("Last song")).toBeNull();
+  expect(screen.getByText("Scan the code to pick a song")).toBeInTheDocument();
+});
+
+test("the first song of a party puts its scores on the stage", async () => {
+  getMe.mockResolvedValue(meResponse(["stats.view"]));
+  listSessions.mockResolvedValue({
+    data: { sessions: [{ ...SESSION, id: "last-week", current: false }] },
+  });
+  renderHost("/host");
+  await screen.findByText("Scan the code to pick a song");
+
+  // The list itself has to be in: an event cannot refresh a first read.
+  await waitFor(() => expect(listSessions).toHaveBeenCalled());
+  await act(async () => undefined);
+
+  withScores();
+  act(() =>
+    FakeSocket.deliver({
+      event: "scores.recorded",
+      sing_id: "sing-2",
+      scores: [],
+    }),
+  );
+
+  // Behind the beat the stage holds for badges that may follow the scores.
+  expect(
+    await screen.findByLabelText("Last song", {}, { timeout: 3000 }),
+  ).toHaveTextContent("Alice");
 });
 
 test("the idle stage is the brand, and only the idle stage", async () => {
@@ -658,7 +755,7 @@ test("the leaderboard ranks the running session by best score by default", async
     ["1", "Alice", "8500"],
     ["2", "Bob", "6000"],
   ]);
-  // Newest activity wins, whatever order the backend listed the sessions in.
+  // The party the backend calls the running one.
   expect(listSessionScores.mock.calls[0][0].path).toEqual({
     session_id: "session-1",
   });
@@ -1003,36 +1100,33 @@ function aliceInTheStanding(): string | null {
   return row?.querySelector("img")?.getAttribute("src") ?? null;
 }
 
-test.each(["players.changed", "server.ready"])(
-  "a picture set after the TV came on reaches the standing on %s",
-  async (event) => {
-    // The TV is open all evening and nothing remounts it: the roster it read
-    // when it came on must not be the one it draws from at midnight.
-    withScores();
-    getMe.mockResolvedValue(
-      meResponse(["stats.view", "players.view"], {
-        is_host: true,
-        ...AS.host,
-      }),
-    );
-    const party = [{ ...PARTY[0], player_id: "player-alice" }, PARTY[1]];
-    listSessionScores.mockResolvedValue({ data: { scores: party } });
-    listPlayers.mockResolvedValue({ data: { players: [alice(null)] } });
-    renderHost("/host");
-    await screen.findByLabelText("Party leaderboard");
-    await waitFor(() => expect(listPlayers).toHaveBeenCalled());
-    expect(aliceInTheStanding()).toBeNull();
+test("a picture set after the TV came on reaches the standing", async () => {
+  // The TV is open all evening and nothing remounts it: the roster it read
+  // when it came on must not be the one it draws from at midnight.
+  withScores();
+  getMe.mockResolvedValue(
+    meResponse(["stats.view", "players.view"], {
+      is_host: true,
+      ...AS.host,
+    }),
+  );
+  const party = [{ ...PARTY[0], player_id: "player-alice" }, PARTY[1]];
+  listSessionScores.mockResolvedValue({ data: { scores: party } });
+  listPlayers.mockResolvedValue({ data: { players: [alice(null)] } });
+  renderHost("/host");
+  await screen.findByLabelText("Party leaderboard");
+  await waitFor(() => expect(listPlayers).toHaveBeenCalled());
+  expect(aliceInTheStanding()).toBeNull();
 
-    listPlayers.mockResolvedValue({ data: { players: [alice(1234)] } });
-    act(() => FakeSocket.deliver({ event, version: "1" }));
+  listPlayers.mockResolvedValue({ data: { players: [alice(1234)] } });
+  act(() => FakeSocket.deliver({ event: "players.changed" }));
 
-    await waitFor(() =>
-      expect(aliceInTheStanding()).toBe(
-        "/api/v1/players/player-alice/avatar?v=1234",
-      ),
-    );
-  },
-);
+  await waitFor(() =>
+    expect(aliceInTheStanding()).toBe(
+      "/api/v1/players/player-alice/avatar?v=1234",
+    ),
+  );
+});
 
 test("a changed join URL reaches the TV without a reload", async () => {
   renderHost("/host");
@@ -1395,15 +1489,6 @@ test("the line appears when the server's check finds a release after the page op
   expect(
     await screen.findByRole("link", { name: "Download Wingman 2.0.0-beta.2" }),
   ).toBeInTheDocument();
-
-  // And a Wingman that came back, the update installed, is asked again.
-  getUpdateStatus.mockResolvedValue({ data: upToDate() });
-  act(() =>
-    FakeSocket.deliver({ event: "server.ready", version: "2.0.0-beta.2" }),
-  );
-  await waitFor(() =>
-    expect(document.querySelector(".host-update")).toBeNull(),
-  );
 });
 
 test("a refused launch says why in the overlay, and goes once the mouse rests", async () => {

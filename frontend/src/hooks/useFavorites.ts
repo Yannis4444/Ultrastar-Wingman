@@ -16,8 +16,15 @@ export interface Favorites {
       and not merely empty for now. Never for an anonymous browser or a caller
       that did not ask for the listing. */
   loaded: boolean;
+  /** Why there is no listing, `null` while there is one or none was asked for:
+      `ids` is empty then, which says nothing about the account's favorites. */
+  loadError: unknown;
+  /** Ask for the listing again. */
+  retry: () => void;
   ids: Set<string>;
   toggle: (songId: string) => void;
+  /** Why the last toggle did not stick, for a notice next to the heart. */
+  error: unknown;
 }
 
 export interface FavoritesOptions {
@@ -56,7 +63,10 @@ export function useFavorites({
 
   const flip = (songId: string, wanted: boolean): FavoritesRead | undefined => {
     const previous = queryClient.getQueryData<FavoritesRead>(key);
-    const kept = (previous?.song_ids ?? []).filter((id) => id !== songId);
+    // Without a listing there is nothing to flip: one made up here would hold
+    // this song alone and pass for all the favorites there are.
+    if (previous === undefined) return undefined;
+    const kept = previous.song_ids.filter((id) => id !== songId);
     queryClient.setQueryData<FavoritesRead>(key, {
       song_ids: wanted ? [...kept, songId] : kept,
     });
@@ -64,23 +74,37 @@ export function useFavorites({
   };
   const rollback = (previous: FavoritesRead | undefined) =>
     queryClient.setQueryData(key, previous);
+  /** Nothing was flipped, so the listing itself has to say what became of it. */
+  const askAgain = (previous: FavoritesRead | undefined) => {
+    if (previous === undefined)
+      void queryClient.invalidateQueries({ queryKey: key });
+  };
 
   const add = useMutation({
     ...addFavoriteMutation(),
     onMutate: (options) => flip(options.path.song_id, true),
     onError: (_error, _options, previous) => rollback(previous),
+    onSettled: (_data, _error, _options, previous) => askAgain(previous),
   });
   const remove = useMutation({
     ...removeFavoriteMutation(),
     onMutate: (options) => flip(options.path.song_id, false),
     onError: (_error, _options, previous) => rollback(previous),
+    onSettled: (_data, _error, _options, previous) => askAgain(previous),
   });
 
   return {
     available,
     loaded: available && enabled && !favorites.isPending,
+    loadError: favorites.data === undefined ? favorites.error : null,
+    retry: () => void favorites.refetch(),
     ids,
-    toggle: (songId) =>
-      (ids.has(songId) ? remove : add).mutate({ path: { song_id: songId } }),
+    toggle: (songId) => {
+      const [wanted, other] = ids.has(songId) ? [remove, add] : [add, remove];
+      // A press answers for the one before it, whichever way that one went.
+      other.reset();
+      wanted.mutate({ path: { song_id: songId } });
+    },
+    error: add.error ?? remove.error,
   };
 }

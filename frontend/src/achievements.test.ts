@@ -10,6 +10,7 @@ import {
   COMPARATORS,
   conditionHasProgress,
   conditionProblem,
+  emptyRuleNote,
   conditionSentence,
   conditionsNote,
   conditionTarget,
@@ -362,6 +363,20 @@ describe("songMode", () => {
 });
 
 describe("conditionProblem", () => {
+  it("does not call a rule nobody has filled in yet a mistake", () => {
+    for (const op of ["contains", "regex"] as const)
+      expect(
+        conditionProblem(
+          condition({
+            match: {
+              combine: "all",
+              clauses: [{ field: "title", op, value: "" }],
+            },
+          }),
+        ),
+      ).toBeNull();
+  });
+
   it("finds nothing wrong with an ordinary condition", () => {
     expect(conditionProblem(condition())).toBeNull();
     expect(
@@ -379,7 +394,7 @@ describe("conditionProblem", () => {
     ).toMatch(/at most/i);
   });
 
-  it("refuses an empty pattern and one past the cap", () => {
+  it("refuses a pattern past the cap", () => {
     const withPattern = (value: string) =>
       conditionProblem(
         condition({
@@ -389,7 +404,6 @@ describe("conditionProblem", () => {
           },
         }),
       );
-    expect(withPattern("")).toMatch(/cannot be empty/i);
     expect(withPattern("a".repeat(MAX_PATTERN_LENGTH + 1))).toMatch(
       /longer than 200/i,
     );
@@ -423,6 +437,34 @@ describe("conditionProblem", () => {
         }),
       ),
     ).toMatch(/never both/i);
+  });
+});
+
+describe("emptyRuleNote", () => {
+  const rules = (...values: (string | number)[]) =>
+    condition({
+      match: {
+        combine: "all",
+        clauses: values.map((value) =>
+          typeof value === "number"
+            ? { field: "year", op: "=", value }
+            : { field: "title", op: "contains", value },
+        ),
+      },
+    });
+
+  it("names the first rule without a value, by the editor's numbers", () => {
+    expect(emptyRuleNote([rules("Love", " ")])).toBe(
+      "Rule 2 has no value yet.",
+    );
+    expect(emptyRuleNote([rules("Love"), rules("")])).toBe(
+      "Condition 2, rule 1 has no value yet.",
+    );
+  });
+
+  it("has nothing to say about filled rules, a year of 0, or no rules", () => {
+    expect(emptyRuleNote([rules("Love", 0)])).toBeNull();
+    expect(emptyRuleNote([condition()])).toBeNull();
   });
 });
 

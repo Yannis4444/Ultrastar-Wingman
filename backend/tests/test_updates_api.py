@@ -55,7 +55,7 @@ async def test_the_switch_is_a_host_setting_and_on_by_default(client: AsyncClien
     settings = (await client.get("/api/v1/settings")).json()
 
     (switch,) = [setting for setting in settings if setting["key"] == "host.check_for_updates"]
-    assert switch["group"] == "Host"
+    assert switch["group"] == "Host screen"
     assert switch["value_type"] == "bool"
     assert switch["default"] is True
     assert switch["value"] is True

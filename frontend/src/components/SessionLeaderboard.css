@@ -68,10 +68,10 @@
   outline-offset: 2px;
 }
 
-/* The standing ends after a whole row, never in the middle of a player. The
-   rail shares its height out between the standing and the wishes as it always
-   has — every row drawn counts towards it — and the list then takes the height
-   it was given (`flex` + `min-height: 0`) as a column that wraps: a row that
+/* The standing ends after a whole row, never in the middle of a player. A tall
+   TV gives it the height of every row; a short one shares the rail's out
+   between the standing and the wishes (`Host.css`), and the list then takes the
+   height it was given (`flex` + `min-height: 0`) as a column that wraps: a row that
    does not fit it whole goes to a second column, to the right of the list's
    own width, where `overflow: clip` keeps it out of sight — `clip` rather than
    `hidden` because no row takes focus, and nothing should be able to scroll
@@ -80,6 +80,11 @@
    1101px the page scrolls, the list's height is its content's, and nothing
    wraps. */
 .host-leaderboard-list {
+  --row-padding: clamp(5px, 0.9vh, 12px);
+  --row-avatar: clamp(32px, 4vh, 56px);
+  --row-name: clamp(18px, 2.2vh, 30px);
+  --row-value: clamp(22px, 3vh, 42px);
+
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -110,7 +115,7 @@
   align-items: center;
   box-sizing: border-box;
   width: 100%;
-  padding: clamp(5px, 0.9vh, 12px) 0;
+  padding: var(--row-padding) 0;
 }
 
 .host-leaderboard-list > li + li {
@@ -118,7 +123,7 @@
 }
 
 .host-leaderboard-rank {
-  color: var(--color-darkerer);
+  color: var(--color-darker);
   font-size: clamp(14px, 1.8vh, 24px);
   font-variant-numeric: tabular-nums;
 }
@@ -130,42 +135,44 @@
 }
 
 .host-leaderboard .host-leaderboard-avatar {
-  width: clamp(32px, 4vh, 56px);
-  height: clamp(32px, 4vh, 56px);
+  width: var(--row-avatar);
+  height: var(--row-avatar);
   font-size: clamp(14px, 1.8vh, 24px);
 }
 
 .host-leaderboard-name {
   overflow: hidden;
-  font-size: clamp(18px, 2.2vh, 30px);
+  font-size: var(--row-name);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .host-leaderboard-value {
   color: var(--highlight-gold-light);
-  font-size: clamp(22px, 3vh, 42px);
+  font-size: var(--row-value);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 /* Five rows (more than `DENSE_FROM`): a step tighter, so the fifth one does not
    cost the wishes below their last row. */
-.host-leaderboard-dense > li {
-  padding: clamp(3px, 0.5vh, 7px) 0;
+.host-leaderboard-dense {
+  --row-padding: clamp(3px, 0.5vh, 7px);
+  --row-avatar: clamp(28px, 3.4vh, 44px);
+  --row-name: clamp(16px, 2vh, 26px);
+  --row-value: clamp(20px, 2.6vh, 34px);
 }
 
-.host-leaderboard-dense .host-leaderboard-name {
-  font-size: clamp(16px, 2vh, 26px);
-}
-
-.host-leaderboard-dense .host-leaderboard-value {
-  font-size: clamp(20px, 2.6vh, 34px);
-}
-
-.host-leaderboard-dense .host-leaderboard-avatar {
-  width: clamp(28px, 3.4vh, 44px);
-  height: clamp(28px, 3.4vh, 44px);
+/* Four rows take the same step on a 720p TV, where the wider rows let only
+   three of them in: a party of four saw one singer fewer than a party of
+   five. */
+@media (max-height: 767px) and (min-width: 1101px) {
+  .host-leaderboard-list:has(> li:nth-child(4)) {
+    --row-padding: clamp(3px, 0.5vh, 7px);
+    --row-avatar: clamp(28px, 3.4vh, 44px);
+    --row-name: clamp(16px, 2vh, 26px);
+    --row-value: clamp(20px, 2.6vh, 34px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -5,7 +5,7 @@ import type {
   SongRead,
 } from "./api";
 import { MAX_SCORE } from "./chartTheme";
-import { parseServerTime, shortDate, shortTime } from "./duration";
+import { cardDate, parseServerTime, shortDate, shortTime } from "./duration";
 
 /** What the score lists can be grouped by on the stats page. `none` leaves
  * every single score standing on its own, as the old app's "don't group". */
@@ -375,12 +375,7 @@ export function isTucked(session: SessionRead): boolean {
  * The time keeps two nameless parties on the same day apart. */
 export function sessionLabel(session: SessionRead): string {
   if (session.name !== null && session.name !== "") return session.name;
-  const started = new Date(parseServerTime(session.started_at));
-  const time = started.toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  return `Party ${started.toLocaleDateString()}, ${time}`;
+  return `Party ${cardDate(session.started_at)}, ${shortTime(session.started_at)}`;
 }
 
 /** The song a score was sung on — `song` is null once it has left the library. */

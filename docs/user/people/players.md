@@ -27,7 +27,8 @@ To change what an account may do, see
 2. Type the name into **New player**.
 3. Tap **Add**.
 
-Two players cannot share a name, capitals aside. During the party, the same box
+A name has 1 to 32 characters, and two players cannot share one. Capitals make
+no difference, except on letters such as Ä and É. During the party, the same box
 in the singer picker adds a player without leaving the song. See
 [Start a song from your phone](../party/sing.md).
 
@@ -68,7 +69,7 @@ again. The scores and badges survive, because they belong to the player.
 
 !!! warning
     Deleting an account deletes its wishes, favorites, comments, and playlists.
-    A playlist somebody else has admin access to goes to that person instead.
+    A playlist somebody else has **Manage** access to goes to that person instead.
     The account also loses its groups, the playlists shared with it, and the tag
     rights given to it alone.
 
@@ -93,6 +94,6 @@ starts with an empty player.
       **Admin** first. If the only administrator forgot their password, do that
       in the host screen's browser, which holds every right.
     - **A picture is refused** although it ends in `.png` or `.jpg`. The file
-      has to really be a jpeg, png, or webp image.
+      has to really be a jpeg, png, or webp picture.
     - **A picture from single sign-on** is replaced by one you upload, and later
       logins leave yours alone.

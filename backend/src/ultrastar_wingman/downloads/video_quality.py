@@ -80,12 +80,12 @@ def validate_video_format(value: object) -> None:
     """
     text = str(value).strip()
     if not text:
-        raise ValueError("a format string is required (reset the setting for the default)")
+        raise ValueError("Type a format string, or reset the setting to its default.")
     if len(text) > MAX_FORMAT_LENGTH:
-        raise ValueError(f"a format string is at most {MAX_FORMAT_LENGTH} characters")
+        raise ValueError(f"A format string is at most {MAX_FORMAT_LENGTH} characters long.")
     refused = sorted({character for character in text if not _is_allowed(character)})
     if refused:
-        raise ValueError(f"a format string must not contain {' '.join(refused)}")
+        raise ValueError(f"Take {' '.join(refused)} out of the format string.")
 
 
 def _is_allowed(character: str) -> bool:

@@ -141,7 +141,7 @@ Starting a song drops every wish for it, so `wishlist.updated` arrives with a
 | Event | When | Payload |
 |---|---|---|
 | `server.ready` | Your socket opened | `version` |
-| `setting.changed` | A setting was changed or reset | `key`, `value` (`null` for a secret) |
+| `setting.changed` | A setting was changed or reset | `key`. `value` is always `null`: fetch `GET /settings`, which needs `settings.view` |
 | `groups.changed` | A group or its members changed | Fetch `GET /groups`, and `GET /auth/me` for yourself |
 | `achievements.changed` | The catalog of achievements changed | Fetch `GET /achievements` |
 | `devices.changed` | A player selector, a card, or a selector option changed | Fetch `GET /devices` |

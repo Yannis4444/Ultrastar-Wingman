@@ -86,10 +86,10 @@
   text-overflow: ellipsis;
 }
 
-/* Nothing there, and nothing wrong with that: the off token, the same one an
-   empty slot wears. */
+/* Nothing there, and nothing wrong with that: said as quietly as the rest of
+   the row's middle, and still text to be read, so never the off token. */
 .device-off {
-  color: var(--color-darkerer);
+  color: var(--color-darker);
 }
 
 /* A reader answering garbage is the one thing on this page that is a fault,
@@ -111,7 +111,7 @@
    390px row still leaves the middle something to say. */
 .device-select {
   flex: 0 0 auto;
-  width: 150px;
+  width: 184px;
 }
 
 /* The name, first, in the tag editor's field shape: the label over its box. */
@@ -129,13 +129,13 @@
 
 /* Both selects and the name field sit above the sticky action row, so their
    focus ring has to clear the nav, the row and the control's own height (§4):
-   the same three terms `EditorActions.css` counts out for the two editors, and
-   the same 148px. 96px is the number that comment records as tried and wrong,
+   the same terms `EditorActions.css` counts out for the two editors, and
+   the same 140px. 96px is the number that comment records as tried and wrong,
    the browser honouring the margin exactly and parking the control behind the
    row. It sits on the focusables themselves, the scroll being computed from
    the element and not from an ancestor. */
 .device-form :is(input, select, button) {
-  scroll-margin-bottom: calc(var(--bottom-nav-height) + 148px);
+  scroll-margin-bottom: 140px;
 }
 
 @media (max-width: 420px) {

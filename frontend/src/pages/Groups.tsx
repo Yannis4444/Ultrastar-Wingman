@@ -3,8 +3,10 @@ import type { GroupRead } from "../api";
 import { useAuth } from "../auth";
 import GroupSquare from "../components/GroupSquare";
 import { Icon } from "../components/icons";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
+import { askForAccess } from "../errors";
 import { ADMIN, addedRights, memberWords } from "../groups";
 import { useGroups } from "../hooks/useGroups";
 import "./Tags.css";
@@ -62,16 +64,19 @@ export default function Groups() {
       {auth.loaded &&
         (!allowed ? (
           <p className="settings-notice">
-            Groups are the host's to set up. Ask the host for access.
+            Groups are the host's to set up. {askForAccess(auth.user)}
           </p>
         ) : (
           <>
             {groups.isPending && <Loading />}
 
             {groups.isError && (
-              <p className="error-notice tags-notice" role="alert">
-                Could not load the groups.
-              </p>
+              <LoadError
+                className="tags-notice"
+                message="Could not load the groups."
+                error={groups.error}
+                onRetry={() => void groups.refetch()}
+              />
             )}
 
             {rows.length > 0 && (

@@ -10,7 +10,7 @@ import {
 import { MemoryRouter } from "react-router-dom";
 import type { ScoreWithContext, SessionRead, SongRead } from "../api";
 import { chartTheme } from "../chartTheme";
-import { shortDate } from "../duration";
+import { cardDate, shortDate, shortTime } from "../duration";
 import { sessionLabel } from "../stats";
 import { meResponse } from "../test/auth";
 import { FakeSocket } from "../test/fakeSocket";
@@ -334,15 +334,12 @@ afterEach(() => vi.unstubAllGlobals());
 test("the picker lists every session and starts on the newest one", async () => {
   renderScores();
 
-  const started = new Date("2026-08-23T18:00:00Z");
-  const label = `Party ${started.toLocaleDateString()}, ${started.toLocaleTimeString(
-    [],
-    { hour: "2-digit", minute: "2-digit" },
-  )}`;
+  const started = "2026-08-23T18:00:00Z";
+  const label = `Party ${cardDate(started)}, ${shortTime(started)}`;
   // Newest first from the backend, so the bar opens on the first entry. The
   // name is the label and nothing else: a nameless party is already called
   // "Party <date>", and a hidden "Party: " in front of it would be read
-  // out as "Party: Party 8/23/2026".
+  // out as "Party: Party 23 Aug 2026".
   expect(
     await screen.findByRole("button", { name: label }),
   ).toBeInTheDocument();
@@ -599,25 +596,21 @@ test("summary, controls, the one chart area, ranking — in that order", async (
   expect(chart.querySelector(".scores-chart-switch")).not.toBeNull();
 });
 
-test("both controls are quiet selects carrying the old wordings", async () => {
+test("both controls are quiet selects that never say Group twice", async () => {
   renderScores();
 
   const group = await screen.findByLabelText("Group");
   const sort = screen.getByLabelText("Sort");
   expect(group).toHaveClass("text-input-quiet");
   expect(sort).toHaveClass("text-input-quiet");
-  expect(options("Group")).toEqual([
-    "don't group",
-    "group by player",
-    "group by song",
-  ]);
+  expect(options("Group")).toEqual(["Not grouped", "By player", "By song"]);
   // Grouped by player, which is where the page opens, a time order says
   // nothing — so the list is the old app's four.
   expect(options("Sort")).toEqual([
-    "alphabetically",
-    "average score",
-    "best score",
-    "worst score",
+    "Alphabetical",
+    "Average score",
+    "Best score",
+    "Worst score",
   ]);
   // The defaults the page has always opened on.
   expect(group).toHaveValue("player");
@@ -631,16 +624,16 @@ test("chronological joins the sort list for every grouping but by player", async
   choose("Group", "song");
   await waitFor(() =>
     expect(options("Sort")).toEqual([
-      "alphabetically",
-      "average score",
-      "best score",
-      "chronological",
-      "worst score",
+      "Alphabetical",
+      "Average score",
+      "Best score",
+      "Chronological",
+      "Worst score",
     ]),
   );
 
   choose("Group", "none");
-  await waitFor(() => expect(options("Sort")).toContain("chronological"));
+  await waitFor(() => expect(options("Sort")).toContain("Chronological"));
 });
 
 test("going back to group by player takes chronological's place, not just its option", async () => {
@@ -656,7 +649,7 @@ test("going back to group by player takes chronological's place, not just its op
 
   // A `<select>` whose value matches no option of its own draws blank, so the
   // order has to be replaced and not merely hidden.
-  await waitFor(() => expect(options("Sort")).not.toContain("chronological"));
+  await waitFor(() => expect(options("Sort")).not.toContain("Chronological"));
   expect(screen.getByLabelText("Sort")).toHaveValue("best");
 });
 
@@ -848,7 +841,7 @@ test("sorting by worst score puts the evening's flop first", async () => {
   await waitFor(() => expect(groupLabels()).toEqual(["Alice", "Bob"]));
 });
 
-test("'don't group' leaves every score standing on its own", async () => {
+test("'Not grouped' leaves every score standing on its own", async () => {
   renderScores();
   await screen.findAllByTestId("score-group");
 
@@ -1971,4 +1964,14 @@ test("a moved score reaches the other screens in the room", async () => {
   await waitFor(() =>
     expect(listSessionScores.mock.calls.length).toBeGreaterThan(scoreCalls),
   );
+});
+
+test("parties that could not be loaded are an error, never an empty record", async () => {
+  listSessions.mockRejectedValue(new TypeError("Failed to fetch"));
+  renderScores();
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not load the parties.",
+  );
+  expect(screen.queryByText("No scores yet")).not.toBeInTheDocument();
 });

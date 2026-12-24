@@ -17,6 +17,7 @@ from argon2.exceptions import Argon2Error
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..db import sql_lower
 from .model import User
 
 logger = logging.getLogger(__name__)
@@ -63,7 +64,7 @@ class LocalAuthProvider:
         self._session = session
 
     async def authenticate(self, username: str, password: str) -> User | None:
-        user = await find_by_username(self._session, username)
+        user = await _find_for_login(self._session, username)
         if user is None or user.password_hash is None:
             # Hash anyway: an early return would make a missing username measurably faster
             # than a wrong password and leak which accounts exist — or, for the account
@@ -90,9 +91,23 @@ _DUMMY_HASH = hash_password("wingman-timing-equalizer")
 
 async def find_by_username(session: AsyncSession, username: str) -> User | None:
     result = await session.scalars(
-        select(User).where(func.lower(User.username) == username.strip().lower())
+        select(User).where(func.lower(User.username) == sql_lower(username.strip()))
     )
     return result.first()
+
+
+async def _find_for_login(session: AsyncSession, username: str) -> User | None:
+    """The account a typed name logs in to. Forgiving where the unique index is not: a phone
+    capitalizes the first letter, and to the index "Ägnes" is not "ägnes". So a name no
+    account has is looked for once more in any case at all, and counts if it can only mean
+    one account. Logging in alone does this: which names are taken stays the index's say."""
+    user = await find_by_username(session, username)
+    if user is not None:
+        return user
+    wanted = username.strip().casefold()
+    rows = await session.execute(select(User.id, User.username))
+    matches = [user_id for user_id, name in rows if name.casefold() == wanted]
+    return await session.get(User, matches[0]) if len(matches) == 1 else None
 
 
 # A provider is built per request because the local one needs the request's DB session.

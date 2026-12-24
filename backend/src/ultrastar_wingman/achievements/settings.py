@@ -36,9 +36,9 @@ MAX_HOST_SECONDS = 60
 
 def _validate_seconds(value: SettingValue) -> None:
     if not isinstance(value, int) or isinstance(value, bool):
-        raise ValueError("a whole number of seconds")
+        raise ValueError("Enter a whole number of seconds.")
     if value < 0 or value > MAX_HOST_SECONDS:
-        raise ValueError(f"between 0 and {MAX_HOST_SECONDS} seconds")
+        raise ValueError(f"Enter a number of seconds from 0 to {MAX_HOST_SECONDS}.")
 
 
 # Not `settings.register`-ed on purpose — see the module docstring. `group` and

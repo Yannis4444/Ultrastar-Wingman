@@ -8,6 +8,7 @@ FastAPI — the API layer translates these exceptions into status codes.
 
 import asyncio
 import logging
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -33,7 +34,7 @@ from .model import SESSION_GAP, KaraokeSession, Score, Sing, placements
 from .schema import CurrentSing, ScoreRead, SlotRead, read_score
 from .slots import parse_slot_colors
 from .usdx import EMPTY_SLOT_NAME, UsdxLauncher
-from .usdx_paths import UsdxPathsError, resolve_usdx_paths
+from .usdx_paths import UsdxStartError, resolve_usdx_paths
 
 logger = logging.getLogger(__name__)
 
@@ -215,9 +216,9 @@ async def start_sing(
             launcher=launcher,
             ultrastar_db=paths.ultrastar_db,
             score_snapshot=snapshot,
-            player_ids_by_name={
-                player.name.casefold(): player.id for _, player in resolved if player is not None
-            },
+            player_ids_by_name=_ids_by_name(
+                [player for _, player in resolved if player is not None]
+            ),
             finished=asyncio.Event(),
         )
         launcher.on_exit = lambda: _finish(running, session_factory)
@@ -242,8 +243,7 @@ async def start_sing(
                 await session.delete(karaoke_session)
             await session.commit()
             logger.warning("Ultrastar Deluxe could not be started: %s", error)
-            # Same shape as a misconfigured path: the user has to fix a setting.
-            raise UsdxPathsError([f"cannot start '{paths.executable}': {error}"]) from error
+            raise UsdxStartError(paths.executable, error) from error
 
         logger.info(
             "Singing %s: %s",
@@ -289,8 +289,7 @@ async def open_usdx(session: AsyncSession) -> bool:
             await launcher.start_standalone()
         except OSError as error:
             logger.warning("Ultrastar Deluxe could not be started: %s", error)
-            # Same shape as a misconfigured path: the user has to fix a setting.
-            raise UsdxPathsError([f"cannot start '{paths.executable}': {error}"]) from error
+            raise UsdxStartError(paths.executable, error) from error
         logger.info("Ultrastar Deluxe opened for its own settings")
         _standalone = standalone
         # USDX makes its own noise in its own menus, so the speakers are its for as long
@@ -515,6 +514,14 @@ async def _award_achievements(
         logger.exception("evaluating the achievements of sing %s failed", running.sing.sing_id)
 
 
+def _ids_by_name(singers: Sequence[Player]) -> dict[str, str]:
+    """Whose score a name USDX hands back is: the name exactly as it was written, or else in
+    any case. Both, because "Ä" and "ä" are two players and may stand on one stage."""
+    return {player.name.casefold(): player.id for player in singers} | {
+        player.name: player.id for player in singers
+    }
+
+
 async def _import_scores(
     running: _Running, session_factory: async_sessionmaker[AsyncSession]
 ) -> list[ScoreRead]:
@@ -543,7 +550,8 @@ async def _import_scores(
                 sing_id=running.sing.sing_id,
                 # Wingman wrote these names into USDX's config, so a match is the player
                 # who sang; anything else (a name typed inside USDX) keeps the name only.
-                player_id=running.player_ids_by_name.get(score.player_name.casefold()),
+                player_id=running.player_ids_by_name.get(score.player_name)
+                or running.player_ids_by_name.get(score.player_name.casefold()),
                 player_name=score.player_name,
                 score=score.score,
                 difficulty=score.difficulty,

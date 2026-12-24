@@ -70,6 +70,11 @@ LAUNCHER_TIMEOUT = 180.0
 # The launcher takes. Which song and which singers matters; see docs/dev/screenshots.md.
 RESULTS_SONG = 1218  # Walking on Sunshine: Fry sings it, and earns nothing by it
 RESULTS_SINGERS = ("Fry", "Leela")
+# What they score. Without it the stand-in derives the scores from the song folder's full
+# path, so another machine or another --data-dir would put other numbers on the landing
+# page, whose alt text names these two. A default of this file's own command line: the
+# social preview card builds its arguments itself and keeps the numbers of its own.
+RESULTS_SCORES = {"Fry": 7659, "Leela": 6490}
 BADGE_SONG = scenario.FINISHING_SONG
 BADGE_SINGERS = (scenario.PENDING_SINGER, scenario.FINISHING_PARTNER)
 # Under 9,000 on purpose: a higher one moves another built-in's progress and changes a
@@ -85,6 +90,20 @@ BADGE_SCORES = {scenario.PENDING_SINGER: 8421, scenario.FINISHING_PARTNER: 8790}
 SCANNED_QR_LINK = "https://youtu.be/dQw4w9WgXcQ"
 # The request the host screen asks its join address with (`GET /join`).
 JOIN_REQUEST = "*/api/v1/join"
+
+
+# The app writes a date the way the browser's locale does, and a browser takes that from the
+# region Windows is set to. The documentation is American English whatever machine takes its
+# pictures. A script in the page, because `--lang` does not reach the region and Edge
+# ignores CDP's `Emulation.setLocaleOverride`.
+AMERICAN_DATES = """
+for (const name of ["toLocaleDateString", "toLocaleTimeString"]) {
+  const original = Date.prototype[name];
+  Date.prototype[name] = function (locales, options) {
+    return original.call(this, locales?.length ? locales : "en-US", options);
+  };
+}
+"""
 
 
 class CaptureError(RuntimeError):
@@ -464,6 +483,11 @@ class Browser:
             },
             session_id=session,
         )
+        self.chrome.call(
+            "Page.addScriptToEvaluateOnNewDocument",
+            {"source": AMERICAN_DATES},
+            session_id=session,
+        )
         for name, value in self.cookies.get(identity, {}).items():
             self.chrome.call(
                 "Network.setCookie",
@@ -518,9 +542,7 @@ class Row:
     launcher: bool = False
     # Seconds between "ready" and the shutter, for the one row that is a choreography.
     settle: float = 0.4
-    # Settings held at another value for this one picture and put back afterwards. The
-    # settings page is the only surface that shows a path, and the scratch directory's real
-    # one carries the name of whoever ran the capture.
+    # Settings held at another value for this one picture and put back afterwards.
     settings: tuple[tuple[str, Any], ...] = field(default_factory=tuple)
     # Rows the player selector has to be online for. A device is online for fifteen seconds
     # after its last report, so the row is captured over a heartbeat; see ``device_online``.
@@ -539,8 +561,14 @@ class Row:
 HOST_IDLE = 'q(".host-page.host-idle")'
 
 # Where Ultrastar Deluxe would be on an ordinary Windows machine. Only the settings page
-# ever shows a path, and only for as long as its picture is being taken.
+# ever shows a path, and its picture shows this one: typed into the field, never saved.
 USDX_SHOWN_PATH = "C:\\Program Files\\UltraStar Deluxe"
+
+# The settings page's Ultrastar Deluxe group, the first on the page (found by the row its
+# folder setting is drawn in, ``settingRowId`` in ``frontend/src/settings.ts``), and that
+# folder's field.
+SETTINGS_USDX_FOLDER = '[id="setting-row-usdx.base_path"] input'
+SETTINGS_USDX_GROUP = '.settings-group:has([id="setting-row-usdx.base_path"])'
 
 # The prefix a ``Row.settings`` key wears when it belongs to the achievements module's own
 # three private settings rather than to the settings registry — and the same for the
@@ -550,6 +578,14 @@ DEVICE_SETTINGS = "devices."
 
 # How long the selector's start press may take to put a spun selection on the room.
 SELECTION_TIMEOUT = 10.0
+
+# The USDB page opens on the whole catalogue, and that list stays up until a search has
+# answered. A search typed before it is there is lost, and a picture taken before the answer
+# shows the wrong songs: so wait for the one, and then for a list of Queen alone.
+USDB_OPEN = ("true", 'q(".usdb-results")')
+USDB_FOUND = (
+    'q(".usdb-results") && qa(".usdb-results > *").every((row) => text(row).includes("Queen"))'
+)
 
 # The Random song page's two pills, *This screen* and *Host screen*, and the check that one
 # of them is chosen. The choice is kept per device, so every reel row says where it spins.
@@ -777,8 +813,9 @@ ROWS: dict[str, Row] = {
         viewport="phone",
         route="/usdb",
         steps=(
+            USDB_OPEN,
             ('setValue(q(\'input[aria-label="Artist"]\'), "Queen")', ""),
-            ('click(byText(".usdb-search button", "Search"))', 'q(".usdb-results")'),
+            ('click(byText(".usdb-search button", "Search"))', USDB_FOUND),
         ),
         ready='qa(".usdb-item-title").length >= 5 && q(".usdb-state")',
     ),
@@ -787,11 +824,12 @@ ROWS: dict[str, Row] = {
         viewport="phone",
         route="/usdb",
         steps=(
+            USDB_OPEN,
             # The same search as the row above, so the fields agree with the results behind
             # the panel. The page restores the last search inside one browser context, and
             # results under an empty Artist field read as a bug in the picture.
             ('setValue(q(\'input[aria-label="Artist"]\'), "Queen")', ""),
-            ('click(byText(".usdb-search button", "Search"))', 'q(".usdb-results")'),
+            ('click(byText(".usdb-search button", "Search"))', USDB_FOUND),
             ('click(q(".usdb-downloads-button"))', 'q(".downloads-list")'),
         ),
         ready='qa(".downloads-list > li").length >= 2 && q(".downloads-state-queued")',
@@ -810,7 +848,10 @@ ROWS: dict[str, Row] = {
         ready='q(".tag-editor-form") && qa(".tag-groups .tag-people-row").length >= 4'
         ' && qa(".tag-people-row").length > qa(".tag-groups .tag-people-row").length'
         ' && q("#tag-permissions") && q("#tag-people")',
-        scroll='show(q(".tag-groups"))',
+        # That scrolls to the page's end, which cuts the first line of the three rights'
+        # explanations through the middle. A little way back shows it whole, and the end of
+        # the form still has the room.
+        scroll='show(q(".tag-groups")) && (window.scrollBy(0, -26), true)',
     ),
     "built-in-tags": Row(
         identity="host",
@@ -1047,26 +1088,32 @@ ROWS: dict[str, Row] = {
         route="/settings",
         steps=(
             (
-                # Every group is open to begin with, which puts USDX several screens down. The
-                # others are folded away rather than scrolled past, so the group the picture is
-                # about starts at the top with its own header in the shot. Its Advanced line
-                # stays folded, the way the page explains it: with the Sound group above, the
-                # Executable row behind it lands under the bottom nav.
-                '(() => { qa(".settings-group").forEach((group) => {'
-                ' group.open = text(group.querySelector(".settings-group-name")) === "USDX"; });'
-                " return true; })()",
-                'q(".settings-group[open] .settings-advanced:not([open])")',
+                # Every group is closed to begin with, under one line of how it is set. The
+                # first one is opened the way a host opens it, so the picture holds both: an
+                # open group with its field and its folded Advanced line, and the closed
+                # ones under it with their lines.
+                "click(q(" + repr(SETTINGS_USDX_GROUP + " > summary") + "))",
+                "q(" + repr(SETTINGS_USDX_GROUP + "[open] .settings-advanced:not([open])") + ")",
+            ),
+            (
+                # An ordinary Windows installation in the picture. The stand-in launcher
+                # lives in the scratch directory, whose path names the person who ran the
+                # capture, and no picture may carry that. Typed into the field and never
+                # saved (a field saves when it is left, and this one is never entered):
+                # the page says what is wrong with a stored folder that holds no Ultrastar
+                # Deluxe, and the stored one is the stand-in's, which works.
+                "setValue(q("
+                + repr(SETTINGS_USDX_FOLDER)
+                + "), "
+                + json.dumps(USDX_SHOWN_PATH)
+                + ")",
+                "q(" + repr(SETTINGS_USDX_FOLDER) + ").value === " + json.dumps(USDX_SHOWN_PATH),
             ),
         ),
-        ready='q(".settings-group[open] .settings-advanced:not([open])")'
-        ' && byText(".settings-group-name", "USDX")',
-        # An ordinary Windows installation for the length of the shot. The stand-in
-        # launcher lives in the scratch directory, whose path names the person who ran the
-        # capture, and no picture may carry that.
-        settings=(
-            ("usdx.base_path", USDX_SHOWN_PATH),
-            ("usdx.executable", USDX_SHOWN_PATH + "\\ultrastardx.exe"),
-        ),
+        ready="q("
+        + repr(SETTINGS_USDX_GROUP + "[open] .settings-advanced:not([open])")
+        + ") && qa('.settings-group:not([open]) .settings-group-state').length >= 4"
+        " && q(" + repr(SETTINGS_USDX_FOLDER) + ").value === " + json.dumps(USDX_SHOWN_PATH),
     ),
     "host-screen": Row(
         identity="host",
@@ -1132,7 +1179,8 @@ ROWS: dict[str, Row] = {
         # is of. `devices-list` is three lists on this page, so the cards are counted.
         ready='q(".devices-page") && qa(".devices-card").length === 2'
         ' && qa(".devices-unknown").length === 1',
-        scroll='show(qa("h2")[0])',
+        # The page's end again, and a little way back, so that no line is cut at the top.
+        scroll='show(qa("h2")[0]) && (window.scrollBy(0, -12), true)',
     ),
     "selector-device": Row(
         identity="host",
@@ -1237,9 +1285,27 @@ def write_png(identifier: str, section: str, data: bytes, viewport: str) -> str:
 def prepare(page: Page, row: Row) -> None:
     """The row's own steps, each waited for before the next one is taken."""
     for action, wait_for in row.steps:
-        page.evaluate(action)
+        take_step(page, action)
         if wait_for:
             page.await_ready(wait_for, f"'{wait_for}' after a step")
+
+
+def take_step(page: Page, action: str) -> None:
+    """One step, tried again while what it presses or fills in is not on the page yet.
+
+    A page is up before its lists are: each is a query of its own. The prelude's helpers
+    throw before they touch anything, so a second try repeats nothing.
+    """
+    deadline = time.monotonic() + READY_TIMEOUT
+    while True:
+        try:
+            page.evaluate(action)
+            return
+        except CaptureError as error:
+            missing = "nothing to click" in str(error) or "no field to fill in" in str(error)
+            if not missing or time.monotonic() > deadline:
+                raise
+        time.sleep(0.3)
 
 
 def printed(address: str) -> str:
@@ -1540,7 +1606,11 @@ def start_sing(state: seed.State, usdb_id: int, singers: tuple[str, ...]) -> Non
 
 
 def capture_launcher(
-    browser: Browser, state: seed.State, manifest: dict[str, str], wanted: set[str]
+    browser: Browser,
+    state: seed.State,
+    manifest: dict[str, str],
+    wanted: set[str],
+    results_scores: dict[str, int] | None = None,
 ) -> dict[str, Result]:
     """The rows a database cannot hold still for: a song playing, and a song just over.
 
@@ -1548,6 +1618,7 @@ def capture_launcher(
     earns nothing by it, so the results appear the moment the scores land. The second is
     the sing that completes the achievement the seed left Bender one short of, his first
     duet at that, and the two badges take the stage before the results do.
+    ``results_scores`` is what the first take scores, the stand-in's own numbers without it.
     """
     results: dict[str, Result] = {}
     take_one = wanted & {"home-playing", "host-playing", "host-results"}
@@ -1581,7 +1652,10 @@ def capture_launcher(
             while not launch.is_file() and time.monotonic() < deadline:
                 time.sleep(0.2)
             seed.command_release(
-                argparse.Namespace(data_dir=Path(state.data["data_dir"]), scores=None)
+                argparse.Namespace(
+                    data_dir=Path(state.data["data_dir"]),
+                    scores=json.dumps(results_scores) if results_scores else None,
+                )
             )
             if "host-results" in wanted:
                 row = ROWS["host-results"]
@@ -1727,7 +1801,8 @@ def run(arguments: argparse.Namespace) -> int:
             # starting a wished song would take its wish away. Neither song is wished for,
             # but the count is put back first so the instance is left as the rows found it.
             set_wishes(state, 4)
-            results.update(capture_launcher(browser, state, manifest, launcher))
+            scores = getattr(arguments, "results_scores", None)
+            results.update(capture_launcher(browser, state, manifest, launcher, scores))
             for identifier in sorted(launcher):
                 mark = "ok" if results.get(identifier, Result("", False, "", "")).ok else "FAILED"
                 print(f"{identifier:<20} {mark}")
@@ -1777,6 +1852,7 @@ def main() -> int:
         action="store_true",
         help="leave the scratch instance running afterwards, for a look",
     )
+    parser.set_defaults(results_scores=RESULTS_SCORES)
     arguments = parser.parse_args()
     try:
         return run(arguments)

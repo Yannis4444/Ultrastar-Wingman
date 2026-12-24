@@ -5,12 +5,14 @@ from unittest import mock
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from conftest import BASE_URL, add_session, add_user, admin_client, authenticate_admin
 from ultrastar_wingman.app import create_app
 from ultrastar_wingman.auth.deps import COOKIE_NAME
 from ultrastar_wingman.config import BootstrapSettings
+from ultrastar_wingman.karaoke.model import Score, Sing
 from ultrastar_wingman.players.model import Player
 from ultrastar_wingman.players.service import MAX_AVATAR_BYTES, MAX_AVATAR_PIXELS
 
@@ -108,8 +110,44 @@ async def test_players_are_listed_case_insensitively_by_name(client: AsyncClient
 async def test_the_name_is_trimmed_and_bounded(client: AsyncClient) -> None:
     assert (await create(client, "  Spacey  "))["name"] == "Spacey"
     assert (await client.post("/api/v1/players", json={"name": "   "})).status_code == 422
-    assert (await client.post("/api/v1/players", json={"name": "x" * 65})).status_code == 422
-    assert (await client.post("/api/v1/players", json={"name": "x" * 64})).status_code == 201
+    assert (await client.post("/api/v1/players", json={"name": "x" * 33})).status_code == 422
+    assert (await client.post("/api/v1/players", json={"name": "x" * 32})).status_code == 201
+
+
+@pytest.mark.parametrize("name", ["J", "Jo", "Maximilian-Alexander von Hohenst"])
+async def test_every_name_a_player_may_have_can_be_registered(
+    client: AsyncClient, anonymous_client: AsyncClient, name: str
+) -> None:
+    """One rule for both, or a guest could never take their scores into an account."""
+    player = (await client.post("/api/v1/players", json={"name": name})).json()
+
+    account = await anonymous_client.post(
+        "/api/v1/auth/register", json={"username": name, "password": "a-long-password"}
+    )
+
+    assert account.status_code == 201, account.text
+    assert account.json()["player_id"] == player["id"]
+
+
+async def test_a_guest_with_a_capital_umlaut_keeps_the_scores_on_registering(
+    client: AsyncClient, anonymous_client: AsyncClient, session: AsyncSession
+) -> None:
+    player = (await client.post("/api/v1/players", json={"name": "Ä"})).json()
+    session.add(Sing(id="s1", song_id="usdb:1"))
+    await session.flush()
+    session.add(Score(sing_id="s1", player_id=player["id"], player_name="Ä", score=7000))
+    await session.commit()
+
+    account = await anonymous_client.post(
+        "/api/v1/auth/register", json={"username": "Ä", "password": "a-long-password"}
+    )
+
+    assert account.status_code == 201, account.text
+    assert account.json()["player_id"] == player["id"]
+    kept = await session.scalars(
+        select(Score.score).where(Score.player_id == account.json()["player_id"])
+    )
+    assert list(kept) == [7000]
 
 
 async def test_a_duplicate_name_is_409_regardless_of_case(client: AsyncClient) -> None:

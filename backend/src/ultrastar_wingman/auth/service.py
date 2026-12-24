@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..comments import service as comments
+from ..db import sql_lower
 from ..library import service as library
 from ..players import service as players
 from ..players.model import Player
@@ -34,9 +35,11 @@ TOUCH_INTERVAL = timedelta(hours=1)
 
 MIN_PASSWORD_LENGTH = 8
 
-# Same bounds as a player name. Every name somebody types is held to them; a name derived
-# from an OIDC token is cut to fit rather than refused, because nobody typed it.
-MIN_USERNAME_LENGTH = 3
+# A player's name is held to these very bounds (`players/api.py`): whoever sang as "Jo" has
+# to be able to register as "Jo" and keep the scores. Every name somebody types is held to
+# them; a name derived from an OIDC token is cut to fit rather than refused, because nobody
+# typed it.
+MIN_USERNAME_LENGTH = 1
 MAX_USERNAME_LENGTH = 32
 
 # The one rule for a name a person chose, wherever they chose it: registering, and naming
@@ -52,9 +55,10 @@ Username = Annotated[
     ),
 ]
 
-# Shortest prefix `find_users_by_prefix` answers, and the most matches it returns. One
-# letter would hand back most of the party for nothing.
-MIN_LOOKUP_LENGTH = 2
+# Shortest query `find_users_by_prefix` reads as a prefix, and the most matches it returns.
+# One letter would hand back most of the party for nothing, so it finds only the account
+# that is called exactly that.
+MIN_PREFIX_LENGTH = 2
 LOOKUP_LIMIT = 20
 
 
@@ -330,7 +334,7 @@ async def _attach_player(session: AsyncSession, user: User) -> Player:
 
 async def player_by_name(session: AsyncSession, name: str) -> Player | None:
     result = await session.scalars(
-        select(Player).where(func.lower(Player.name) == name.strip().lower())
+        select(Player).where(func.lower(Player.name) == sql_lower(name.strip()))
     )
     return result.first()
 
@@ -360,13 +364,19 @@ async def find_users_by_prefix(
 ) -> list[tuple[User, Player | None]]:
     """Accounts whose username starts with `prefix`, case-insensitively, with the player
     each of them sings as. Bounded: picking somebody to share with needs a shortlist, not
-    the whole party."""
+    the whole party. Below `MIN_PREFIX_LENGTH` the whole name has to match."""
+    name = func.lower(User.username)
+    wanted = sql_lower(prefix)
     rows = await session.execute(
         select(User, Player)
         .join(Player, Player.user_id == User.id, isouter=True)
         # `autoescape` because a `%` or `_` typed into the box is a character somebody's
         # name may contain, never a wildcard.
-        .where(func.lower(User.username).startswith(prefix.lower(), autoescape=True))
+        .where(
+            name == wanted
+            if len(wanted) < MIN_PREFIX_LENGTH
+            else name.startswith(wanted, autoescape=True)
+        )
         .order_by(func.lower(User.username), User.id)
         .limit(LOOKUP_LIMIT)
     )

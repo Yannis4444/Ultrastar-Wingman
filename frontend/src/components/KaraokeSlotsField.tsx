@@ -1,17 +1,15 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SettingRead } from "../api";
 import {
   listKaraokeColorsOptions,
   listKaraokeSlotsOptions,
   listKaraokeSlotsQueryKey,
-  listSettingsQueryKey,
-  updateSettingMutation,
 } from "../api/@tanstack/react-query.gen";
-import { errorDetail, errorMessage, missingPermission } from "../errors";
+import { useSettingSave } from "../hooks/useSettingSave";
 import { parseSlots, recolored, resized } from "../karaokeSlots";
-import { Icon } from "./icons";
+import { settingRowId } from "../settings";
 import { SettingSaved } from "./SettingField";
+import SettingReset from "./SettingReset";
 import "./SettingField.css";
 import "./KaraokeSlotsField.css";
 
@@ -19,14 +17,6 @@ interface Props {
   setting: SettingRead;
   /** Holds `settings.view` but not `settings.manage`: everything read-only. */
   readOnly: boolean;
-}
-
-/** A 422 carries the registry's own complaint — worth showing verbatim. */
-function saveError(error: unknown): string {
-  const detail = errorDetail(error);
-  return detail !== null && missingPermission(error) === null
-    ? detail
-    : errorMessage(error, "Could not save the player slots.");
 }
 
 /**
@@ -41,12 +31,8 @@ export default function KaraokeSlotsField({ setting, readOnly }: Props) {
   const colors = useQuery(listKaraokeColorsOptions());
   const slotConfig = useQuery(listKaraokeSlotsOptions());
 
-  const save = useMutation({
-    ...updateSettingMutation(),
-    onSuccess: (data) => {
-      queryClient.setQueryData<SettingRead[]>(listSettingsQueryKey(), (old) =>
-        old?.map((row) => (row.key === data.key ? data : row)),
-      );
+  const { busy, saving, saved, error, write } = useSettingSave(setting, {
+    onSaved: () => {
       // The player selection reads the same slots — it must not keep offering
       // a color that is no longer one.
       void queryClient.invalidateQueries({
@@ -55,58 +41,50 @@ export default function KaraokeSlotsField({ setting, readOnly }: Props) {
     },
   });
 
-  // "Saved" is an acknowledgement, not a state — it fades after a moment.
-  const { isSuccess, reset } = save;
-  useEffect(() => {
-    if (!isSuccess) return;
-    const timer = setTimeout(reset, 2000);
-    return () => clearTimeout(timer);
-  }, [isSuccess, reset]);
-
   const palette = colors.data?.colors ?? [];
   const hexOf = (name: string): string =>
     palette.find((color) => color.name === name)?.hex ?? "transparent";
   const counts = slotConfig.data?.player_counts ?? [];
 
-  const slots = parseSlots(setting.value);
-  const disabled = readOnly || save.isPending;
+  // What is being saved while a write is under way, so a select does not jump
+  // back to the stored slots until the answer. A refused one does go back.
+  const slots = parseSlots(
+    saving === undefined
+      ? setting.value
+      : saving === null
+        ? setting.default
+        : saving,
+  );
+  // Never for a write under way, which only makes the controls busy: a
+  // disabled select drops the keyboard's focus (`SettingField`).
+  const disabled = readOnly;
   const resettable = setting.value !== setting.default;
 
-  const store = (next: string[]): void =>
-    save.mutate({
-      path: { key: setting.key },
-      body: { value: next.join(",") },
-    });
+  // `next` was worked out from slots a write under way may not get stored: a
+  // second change is not taken until its answer (`write`).
+  const store = (next: string[]) => write(next.join(","));
 
   const countId = `setting-${setting.key}-count`;
-  const describedBy = `setting-${setting.key}-description`;
+  const descriptionId = `setting-${setting.key}-description`;
+  const errorId = error === null ? undefined : `setting-${setting.key}-error`;
 
   return (
-    <div className="karaoke-slots">
+    <div className="karaoke-slots" id={settingRowId(setting.key)}>
       <div className="setting-field">
         <div className="setting-row">
           <label className="setting-label" htmlFor={countId}>
-            Players
+            Singers at once
           </label>
 
-          <SettingSaved shown={save.isSuccess} />
+          <SettingSaved shown={saved} />
 
           {!readOnly && resettable && (
-            <button
-              type="button"
-              className="icon-button icon-button-bordered karaoke-slots-reset"
-              aria-label="Reset the player slots"
-              title={`Reset to ${String(setting.default)}`}
-              disabled={save.isPending}
-              onClick={() =>
-                save.mutate({
-                  path: { key: setting.key },
-                  body: { value: null },
-                })
-              }
-            >
-              <Icon name="refresh" />
-            </button>
+            <SettingReset
+              label="Singers at once"
+              title={`Reset to ${parseSlots(setting.default).join(", ")}`}
+              busy={busy}
+              onReset={() => write(null)}
+            />
           )}
         </div>
 
@@ -114,11 +92,16 @@ export default function KaraokeSlotsField({ setting, readOnly }: Props) {
           <select
             className="text-input text-input-quiet setting-input"
             id={countId}
-            aria-describedby={describedBy}
+            aria-describedby={
+              errorId === undefined
+                ? descriptionId
+                : `${descriptionId} ${errorId}`
+            }
             value={slots.length}
             // Without the palette there are no colors to grow into, and raising
             // the count would quietly save fewer slots than it shows.
             disabled={disabled || counts.length === 0 || palette.length === 0}
+            aria-busy={busy}
             onChange={(event) =>
               store(
                 resized(
@@ -141,7 +124,7 @@ export default function KaraokeSlotsField({ setting, readOnly }: Props) {
           </select>
         </div>
 
-        <p className="setting-description" id={describedBy}>
+        <p className="setting-description" id={descriptionId}>
           {setting.description}
         </p>
       </div>
@@ -150,26 +133,25 @@ export default function KaraokeSlotsField({ setting, readOnly }: Props) {
         const slotId = `setting-${setting.key}-${index}`;
         return (
           <div className="setting-field" key={slotId}>
-            <div className="setting-row">
+            {/* One line per slot: the name, its color and the select that
+                changes it. A color name is one short word, so the select
+                needs no line of its own, and six slots stay one screen. */}
+            <div className="setting-row karaoke-slot-row">
               <label className="setting-label" htmlFor={slotId}>
                 Slot {index + 1}
               </label>
-              {/* On the label's line, where a toggle ends its row: the line
-                  below is the box's, and one swatch in it would leave the
-                  slot selects narrower than every other input on the page. */}
               <span
                 className="karaoke-slot-swatch"
                 style={{ backgroundColor: hexOf(name) }}
                 aria-hidden="true"
               />
-            </div>
-
-            <div className="setting-control">
               <select
-                className="text-input text-input-quiet setting-input"
+                className="text-input text-input-quiet karaoke-slot-select"
                 id={slotId}
+                aria-describedby={errorId}
                 value={name}
                 disabled={disabled || palette.length === 0}
+                aria-busy={busy}
                 onChange={(event) =>
                   store(recolored(slots, index, event.target.value))
                 }
@@ -190,12 +172,13 @@ export default function KaraokeSlotsField({ setting, readOnly }: Props) {
         );
       })}
 
-      {save.isError && (
+      {error !== null && (
         <p
           className="error-notice setting-error karaoke-slots-error"
+          id={errorId}
           role="alert"
         >
-          {saveError(save.error)}
+          {error}
         </p>
       )}
     </div>

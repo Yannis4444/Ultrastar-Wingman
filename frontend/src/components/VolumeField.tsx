@@ -1,14 +1,9 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { SettingRead } from "../api";
-import {
-  listSettingsQueryKey,
-  updateSettingMutation,
-} from "../api/@tanstack/react-query.gen";
-import { errorDetail, errorMessage, missingPermission } from "../errors";
-import { labelize } from "../settings";
-import { Icon } from "./icons";
+import { useSettingSave } from "../hooks/useSettingSave";
+import { labelize, settingRowId } from "../settings";
 import { SettingSaved } from "./SettingField";
+import SettingReset from "./SettingReset";
 import "./SettingField.css";
 
 interface Props {
@@ -22,7 +17,7 @@ interface Props {
 const SETTLE_MS = 200;
 
 /**
- * One of the three volumes, as a slider.
+ * One of the four volumes, as a slider.
  *
  * A registered setting whose stored form is a number a person should not have
  * to type — `CUSTOM_FIELDS`'s own stated purpose. A volume is the one value in
@@ -34,79 +29,82 @@ const SETTLE_MS = 200;
  * under both. Only the control differs.
  */
 export default function VolumeField({ setting, readOnly }: Props) {
-  const queryClient = useQueryClient();
   const stored = typeof setting.value === "number" ? setting.value : 0;
-  // Non-null only while somebody is dragging, so another browser's change still
-  // reaches a slider nobody is touching.
+  // Non-null only while there is something to write, so another browser's
+  // change still reaches a slider nobody is touching.
   const [draft, setDraft] = useState<number | null>(null);
 
-  const save = useMutation({
-    ...updateSettingMutation(),
-    onSuccess: (data) => {
-      setDraft(null);
-      queryClient.setQueryData<SettingRead[]>(listSettingsQueryKey(), (old) =>
-        old?.map((row) => (row.key === data.key ? data : row)),
-      );
-    },
-  });
-
-  const { isSuccess, reset } = save;
-  useEffect(() => {
-    if (!isSuccess) return;
-    const timer = setTimeout(reset, 2000);
-    return () => clearTimeout(timer);
-  }, [isSuccess, reset]);
+  const { busy, saving, refused, invalid, saved, error, write, dismiss } =
+    useSettingSave(setting, {
+      // The hand may have gone on while this value was on its way: only a draft
+      // that is the value just stored is done with.
+      onSaved: (_, sent) => setDraft((now) => (now === sent ? null : now)),
+      // A draft still waiting below. Compared with what a write under way is
+      // about to store, because that is what it would leave behind.
+      unsaved: () => {
+        const next =
+          saving === undefined
+            ? stored
+            : saving === null
+              ? setting.default
+              : saving;
+        return draft === null || draft === next ? undefined : draft;
+      },
+    });
 
   // A drag is a stream of values; one request per pixel would be absurd, and
   // one per release would leave the room waiting for the finger to come off.
+  // During a write the draft waits and goes out after the answer, so the value
+  // the hand ends on is the last one written and no two writes overlap. A
+  // refused value is not sent again by itself.
   useEffect(() => {
-    if (draft === null || draft === stored) return;
-    const timer = setTimeout(
-      () => save.mutate({ path: { key: setting.key }, body: { value: draft } }),
-      SETTLE_MS,
-    );
+    if (draft === null || busy) return;
+    if (draft === refused && draft !== stored) return;
+    const timer = setTimeout(() => {
+      // Back where it started: nothing to write, no refusal left to be about,
+      // and the slider is free to follow another browser again.
+      if (draft === stored) {
+        setDraft(null);
+        dismiss();
+      } else write(draft);
+    }, SETTLE_MS);
     return () => clearTimeout(timer);
-    // `save` is a new object on every render; the mutation itself is stable.
+    // `write` and `dismiss` are new functions on every render and always do the same.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft, stored, setting.key]);
+  }, [draft, stored, busy, refused]);
 
   const label = labelize(setting.key);
   const inputId = `setting-${setting.key}`;
-  const describedBy = `${inputId}-description`;
+  const descriptionId = `${inputId}-description`;
+  const errorId = `${inputId}-error`;
   const value = draft ?? stored;
-  const disabled = readOnly || save.isPending;
   const resettable = setting.value !== setting.default;
 
   return (
-    <div className="setting-field">
+    <div className="setting-field" id={settingRowId(setting.key)}>
       <div className="setting-row">
         <label className="setting-label" htmlFor={inputId}>
           {label}
         </label>
 
-        <SettingSaved shown={save.isSuccess && draft === null} />
+        <SettingSaved shown={saved && draft === null} />
 
         {/* The number the slider is at, so the row still says a value out
             loud: a bare track tells a reader nothing they can repeat. */}
         <span className="setting-volume-value">{value}%</span>
 
         {!readOnly && resettable && (
-          <button
-            type="button"
-            className="icon-button icon-button-bordered"
-            aria-label={`Reset ${label}`}
+          <SettingReset
+            label={label}
             title={`Reset to ${String(setting.default)}`}
-            disabled={save.isPending}
-            onClick={() => {
-              setDraft(null);
-              save.mutate({
-                path: { key: setting.key },
-                body: { value: null },
-              });
+            // Never ignored for a write under way: the default is one more
+            // value the slider goes to, and waits its turn like any other.
+            busy={false}
+            onReset={() => {
+              if (write(null)) setDraft(null);
+              else setDraft(Number(setting.default));
             }}
-          >
-            <Icon name="refresh" />
-          </button>
+          />
         )}
       </div>
 
@@ -114,35 +112,31 @@ export default function VolumeField({ setting, readOnly }: Props) {
         <input
           className="range-input"
           id={inputId}
-          aria-describedby={describedBy}
+          aria-describedby={
+            error === null ? descriptionId : `${descriptionId} ${errorId}`
+          }
+          aria-invalid={invalid && draft !== null}
           type="range"
           min={0}
           max={100}
           step={1}
           value={value}
-          disabled={disabled}
+          disabled={readOnly}
+          aria-busy={busy}
           aria-valuetext={`${value} percent`}
           onChange={(event) => setDraft(Number(event.target.value))}
         />
       </div>
 
-      <p className="setting-description" id={describedBy}>
+      <p className="setting-description" id={descriptionId}>
         {setting.description}
       </p>
 
-      {save.isError && (
-        <p className="error-notice setting-error" role="alert">
-          {volumeError(save.error)}
+      {error !== null && (
+        <p className="error-notice setting-error" id={errorId} role="alert">
+          {error}
         </p>
       )}
     </div>
   );
-}
-
-/** A 422 carries the registry's own complaint — worth showing verbatim. */
-function volumeError(error: unknown): string {
-  const detail = errorDetail(error);
-  return detail !== null && missingPermission(error) === null
-    ? detail
-    : errorMessage(error, "Could not save the setting.");
 }

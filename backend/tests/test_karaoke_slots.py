@@ -45,7 +45,7 @@ def test_surrounding_whitespace_and_empty_entries_are_tolerated() -> None:
         ("blue,red,green,yellow,orange", "on one screen"),
         ("", "on one screen"),
         ("blue,red,green,yellow,orange,pink,violet", "on one screen"),
-        ("blue,chartreuse", "unknown color"),
+        ("blue,chartreuse", "does not know the color chartreuse"),
         ("blue,blue", "color of their own"),
     ],
 )

@@ -17,12 +17,16 @@ import {
 import { useAuth } from "../auth";
 import ConfirmModal from "../components/ConfirmModal";
 import EditorActions from "../components/EditorActions";
-import GroupCapabilities from "../components/GroupCapabilities";
+import GroupCapabilities, {
+  GRAY_TICKS_NOTE,
+} from "../components/GroupCapabilities";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
-import { errorDetail, groupMessage } from "../errors";
+import { askForAccess, errorDetail, groupMessage } from "../errors";
 import { ADMIN, GUEST, USER, isBuiltIn } from "../groups";
 import { useGroups } from "../hooks/useGroups";
+import { leaveDeleted } from "../leaveDeleted";
 import "./Tags.css";
 import "./TagEditor.css";
 import "./GroupEditor.css";
@@ -37,6 +41,13 @@ const BUILT_IN_LINE: Record<string, string> = {
     "Every phone without an account is a guest. A built-in group keeps its name.",
   [USER]:
     "Every account is in User, without being put there. A built-in group keeps its name.",
+};
+
+/** Their names, which nobody can change: the heading has one before the groups
+ *  are here, and for a reader who never gets them. */
+const BUILT_IN_NAME: Record<string, string> = {
+  [GUEST]: "Guest",
+  [USER]: "User",
 };
 
 function sameSet(left: ReadonlySet<string>, right: ReadonlySet<string>) {
@@ -122,8 +133,17 @@ function Editor({ groupId }: { groupId: string | undefined }) {
   const remove = useMutation({
     ...deleteGroupMutation(),
     onSuccess: () => {
+      // Out of the cache first, so nothing draws a group that is gone.
+      queryClient.setQueryData<GroupList>(key, (old) =>
+        old === undefined
+          ? old
+          : {
+              ...old,
+              groups: old.groups.filter((group) => group.id !== groupId),
+            },
+      );
       void queryClient.invalidateQueries({ queryKey: key });
-      void navigate("/user/groups");
+      leaveDeleted(navigate, "/user/groups");
     },
     onError: (cause) =>
       setError(groupMessage(cause, "Could not delete the group.")),
@@ -213,7 +233,7 @@ function Editor({ groupId }: { groupId: string | undefined }) {
   const title = creating
     ? "New group"
     : builtIn
-      ? (found?.name ?? "")
+      ? (found?.name ?? BUILT_IN_NAME[groupId])
       : "Edit group";
 
   return (
@@ -225,7 +245,7 @@ function Editor({ groupId }: { groupId: string | undefined }) {
         <>
           {!allowed && (
             <p className="settings-notice">
-              Groups are the host's to set up. Ask the host for access.
+              Groups are the host's to set up. {askForAccess(auth.user)}
             </p>
           )}
 
@@ -234,9 +254,12 @@ function Editor({ groupId }: { groupId: string | undefined }) {
               {groups.isPending && <Loading />}
 
               {groups.isError && (
-                <p className="error-notice tags-notice" role="alert">
-                  Could not load the groups.
-                </p>
+                <LoadError
+                  className="tags-notice"
+                  message="Could not load the groups."
+                  error={groups.error}
+                  onRetry={() => void groups.refetch()}
+                />
               )}
 
               {gone && (
@@ -278,6 +301,12 @@ function Editor({ groupId }: { groupId: string | undefined }) {
                           }}
                         />
                       </label>
+                    )}
+
+                    {inherited.size > 0 && (
+                      <p className="section-note group-editor-note">
+                        {GRAY_TICKS_NOTE}
+                      </p>
                     )}
 
                     <GroupCapabilities

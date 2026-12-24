@@ -13,6 +13,7 @@ Find what Ultrastar Wingman does wrong, then follow the link to the fix.
 | A phone cannot open Wingman | [Phones cannot open Wingman](#phones-cannot-open-wingman) |
 | Wingman closes or complains when it starts | [Wingman does not start](#wingman-does-not-start) |
 | *That host link does not work any more* | [The host link does not work](#the-host-link-does-not-work) |
+| *This browser is not the host* | [The host link does not work](#the-host-link-does-not-work) |
 | The song list is empty, or a song is missing | [Songs are missing](#songs-are-missing) |
 | A song does not start, or its scores are missing | [Ultrastar Deluxe does not start the song](ultrastar-deluxe.md) |
 | A download or the USDB login fails | [USDB and YouTube download problems](downloads.md) |
@@ -59,7 +60,7 @@ logs in to an account there. To make a browser the host again:
 
 ## Songs are missing
 
-- **The list is empty.** Check **Directory** in the **Songs** group of the
+- **The list is empty.** Check **Songs folder** in the **Songs** group of the
   settings. The setup with Ultrastar Deluxe starts with an empty folder. Open
   it with **Ultrastar Wingman songs** in the Start menu and copy songs in.
 - **You copied songs in by hand.** Tap :wingman-refresh: **Rescan** on the

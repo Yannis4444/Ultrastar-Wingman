@@ -10,12 +10,13 @@ import {
 import { useAuth } from "../auth";
 import EmptyState from "../components/EmptyState";
 import { Icon } from "../components/icons";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import Modal from "../components/Modal";
 import PageHeader from "../components/PageHeader";
 import PlaylistCover from "../components/PlaylistCover";
 import { formatTotalDuration } from "../duration";
-import { errorMessage } from "../errors";
+import { askForAccess, errorMessage } from "../errors";
 import { useWingmanEvent } from "../hooks/useWingmanEvents";
 import "./Playlists.css";
 
@@ -192,9 +193,12 @@ export default function Playlists() {
             {playlists.isPending && <Loading />}
 
             {playlists.isError && (
-              <p className="error-notice playlists-notice" role="alert">
-                Could not load the playlists.
-              </p>
+              <LoadError
+                className="playlists-notice"
+                message="Could not load the playlists."
+                error={playlists.error}
+                onRetry={() => void playlists.refetch()}
+              />
             )}
 
             {empty && (
@@ -244,6 +248,16 @@ export default function Playlists() {
                   <span className="playlists-hidden-count">
                     {grouped.hidden.length}
                   </span>
+                  {/* Two glyphs, one drawn, as on the user page's
+                      achievements: the state picks the chevron. */}
+                  <Icon
+                    name="chevron-right"
+                    className="playlists-hidden-chevron playlists-hidden-chevron-closed"
+                  />
+                  <Icon
+                    name="chevron-down"
+                    className="playlists-hidden-chevron playlists-hidden-chevron-open"
+                  />
                 </summary>
                 <ul className="playlists-list">
                   {grouped.hidden.map((list) => (
@@ -255,7 +269,7 @@ export default function Playlists() {
           </>
         ) : (
           <p className="settings-notice">
-            Playlists are not open to you. Log in or ask the host for access.
+            Playlists are not open to you. {askForAccess(auth.user)}
           </p>
         ))}
 

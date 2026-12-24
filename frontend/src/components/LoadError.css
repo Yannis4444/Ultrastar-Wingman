@@ -1,0 +1,24 @@
+/* The notice of `index.css` with its one way out at the end of the line, or
+   under the sentence where a narrow column has no room for both. */
+.load-error {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  text-align: left;
+}
+
+/* Alone at the top of the page, where its header would stand (`App.tsx`). */
+.app-load-error {
+  margin: 16px;
+}
+
+.load-error p {
+  flex: 1 1 12em;
+  min-width: 0;
+  margin: 0;
+}
+
+.load-error .button {
+  flex: 0 0 auto;
+}

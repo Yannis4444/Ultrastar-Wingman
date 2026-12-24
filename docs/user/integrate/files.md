@@ -78,7 +78,7 @@ answers your question.
 
 ## How Wingman reads song folders
 
-Wingman scans the folders in the **Directory** and **Additional directories**
+Wingman scans the folders in the **Songs folder** and **Other song folders**
 settings of the **Songs** group.
 
 - A folder at any depth is one song if it holds a song file.

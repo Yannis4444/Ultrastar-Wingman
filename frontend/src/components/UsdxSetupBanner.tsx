@@ -5,6 +5,7 @@ import {
   usdxStatusQueryKey,
 } from "../api/@tanstack/react-query.gen";
 import { useAuth } from "../auth";
+import { setupHeadline } from "../errors";
 import { useWingmanEvent, type WingmanEvent } from "../hooks/useWingmanEvents";
 import UsdxSetupGuide from "./UsdxSetupGuide";
 import "./UsdxSetupBanner.css";
@@ -44,12 +45,15 @@ export default function UsdxSetupBanner() {
   // Undefined while it loads, and on an error: a banner that appears because
   // one request failed would be worse than no banner.
   if (status.data === undefined || status.data.configured) return null;
+  // The dialog's own rule: the way to the settings is for whoever can use it.
+  const mayFix = auth.can("settings.view") && auth.can("settings.manage");
 
   return (
     <>
       <section className="usdx-setup-banner" role="status">
-        <p>Ultrastar Deluxe is not set up yet, so no song can be started.</p>
-        {auth.can("settings.manage") ? (
+        {/* What is wrong. What follows from it is the dialog's title. */}
+        <p>{setupHeadline(status.data.problems)}</p>
+        {mayFix ? (
           <button
             type="button"
             className="button button-primary"
@@ -58,9 +62,7 @@ export default function UsdxSetupBanner() {
             Fix it
           </button>
         ) : (
-          <p className="usdx-setup-banner-hint">
-            Ask the host to finish setting Wingman up.
-          </p>
+          <p className="usdx-setup-banner-hint">Ask the host to set it up.</p>
         )}
       </section>
 

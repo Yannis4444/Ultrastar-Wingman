@@ -183,9 +183,10 @@ test("a role that may not manage devices is told who does", async () => {
 test("an id no device has is a sentence, not a redirect", async () => {
   renderDevice({ id: "d-nope" });
 
+  expect(await screen.findByText(/This device is gone/)).toBeInTheDocument();
   expect(
-    await screen.findByText(/There is no such device/),
-  ).toBeInTheDocument();
+    screen.getByRole("link", { name: "Back to the player selector" }),
+  ).toHaveAttribute("href", "/user/devices");
   expect(screen.queryByText("The device list")).toBeNull();
 });
 
@@ -358,17 +359,22 @@ test("a button row counts its presses and maps to one action", async () => {
   );
 });
 
-test("deleting says the cards stay, and lands back on the list", async () => {
+test("deleting says what stops and that the cards stay, and lands back on the list", async () => {
   deleteDevice.mockResolvedValue({ data: undefined });
   renderDevice();
 
   fireEvent.click(await screen.findByRole("button", { name: "Delete device" }));
 
   expect(
-    await screen.findByText("Delete The box? The cards stay."),
+    await screen.findByText(
+      "Delete The box? The device stops working until you set it up again over USB. The cards stay.",
+    ),
   ).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  // Gone before the page is, so its history entry is not stepped back over
+  // with the list already on screen.
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
   await waitFor(() =>
     expect(deleteDevice).toHaveBeenCalledWith(
@@ -487,7 +493,7 @@ test("each way the update can be refused has its own sentence", async () => {
   const button = await screen.findByRole("button", OVER_THE_AIR);
 
   for (const [detail, sentence] of [
-    ["no_firmware", "This Wingman has no firmware image."],
+    ["no_firmware", "This Wingman carries no firmware image."],
     [
       "no_ota_image",
       "The bundled firmware has no image for an update over Wi-Fi. Use the cable.",

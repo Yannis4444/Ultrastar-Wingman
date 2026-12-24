@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Suspense, lazy, useLayoutEffect } from "react";
+import { useLayoutEffect } from "react";
 import {
   Navigate,
   Route,
@@ -12,10 +12,12 @@ import {
   listGroupsQueryKey,
   listUsersQueryKey,
 } from "./api/@tanstack/react-query.gen";
+import { useAuth } from "./auth";
 import { backTarget } from "./backLink";
 import BottomNav from "./components/BottomNav";
+import LazyPage from "./components/LazyPage";
+import LoadError from "./components/LoadError";
 import MusicSink from "./components/MusicSink";
-import Loading from "./components/Loading";
 import AchievementEditor from "./pages/AchievementEditor";
 import Achievements from "./pages/Achievements";
 import Device from "./pages/Device";
@@ -26,6 +28,7 @@ import Groups from "./pages/Groups";
 import Home from "./pages/Home";
 import Host from "./pages/Host";
 import HostManage from "./pages/HostManage";
+import NotFound from "./pages/NotFound";
 import Playlist from "./pages/Playlist";
 import PlaylistManage from "./pages/PlaylistManage";
 import Playlists from "./pages/Playlists";
@@ -38,13 +41,14 @@ import Tags from "./pages/Tags";
 import Usdb from "./pages/Usdb";
 import User from "./pages/User";
 import UserAccounts from "./pages/UserAccounts";
+import { useCatchUp } from "./hooks/useCatchUp";
 import { useWingmanEvent } from "./hooks/useWingmanEvents";
 
 // Split out: the two stats pages carry the chart drawing nothing else needs.
 // echarts is gone — the charts are hand-drawn SVG now — so the chunk is small,
 // but a visitor who never opens a scoreboard still skips it entirely.
-const Scores = lazy(() => import("./pages/Scores"));
-const UserStats = lazy(() => import("./pages/UserStats"));
+const loadScores = () => import("./pages/Scores");
+const loadUserStats = () => import("./pages/UserStats");
 
 /**
  * Every page somebody opens starts at the top of itself.
@@ -99,6 +103,8 @@ function useGroupsChanged(): void {
 
 export default function App() {
   useGroupsChanged();
+  useCatchUp();
+  const auth = useAuth();
   const location = useLocation();
   // The host screen is a TV view, not a phone: no tab bar on it — and none on
   // the management pages it opens either, whose tab bar would lead the host
@@ -115,56 +121,76 @@ export default function App() {
   return (
     <>
       <ScrollToTop />
-      <Suspense fallback={<Loading />}>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/spinner" element={<Spinner />} />
-          <Route path="/songs" element={<Songs />} />
-          <Route path="/songs/playlists" element={<Playlists />} />
-          <Route path="/songs/playlists/:playlistId" element={<Playlist />} />
-          <Route
-            path="/songs/playlists/:playlistId/manage"
-            element={<PlaylistManage />}
+      <main>
+        {/* Without `/auth/me` nothing knows who is reading, and a page would
+            draw a guest's view or nothing at all: said once, for every page.
+            The TV keeps its stage, whose code still leads phones here, and
+            catches up when the connection is back. */}
+        {auth.failed && location.pathname !== "/host" ? (
+          <LoadError
+            className="app-load-error"
+            message="Wingman does not answer. Check that it is running, then try again."
+            onRetry={auth.retry}
           />
-          <Route
-            path="/songs/playlists/:playlistId/spinner"
-            element={<PlaylistSpinner />}
-          />
-          <Route path="/usdb" element={<Usdb />} />
-          <Route path="/scores" element={<Scores />} />
-          <Route path="/user" element={<User />} />
-          <Route path="/user/accounts" element={<UserAccounts />} />
-          <Route path="/user/stats" element={<UserStats />} />
-          <Route path="/user/groups" element={<Groups />} />
-          {/* Before the id route, so `new` is a new group and not an id. */}
-          <Route path="/user/groups/new" element={<GroupEditor />} />
-          <Route path="/user/groups/:groupId" element={<GroupEditor />} />
-          {/* The page's old address, so a bookmark still lands. */}
-          <Route
-            path="/user/permissions"
-            element={<Navigate to="/user/groups" replace />}
-          />
-          <Route path="/user/achievements" element={<Achievements />} />
-          <Route
-            path="/user/achievements/new"
-            element={<AchievementEditor />}
-          />
-          <Route
-            path="/user/achievements/:achievementId"
-            element={<AchievementEditor />}
-          />
-          <Route path="/user/devices" element={<Devices />} />
-          {/* Before the id route, so `new` is the wizard and not a device. */}
-          <Route path="/user/devices/new" element={<DeviceSetup />} />
-          <Route path="/user/devices/:deviceId" element={<Device />} />
-          <Route path="/user/tags" element={<Tags />} />
-          <Route path="/user/tags/new" element={<TagEditor />} />
-          <Route path="/user/tags/:tagId" element={<TagEditor />} />
-          <Route path="/settings" element={<Settings />} />
-          <Route path="/host" element={<Host />} />
-          <Route path="/host/manage" element={<HostManage />} />
-        </Routes>
-      </Suspense>
+        ) : (
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/spinner" element={<Spinner />} />
+            <Route path="/songs" element={<Songs />} />
+            <Route path="/songs/playlists" element={<Playlists />} />
+            <Route path="/songs/playlists/:playlistId" element={<Playlist />} />
+            <Route
+              path="/songs/playlists/:playlistId/manage"
+              element={<PlaylistManage />}
+            />
+            <Route
+              path="/songs/playlists/:playlistId/spinner"
+              element={<PlaylistSpinner />}
+            />
+            <Route path="/usdb" element={<Usdb />} />
+            <Route
+              path="/scores"
+              element={<LazyPage key="scores" load={loadScores} />}
+            />
+            <Route path="/user" element={<User />} />
+            <Route path="/user/accounts" element={<UserAccounts />} />
+            <Route
+              path="/user/stats"
+              element={<LazyPage key="stats" load={loadUserStats} />}
+            />
+            <Route path="/user/groups" element={<Groups />} />
+            {/* Before the id route, so `new` is a new group and not an id. */}
+            <Route path="/user/groups/new" element={<GroupEditor />} />
+            <Route path="/user/groups/:groupId" element={<GroupEditor />} />
+            {/* The page's old address, so a bookmark still lands. */}
+            <Route
+              path="/user/permissions"
+              element={<Navigate to="/user/groups" replace />}
+            />
+            <Route path="/user/achievements" element={<Achievements />} />
+            <Route
+              path="/user/achievements/new"
+              element={<AchievementEditor />}
+            />
+            <Route
+              path="/user/achievements/:achievementId"
+              element={<AchievementEditor />}
+            />
+            <Route path="/user/devices" element={<Devices />} />
+            {/* Before the id route, so `new` is the wizard and not a device. */}
+            <Route path="/user/devices/new" element={<DeviceSetup />} />
+            <Route path="/user/devices/:deviceId" element={<Device />} />
+            <Route path="/user/tags" element={<Tags />} />
+            <Route path="/user/tags/new" element={<TagEditor />} />
+            <Route path="/user/tags/:tagId" element={<TagEditor />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="/host" element={<Host />} />
+            <Route path="/host/manage" element={<HostManage />} />
+            {/* A mistyped or an old link says so instead of drawing nothing. */}
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        )}
+      </main>
       {/* The screen that makes the background music, at the app root rather than
           on the host page: `/host/manage` is a sibling route and the host walks
           from it into the settings and the admin pages, and a sink under any one

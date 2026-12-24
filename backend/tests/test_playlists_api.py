@@ -1029,9 +1029,29 @@ async def test_looking_up_a_user_to_share_with(app_with_songs: FastAPI) -> None:
         assert (await singer.get("/api/v1/users/lookup", params={"q": "alon"})).json() == {
             "users": []
         }
-        # One character is too little, padding does not make it two.
-        assert (await singer.get("/api/v1/users/lookup", params={"q": "s"})).status_code == 422
-        assert (await singer.get("/api/v1/users/lookup", params={"q": " s "})).status_code == 422
+        # One letter is no prefix: it would hand back most of the party.
+        for q in ("s", " s "):
+            response = await singer.get("/api/v1/users/lookup", params={"q": q})
+            assert response.json() == {"users": []}
+        assert (await singer.get("/api/v1/users/lookup", params={"q": "  "})).status_code == 422
+
+
+async def test_one_letter_finds_the_account_called_exactly_that(app_with_songs: FastAPI) -> None:
+    singer = await account(app_with_songs, "Sandra")
+    await account(app_with_songs, "S")
+    async with singer:
+        response = await singer.get("/api/v1/users/lookup", params={"q": "s"})
+        assert [row["username"] for row in response.json()["users"]] == ["S"]
+
+
+async def test_a_lookup_finds_a_name_that_starts_with_an_umlaut(app_with_songs: FastAPI) -> None:
+    singer = await account(app_with_songs, "singer")
+    for name in ("Ägnes", "Ö"):
+        await add_user(factory(app_with_songs), name)
+    async with singer:
+        for query, found in (("Ö", ["Ö"]), ("Äg", ["Ägnes"]), ("ÄGN", ["Ägnes"])):
+            response = await singer.get("/api/v1/users/lookup", params={"q": query})
+            assert [row["username"] for row in response.json()["users"]] == found, query
 
 
 async def test_a_wildcard_in_a_lookup_is_a_character(app_with_songs: FastAPI) -> None:

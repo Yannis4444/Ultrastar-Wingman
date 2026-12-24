@@ -443,6 +443,16 @@ async def test_deleting_a_tag_takes_its_songs_and_its_permissions_with_it(party:
     assert SONG in await library_ids(party["anonymous"])
 
 
+async def test_a_duplicate_name_with_an_umlaut_is_refused_as_well(party: Party) -> None:
+    body = {"name": "Übung", "color": "neutral"}
+    assert (await party["admin"].post("/api/v1/tags", json=body)).status_code == 201
+
+    response = await party["admin"].post("/api/v1/tags", json=body)
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "duplicate_tag_name"}
+
+
 async def test_a_duplicate_name_is_refused_case_insensitively(party: Party, archive: str) -> None:
     response = await party["admin"].post(
         "/api/v1/tags", json={"name": "BROKEN", "color": "neutral"}

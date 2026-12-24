@@ -4,8 +4,8 @@ import logging
 from datetime import timedelta
 
 import pytest
-from httpx import AsyncClient
-from sqlalchemy import select
+from httpx import AsyncClient, Response
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from conftest import ADMIN_PASSWORD, ADMIN_TOKEN, ADMIN_USERNAME, add_session, add_user
@@ -19,6 +19,7 @@ from ultrastar_wingman.auth.permissions import (
 )
 from ultrastar_wingman.auth.providers import verify_password
 from ultrastar_wingman.auth.service import SESSION_TTL, token_hash
+from ultrastar_wingman.db import sql_lower
 from ultrastar_wingman.players.model import Player
 
 # What `/auth/me` says a caller without an account is in.
@@ -197,8 +198,9 @@ async def test_logging_in_without_a_player_is_fine(
     ("username", "expected"),
     [
         ("  Spacey  ", 201),
-        ("ab", 422),
-        ("abc", 201),
+        # Whatever a guest may sing under can be registered, however short.
+        ("a", 201),
+        ("Jo", 201),
         ("x" * 32, 201),
         ("x" * 33, 422),
         ("   ", 422),
@@ -241,6 +243,105 @@ async def test_a_duplicate_username_is_409_regardless_of_case(
     assert conflict.status_code == 409
     assert conflict.json() == {"detail": "duplicate_username"}
     assert len(list(await session.scalars(select(User)))) == 1
+
+
+@pytest.mark.parametrize(
+    ("username", "typed"),
+    [
+        ("Ägnes", "Ägnes"),
+        ("Ägnes", "ÄGNES"),
+        ("Ö", " Ö "),
+        ("ÉMILE", "Émile"),
+        # A phone capitalizes the first letter, and nobody else is called that.
+        ("ägnes", "Ägnes"),
+        ("ägnes", "ÄGNES"),
+        ("Ägnes", "ägnes"),
+        ("Yannis", "yANNIS"),
+    ],
+)
+async def test_an_account_logs_in_again_whatever_its_first_letter(
+    anonymous_client: AsyncClient, username: str, typed: str
+) -> None:
+    """SQLite's `lower()` leaves "Ä" alone and Python's does not: compared with each other
+    they locked every account out whose name holds a capital umlaut or accent."""
+    registered = await register(anonymous_client, username)
+    assert (await anonymous_client.post("/api/v1/auth/logout")).status_code == 204
+
+    response = await anonymous_client.post(
+        "/api/v1/auth/login", json={"username": typed, "password": PASSWORD}
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["id"] == registered["id"]
+
+
+async def test_a_non_ascii_letter_in_another_case_is_another_name(
+    anonymous_client: AsyncClient, session: AsyncSession
+) -> None:
+    """The unique index is on SQLite's `lower()`, which folds A to Z alone, so "Ägnes" and
+    "ägnes" are two accounts, and registering has to agree with it."""
+    first = await register(anonymous_client, "Ägnes")
+    second = await register(anonymous_client, "ägnes")
+    assert first["player_id"] != second["player_id"]
+
+    # What differs in ASCII case alone is the same name, whatever else is in it.
+    refused = await anonymous_client.post(
+        "/api/v1/auth/register", json={"username": "ÄGNES", "password": PASSWORD}
+    )
+    assert refused.status_code == 409
+    assert refused.json() == {"detail": "duplicate_username"}
+    assert len(list(await session.scalars(select(User)))) == 2
+
+
+async def _login(client: AsyncClient, username: str, password: str = PASSWORD) -> Response:
+    return await client.post(
+        "/api/v1/auth/login", json={"username": username, "password": password}
+    )
+
+
+async def test_two_names_apart_in_an_umlauts_case_log_in_to_their_own_account(
+    anonymous_client: AsyncClient,
+) -> None:
+    upper = await register(anonymous_client, "Ägnes")
+    lower = await register(anonymous_client, "ägnes")
+
+    for typed, account in (
+        ("Ägnes", upper),
+        ("ÄGNES", upper),
+        ("ägnes", lower),
+        ("äGNES", lower),
+    ):
+        response = await _login(anonymous_client, typed)
+        assert response.status_code == 200, typed
+        assert response.json()["id"] == account["id"], typed
+
+
+async def test_a_name_that_could_mean_two_accounts_logs_in_to_neither(
+    anonymous_client: AsyncClient,
+) -> None:
+    await register(anonymous_client, "ÄÖ")
+    await register(anonymous_client, "äö")
+
+    refused = await _login(anonymous_client, "Äö")
+
+    assert refused.status_code == 401
+    assert refused.json() == {"detail": "invalid_credentials"}
+
+
+async def test_a_name_in_another_case_still_needs_the_password(
+    anonymous_client: AsyncClient,
+) -> None:
+    await register(anonymous_client, "ägnes")
+
+    refused = await _login(anonymous_client, "Ägnes", "not-the-password")
+
+    assert refused.status_code == 401
+    assert refused.json() == {"detail": "invalid_credentials"}
+
+
+async def test_python_folds_a_name_as_sqlite_does(session: AsyncSession) -> None:
+    for name in ("Yannis", "ÄÖÜß", "ÉMILE", "Σίσυφος", "İstanbul", "ЖУК", "AZ[az]"):
+        assert sql_lower(name) == await session.scalar(select(func.lower(name)))
 
 
 async def test_a_name_taken_after_the_check_is_still_409(

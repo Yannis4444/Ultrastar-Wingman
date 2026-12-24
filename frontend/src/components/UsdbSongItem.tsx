@@ -1,15 +1,11 @@
 import { useState, type CSSProperties } from "react";
 import type { DownloadRead, UsdbSong } from "../api";
-import {
-  DOWNLOAD_HELP_LABEL,
-  DOWNLOAD_HELP_URL,
-  isYtdlpFailure,
-  shortError,
-} from "../downloads";
+import { canRetry, type Repair, shortError } from "../downloads";
 import ConfirmModal from "./ConfirmModal";
 import CoverImage from "./CoverImage";
-import ExternalLink from "./ExternalLink";
+import DownloadHelp from "./DownloadHelp";
 import { Icon } from "./icons";
+import Modal from "./Modal";
 import "./SongListItem.css";
 import "./UsdbSongItem.css";
 
@@ -17,6 +13,11 @@ interface UsdbSongItemProps {
   song: UsdbSong;
   /** The row for this song, live from the downloads cache; absent = never tried. */
   download: DownloadRead | undefined;
+  /** What the reader can put right about a failure, and what has been. */
+  repair: Repair;
+  /** Whether the reader may start a download (`downloads.manage`), the panel's
+   *  own condition for *Try again*. */
+  mayManage: boolean;
   onDownload: () => void;
   /**
    * Opens the song's details. Only passed once the song really is in the local
@@ -83,10 +84,13 @@ export function Ring({ progress }: { progress: number | null }) {
 export default function UsdbSongItem({
   song,
   download,
+  repair,
+  mayManage,
   onDownload,
   onOpen,
 }: UsdbSongItemProps) {
   const [showError, setShowError] = useState(false);
+  const mayRetry = mayManage && canRetry(download?.error, repair);
   const label = `${song.artist} – ${song.title}`;
   const state = rowState(song, download);
   const detailTitle =
@@ -191,13 +195,29 @@ export default function UsdbSongItem({
     );
   }
 
+  // The song first: a reason such as "Sign in to confirm…" on its own reads as
+  // an order to whoever holds the phone.
+  const failure = `"${song.title}" by ${song.artist} could not be downloaded. ${shortError(download?.error, repair)}`;
+
   return (
     <div className="song-list-item usdb-item">
       {content}
-      {showError && (
+      {showError && !mayRetry && (
+        // Nothing to confirm: a second try would only fail the same way, or is
+        // not the reader's to start, so the header's close is the one way out.
+        <Modal title="Download failed" onClose={() => setShowError(false)}>
+          <p className="confirm-message">{failure}</p>
+          <DownloadHelp
+            error={download?.error}
+            repair={repair}
+            className="usdb-error-help"
+          />
+        </Modal>
+      )}
+      {showError && mayRetry && (
         <ConfirmModal
           title="Download failed"
-          message={shortError(download?.error ?? null)}
+          message={failure}
           confirmLabel="Try again"
           onConfirm={() => {
             // `onDownload` already forces on a failed row (see Usdb.tsx).
@@ -206,13 +226,11 @@ export default function UsdbSongItem({
           }}
           onCancel={() => setShowError(false)}
         >
-          {isYtdlpFailure(download?.error) && (
-            <p className="usdb-error-help">
-              <ExternalLink href={DOWNLOAD_HELP_URL}>
-                {DOWNLOAD_HELP_LABEL}
-              </ExternalLink>
-            </p>
-          )}
+          <DownloadHelp
+            error={download?.error}
+            repair={repair}
+            className="usdb-error-help"
+          />
         </ConfirmModal>
       )}
     </div>

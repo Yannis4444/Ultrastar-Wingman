@@ -6,10 +6,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..auth.deps import PrincipalDep, require
+from ..auth.service import Username
 from ..config import BootstrapSettings
 from ..db import SessionDep
 from . import service
@@ -30,7 +31,9 @@ AvatarsDirDep = Annotated[Path, Depends(get_avatars_dir)]
 
 
 class PlayerCreate(BaseModel):
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
+    # The account names' own rule, so whoever sings under a name can register it later and
+    # keep the scores. A longer name from before stays as it is.
+    name: Username
 
 
 class PlayerUpdate(BaseModel):

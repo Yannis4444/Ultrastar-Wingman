@@ -727,6 +727,50 @@ it("keeps the sound effects silent on a tab without the lease", async () => {
   expect(levels.every((level) => level === 0)).toBe(true);
 });
 
+it.each([
+  [
+    "the music says so",
+    () =>
+      FakeSocket.deliver({
+        event: "music.changed",
+        music: music({ sink_generation: 2 }),
+      }),
+  ],
+  [
+    "its report is refused",
+    () => {
+      reportMusicSink.mockResolvedValue({
+        error: { detail: "not_the_sink" },
+        response: { status: 409 },
+      });
+      document
+        .querySelector('audio:not([data-role="preview"])')
+        ?.dispatchEvent(new Event("loadedmetadata"));
+    },
+  ],
+])(
+  "asks for no press any more once another screen has the sound: %s",
+  async (_how, lose) => {
+    stubMedia(() => Promise.reject(new Error("gesture required")));
+    const seen: boolean[] = [];
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <Watcher onBlocked={(blocked) => seen.push(blocked)} />
+        <MusicSink />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(seen[seen.length - 1]).toBe(true));
+
+    act(lose);
+
+    await waitFor(() => expect(seen[seen.length - 1]).toBe(false));
+  },
+);
+
 it("falls silent when another screen takes the sound over", async () => {
   draw();
   const audio = await audioElement();

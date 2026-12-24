@@ -99,7 +99,7 @@ types into a plain `CardContent`, and applies the toggles there.
 | the place | `placement` / `field_size` ("1st of 3"). It is NULL for scores from before migration 0026: draw nothing then, never "? of ?". Dropped when `field_size == 1`, because a solo sing is not a win |
 | the others of the sing | the other scores of the sing view's read (§8), so a duet partner grouped elsewhere is never missed: "with Bob", "with Bob and Carol", "with Bob, Carol and 2 more", after the place on one line ("1st of 2 · with Bob") |
 | singer | name and avatar |
-| party · date | the party's name and the score's date with its year ("17 Oct 2026", in the reader's locale); a nameless party is its date alone, because `sessionLabel`'s fallback already says the date. Behind the toggle of decision 4 |
+| party · date | the party's name and the score's date with its year ("17 Oct 2026", in the reader's locale); a nameless party is its date alone, because `sessionLabel`'s fallback already says the date. A name too long for the line is cut in front of the date, which always stays (`fitLine`'s `tail`; a player card's party line the same). Behind the toggle of decision 4 |
 | *New Highscore* / *Personal best* | flags the caller passes in, only when the data on hand proves them (§7.4) |
 
 ### 2.2 One party
@@ -127,8 +127,9 @@ webfont), so a card looks slightly different on each device. That is accepted.
 
 - **Dark** is the app's own surface, flat `--bg`.
 - **Cover** (one score only): the cover blurred over the whole card under `--bg` at 70%, the
-  content centred. A song without a cover — or whose cover did not load — falls back to Dark,
-  and the panel says why.
+  content centred, its words and the logo over the Mosaic's halo and its `#888` words at `#ccc`:
+  over a white or pale cover the wash comes out light enough to swallow grey text. A song
+  without a cover — or whose cover did not load — falls back to Dark, and the panel says why.
 - **Mosaic** (party only): a 3×3 grid of the party's covers (3×6 on a story, centred) under one
   uniform `--bg` scrim at **84%**, no band and no gradient, so the covers stay visible behind the
   text as behind the podium. A scrim alone let a cover's lettering through the grey labels, so on

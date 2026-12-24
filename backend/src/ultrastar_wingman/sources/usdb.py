@@ -10,6 +10,8 @@ tests (and a future USDB.eu) can point it somewhere else.
 """
 
 import asyncio
+import hashlib
+import hmac
 import logging
 import re
 import shutil
@@ -155,6 +157,9 @@ _client: httpx.AsyncClient | None = None
 _lock = asyncio.Lock()
 # Set as soon as the login state was established or refuted; None means "never checked".
 _status: UsdbStatus | None = None
+# A digest of the username and password the last failed login was tried with, never the two
+# themselves: a verdict on these says nothing about the ones the host has typed since.
+_refused: bytes | None = None
 _session_factory: async_sessionmaker[AsyncSession] | None = None
 _data_dir: Path | None = None
 # usdb id -> (bytes, content type), or None for "USDB serves no cover for that id". An
@@ -182,10 +187,18 @@ async def aclose() -> None:
 
 async def status(session: AsyncSession, refresh: bool = False) -> UsdbStatus:
     """Whether USDB can be used. Cached — logging in for a search or a download refreshes it
-    as a side effect; `refresh` throws the cache away and asks the site again."""
+    as a side effect; `refresh` throws the cache away and asks the site again. A failed
+    login is also asked about again once the credentials it failed with have been changed:
+    that is how somebody who may not change them learns that the host has."""
     global _status
     if refresh:
         _status = None
+    elif _refused is not None:
+        current = _digest(*await _credentials(session))
+        # Read again after the await, once: a login that worked meanwhile has cleared it.
+        refused = _refused
+        if refused is not None and not hmac.compare_digest(current, refused):
+            _status = None
     if _status is None:
         try:
             await _ensure_login(session)
@@ -284,7 +297,7 @@ async def _download(
     settings = SettingsService(session)
     library = str(await settings.get(SONGS_DIRECTORY)).strip()
     if not library:
-        raise UsdbError("no_songs_directory", "set 'songs.directory' in the settings first")
+        raise UsdbError("no_songs_directory", "set the songs folder in the settings first")
 
     await report(None, TXT_STEP)
     txt = await _get_txt(session, usdb_id)
@@ -307,7 +320,7 @@ async def _download(
 
     # Before yt-dlp starts, not on its first percentage: a run that fails before it prints
     # one — a sign-in, a bot check, the host's own arguments refused — would otherwise
-    # leave the row reading the images step. Above the two settings it reads for the same
+    # leave the row reading the images step. Above the three settings it reads for the same
     # reason.
     await report(None, media.VIDEO_STEP)
     await media.download_video(
@@ -318,6 +331,7 @@ async def _download(
         ffmpeg,
         format_string=await media.video_format(session),
         extra_args=await media.ytdlp_args(session),
+        browser=await media.cookies_from_browser(session),
     )
     await report(None, AUDIO_STEP)
     await media.extract_audio(ffmpeg, work_dir / "video.mp4", work_dir / "song.mp3")
@@ -587,12 +601,25 @@ async def _ensure_login(session: AsyncSession) -> None:
         _status = UsdbStatus(logged_in=True)
 
 
+async def _credentials(session: AsyncSession) -> tuple[str, str]:
+    """The username and password as they are set right now."""
+    settings = SettingsService(session)
+    username = str(await settings.get(USERNAME_SETTING)).strip()
+    return username, str(await settings.get(PASSWORD_SETTING))
+
+
+def _digest(username: str, password: str) -> bytes:
+    """What `_refused` keeps of the credentials: enough to tell others from the same."""
+    return hashlib.sha256(f"{username}\0{password}".encode()).digest()
+
+
 async def _login(session: AsyncSession) -> None:
     """Post the credentials and verify that they worked. Never prompts: bad credentials are
     reported through the status endpoint, not on a console nobody is watching."""
-    settings = SettingsService(session)
-    username = str(await settings.get(USERNAME_SETTING)).strip()
-    password = str(await settings.get(PASSWORD_SETTING))
+    global _refused
+    # Refused until it worked, whichever way it fails.
+    username, password = await _credentials(session)
+    _refused = _digest(username, password)
     if not username or not password:
         raise UsdbLoginError("no_credentials", "set the USDB username and password first")
     client = await _http(session)
@@ -606,6 +633,7 @@ async def _login(session: AsyncSession) -> None:
         # the anonymous ones. Reading `usdb.username` otherwise needs `settings.view`.
         logger.warning("USDB rejected the login as '%s'", username)
         raise UsdbLoginError("invalid_credentials", "USDB rejected the configured account")
+    _refused = None
     logger.info("Logged in to USDB as '%s'", username)
 
 

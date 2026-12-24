@@ -14,6 +14,7 @@ import {
   writeSpinScope,
   type SpinScope,
 } from "../spinScope";
+import { LOST_LINES } from "../selectionErrors";
 import {
   readSpinTarget,
   SPIN_TARGETS,
@@ -24,6 +25,7 @@ import { defaultTagCriteria, passesTagCriteria } from "../tags";
 import { weightedPick } from "../weightedPick";
 import ConfirmModal from "./ConfirmModal";
 import { Icon } from "./icons";
+import LoadError from "./LoadError";
 import PlayerSelection from "./PlayerSelection";
 import SongCover from "./SongCover";
 import SongDetails from "./SongDetails";
@@ -168,6 +170,12 @@ export default function SongSpinner({
   const target: SpinTarget = hostOffered ? keptTarget : "local";
   const onHost = target === "host";
   const host = useHostSpin({ active: onHost });
+  // The question is over with the selection it asked about, and must not come
+  // back up over the next one.
+  const blocked = host.phase === "blocked";
+  useEffect(() => {
+    if (!blocked) setAskTakeOver(false);
+  }, [blocked]);
 
   const libraryQuery = useQuery({
     ...listSongsOptions(),
@@ -223,16 +231,24 @@ export default function SongSpinner({
     (value === "favorites"
       ? !libraryQuery.isPending && favoriteList.loaded
       : !wishlist.isPending);
+  /** Whether this pool could not be read, so that its being empty says nothing. */
+  const failed = (value: SpinScope): boolean =>
+    (value === "favorites" &&
+      ((libraryQuery.isError && library === undefined) ||
+        favoriteList.loadError !== null)) ||
+    (isWishScope(value) && wishlist.loadError !== null);
   // A kept pool the page cannot offer — not the reader's, or empty once it has
   // arrived, which the select would draw disabled — is a first visit's *All
   // songs*. Only for this visit: the stored choice stays for the one that can.
+  // One that could not be read is neither: the page says so and settles nothing
+  // until it has been.
   // Nothing is decided before /auth/me has answered: until then there is no
   // account, and a kept *Favorites* would be settled away from its owner.
   const keptSettled: SpinScope | null = !auth.loaded
     ? null
     : !allowed(kept)
       ? DEFAULT_SPIN_SCOPE
-      : !known(kept)
+      : !known(kept) || failed(kept)
         ? null
         : empty(kept)
           ? DEFAULT_SPIN_SCOPE
@@ -243,6 +259,38 @@ export default function SongSpinner({
   if (chosen === null && keptSettled !== null) setChosen(keptSettled);
   const scope = chosen ?? keptSettled ?? kept;
   const candidates = fixed ?? pool(scope, songs, favorites, wishes);
+
+  // Until then the caption stays empty, its line held: "No songs in the library
+  // yet" over a list that is on its way is wrong a moment later.
+  const arrived =
+    scope === "all" ? !libraryQuery.isPending && !tags.isPending : known(scope);
+  /** What the chosen pool could not be read from, `null` for a pool that is
+      there: an empty reel over a failed request must not say the library, or
+      the wishlist, is empty. */
+  const unread =
+    fixed !== undefined
+      ? null
+      : isWishScope(scope)
+        ? wishlist.loadError !== null
+          ? {
+              message: "Could not load the wishlist.",
+              error: wishlist.loadError,
+              retry: wishlist.retry,
+            }
+          : null
+        : libraryQuery.isError && library === undefined
+          ? {
+              message: "Could not load the songs.",
+              error: libraryQuery.error,
+              retry: () => void libraryQuery.refetch(),
+            }
+          : scope === "favorites" && favoriteList.loadError !== null
+            ? {
+                message: "Could not load your favorites.",
+                error: favoriteList.loadError,
+                retry: favoriteList.retry,
+              }
+            : null;
 
   /** The same pool for the TV: the playlist where there is one, else the select's scope. */
   const request: SpinRequest =
@@ -306,6 +354,8 @@ export default function SongSpinner({
 
   const settled = spinning ? null : winner;
   const hostSpun = host.phase === "spun" && host.selection !== null;
+  /** The song the reel has landed on, here or on the TV, to be read out. */
+  const landedSong = onHost ? (hostSpun ? host.shown : null) : settled;
   // The song modal's Sing while this phone holds the TV's spin (§7): Play's
   // own path — `/pick`, then the hand-over — and never a second selection,
   // which this phone's own lock would answer with a take-over of itself. Live
@@ -355,7 +405,7 @@ export default function SongSpinner({
         </p>
       );
     }
-    if (host.phase === "blocked") {
+    if (blocked) {
       return (
         <p className="spinner-state">
           {host.blockedTitle === undefined ? (
@@ -372,9 +422,7 @@ export default function SongSpinner({
       return <p className="spinner-state">{host.emptyLine}</p>;
     }
     if (host.phase === "lost") {
-      return (
-        <p className="spinner-state">Somebody else took over the selection.</p>
-      );
+      return <p className="spinner-state">{LOST_LINES[host.lostBy]}</p>;
     }
     return null;
   })();
@@ -448,11 +496,22 @@ export default function SongSpinner({
         )}
         {/* The count stays in a fixed pool: it is what the reel can land on,
             not a setting. */}
-        <p className="spinner-pool">
-          {fixed
-            ? count(fixed.length, "song", "songs")
-            : poolCaption(scope, songs, favorites, wishes)}
-        </p>
+        {unread !== null ? (
+          <LoadError
+            className="spinner-notice"
+            message={unread.message}
+            error={unread.error}
+            onRetry={unread.retry}
+          />
+        ) : (
+          <p className="spinner-pool">
+            {fixed
+              ? count(fixed.length, "song", "songs")
+              : arrived
+                ? poolCaption(scope, songs, favorites, wishes)
+                : ""}
+          </p>
+        )}
 
         {onHost ? (
           <>
@@ -550,14 +609,13 @@ export default function SongSpinner({
           )}
         </div>
         {/* Mounted before the reveal and filled on it: a live region that
-            appears with its text in it is not reliably read out. */}
-        {onHost && (
-          <p className="visually-hidden" aria-live="polite">
-            {hostSpun && host.shown !== null
-              ? `${host.shown.title} by ${host.shown.artist}`
-              : ""}
-          </p>
-        )}
+            appears with its text in it is not reliably read out. On this
+            screen the focus stays on SPIN, so nothing else says the song. */}
+        <p className="visually-hidden" aria-live="polite">
+          {landedSong !== null
+            ? `${landedSong.title} by ${landedSong.artist}`
+            : ""}
+        </p>
 
         {onHost && host.notice && (
           <p className="error-notice spinner-notice" role="alert">
@@ -580,7 +638,7 @@ export default function SongSpinner({
             {onHost ? host.label : spinning ? "Show it" : "Spin"}
           </SpinButton>
           {canSing &&
-            (onHost && host.phase === "blocked" ? (
+            (onHost && blocked ? (
               <button
                 type="button"
                 className="button spinner-play"
@@ -625,7 +683,7 @@ export default function SongSpinner({
         />
       )}
 
-      {askTakeOver && (
+      {askTakeOver && blocked && (
         <ConfirmModal
           title="Take over the selection"
           message="Whoever is picking now loses their singers."

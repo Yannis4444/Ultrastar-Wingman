@@ -101,7 +101,7 @@ PICTURES = (
     piece("scores", "scores/scores-party.png", box(16, 336, 748, 596), MAIN),
     piece("scores-tv", "scores/host-results.png", box(936, 330, 332, 200), TV_PART),
     # USDB: the search results, and the downloads panel.
-    piece("usdb", "songs/usdb-search.png", box(16, 580, 748, 388), MAIN),
+    piece("usdb", "songs/usdb-search.png", box(16, 582, 748, 388), MAIN),
     piece("usdb-downloads", "songs/usdb-downloads.png", box(26, 586, 728, 516), PANEL),
     # The two wide cards: the stage of the TV after a song, and the middle of the badge
     # moment. The first screen shows the same results screen whole, so this card shows

@@ -36,7 +36,12 @@ const {
   deleteSongComment,
   deleteSong,
   editSong,
+  getSong,
+  addFavorite,
+  addWish,
 } = vi.hoisted(() => ({
+  addFavorite: vi.fn(),
+  addWish: vi.fn(),
   getMe: vi.fn(),
   listSongScores: vi.fn(),
   listWishlist: vi.fn(),
@@ -55,6 +60,7 @@ const {
   deleteSongComment: vi.fn(),
   deleteSong: vi.fn(),
   editSong: vi.fn(),
+  getSong: vi.fn(),
 }));
 
 vi.mock("../api/sdk.gen", async (importOriginal) => ({
@@ -77,6 +83,9 @@ vi.mock("../api/sdk.gen", async (importOriginal) => ({
   deleteSongComment,
   deleteSong,
   editSong,
+  getSong,
+  addFavorite,
+  addWish,
 }));
 
 const song: SongRead = {
@@ -182,10 +191,14 @@ beforeEach(() => {
   listPlayers.mockResolvedValue({ data: { players: [] } });
   for (const mock of [listSongComments, addSongComment, deleteSongComment])
     mock.mockReset();
+  addFavorite.mockReset();
+  addWish.mockReset();
   deleteSong.mockReset();
   deleteSong.mockResolvedValue({ data: undefined });
   editSong.mockReset();
   editSong.mockResolvedValue({ data: song });
+  getSong.mockReset();
+  getSong.mockResolvedValue({ data: song });
   // The count query runs as the modal opens, so every test needs an answer.
   listSongComments.mockResolvedValue({ data: { comments: [] } });
   deleteSongComment.mockResolvedValue({ data: undefined });
@@ -1215,6 +1228,22 @@ test("a tag the reader may set toggles on and off", async () => {
   });
 });
 
+test("a tag keeps the keyboard while it is being set, and writes once", async () => {
+  withTags([BROKEN]);
+  assignTag.mockReturnValue(new Promise(() => {}));
+  renderDetails();
+  fireEvent.click(await screen.findByRole("button", { name: /Tags/ }));
+  const toggle = screen.getByRole("button", { name: /broken/ });
+  toggle.focus();
+
+  fireEvent.click(toggle);
+  await waitFor(() => expect(toggle).toHaveAttribute("aria-busy", "true"));
+  fireEvent.click(toggle);
+
+  expect(toggle).toHaveFocus();
+  expect(assignTag).toHaveBeenCalledTimes(1);
+});
+
 test("a tag the reader may see but not set is a padlock row", async () => {
   withTags([ARCHIVE], ["t-archive"]);
   renderDetails();
@@ -1268,11 +1297,7 @@ test("nothing to set and nothing set is one sentence, not a list of locks", asyn
 
   fireEvent.click(await screen.findByRole("button", { name: /Tags/ }));
   const dialog = screen.getByRole("dialog", { name: "Tags" });
-  expect(
-    within(dialog).getByText(
-      "No tags on this song, and none of them is yours to set.",
-    ),
-  ).toBeInTheDocument();
+  expect(within(dialog).getByText("No tags on this song.")).toBeInTheDocument();
   expect(within(dialog).queryByText("archive")).not.toBeInTheDocument();
 });
 
@@ -1471,7 +1496,11 @@ test("a guest is told that commenting takes an account", async () => {
 
   const dialog = await openComments();
   expect(
-    within(dialog).getByText(/writing one takes an account/),
+    // True for somebody who has no account yet and for a singer who is only
+    // logged out.
+    within(dialog).getByText(
+      "Comments carry a name, so writing one takes an account. Log in or create one on the User tab.",
+    ),
   ).toBeInTheDocument();
   expect(
     within(dialog).queryByRole("button", { name: "Send" }),
@@ -1687,6 +1716,34 @@ test("a moderator may take anybody's comment away", async () => {
       }),
     ),
   );
+});
+
+test("a deleted comment hands the keyboard to the next one", async () => {
+  asAccount(["comments.write", "comments.moderate"]);
+  const amy = comment(10, "Amy", "Hers", { can_delete: true });
+  listSongComments.mockResolvedValue({
+    data: { comments: [comment(9, "Bob", "His", { can_delete: true }), amy] },
+  });
+  deleteSongComment.mockResolvedValue({ data: undefined });
+  renderDetails();
+  const dialog = await openComments();
+  const trash = within(dialog).getByRole("button", {
+    name: "Delete Bob's comment",
+  });
+  trash.focus();
+  fireEvent.click(trash);
+  listSongComments.mockResolvedValue({ data: { comments: [amy] } });
+  fireEvent.click(
+    within(screen.getByRole("dialog", { name: "Delete comment" })).getByRole(
+      "button",
+      { name: "Delete" },
+    ),
+  );
+
+  await waitFor(() => expect(trash).not.toBeInTheDocument());
+  expect(
+    within(dialog).getByRole("button", { name: "Delete Amy's comment" }),
+  ).toHaveFocus();
 });
 
 test("a delete the backend refuses says which right is missing", async () => {
@@ -2247,6 +2304,59 @@ test("a file that moved on under the editor says so and keeps the form", async (
   ).toBe("Rock");
 });
 
+test("opened again after that, the editor shows what the song says now", async () => {
+  asAccount(["songs.edit"]);
+  editSong.mockRejectedValue({ detail: "song_file_changed" });
+  getSong.mockResolvedValue({
+    data: { ...song, title: "Bohemian Rhapsody 2" },
+  });
+  renderDetails();
+
+  let dialog = await openEditor();
+  fireEvent.change(within(dialog).getByLabelText("Genre"), {
+    target: { value: "Rock" },
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  await screen.findByRole("alert");
+  await waitFor(() => expect(getSong).toHaveBeenCalled());
+  fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+  await screen.findByRole("dialog", { name: "Bohemian Rhapsody 2" });
+
+  dialog = await openEditor();
+  expect(within(dialog).getByLabelText("Title")).toHaveValue(
+    "Bohemian Rhapsody 2",
+  );
+  expect(within(dialog).getByLabelText("Genre")).toHaveValue("");
+});
+
+test("a draft that waited is saved against the song it was begun on", async () => {
+  asAccount(["songs.edit"]);
+  const view = renderDetails();
+  let dialog = await openEditor();
+  fireEvent.change(within(dialog).getByLabelText("Edition"), {
+    target: { value: "SingStar" },
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+
+  // Somebody else corrects the title, and the sing view's read brings it.
+  view.rerender(
+    <QueryClientProvider client={new QueryClient()}>
+      <SongDetails song={{ ...song, title: "Corrected" }} onClose={() => {}} />
+    </QueryClientProvider>,
+  );
+  await screen.findByRole("dialog", { name: "Corrected" });
+  dialog = await openEditor();
+  expect(within(dialog).getByLabelText("Edition")).toHaveValue("SingStar");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+  // The backend sees the difference and refuses, instead of the old title
+  // going back over the correction.
+  await waitFor(() => expect(editSong).toHaveBeenCalled());
+  expect(editSong.mock.calls[0][0].body.expected.title).toBe(
+    "Bohemian Rhapsody",
+  );
+});
+
 test("a file Wingman cannot write back says which of its problems it is", async () => {
   asAccount(["songs.edit"]);
   editSong.mockRejectedValue({ detail: "value_not_encodable" });
@@ -2369,4 +2479,104 @@ test("Sing handing the song over to the next dialog keeps one entry for one Back
   expect(pickerClosed).toHaveBeenCalledTimes(1);
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(historyDepth()).toBe(0);
+});
+
+test("a failed favorite and a failed wish each say so, in words that fit a lost connection", async () => {
+  asAccount(["wishlist.view", "wishlist.add"]);
+  addFavorite.mockRejectedValue(new TypeError("Failed to fetch"));
+  addWish.mockRejectedValue(new TypeError("Failed to fetch"));
+  renderDetails();
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Add to favorites" }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not change your favorites. Try again.",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Add to wishlist" }));
+  await waitFor(() =>
+    expect(
+      screen.getAllByRole("alert").map((alert) => alert.textContent),
+    ).toEqual([
+      "Could not change your wish. Try again.",
+      "Could not change your favorites. Try again.",
+    ]),
+  );
+});
+
+test("a wish refused for want of the right keeps its own sentence", async () => {
+  asAccount(["wishlist.view", "wishlist.add"]);
+  addWish.mockRejectedValue({ detail: "missing_permission:wishlist.add" });
+  renderDetails();
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Add to wishlist" }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "You may not do this (wishlist.add). Ask the host for access.",
+  );
+});
+
+test("half an edit survives leaving the editor, until it is saved", async () => {
+  asAccount(["songs.edit"]);
+  editSong.mockResolvedValue({ data: { ...song, edition: "Rock Band" } });
+  renderDetails();
+
+  let dialog = await openEditor();
+  fireEvent.change(within(dialog).getByLabelText("Edition"), {
+    target: { value: "Rock Ba" },
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+
+  dialog = await openEditor();
+  expect(within(dialog).getByLabelText("Edition")).toHaveValue("Rock Ba");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+  // Saved, the draft is spent: the editor opens on what the song says now.
+  await screen.findByRole("dialog", { name: "Bohemian Rhapsody" });
+  dialog = await openEditor();
+  expect(within(dialog).getByLabelText("Edition")).toHaveValue("Rock Band");
+});
+
+test("leaving a sub-view gives the keyboard back to the button that opened it", async () => {
+  withTags([BROKEN], ["t-broken"]);
+  asAccount(["stats.history", "playlists.manage", "songs.edit"]);
+  renderDetails();
+
+  for (const name of [
+    /^Best scores/,
+    /^Tags/,
+    /^Comments/,
+    "Add to playlist",
+    "Open in a streaming service",
+    "Edit details",
+  ]) {
+    const button = await screen.findByRole("button", { name });
+    button.focus();
+    fireEvent.click(button);
+    fireEvent.keyDown(document, { key: "Escape" });
+    await screen.findByRole("dialog", { name: "Bohemian Rhapsody" });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name }));
+  }
+});
+
+test("a heart and a wish refused for the same reason say it once", async () => {
+  asAccount(["wishlist.view", "wishlist.add"]);
+  const refusal = { detail: "missing_permission:songs.view" };
+  addFavorite.mockRejectedValue(refusal);
+  addWish.mockRejectedValue(refusal);
+  renderDetails();
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Add to favorites" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Add to wishlist" }));
+
+  await waitFor(() => expect(addWish).toHaveBeenCalled());
+  await screen.findByRole("alert");
+  await act(async () => undefined);
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "You may not do this (songs.view). Ask the host for access.",
+  );
 });

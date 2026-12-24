@@ -1,5 +1,6 @@
 from typing import cast
 
+import pytest
 from fastapi import WebSocket
 from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketTestSession
@@ -31,9 +32,9 @@ async def test_broadcast_reaches_every_connection() -> None:
     for socket in sockets:
         await bus.connect(cast(WebSocket, socket))
 
-    await bus.broadcast(SettingChanged(key="usdb.username", value="singer"))
+    await bus.broadcast(SettingChanged(key="usdb.username"))
 
-    expected = {"event": "setting.changed", "key": "usdb.username", "value": "singer"}
+    expected = {"event": "setting.changed", "key": "usdb.username", "value": None}
     assert [socket.sent for socket in sockets] == [[expected], [expected]]
 
 
@@ -43,13 +44,13 @@ async def test_a_dead_socket_is_dropped_without_breaking_the_broadcast() -> None
     await bus.connect(cast(WebSocket, dead))
     await bus.connect(cast(WebSocket, alive))
 
-    await bus.broadcast(SettingChanged(key="usdb.username", value="singer"))
+    await bus.broadcast(SettingChanged(key="usdb.username"))
 
     assert len(alive.sent) == 1
     assert bus.connection_count == 1
 
     # The dead socket is gone for good, the live one keeps receiving.
-    await bus.broadcast(SettingChanged(key="usdb.username", value="other"))
+    await bus.broadcast(SettingChanged(key="usdb.username"))
     assert len(alive.sent) == 2
 
 
@@ -94,23 +95,37 @@ def test_websocket_endpoint_delivers_events(bootstrap_settings: BootstrapSetting
         assert next_setting_event(websocket) == {
             "event": "setting.changed",
             "key": "usdb.username",
-            "value": "singer",
+            "value": None,
         }
 
 
-def test_a_secret_setting_is_masked_in_the_event(bootstrap_settings: BootstrapSettings) -> None:
-    """The bus is open to anonymous clients, so `usdb.password` must never travel over it —
-    the websocket here is deliberately not the admin's."""
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("usdb.password", "hunter2"),
+        ("usdb.username", "singer"),
+        ("songs.directory", "C:/Users/somebody/songs"),
+        ("usdx.base_path", "C:/Users/somebody/usdx"),
+        ("downloads.ffmpeg", "C:/Users/somebody/ffmpeg.exe"),
+        ("auth.oidc_client_id", "wingman"),
+        ("downloads.parallel", 3),
+    ],
+)
+def test_no_setting_s_value_reaches_the_socket(
+    bootstrap_settings: BootstrapSettings, key: str, value: str | int
+) -> None:
+    """The bus is open to anonymous clients, and reading a setting takes `settings.view` — the
+    websocket here is deliberately not the admin's."""
     app = create_app(bootstrap_settings)
     with TestClient(app) as client, client.websocket_connect("/api/v1/ws") as websocket:
         assert websocket.receive_json()["event"] == "server.ready"
         become_admin(client)
 
-        response = client.patch("/api/v1/settings/usdb.password", json={"value": "hunter2"})
+        response = client.patch(f"/api/v1/settings/{key}", json={"value": value})
 
         assert response.status_code == 200
         assert next_setting_event(websocket) == {
             "event": "setting.changed",
-            "key": "usdb.password",
+            "key": key,
             "value": None,
         }

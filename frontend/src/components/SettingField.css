@@ -23,6 +23,14 @@
   cursor: pointer;
 }
 
+/* A switch is its label's line: 40px tall, so a finger that aims at the words
+   hits the touch floor and not a strip the height of the text. */
+.setting-label-toggle {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+}
+
 /* The input's line. Labels differ far more in length than the values do, so a
    shared line gave every box a different width; with the line to itself every
    input on the page is one width. */
@@ -36,6 +44,12 @@
 .setting-input {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+/* A path longer than its box shows its end, and its first 28px fade in: the
+   folder's own name is whole, and what was cut is plainly cut. */
+.setting-input-cut {
+  mask-image: linear-gradient(to right, transparent 8px, #000 36px);
 }
 
 /* Only the layout lives here: the box itself — height, padding, type scale,
@@ -74,12 +88,48 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* `anywhere`: an address in a description (the provider's issuer URL) is one
+   long word, and at a large text size it was wider than the phone. */
 .setting-description {
   margin: 6px 0 0 0;
   color: var(--color-darker);
   font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+
+/* A link in a description wraps with the sentence it ends: kept in one piece
+   (`ExternalLink.css`) "Help with connecting phones" was wider than a phone at
+   a large text size and pushed the page sideways. `ExternalLink` keeps its
+   glyph on the last word's line. */
+.setting-description .external-link {
+  white-space: normal;
+}
+
+/* What another setting does to this one right now: the description's size, a
+   step lighter so it is read as the line that applies today. */
+.setting-note {
+  color: var(--color-dark);
 }
 
 .setting-error {
   margin: 8px 0 0 0;
+}
+
+/* A box that has to be filled in before a song can start: the alert glyph and
+   the page's full white, the voice of a closed group's line when something is
+   wrong with it. Not the red notice, which is for a value that was refused or
+   does not work. */
+.setting-missing {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  overflow-wrap: anywhere;
+  margin: 6px 0 0 0;
+  font-size: 0.85em;
+  color: var(--color);
+}
+
+.setting-missing svg {
+  flex: 0 0 auto;
+  color: var(--highlight-gold-light);
 }

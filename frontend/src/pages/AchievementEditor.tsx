@@ -22,6 +22,7 @@ import {
   type Combine,
   conditionProblem,
   conditionsNote,
+  emptyRuleNote,
   MANAGE_CATALOGUE,
 } from "../achievements";
 import { useAuth } from "../auth";
@@ -30,10 +31,17 @@ import ConditionBuilder from "../components/ConditionBuilder";
 import ConfirmModal from "../components/ConfirmModal";
 import EditorActions from "../components/EditorActions";
 import { Icon, PICKER_ICON_NAMES } from "../components/icons";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
-import { errorDetail, errorMessage, validationMessage } from "../errors";
+import {
+  askForAccess,
+  errorDetail,
+  errorMessage,
+  validationMessage,
+} from "../errors";
 import { useWingmanEvent } from "../hooks/useWingmanEvents";
+import { leaveDeleted } from "../leaveDeleted";
 import { tagColorClass, TAG_COLORS, type TagColor } from "../tags";
 // The tag editor is the same page (§7): a name, the icon picker, the colour
 // pills, checkboxes with their explaining lines, one Save and a danger Delete.
@@ -50,12 +58,24 @@ const MAX_ICON_BYTES = 5 * 1024 * 1024;
 /** The three refusals `PUT /achievements/{id}/icon` names, in the singer's
  *  words. Same rules as a player's avatar — the same module does both. */
 const ICON_MESSAGES: Record<string, string> = {
-  icon_too_large: "That image is larger than 5 MB.",
+  icon_too_large: "That picture is larger than 5 MB.",
   icon_too_many_pixels:
     "That picture has far too many pixels. Scale it down and try again.",
   unsupported_icon_type:
-    "Only jpeg, png, and webp images work, and the file has to really be one.",
+    "Only jpeg, png, and webp pictures work, and the file has to really be one.",
 };
+
+/** The 404 of every write here (`achievements/api.py`): it was deleted in
+ *  another browser while this editor stood open. */
+const UNKNOWN_ACHIEVEMENT = /^unknown achievement /;
+
+const GONE = "This achievement is gone.";
+
+/** Why a write was refused, in words and never a raw slug. */
+function refusal(cause: unknown, fallback: string): string {
+  if (UNKNOWN_ACHIEVEMENT.test(errorDetail(cause) ?? "")) return GONE;
+  return validationMessage(cause) ?? errorMessage(cause, fallback);
+}
 
 const COLOR_LABELS: Record<TagColor, string> = {
   neutral: "Neutral",
@@ -244,11 +264,24 @@ export default function AchievementEditor() {
   const remove = useMutation({
     ...deleteAchievementMutation(),
     onSuccess: () => {
+      // Out of the cache first, so nothing draws an achievement that is gone.
+      queryClient.setQueryData<AchievementList>(
+        listAchievementsQueryKey(MANAGE_CATALOGUE),
+        (old) =>
+          old === undefined
+            ? old
+            : {
+                ...old,
+                achievements: old.achievements.filter(
+                  (row) => row.id !== achievementId,
+                ),
+              },
+      );
       refresh();
-      void navigate("/user/achievements");
+      leaveDeleted(navigate, "/user/achievements");
     },
     onError: (cause) =>
-      setError(errorMessage(cause, "Could not delete the achievement.")),
+      setError(refusal(cause, "Could not delete the achievement.")),
   });
 
   // The whole row comes back out of the answer, so the form is re-seeded from it
@@ -267,7 +300,7 @@ export default function AchievementEditor() {
       refresh();
     },
     onError: (cause) =>
-      setError(errorMessage(cause, "Could not reset the achievement.")),
+      setError(refusal(cause, "Could not reset the achievement.")),
   });
 
   /** What an icon write answers with, taken **without** reseeding the form: the
@@ -297,7 +330,7 @@ export default function AchievementEditor() {
     onError: (cause) =>
       setIconError(
         ICON_MESSAGES[errorDetail(cause) ?? ""] ??
-          errorMessage(cause, "Could not upload the picture."),
+          refusal(cause, "Could not upload the picture."),
       ),
   });
 
@@ -305,7 +338,7 @@ export default function AchievementEditor() {
     ...deleteAchievementIconMutation(),
     onSuccess: (achievement) => tookIcon(achievement),
     onError: (cause) =>
-      setIconError(errorMessage(cause, "Could not remove the picture.")),
+      setIconError(refusal(cause, "Could not remove the picture.")),
   });
 
   const upload = (input: HTMLInputElement): void => {
@@ -370,8 +403,12 @@ export default function AchievementEditor() {
   const broken =
     !builtIn &&
     conditions.some((condition) => conditionProblem(condition) !== null);
+  // A rule nobody has filled in yet is no mistake to be told off for: Save
+  // waits, and its line names the rule.
+  const emptyRule = builtIn ? null : emptyRuleNote(conditions);
   const pending = creating || Object.keys(changes()).length > 0;
-  const blocked = trimmed === "" || broken || !pending || saving;
+  const blocked =
+    trimmed === "" || broken || emptyRule !== null || !pending || saving;
   /** A save that landed: this one, or the create this page was arrived at by. */
   const acknowledged = saved || (justCreated && !pending && !saving);
 
@@ -398,14 +435,16 @@ export default function AchievementEditor() {
         ? "It needs a name before it can be saved."
         : broken
           ? "A condition above needs putting right before this can be saved."
-          : error !== null
-            ? "It did not go through. The message at the top of the page says why."
-            : !pending && !acknowledged
-              ? "Nothing has changed yet."
-              : null;
+          : emptyRule !== null
+            ? emptyRule
+            : error !== null
+              ? "It did not go through. The message at the top of the page says why."
+              : !pending && !acknowledged
+                ? "Nothing has changed yet."
+                : null;
 
   const save = async () => {
-    if (trimmed === "" || broken || !pending) return;
+    if (trimmed === "" || broken || emptyRule !== null || !pending) return;
     setSaving(true);
     setError(null);
     // Whatever the row was acknowledging, it is about to acknowledge a save.
@@ -471,11 +510,7 @@ export default function AchievementEditor() {
       // a regular expression Python cannot read above all, which is the one
       // refusal `conditionProblem` may not make for itself. Nothing this page
       // could write instead would be of more use than that sentence.
-      setError(
-        errorDetail(cause) ??
-          validationMessage(cause) ??
-          errorMessage(cause, "Could not save the achievement."),
-      );
+      setError(refusal(cause, "Could not save the achievement."));
     } finally {
       setSaving(false);
     }
@@ -528,8 +563,8 @@ export default function AchievementEditor() {
         <>
           {!allowed && (
             <p className="settings-notice">
-              Achievements are looked after by the host. Ask the host for
-              access.
+              Achievements are looked after by the host.{" "}
+              {askForAccess(auth.user)}
             </p>
           )}
 
@@ -538,9 +573,12 @@ export default function AchievementEditor() {
               {catalogue.isPending && <Loading />}
 
               {catalogue.isError && (
-                <p className="error-notice achievements-notice" role="alert">
-                  Could not load the achievements.
-                </p>
+                <LoadError
+                  className="achievements-notice"
+                  message="Could not load the achievements."
+                  error={catalogue.error}
+                  onRetry={() => void catalogue.refetch()}
+                />
               )}
 
               {gone && (
@@ -558,6 +596,14 @@ export default function AchievementEditor() {
                       role="alert"
                     >
                       {error}
+                      {error === GONE && (
+                        <>
+                          {" "}
+                          <Link to="/user/achievements">
+                            Back to the achievements
+                          </Link>
+                        </>
+                      )}
                     </p>
                   )}
 
@@ -837,21 +883,13 @@ export default function AchievementEditor() {
                       }}
                     />
 
-                    {/* What a built-in is, and what the Reset in the row below
-                        will do. It stays in the flow and ends the form: it is
-                        reading matter rather than a control, and the press
-                        itself asks again through a `ConfirmModal` that names
-                        everything coming back. */}
+                    {/* Only what the note over the conditions leaves out: why
+                        there is no Delete, and the one switch Reset does not
+                        put back. The press itself asks again through a
+                        `ConfirmModal` that names everything coming back. */}
                     {!creating && builtIn && (
                       <p className="tag-editor-hint achievement-builtin-note">
-                        This is one of the achievements Wingman brings with it.
-                        What it looks like is yours to change, and it can be
-                        switched off. Its conditions are Wingman's own, and it
-                        cannot be deleted. Every instance always has the set it
-                        ships with. Reset puts the name, description, icon,
-                        color, conditions, and whether it is hidden back the way
-                        Wingman ships them. Whether it is switched on stays as
-                        it is.
+                        It cannot be deleted, and Reset leaves Enabled as it is.
                       </p>
                     )}
 

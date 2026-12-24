@@ -6,8 +6,15 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import {
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import type { MeRead, PlaylistDetail, PlaylistMemberRead } from "../api";
+import { getPlaylistQueryKey } from "../api/@tanstack/react-query.gen";
 import { AS, meResponse, userRead } from "../test/auth";
 import { FakeSocket } from "../test/fakeSocket";
 import { iconNames } from "../test/icons";
@@ -85,9 +92,20 @@ function member(
   };
 }
 
+/** The cache of the page rendered last. */
+let lastClient: QueryClient;
+
 /** Where a delete has taken the reader. */
 function Probe() {
-  return <p>at {useLocation().pathname}</p>;
+  const navigate = useNavigate();
+  return (
+    <>
+      <p>at {useLocation().pathname}</p>
+      <button type="button" onClick={() => void navigate(-1)}>
+        Browser back
+      </button>
+    </>
+  );
 }
 
 function renderManage(
@@ -103,9 +121,12 @@ function renderManage(
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+  lastClient = client;
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/songs/playlists/p1/manage"]}>
+      <MemoryRouter
+        initialEntries={["/songs/playlists/p1", "/songs/playlists/p1/manage"]}
+      >
         <Routes>
           <Route
             path="/songs/playlists/:playlistId/manage"
@@ -158,10 +179,17 @@ test("the owner gets the fields, the members and the way back", async () => {
   const rows = within(members).getAllByRole("listitem");
   // The owner heads the list and carries no control of their own.
   expect(rows[0]).toHaveTextContent("Alice");
-  expect(rows[0]).toHaveTextContent("owner");
+  expect(rows[0]).toHaveTextContent("Owner");
   expect(within(rows[0]).queryByRole("combobox")).not.toBeInTheDocument();
   expect(rows[1]).toHaveTextContent("Bob");
-  expect(within(rows[1]).getByRole("combobox")).toHaveValue("write");
+  const access = within(rows[1]).getByRole("combobox");
+  expect(access).toHaveValue("write");
+  // The API's words stay the API's: "admin" is a group in this app.
+  expect(
+    within(access)
+      .getAllByRole("option")
+      .map((option) => option.textContent),
+  ).toEqual(["Read", "Edit", "Manage"]);
 });
 
 test.each([
@@ -207,8 +235,68 @@ test("a guest without the right is told who may do this", async () => {
   expect(getPlaylist).not.toHaveBeenCalled();
 });
 
+test("a guest who may look at playlists lands on the playlist itself", async () => {
+  renderManage(detail(), ["songs.view", "playlists.view"], {});
+
+  expect(await screen.findByText("at /songs/playlists/p1")).toBeInTheDocument();
+  expect(getPlaylist).not.toHaveBeenCalled();
+});
+
+test("Save keeps the keyboard when it has nothing left to save", async () => {
+  updatePlaylist.mockResolvedValue({ data: detail({ name: "Late shift" }) });
+  renderManage();
+  fireEvent.change(await screen.findByLabelText("Name"), {
+    target: { value: "Late shift" },
+  });
+  const save = screen.getByRole("button", { name: "Save" });
+  save.focus();
+  fireEvent.click(save);
+
+  await screen.findByText("Saved");
+  expect(save).toHaveFocus();
+  expect(save).toHaveAttribute("aria-disabled", "true");
+});
+
+test("sharing with somebody ends in the search, for the next name", async () => {
+  lookupUsers.mockResolvedValue({
+    data: {
+      users: [
+        { id: "u-c", username: "Carol", player_id: "ccc", avatar_version: 7 },
+      ],
+    },
+  });
+  setPlaylistMember.mockResolvedValue({ data: { members: [] } });
+  renderManage();
+  const search = await screen.findByLabelText("Add people");
+  fireEvent.change(search, { target: { value: "Car" } });
+  const add = await screen.findByRole("button", { name: "Share with Carol" });
+  add.focus();
+  fireEvent.click(add);
+
+  await waitFor(() => expect(search).toHaveFocus());
+});
+
+test("a member taken off hands the keyboard to the next one", async () => {
+  const carol = member({ user_id: "u-carol", username: "Carol" });
+  listPlaylistMembers.mockResolvedValueOnce({
+    data: { members: [member(), carol] },
+  });
+  listPlaylistMembers.mockResolvedValue({ data: { members: [carol] } });
+  removePlaylistMember.mockResolvedValue({ data: undefined });
+  renderManage();
+  const remove = await screen.findByRole("button", { name: "Remove Bob" });
+  remove.focus();
+  fireEvent.click(remove);
+
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Remove Carol" })).toHaveFocus(),
+  );
+});
+
 test("an unknown playlist is gone, with the way back to the list", async () => {
-  renderManage(new Error("nope"));
+  renderManage(
+    Object.assign(new Error("404"), { detail: "unknown playlist 'p1'" }),
+  );
 
   const notice = await screen.findByRole("alert");
   expect(notice).toHaveTextContent("This playlist is gone.");
@@ -495,7 +583,10 @@ test("a member is taken off the playlist", async () => {
 });
 
 test("deleting asks first, then leaves for the playlists page", async () => {
-  deletePlaylist.mockResolvedValue({ data: undefined });
+  deletePlaylist.mockImplementation(async () => {
+    getPlaylist.mockRejectedValue({ detail: "unknown playlist 'p1'" });
+    return { data: undefined };
+  });
   renderManage();
 
   fireEvent.click(
@@ -509,6 +600,54 @@ test("deleting asks first, then leaves for the playlists page", async () => {
 
   await waitFor(() => expect(deletePlaylist).toHaveBeenCalled());
   expect(await screen.findByText("at /songs/playlists")).toBeInTheDocument();
+
+  // In place of this page, and with nothing of the list left in the cache: Back
+  // skips the deleted list's settings, and its own page has to ask again.
+  expect(
+    lastClient.getQueryData(
+      getPlaylistQueryKey({ path: { playlist_id: "p1" } }),
+    ),
+  ).toBeUndefined();
+  fireEvent.click(screen.getByRole("button", { name: "Browser back" }));
+  expect(await screen.findByText("at /songs/playlists/p1")).toBeInTheDocument();
+});
+
+test("a playlist deleted while its settings are open leaves no form behind", async () => {
+  renderManage();
+  await screen.findByLabelText("Name");
+
+  getPlaylist.mockRejectedValue({ detail: "unknown playlist 'p1'" });
+  FakeSocket.deliver({ event: "playlists.changed", playlist_id: "p1" });
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "This playlist is gone.",
+  );
+  expect(screen.queryByLabelText("Name")).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Delete playlist" }),
+  ).not.toBeInTheDocument();
+});
+
+test("a refetch that failed on the way keeps the form and what was typed", async () => {
+  renderManage();
+  fireEvent.change(await screen.findByLabelText("Name"), {
+    target: { value: "Half a na" },
+  });
+
+  getPlaylist.mockClear();
+  getPlaylist.mockRejectedValue(new TypeError("Failed to fetch"));
+  FakeSocket.deliver({ event: "playlists.changed", playlist_id: "p1" });
+  await waitFor(() => expect(getPlaylist).toHaveBeenCalled());
+  await waitFor(() =>
+    expect(
+      lastClient.getQueryState(
+        getPlaylistQueryKey({ path: { playlist_id: "p1" } }),
+      )?.status,
+    ).toBe("error"),
+  );
+
+  expect(screen.getByLabelText("Name")).toHaveValue("Half a na");
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
 test("cancelling the confirmation deletes nothing", async () => {
@@ -533,4 +672,28 @@ test("a change somebody else makes reaches the page", async () => {
   FakeSocket.deliver({ event: "playlists.changed", playlist_id: "p1" });
 
   await waitFor(() => expect(getPlaylist).toHaveBeenCalled());
+});
+
+test("a playlist that could not be loaded is not called gone", async () => {
+  renderManage(new TypeError("Failed to fetch"));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not load the playlist.",
+  );
+  expect(screen.queryByText(/This playlist is gone/)).not.toBeInTheDocument();
+
+  getPlaylist.mockResolvedValue({ data: detail() });
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+  await waitFor(() =>
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+  );
+});
+
+test("members that could not be loaded are said to be missing", async () => {
+  listPlaylistMembers.mockRejectedValue(new TypeError("Failed to fetch"));
+  renderManage();
+
+  expect(await screen.findByText("Could not load the members.")).toBeVisible();
+  expect(screen.queryByText(/Nobody else is named/)).not.toBeInTheDocument();
 });

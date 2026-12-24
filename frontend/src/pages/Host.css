@@ -12,7 +12,11 @@
   grid-template-columns: minmax(0, 1fr) clamp(300px, 24vw, 440px);
   gap: clamp(24px, 3vw, 64px);
   box-sizing: border-box;
+  /* What the page keeps free at its foot. */
+  --host-foot: clamp(24px, 3vh, 56px);
+
   padding: clamp(24px, 3vh, 56px);
+  padding-bottom: var(--host-foot);
   overflow: hidden;
   background-color: var(--bg);
 }
@@ -25,7 +29,7 @@
    takeover, whose foot is the cards' and the badges', the group standing at
    the top right then. */
 .host-page:not(.host-takeover):has(> .host-music) {
-  padding-bottom: calc(
+  --host-foot: calc(
     clamp(24px, 3vh, 56px) + var(--host-music-row-height) +
       var(--host-music-line-bottom)
   );
@@ -148,7 +152,7 @@
 .host-rail-note {
   flex: 0 0 auto;
   margin: 0;
-  font-size: clamp(13px, 1.6vh, 19px);
+  font-size: clamp(13px, 1.7vh, 22px);
   color: var(--color-dark);
   text-align: center;
 }
@@ -178,7 +182,6 @@
     100vw - var(--host-controls-inset) - clamp(300px, 24vw, 440px) -
       clamp(24px, 3vh, 56px) - 12px
   );
-  transition: opacity 200ms ease;
 }
 
 /* Top-aligned: the Ultrastar Deluxe slot is taller than the rest by its
@@ -203,9 +206,25 @@
   cursor: none;
 }
 
+/* The lines and buttons rather than the corner itself, so that the one line
+   that stays (a host link that was refused) can: for as long as the stage is
+   the brand with its scan line, which leaves the corner free. Once a song, its
+   scores, its badges or the next pick is on the stage, that line comes and
+   goes with the mouse like the rest and covers no title for good. */
+.host-controls > * {
+  transition: opacity 200ms ease;
+}
+
 .host-idle .host-controls {
-  opacity: 0;
   pointer-events: none;
+}
+
+.host-idle .host-controls > * {
+  opacity: 0;
+}
+
+.host-idle:has(.host-scan-hint) .host-controls > .host-link-refused {
+  opacity: 1;
 }
 
 /* Tab still reaches the controls: pointer-events does not block focus.
@@ -218,7 +237,7 @@
    together, as they are revealed together: Tab moving from the corner to the
    volume at the foot must not fade the half it left. */
 .host-page:has(.host-controls :focus-visible, .host-music :focus-visible)
-  :is(.host-controls, .host-music .host-reveal) {
+  :is(.host-controls, .host-controls > *, .host-music .host-reveal) {
   opacity: 1 !important;
   pointer-events: auto;
 }
@@ -244,7 +263,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .host-controls,
+  .host-controls > *,
   .host-reveal {
     transition: none;
   }
@@ -272,8 +291,10 @@
 
 /* A newer Wingman is out: the legend's voice, under it, with the release's
    page as an `ExternalLink` in the same colour. No fill, no banner: the corner
-   is the host's, and the TV across the room is the party's. */
-.host-update {
+   is the host's, and the TV across the room is the party's. The line that says
+   this browser is not the host speaks the same way. */
+.host-update,
+.host-note {
   margin: 0;
   color: var(--color-darker);
   font-size: 14px;
@@ -482,26 +503,75 @@
 
 /* The one press this screen ever asks for. A primary is legitimate here: the
    host page has no other, and a browser that refuses to play until somebody
-   clicks is a fault the room has to be able to see and fix. */
-/* Fixed over everything and in the middle of the bottom edge, large: the rail
-   is down while the room picks singers, and a browser that plays nothing
-   until somebody clicks is a fault the whole room has to see from the sofa.
-   The pulse is the only motion, and it stops under reduced motion. */
-.host-sound-on {
+   clicks is a fault the room has to be able to see and fix. In the middle of
+   the screen's foot, large, because the rail is down in a takeover and the
+   whole room has to see it from the sofa. It covers nothing: while it is drawn
+   the stage ends above it (below), and a takeover, whose foot has no music
+   row, lets it stand lower. The pulse is the only motion, and it stops under
+   reduced motion. Two classes: beats `.button`'s own padding and font whatever
+   the CSS import order. */
+.host-page {
+  --host-sound-font: clamp(22px, 3.2vh, 40px);
+  --host-sound-height: calc(2.6 * var(--host-sound-font));
+  --host-sound-bottom: 8vh;
+}
+
+.host-page.host-takeover {
+  --host-sound-bottom: clamp(24px, 3vh, 56px);
+}
+
+.button.host-sound-on {
   position: fixed;
   left: 50%;
-  bottom: 8vh;
+  bottom: var(--host-sound-bottom);
   z-index: 3;
   display: flex;
   align-items: center;
   gap: 0.5em;
+  height: var(--host-sound-height);
   min-height: 0;
-  padding: 0.6em 1.6em;
-  font-size: clamp(22px, 3.2vh, 40px);
+  padding: 0 1.6em;
+  font-size: var(--host-sound-font);
   font-weight: 700;
+  white-space: nowrap;
   transform: translateX(-50%);
   box-shadow: 0 0 0 6px
     color-mix(in srgb, var(--highlight-blue-light) 35%, transparent);
+}
+
+/* The button's row, and 12px for its ring, taken off the stage alone: the rail
+   stands beside the button, not over it. What the page reserves at its foot
+   anyway counts towards it. */
+.host-page:has(> .host-sound-on):not(:has(.host-selection-slots)) .host-stage {
+  margin-bottom: calc(
+    var(--host-sound-bottom) + var(--host-sound-height) + 12px -
+      var(--host-foot)
+  );
+}
+
+/* A single badge with a name of two lines and a sentence of three fills a
+   whole takeover, so the singer's picture and that badge each give up a step
+   while the button takes its row. */
+.host-page:has(> .host-sound-on)
+  .host-achievement-player
+  .host-achievement-avatar {
+  width: clamp(72px, 12vh, 180px);
+  height: clamp(72px, 12vh, 180px);
+}
+
+.host-page:has(> .host-sound-on) .host-achievement-row[data-count="1"] {
+  --badge: clamp(39px, 7.8vh, 91px);
+}
+
+/* The foot is the singers' cards' while the room fills them. Then the button
+   stands beside the cover, in the middle of what is free to the right of it:
+   level with the picture, under the volume, over nothing — the title starts
+   below the cover and the corner is on the other side. */
+.host-page:has(.host-selection-slots) .button.host-sound-on {
+  top: calc(clamp(24px, 3vh, 56px) + var(--host-selection-cover) / 2);
+  bottom: auto;
+  left: calc(75vw + var(--host-selection-cover) / 4);
+  transform: translate(-50%, -50%);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -557,9 +627,8 @@
 }
 
 /* The wishes end after a whole row, the standing's pattern
-   (`SessionLeaderboard.css`): the rail shares its height out between the two
-   lists as it always has, and this list takes what the wishes were given as a
-   column that wraps, a row that does not fit it whole going to a second column
+   (`SessionLeaderboard.css`): this list takes what the rail left the wishes (the
+   rules below) as a column that wraps, a row that does not fit it whole going to a second column
    out of sight. `clip` rather than `hidden`: nothing in a row takes focus, and
    nothing should be able to scroll that column into view. Below 1101px the
    page scrolls and nothing wraps. */
@@ -623,8 +692,9 @@
   font-size: clamp(15px, 1.9vh, 24px);
 }
 
+/* Over the floor of 18px at 1080p, like the lines under the code. */
 .host-wishes-artist {
-  font-size: clamp(13px, 1.6vh, 19px);
+  font-size: clamp(13px, 1.7vh, 22px);
   color: var(--color-dark);
 }
 
@@ -635,10 +705,22 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* On a taller TV every rank fits, so the standing keeps its height and the
+   wishes end after the last whole row that is left for them. Sharing the lack
+   out between the two cost each list a whole row where only one had to go: a
+   few pixels too many at 1920x1080 with the music row took the fifth singer and
+   the third wish, and left both gaps empty. */
+@media (min-height: 821px) and (min-width: 1101px) {
+  .host-rail .host-leaderboard {
+    flex-shrink: 0;
+  }
+}
+
 /* A 720p rail cannot hold the QR, five ranks and three wishes at a size the
    room can read. The wishes give up their tail here, and the standing ends
    after the last rank that still fits whole (`SessionLeaderboard.css`; measured
-   2026-11-08 with the music row: four ranks and one wish at 1280x720, five and
+   2026-11-08 with the music row: four ranks and one wish at 1280x720, a
+   party of exactly four included, five and
    one at 1366x768; without it four and two at 1280x720). A shorter "top N" is
    still the truth. Shrinking the type past its floors is not an option — the
    whole page is written to be read from the sofa.
@@ -675,7 +757,9 @@
 @media (max-width: 1100px) {
   .host-page {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto;
+    /* The corner's row is its content's; the stage and the rail share what a
+       tall window has left over. */
+    grid-template-rows: min-content auto auto;
     gap: clamp(16px, 2.5vh, 40px);
     overflow-y: auto;
   }
@@ -690,7 +774,7 @@
      too, and wrapping rather than holding two side columns a narrow window
      has no room for. */
   .host-page:not(.host-takeover):has(> .host-music) {
-    padding-bottom: clamp(24px, 3vh, 56px);
+    --host-foot: clamp(24px, 3vh, 56px);
   }
 
   .host-music,
@@ -708,11 +792,37 @@
     align-self: start;
   }
 
-  /* The rail is under the stage and the music in the flow here, so nothing
-     stands to the overlay's right. */
+  /* The corner is in the flow too, over the stage: fixed, its lines ran
+     through the song's title. It keeps its place while it is faded, so the
+     stage does not jump with the mouse. */
   .host-controls,
   .host-takeover .host-controls {
-    max-width: calc(100vw - 2 * var(--host-controls-inset));
+    position: static;
+    max-width: 100%;
+  }
+
+  /* The page scrolls under anything fixed, so the button takes a row of its
+     own, between the corner and the stage, whatever the stage shows. The type
+     is held at what a 360px window has the width for. */
+  .host-page {
+    --host-sound-font: 22px;
+  }
+
+  .host-controls,
+  .button.host-sound-on {
+    order: -1;
+  }
+
+  .button.host-sound-on,
+  .host-page:has(.host-selection-slots) .button.host-sound-on {
+    position: static;
+    justify-self: center;
+    transform: none;
+  }
+
+  .host-page:has(> .host-sound-on):not(:has(.host-selection-slots))
+    .host-stage {
+    margin-bottom: 0;
   }
 
   .host-join {

@@ -1,5 +1,22 @@
-/* The slot rows are ordinary `.setting-field` rows (flat, hairline separator);
-   only the color mark is new. */
+/* The slot rows are `.setting-field` rows (flat, hairline separator) of one
+   line each: the name, the color mark and the select. A color name is one
+   short word, so the select takes a fixed width at the row's end and every
+   slot's box lines up under the last. */
+.karaoke-slot-row {
+  min-height: 40px;
+}
+
+.karaoke-slot-select {
+  flex: 0 0 auto;
+  width: 9.5em;
+  max-width: 50%;
+}
+
+/* Six slots are one block: 4px of air between two of them, not the 12px that
+   separates two settings. */
+.karaoke-slots > .setting-field + .setting-field {
+  padding: 4px 0;
+}
 
 /* Round, small and quiet — the row's job is the name, not the paint. It ends
    the label's line, on the rail a checkbox and a "Saved" stop at. */
@@ -14,12 +31,6 @@
 
 /* The dark dropdown itself is `select.text-input-quiet option` in `index.css`:
    every quiet select needs it, not just this one. */
-
-/* Same fixed slot as in a normal setting row, so the count select does not
-   shift when the reset button appears. */
-.karaoke-slots-reset {
-  flex: 0 0 auto;
-}
 
 .karaoke-slots-error {
   margin: 8px 16px 0;

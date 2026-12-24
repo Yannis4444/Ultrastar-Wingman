@@ -285,7 +285,8 @@ export function mappingRefusal(
  */
 export function updateRefusal(cause: unknown): string {
   const detail = errorDetail(cause);
-  if (detail === "no_firmware") return "This Wingman has no firmware image.";
+  if (detail === "no_firmware")
+    return "This Wingman carries no firmware image.";
   if (detail === "no_ota_image")
     return "The bundled firmware has no image for an update over Wi-Fi. Use the cable.";
   if (detail === "already_current")

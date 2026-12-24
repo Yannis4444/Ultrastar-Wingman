@@ -598,7 +598,7 @@ async def test_a_reset_gives_the_bundled_songs_folder_back(
     assert (bundled.usdx / "songs").is_dir()
     # The same event a folder typed by hand sends, and nothing else: no scan follows either.
     assert broadcast_events == [
-        {"event": "setting.changed", "key": "songs.directory", "value": songs}
+        {"event": "setting.changed", "key": "songs.directory", "value": None}
     ]
     session_factory: async_sessionmaker[AsyncSession] = bundled.app.state.session_factory
     async with session_factory() as session:

@@ -21,6 +21,7 @@ import AccountGroups from "./AccountGroups";
 import AddPlayerForm from "./AddPlayerForm";
 import ConfirmModal from "./ConfirmModal";
 import { Icon } from "./icons";
+import LoadError from "./LoadError";
 import PlayerAvatar from "./PlayerAvatar";
 import "./PeopleAdmin.css";
 
@@ -28,11 +29,11 @@ import "./PeopleAdmin.css";
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
 const AVATAR_MESSAGES: Record<string, string> = {
-  avatar_too_large: "That image is larger than 5 MB.",
+  avatar_too_large: "That picture is larger than 5 MB.",
   avatar_too_many_pixels:
     "That picture has far too many pixels. Scale it down and try again.",
   unsupported_avatar_type:
-    "Only jpeg, png, and webp images work, and the file has to really be one.",
+    "Only jpeg, png, and webp pictures work, and the file has to really be one.",
 };
 
 /**
@@ -122,7 +123,6 @@ export default function PeopleAdmin() {
     void queryClient.invalidateQueries({ queryKey: listPlayersQueryKey() });
 
   const refreshAccounts = (): void => {
-    setAccountError(null);
     void queryClient.invalidateQueries({ queryKey: listUsersQueryKey() });
     // Deleting an account unlinks its player, and demoting or deleting yourself
     // changes what the rest of the UI may show.
@@ -132,6 +132,7 @@ export default function PeopleAdmin() {
 
   const removeAccount = useMutation({
     ...deleteUserMutation(),
+    onMutate: () => setAccountError(null),
     onSuccess: refreshAccounts,
     onError: (cause) =>
       setAccountError(groupMessage(cause, "Could not delete the account.")),
@@ -139,33 +140,35 @@ export default function PeopleAdmin() {
 
   const removePlayer = useMutation({
     ...deletePlayerMutation(),
+    onMutate: () => setAccountError(null),
     onSuccess: refreshPlayers,
+    onError: (cause) =>
+      setAccountError(errorMessage(cause, "Could not delete the player.")),
   });
 
   // Hiding is for the evening: it takes the player out of the singer picker and
   // their account's wishes off the wishlist, and their next login clears it again.
   const setHidden = useMutation({
     ...updatePlayerMutation(),
-    onSuccess: () => {
-      setAccountError(null);
-      refreshPlayers();
-    },
+    onMutate: () => setAccountError(null),
+    onSuccess: refreshPlayers,
     onError: (cause) =>
       setAccountError(errorMessage(cause, "Could not change that player.")),
   });
 
   const setAvatar = useMutation({
     ...setPlayerAvatarMutation(),
-    onSuccess: () => {
+    onMutate: () => {
+      setAccountError(null);
       setAvatarError(null);
-      refreshPlayers();
     },
+    onSuccess: refreshPlayers,
     onError: (error) =>
       setAvatarError({
         target: avatarTarget.current,
         message:
           AVATAR_MESSAGES[errorDetail(error) ?? ""] ??
-          errorMessage(error, "Could not upload the image."),
+          errorMessage(error, "Could not upload the picture."),
       }),
   });
 
@@ -221,8 +224,11 @@ export default function PeopleAdmin() {
   const guests = people.filter((person) => !hasAccount(person));
   // A heading with nothing under it still says the category exists; without the
   // right to see or add anything in it, it says nothing at all.
-  const showAccounts = accounts.length > 0 || mayViewUsers;
-  const showGuests = guests.length > 0 || mayManagePlayers;
+  // Nor over a list that could not be loaded, which the notice reports.
+  const showAccounts =
+    accounts.length > 0 || (mayViewUsers && !users.isLoadingError);
+  const showGuests =
+    guests.length > 0 || (mayManagePlayers && !players.isLoadingError);
   // "Nobody yet" is a claim, and it needs the answers to be in: said while the
   // lists are still on their way it reads as a roster that lost its rows, and
   // said after a failure it is not true at all.
@@ -319,7 +325,11 @@ export default function PeopleAdmin() {
               className="people-groups"
               aria-label={`Groups of ${name}`}
               title={words(account)}
-              onClick={() => setGroupsOf({ id: account.id, name })}
+              onClick={() => {
+                // The panel's writes report inside it, over this page.
+                setAccountError(null);
+                setGroupsOf({ id: account.id, name });
+              }}
             >
               <span className="people-groups-words">{words(account)}</span>
               <Icon name="chevron-down" />
@@ -366,12 +376,27 @@ export default function PeopleAdmin() {
 
   return (
     <>
-      {(players.isError || users.isError || accountError) && (
-        <p className="error-notice people-notice" role="alert">
-          {accountError ??
-            (players.isError
+      {(players.isError || users.isError) && (
+        <LoadError
+          className="people-notice people-page-notice"
+          message={
+            players.isError
               ? "Could not load the players."
-              : "Could not load the accounts.")}
+              : "Could not load the accounts."
+          }
+          error={players.error ?? users.error}
+          onRetry={() => {
+            if (players.isError) void players.refetch();
+            if (users.isError) void users.refetch();
+          }}
+        />
+      )}
+      {accountError && (
+        <p
+          className="error-notice people-notice people-page-notice"
+          role="alert"
+        >
+          {accountError}
         </p>
       )}
 
@@ -385,11 +410,14 @@ export default function PeopleAdmin() {
               read out and not only seen. */}
           <h2 id="people-accounts">Accounts</h2>
           {/* The way out of a forgotten password, which has no reset flow: the
-              player row survives the account and is picked up again by name. */}
-          <p className="section-note">
-            A forgotten password is no disaster: delete the account and register
-            the same name again. The player keeps every score.
-          </p>
+              player row survives the account and is picked up again by name.
+              Only for who has the trash to follow it with. */}
+          {mayManageUsers && (
+            <p className="section-note">
+              A forgotten password is no disaster: delete the account and
+              register the same name again. The player keeps every score.
+            </p>
+          )}
           {accounts.length > 0 ? (
             <ul className="people-list" aria-labelledby="people-accounts">
               {accounts.map(row)}
@@ -409,10 +437,12 @@ export default function PeopleAdmin() {
               `_attach_player` on the backend. Nobody has to be told to delete
               the guest first, so the note says so. */}
           <p className="section-note">
-            A guest is taken over by whoever registers that name. The scores
-            they sang tonight come along.
+            A guest is taken over by whoever registers that name. Their scores
+            come along.
           </p>
-          {mayManagePlayers && <AddPlayerForm />}
+          {mayManagePlayers && (
+            <AddPlayerForm onAdded={() => setAccountError(null)} />
+          )}
           {guests.length > 0 ? (
             <ul className="people-list" aria-labelledby="people-guests">
               {guests.map(row)}

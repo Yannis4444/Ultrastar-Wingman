@@ -6,6 +6,8 @@ of fake python scripts the media tests use. The credentials are made up.
 """
 
 import asyncio
+import hashlib
+import tempfile
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from test_downloads_loudness import DEFAULT_GAIN, FAKE_FFMPEG
 from test_downloads_media import fake_executable
 from test_downloads_queue import idle
-from ultrastar_wingman.downloads import media, service
+from ultrastar_wingman.downloads import home_paths, media, service
 from ultrastar_wingman.downloads.model import Download
 from ultrastar_wingman.settings import SettingsService
 from ultrastar_wingman.songs.model import Song
@@ -155,6 +157,7 @@ async def site(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[FakeUsdb]:
     async with httpx.AsyncClient(transport=transport, base_url=USDB_URL) as client:
         monkeypatch.setattr(usdb, "_client", client)
         monkeypatch.setattr(usdb, "_status", None)
+        monkeypatch.setattr(usdb, "_refused", None)
         monkeypatch.setattr(usdb, "_lock", asyncio.Lock())
         yield fake
 
@@ -246,6 +249,44 @@ async def test_wrong_credentials_fail_every_operation(
     # The message is stored on the download row and `download.updated` goes to every
     # websocket, anonymous ones included — so it must not name the USDB account.
     assert USERNAME not in str(raised.value)
+
+
+async def test_a_failed_login_is_tried_again_once_the_credentials_change(
+    site: FakeUsdb, session: AsyncSession
+) -> None:
+    settings = SettingsService(session)
+    await settings.set(usdb.USERNAME_SETTING, USERNAME)
+    await settings.set(usdb.PASSWORD_SETTING, "wrong")
+    assert not (await usdb.status(session)).logged_in
+    asked = len(site.requests)
+
+    # The same ones again: the verdict stands, and USDB is left alone.
+    assert not (await usdb.status(session)).logged_in
+    assert len(site.requests) == asked
+    # Only a digest of them is kept for that, never the password or the name.
+    assert usdb._refused == hashlib.sha256(f"{USERNAME}\0wrong".encode()).digest()
+
+    await settings.set(usdb.PASSWORD_SETTING, PASSWORD)
+    assert (await usdb.status(session)).logged_in
+    assert usdb._refused is None
+
+
+async def test_a_login_that_works_while_the_status_is_asked_for_is_no_error(
+    site: FakeUsdb, credentials: None, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The credentials are read from the database, and another phone's login may end then."""
+    monkeypatch.setattr(usdb, "_refused", b"being tried")
+    monkeypatch.setattr(usdb, "_status", usdb.UsdbStatus(logged_in=False, error="login_failed"))
+    read = usdb._credentials
+
+    async def and_the_login_works(session: AsyncSession) -> tuple[str, str]:
+        found = await read(session)
+        usdb._refused, usdb._status = None, usdb.UsdbStatus(logged_in=True)
+        return found
+
+    monkeypatch.setattr(usdb, "_credentials", and_the_login_works)
+
+    assert await usdb.status(session) == usdb.UsdbStatus(logged_in=True)
 
 
 async def test_an_expired_session_is_retried_once(
@@ -540,6 +581,20 @@ async def test_download_hands_yt_dlp_the_hosts_own_arguments(
     assert arguments.index("--format") > 1
 
 
+async def test_download_hands_yt_dlp_the_browser_whose_cookies_to_use(
+    site: FakeUsdb, environment: Environment, queue: None, session: AsyncSession
+) -> None:
+    service = SettingsService(session)
+    await service.set(media.COOKIES_SETTING, "firefox")
+    await service.set(media.YTDLP_ARGS_SETTING, "--no-mtime")
+
+    row = await download(session)
+
+    assert row.status == "finished"
+    arguments = (environment.tools / "ytdlp-argv.txt").read_text(encoding="utf-8").splitlines()
+    assert arguments[:3] == ["--cookies-from-browser", "firefox", "--no-mtime"]
+
+
 async def test_a_yt_dlp_run_that_fails_before_its_first_percentage_is_the_video_step(
     site: FakeUsdb, environment: Environment, queue: None, session: AsyncSession
 ) -> None:
@@ -627,6 +682,55 @@ async def test_download_refuses_an_existing_directory(
     assert row.error is not None
     assert row.error.startswith("directory_exists")
     assert list(environment.song_dir.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    ("kind", "reason"),
+    [
+        pytest.param("yt-dlp", "cannot run yt-dlp '***", id="yt-dlp-not-there"),
+        pytest.param("ffmpeg", "Error opening input file ***", id="ffmpeg-fails"),
+        pytest.param("library", "directory_exists — ***", id="folder-exists"),
+    ],
+)
+async def test_no_reason_names_the_hosts_account(
+    site: FakeUsdb,
+    environment: Environment,
+    queue: None,
+    session: AsyncSession,
+    broadcast_events: list[dict[str, object]],
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    kind: str,
+    reason: str,
+) -> None:
+    """The home directory here is `tmp_path`: the library, the tools and the work folder
+    are all below it, as on a host who never moved anything."""
+    monkeypatch.setattr(home_paths, "home_directories", lambda: (str(tmp_path),))
+    (tmp_path / "Temp").mkdir()
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path / "Temp"))
+    settings = SettingsService(session)
+    if kind == "yt-dlp":
+        await settings.set(media.YTDLP_PATH_SETTING, str(tmp_path / "missing" / "yt-dlp.exe"))
+    elif kind == "ffmpeg":
+        failing = fake_executable(
+            environment.tools,
+            "ffmpeg-failing",
+            "import sys\n"
+            "print('Error opening input file ' + sys.argv[3], file=sys.stderr)\n"
+            "sys.exit(1)\n",
+        )
+        await settings.set(media.FFMPEG_SETTING, str(failing))
+    else:
+        environment.song_dir.mkdir()
+
+    row = await download(session)
+
+    assert row.status == "failed"
+    assert row.error is not None and reason in row.error
+    assert tmp_path.name not in row.error
+    updates = [event for event in broadcast_events if event["event"] == "download.updated"]
+    assert reason in str(updates[-1])
+    assert tmp_path.name not in str(updates)
 
 
 def test_directory_names_are_windows_safe() -> None:

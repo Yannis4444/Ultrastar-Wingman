@@ -42,8 +42,20 @@ export const DOCS_LINKS = {
     page: "help/downloads.md",
     anchor: "pass-your-own-options-to-yt-dlp",
   },
+  /** What a browser's cookies are for, and how to choose the browser. */
+  browserCookies: {
+    page: "help/downloads.md",
+    anchor: "use-a-browsers-cookies",
+  },
   /** What a failed download's reason means, and what to do about it. */
   downloadFails: { page: "help/downloads.md", anchor: "a-download-fails" },
+  /** What to do when the QR code carries an address no phone can open. */
+  joinAddress: {
+    page: "start/join.md",
+    anchor: "the-qr-code-has-the-wrong-address",
+  },
+  /** The whole single sign-on setup, at the provider and in the settings. */
+  singleSignOn: { page: "people/single-sign-on.md" },
 } as const satisfies Record<string, DocsLink>;
 
 /**

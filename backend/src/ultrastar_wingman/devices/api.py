@@ -331,8 +331,8 @@ async def update_device_settings(body: DeviceSettingsUpdate, session: SessionDep
         for field, value in named.items():
             await settings.set(f"devices.{field}", value)
     except (SettingTypeError, SettingValueError) as error:
-        # The registry's own complaint, verbatim: the page shows it under the field.
-        raise HTTPException(status_code=422, detail=str(error)) from error
+        # The reason alone, a sentence: the page shows it to whoever typed the value.
+        raise HTTPException(status_code=422, detail=error.reason) from error
     if named:
         # At once, and not at the next restart: a host shortening the idle time is a host
         # looking at a selection they want gone.

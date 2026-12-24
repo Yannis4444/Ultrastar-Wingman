@@ -244,7 +244,7 @@ async def update_achievement_settings(
         for field, value in named.items():
             await settings.set(f"achievements.{field}", value)
     except (SettingTypeError, SettingValueError) as error:
-        raise HTTPException(status_code=422, detail=str(error)) from error
+        raise HTTPException(status_code=422, detail=error.reason) from error
     if named:
         await event_bus.broadcast(AchievementsChanged())
     if named.get("enabled") is True and not values[achievement_settings.ENABLED]:

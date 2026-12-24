@@ -1135,10 +1135,69 @@ test("dark has no halo and keeps its #888 words", () => {
   expect(runColors(dark)).toContain(CARD_COLORS.textDarker);
   const score = layoutScoreCard(
     SCORES[0][1],
-    { format: "square", look: "cover" },
+    { format: "square", look: "dark" },
     fakeMeasure,
   );
   expect(score.halo).toBe(false);
+  expect(runColors(score)).toContain(CARD_COLORS.textDarker);
+});
+
+test.each(["square", "story"] as const)(
+  "a cover's %s has the mosaic's halo and #ccc words, its scrim still at 70%%",
+  (format) => {
+    const layout = layoutScoreCard(
+      SCORES[0][1],
+      { format, look: "cover" },
+      fakeMeasure,
+    );
+    expect(layout.background.kind).toBe("cover");
+    expect(SCRIM_ALPHA.cover).toBe(0.7);
+    expect(layout.halo).toBe(true);
+    const colors = runColors(layout);
+    expect(colors).not.toContain(CARD_COLORS.textDarker);
+    expect(colors).toContain(CARD_COLORS.textDark);
+  },
+);
+
+test("a long party name gives way to its date, on a score and on a singer's stats", () => {
+  const card = SCORES[1][1];
+  const date = card.eyebrowTail;
+  expect(date).toMatch(/^ · /);
+  const ends = (lines: string[]) =>
+    lines.filter((line) => line.endsWith(`…${date}`));
+  for (const look of ["dark", "cover"] as const)
+    expect(
+      ends(
+        texts(
+          layoutScoreCard(card, { format: "square", look }, fakeMeasure),
+          "brand-note",
+        ),
+      ),
+    ).toHaveLength(1);
+  for (const look of ["dark", "cover"] as const)
+    expect(
+      ends(
+        texts(
+          layoutScoreCard(card, { format: "story", look }, fakeMeasure),
+          "eyebrow",
+        ),
+      ),
+    ).toHaveLength(1);
+  const singer = playerCard({
+    scores: singerScores("alice", [8000]),
+    session: longParty,
+    players,
+    me: null,
+    otherPictures: true,
+    partyNameAndDate: true,
+  });
+  for (const format of FORMATS)
+    expect(
+      texts(
+        layoutPlayerCard(singer, { format, focus: "none" }, fakeMeasure),
+        "head",
+      ).filter((line) => line.endsWith(`…${singer.lineTail}`)),
+    ).toHaveLength(1);
 });
 
 /** The top of the first element of `region`. */

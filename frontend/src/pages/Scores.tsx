@@ -29,8 +29,10 @@ import ShareCardPanel, { type ShareTarget } from "../components/ShareCardPanel";
 import SingView from "../components/SingView";
 import SongDetails from "../components/SongDetails";
 import SpreadRows from "../components/SpreadRows";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
-import { errorMessage } from "../errors";
+import { askForAccess, errorMessage } from "../errors";
+import { usePageTitle } from "../hooks/usePageTitle";
 import { useWingmanEvent } from "../hooks/useWingmanEvents";
 import {
   allSessionsMeta,
@@ -49,21 +51,22 @@ import {
 import "../components/PickerRow.css";
 import "./Scores.css";
 
-/** The old app's grouping and sorting choices, wording included. */
+/** The old app's grouping choices. The select's own caption is *Group*, so no
+ * option says the word again. */
 const GROUPINGS: { value: Grouping; label: string }[] = [
-  { value: "none", label: "don't group" },
-  { value: "player", label: "group by player" },
-  { value: "song", label: "group by song" },
+  { value: "none", label: "Not grouped" },
+  { value: "player", label: "By player" },
+  { value: "song", label: "By song" },
 ];
 
 /** The old app's four orders plus `chronological`, kept alphabetical by label
  * so a reader can find one in a five-option list without reading all five. */
 const SORTINGS: { value: Sorting; label: string }[] = [
-  { value: "alphabetically", label: "alphabetically" },
-  { value: "average", label: "average score" },
-  { value: "best", label: "best score" },
-  { value: "chronological", label: "chronological" },
-  { value: "worst", label: "worst score" },
+  { value: "alphabetically", label: "Alphabetical" },
+  { value: "average", label: "Average score" },
+  { value: "best", label: "Best score" },
+  { value: "chronological", label: "Chronological" },
+  { value: "worst", label: "Worst score" },
 ];
 
 /**
@@ -259,8 +262,8 @@ function SessionBar({
 
   // What the button stands on, and whether it needs saying what it is. The
   // hidden prefix is there for a party called "Yannis' birthday". A nameless
-  // one is already called "Party 8/23/2026, 20:00" and the head row "All
-  // parties", and "Party: Party 8/23/2026" is what a screen reader would
+  // one is already called "Party 23 Aug 2026, 20:00" and the head row "All
+  // parties", and "Party: Party 23 Aug 2026" is what a screen reader would
   // have to read out loud. Asked of the *source* rather than of the rendered
   // words: a party a host called "Christmas party" holds the word too, and
   // would lose the prefix that is there for exactly that case.
@@ -472,6 +475,7 @@ const CHART_VIEWS: { value: SessionChart; label: string }[] = [
 
 /** Statistics of one party: who sang what and how well it went. */
 export default function Scores() {
+  usePageTitle("Scores");
   const auth = useAuth();
   const queryClient = useQueryClient();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -588,13 +592,29 @@ export default function Scores() {
       <div className="scores-page">
         <h1 className="visually-hidden">Scores</h1>
         <p className="scores-notice">
-          Statistics are not open to you. Log in or ask the host for access.
+          Statistics are not open to you. {askForAccess(auth.user)}
         </p>
       </div>
     );
   }
 
   if (sessions.isPending) return <Loading />;
+
+  // Before the empty state, never instead of it: "No scores yet" is a lie about
+  // a record nobody could fetch. A failed refetch keeps the parties it had.
+  if (sessions.isError && sessions.data === undefined) {
+    return (
+      <div className="scores-page">
+        <h1 className="visually-hidden">Scores</h1>
+        <LoadError
+          className="scores-load-error"
+          message="Could not load the parties."
+          error={sessions.error}
+          onRetry={() => void sessions.refetch()}
+        />
+      </div>
+    );
+  }
 
   if (session === null && !meta) {
     return (
@@ -705,9 +725,12 @@ export default function Scores() {
            leaves `rows` empty, and "Sing a song" is a lie about a session that
            may be full of scores nobody could fetch. One party or every party at
            once — the bar right above says which, so the line does not. */
-        <p className="error-notice scores-session-error" role="alert">
-          {errorMessage(scores.error, "Could not load the scores.")}
-        </p>
+        <LoadError
+          className="scores-session-error"
+          message="Could not load the scores."
+          error={scores.error}
+          onRetry={() => void scores.refetch()}
+        />
       ) : groups.length === 0 ? (
         <ScoresEmpty>
           {/* `sing_count` counts songs *started*, which is exactly the right

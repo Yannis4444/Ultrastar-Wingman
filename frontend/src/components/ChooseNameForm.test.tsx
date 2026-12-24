@@ -44,6 +44,15 @@ test("the field opens on the name the provider would have given", () => {
   expect(screen.getByText(/cannot be changed later/)).toBeInTheDocument();
 });
 
+test("a phone's keyboard leaves the name as it is typed", () => {
+  renderForm();
+
+  const name = screen.getByLabelText("Your name");
+  expect(name).toHaveAttribute("autocapitalize", "none");
+  expect(name).toHaveAttribute("autocorrect", "off");
+  expect(name).toHaveAttribute("spellcheck", "false");
+});
+
 test("another name is what the account is created under", async () => {
   const { onLost } = renderForm();
 
@@ -81,16 +90,20 @@ test("a taken name is said inline and the form stays open", async () => {
   await waitFor(() => expect(completeOidcLogin).toHaveBeenCalledTimes(2));
 });
 
-test("a name shorter than three characters never leaves the browser", () => {
+test("a name as short as a guest may sing under is no mistake", async () => {
   renderForm();
 
   fireEvent.change(screen.getByLabelText("Your name"), {
-    target: { value: "ab" },
+    target: { value: "Jo" },
   });
 
-  expect(screen.getByRole("alert")).toHaveTextContent("at least 3 characters");
-  expect(screen.getByRole("button", { name: "Create account" })).toBeDisabled();
-  expect(completeOidcLogin).not.toHaveBeenCalled();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+  await waitFor(() =>
+    expect(completeOidcLogin).toHaveBeenCalledWith(
+      expect.objectContaining({ body: { username: "Jo" } }),
+    ),
+  );
 });
 
 test("a refusal nobody has a slug for keeps the sign-in alive", async () => {
@@ -102,7 +115,7 @@ test("a refusal nobody has a slug for keeps the sign-in alive", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Create account" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Could not finish the sign-in.",
+    "Could not finish the login.",
   );
   expect(onLost).not.toHaveBeenCalled();
   expect(screen.getByLabelText("Your name")).toBeInTheDocument();

@@ -1,6 +1,12 @@
+import asyncio
+import json
+
 import pytest
+from httpx import AsyncClient
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from ultrastar_wingman.downloads.media import COOKIES_SETTING
 from ultrastar_wingman.karaoke import usdx_paths  # noqa: F401 - gives songs.directory its default
 from ultrastar_wingman.karaoke.weighting import FAIR_WISHES, REST_SKIPPED
 from ultrastar_wingman.settings import (
@@ -50,6 +56,14 @@ TEST_DEFINITIONS = {
             description="An int with a rule of its own.",
             validate=_even,
         ),
+        SettingDefinition(
+            key="test.choice",
+            value_type=str,
+            default="",
+            group="Test",
+            description="One of a list.",
+            choices=("", "red", "blue"),
+        ),
     ]
 }
 
@@ -75,6 +89,7 @@ async def test_all_merges_stored_values_with_defaults(session: AsyncSession) -> 
         "test.enabled": False,
         "test.ratio": 0.5,
         "test.pairs": 2,
+        "test.choice": "",
     }
 
 
@@ -240,6 +255,161 @@ async def test_unknown_key_raises(session: AsyncSession) -> None:
         await service.set("test.nope", "x")
     with pytest.raises(UnknownSettingError):
         await service.reset("test.nope")
+
+
+async def test_a_setting_with_choices_takes_those_and_nothing_else(session: AsyncSession) -> None:
+    service = make_service(session)
+    for choice in ("red", "", "blue"):
+        assert await service.set("test.choice", choice) == choice
+
+    with pytest.raises(SettingValueError, match="Choose one of: empty, red, blue"):
+        await service.set("test.choice", "Red")
+    with pytest.raises(SettingTypeError):
+        await service.set("test.choice", 1)
+    assert await service.get("test.choice") == "blue"
+
+
+async def test_a_stored_value_that_is_no_choice_any_more_reads_as_the_default(
+    session: AsyncSession,
+) -> None:
+    session.add(Setting(key="test.choice", value='"green"'))
+    await session.commit()
+    assert await make_service(session).get("test.choice") == ""
+
+
+def test_the_cookies_browser_follows_the_usdb_account_and_is_no_secret() -> None:
+    # The USDB account moved into Downloads and leads it: nothing is searched without it.
+    # The browser comes next, before everything a host changes by taste.
+    downloads = [one.key for one in DEFINITIONS.values() if one.group == "Downloads"]
+    assert downloads[:3] == ["usdb.username", "usdb.password", COOKIES_SETTING]
+    definition = DEFINITIONS[COOKIES_SETTING]
+    assert definition.default == ""
+    assert definition.choices is not None and definition.choices[:2] == ("", "firefox")
+    assert not definition.advanced
+    assert not definition.secret
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["Firefox", "firefox:Work", "firefox::Personal", "chrome+gnomekeyring", " ", "netscape"],
+)
+async def test_the_cookies_browser_is_a_plain_name_off_the_list(
+    session: AsyncSession, value: str
+) -> None:
+    with pytest.raises(SettingValueError):
+        await SettingsService(session).set(COOKIES_SETTING, value)
+
+
+@pytest.mark.parametrize("value", [1, 2, 10])
+async def test_downloads_at_once_takes_what_the_worker_can(
+    session: AsyncSession, value: int
+) -> None:
+    assert await SettingsService(session).set("downloads.parallel", value) == value
+
+
+@pytest.mark.parametrize("value", [0, -3, 11, 999])
+async def test_a_number_of_downloads_out_of_range_is_refused(
+    session: AsyncSession, value: int
+) -> None:
+    with pytest.raises(SettingValueError) as refused:
+        await SettingsService(session).set("downloads.parallel", value)
+    assert refused.value.reason == "Enter a whole number from 1 to 10."
+
+
+@pytest.mark.parametrize(("stored", "read"), [("16", 10), ("0", 1), ("-3", 1), ("10", 10)])
+async def test_a_number_of_downloads_stored_before_the_rule_reads_as_the_nearest_allowed(
+    session: AsyncSession, stored: str, read: int
+) -> None:
+    session.add(Setting(key="downloads.parallel", value=stored))
+    await session.commit()
+    service = SettingsService(session)
+    assert await service.get("downloads.parallel") == read
+    assert (await service.all())["downloads.parallel"] == read
+
+
+async def test_a_value_stored_before_its_rule_reads_as_the_default(session: AsyncSession) -> None:
+    session.add(Setting(key="downloads.parallel", value='"many"'))
+    session.add(Setting(key="usdb.base_url", value='"not a url"'))
+    session.add(Setting(key="host.join_url", value='"htp:/bad"'))
+    await session.commit()
+    service = SettingsService(session)
+    assert await service.get("downloads.parallel") == 2
+    assert await service.get("usdb.base_url") == "https://usdb.animux.de"
+    assert (await service.all())["host.join_url"] == ""
+
+
+@pytest.mark.parametrize(
+    ("key", "typed", "stored"),
+    [
+        ("usdx.base_path", r'"C:\Games\UltraStar Deluxe"', r"C:\Games\UltraStar Deluxe"),
+        ("usdx.base_path", r"C:\Games\USDX\ultrastardx.exe", r"C:\Games\USDX"),
+        ("usdx.base_path", r' "C:\Games\USDX\UltraStarDX.EXE" ', r"C:\Games\USDX"),
+        ("usdx.base_path", "C:/Games/USDX/ultrastardx.exe", "C:/Games/USDX"),
+        ("usdx.base_path", r"C:\ultrastardx.exe", "C:\\"),
+        ("usdx.base_path", "/ultrastardx.exe", "/"),
+        ("usdx.base_path", r"C:\Games\my-ultrastardx.exe", r"C:\Games\my-ultrastardx.exe"),
+        ("usdx.base_path", "", ""),
+        # The program is what this one is for.
+        ("usdx.executable", r'"C:\USDX\ultrastardx.exe"', r"C:\USDX\ultrastardx.exe"),
+        ("songs.directory", r'"D:\My Songs" ', r"D:\My Songs"),
+        ("songs.additional_directories", '"D:\\a b"\n E:\\c ', "D:\\a b\nE:\\c"),
+        ("downloads.ytdlp_path", r'"C:\my tools\yt-dlp.exe"', r"C:\my tools\yt-dlp.exe"),
+        ("downloads.ffmpeg", "ffmpeg", "ffmpeg"),
+        # Not a path, so stored as typed.
+        ("usdb.password", ' "quoted" ', ' "quoted" '),
+    ],
+)
+async def test_a_path_is_stored_the_way_a_program_takes_it(
+    session: AsyncSession, key: str, typed: str, stored: str
+) -> None:
+    service = SettingsService(session)
+    assert await service.set(key, typed) == stored
+    assert await service.get(key) == stored
+
+
+async def test_a_path_stored_before_is_read_as_it_is(session: AsyncSession) -> None:
+    session.add(Setting(key="songs.directory", value=json.dumps('"D:/songs"')))
+    await session.commit()
+    assert await SettingsService(session).get("songs.directory") == '"D:/songs"'
+
+
+async def test_the_answer_to_a_write_is_the_path_that_was_stored(client: AsyncClient) -> None:
+    """The settings page puts the answer in the field."""
+    response = await client.patch(
+        "/api/v1/settings/usdx.base_path", json={"value": '"C:/USDX/ultrastardx.exe"'}
+    )
+    assert response.json()["value"] == "C:/USDX"
+
+
+def test_a_description_is_short_enough_to_stand_under_its_field() -> None:
+    """docs/dev/documentation.md section 11 asks for about 90 characters."""
+    assert {key: d.description for key, d in DEFINITIONS.items() if len(d.description) > 120} == {}
+
+
+async def test_two_first_writes_of_one_setting_at_once_both_succeed(
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    """Enter and the blur that followed it once sent two PATCHes for a setting without a
+    row: both looked, both inserted, and one died on the primary key."""
+
+    async def write(number: int) -> SettingValue:
+        async with session_factory() as session:
+            return await make_service(session).set("test.count", number)
+
+    assert await asyncio.gather(*(write(number) for number in range(8))) == list(range(8))
+
+    async with session_factory() as session:
+        assert await session.scalar(select(func.count()).select_from(Setting)) == 1
+        assert await make_service(session).get("test.count") in range(8)
+
+
+async def test_a_write_reaches_a_row_the_session_has_read_already(session: AsyncSession) -> None:
+    service = make_service(session)
+    await service.set("test.count", 5)
+    assert await service.get("test.count") == 5
+    await service.set("test.count", 6)
+    assert await service.get("test.count") == 6
+    assert (await service.all())["test.count"] == 6
 
 
 async def test_value_survives_a_new_session(

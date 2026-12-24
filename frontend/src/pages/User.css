@@ -130,6 +130,13 @@
   margin: 12px 0 0 0;
 }
 
+/* What a login on the host's own browser costs, over the form that does it. */
+.user-host-warning {
+  margin: 16px 16px 0 16px;
+  font-size: 0.85em;
+  color: var(--color-dark);
+}
+
 /* Flat, no tile: the identity card above it is the page's one surface. The
    record is `ScoreOverview`'s shape, layout included: the same head line and
    marked histogram an open score group draws. The page only says where the

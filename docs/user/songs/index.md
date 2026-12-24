@@ -17,7 +17,7 @@ The chips under the search box switch between lists.
 ## Search
 
 1. Open **Songs**.
-2. Type part of a title or an artist into **Search songs**.
+2. Type part of a title, an artist, or both into **Search songs**.
 3. Tap a song to open it. See [Open a song](song.md).
 
 The chips under the search box narrow the list first:
@@ -46,6 +46,9 @@ Pick the order from the list beside the song count. Your phone remembers it.
 
 Songs without a year come last in both year orders. **Recent** always keeps the
 order the songs were started in.
+
+A filter narrows **Recent** too. The number on :wingman-filter: says how many
+chips are set.
 
 ## Filter
 

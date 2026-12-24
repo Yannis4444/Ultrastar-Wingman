@@ -8,7 +8,7 @@ from typing import Annotated, Self
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field, model_validator
 
-from ..auth.deps import HiddenSongsDep, PrincipalDep, require, tag_viewer
+from ..auth.deps import HiddenSongsDep, Principal, PrincipalDep, require, tag_viewer
 from ..db import SessionDep
 from ..devices import service as devices
 from ..library.api import playlist_or_404
@@ -24,15 +24,25 @@ from .schema import (
     SelectionRead,
 )
 from .slots import PLAYER_COUNTS
-from .usdx_paths import UsdxPathsError, bundled_dir, resolve_usdx_paths
+from .usdx_paths import UsdxPathsError, UsdxStartError, bundled_dir, resolve_usdx_paths
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["karaoke"])
 
 
+def _problems_for(principal: Principal, error: UsdxPathsError) -> list[str]:
+    """What of a setup report a caller gets: these strings name settings and paths on the
+    host's file system, which is nobody's business without `settings.view`. Everybody else
+    learns that nothing can be sung, whether the program did not start or is not set up, and to
+    ask the host."""
+    if "settings.view" in principal.capabilities:
+        return error.problems
+    return [UsdxStartError.PUBLIC_PROBLEM] if isinstance(error, UsdxStartError) else []
+
+
 @contextlib.contextmanager
-def _sing_errors() -> Iterator[None]:
+def _sing_errors(principal: Principal) -> Iterator[None]:
     """What the sing flow refuses, as status codes.
 
     A context manager rather than one `try` per handler: three routes hand slots to the same
@@ -55,7 +65,10 @@ def _sing_errors() -> Iterator[None]:
     except UsdxPathsError as error:
         raise HTTPException(
             status_code=400,
-            detail={"error": "usdx_not_configured", "problems": error.problems},
+            detail={
+                "error": "usdx_not_configured",
+                "problems": _problems_for(principal, error),
+            },
         ) from error
 
 
@@ -97,8 +110,7 @@ class SingCreate(BaseModel):
 
 class UsdxStatusRead(BaseModel):
     configured: bool
-    # Empty unless the caller may see the settings: these strings name paths on the host's
-    # file system, which is nobody else's business.
+    # Empty unless the caller may see the settings (`_problems_for`).
     problems: list[str]
     # This Wingman brings its own Ultrastar Deluxe: there are no USDX paths to set, and the
     # UI must not ask for one.
@@ -125,7 +137,7 @@ async def usdx_status(session: SessionDep, principal: PrincipalDep) -> UsdxStatu
     except UsdxPathsError as error:
         return UsdxStatusRead(
             configured=False,
-            problems=error.problems if may_see_paths else [],
+            problems=_problems_for(principal, error),
             bundled=bundled is not None,
             usdx_dir=usdx_dir,
         )
@@ -235,7 +247,7 @@ async def sing_song(
     # it. `force` already means "take the machine", so it comes through here as well.
     if not new_sing.force and await selection.is_open():
         raise HTTPException(status_code=409, detail="selection_open")
-    with _sing_errors():
+    with _sing_errors(principal):
         sing = await service.start_sing(
             session,
             request.app.state.session_factory,
@@ -357,7 +369,7 @@ async def open_player_selection(
     remembered_singers = [slot for slot in remembered if slot.player_id is not None]
     drop_remembered = bool(remembered_singers) and await devices.device_online()
     try:
-        with _sing_errors(), _reel_errors():
+        with _sing_errors(principal), _reel_errors():
             opened, token = await selection.open_selection(
                 session,
                 new_selection.song_id,
@@ -402,10 +414,10 @@ async def get_player_selection() -> CurrentSelectionRead:
     },
 )
 async def set_player_selection_slots(
-    update: SelectionSlotsUpdate, session: SessionDep
+    update: SelectionSlotsUpdate, session: SessionDep, principal: PrincipalDep
 ) -> SelectionRead:
     """Move the singers around. Only the phone that opened the selection may."""
-    with _selection_errors(), _sing_errors():
+    with _selection_errors(), _sing_errors(principal):
         return await selection.set_slots(
             session,
             update.token,
@@ -504,7 +516,7 @@ async def start_player_selection(
     if start.force:
         # Exactly like the sing route: a forced start kills the song that is playing.
         principal.require("karaoke.stop")
-    with _selection_errors(), _sing_errors():
+    with _selection_errors(), _sing_errors(principal):
         return await selection.start_selection(
             session, request.app.state.session_factory, start.token, force=start.force
         )

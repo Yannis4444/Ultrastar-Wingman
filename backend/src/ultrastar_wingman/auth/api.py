@@ -56,12 +56,12 @@ Username = service.Username
 
 
 # Trimmed first, then bounded: " a " is a one-letter query with padding, not a
-# three-letter one.
+# three-letter one. As short as a name may be, because one letter can be a whole name.
 LookupQuery = Annotated[
     str,
     StringConstraints(
         strip_whitespace=True,
-        min_length=service.MIN_LOOKUP_LENGTH,
+        min_length=service.MIN_USERNAME_LENGTH,
         max_length=service.MAX_USERNAME_LENGTH,
     ),
 ]
@@ -226,12 +226,13 @@ async def list_users(session: SessionDep) -> UserList:
     dependencies=[Depends(authenticated)],
     responses={
         401: {"description": "Not logged in."},
-        422: {"description": "The query is shorter than two characters."},
+        422: {"description": "The query is empty or longer than a name."},
     },
 )
 async def lookup_users(q: LookupQuery, session: SessionDep) -> UserLookupList:
-    """Accounts whose username starts with `q`. For picking somebody to share with, so it
-    answers names and pictures and nothing about roles or rights."""
+    """Accounts whose username starts with `q`, or for a single letter the one account
+    called exactly that. For picking somebody to share with, so it answers names and
+    pictures and nothing about roles or rights."""
     return UserLookupList(
         users=[
             UserLookupRead(

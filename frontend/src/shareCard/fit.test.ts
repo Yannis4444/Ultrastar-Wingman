@@ -128,3 +128,18 @@ test("the font string carries the system stack", () => {
     /^bold 32px -apple-system, .*sans-serif$/,
   );
 });
+
+test("a line that ends in a date is cut in front of it, never through it", () => {
+  const tail = " · 17 Oct 2026";
+  const text = `The very long and winding birthday karaoke night${tail}`;
+  const cut = fitLine(text, [36, 32], "normal", 500, fakeMeasure, tail);
+  expect(cut.size).toBe(32);
+  expect(cut.text).toMatch(/^The very .*… · 17 Oct 2026$/);
+  expect(
+    fakeMeasure(cut.text, { size: 32, weight: "normal" }),
+  ).toBeLessThanOrEqual(500);
+  // A line with room for all of it is left alone.
+  expect(fitLine(text, [36, 32], "normal", 5000, fakeMeasure, tail).text).toBe(
+    text,
+  );
+});

@@ -48,21 +48,21 @@ MAX_RESUME_DELAY = 120
 
 def _validate_scope(value: SettingValue) -> None:
     if not isinstance(value, str) or value not in MUSIC_SCOPES:
-        raise ValueError(f"one of {', '.join(MUSIC_SCOPES)}")
+        raise ValueError(f"Choose one of: {', '.join(MUSIC_SCOPES)}.")
 
 
 def _validate_playlist(value: SettingValue) -> None:
     if not isinstance(value, str):
-        raise ValueError("a playlist id, or nothing")
+        raise ValueError("Choose a playlist, or none.")
     if len(value) > MAX_PLAYLIST_ID_LENGTH:
-        raise ValueError(f"at most {MAX_PLAYLIST_ID_LENGTH} characters")
+        raise ValueError(f"A playlist id is at most {MAX_PLAYLIST_ID_LENGTH} characters long.")
 
 
 def _validate_resume_delay(value: SettingValue) -> None:
     if not isinstance(value, int) or isinstance(value, bool):
-        raise ValueError("a whole number of seconds")
+        raise ValueError("Enter a whole number of seconds.")
     if value < 0 or value > MAX_RESUME_DELAY:
-        raise ValueError(f"between 0 and {MAX_RESUME_DELAY} seconds")
+        raise ValueError(f"Enter a number of seconds from 0 to {MAX_RESUME_DELAY}.")
 
 
 # Not `settings.register`-ed on purpose, see the module docstring. `group` and `description`

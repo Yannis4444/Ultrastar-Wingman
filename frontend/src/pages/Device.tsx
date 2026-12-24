@@ -14,6 +14,7 @@ import {
 import { useAuth } from "../auth";
 import ConfirmModal from "../components/ConfirmModal";
 import EditorActions from "../components/EditorActions";
+import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
 import PlayerAvatar from "../components/PlayerAvatar";
@@ -29,8 +30,9 @@ import {
   updateLine,
   updateRefusal,
 } from "../devices";
-import { errorMessage } from "../errors";
+import { askForAccess, errorMessage } from "../errors";
 import { useWingmanEvent } from "../hooks/useWingmanEvents";
+import { leaveDeleted } from "../leaveDeleted";
 import "./Devices.css";
 import "./Device.css";
 
@@ -113,7 +115,7 @@ export default function Device() {
   if (device !== undefined) seen.current = true;
   const vanished = seen.current && device === undefined;
   useEffect(() => {
-    if (vanished) void navigate("/user/devices", { replace: true });
+    if (vanished) leaveDeleted(navigate, "/user/devices");
   }, [vanished, navigate]);
 
   /* -------------------------------------------------------- what is edited */
@@ -197,13 +199,20 @@ export default function Device() {
   const remove = useMutation({
     ...deleteDeviceMutation(),
     onSuccess: () => {
+      // Out of the cache first, so nothing draws a device that is gone.
+      queryClient.setQueryData<DeviceList>(listDevicesQueryKey(), (old) =>
+        old === undefined
+          ? old
+          : {
+              ...old,
+              devices: old.devices.filter((row) => row.id !== deviceId),
+            },
+      );
       void queryClient.invalidateQueries({ queryKey: listDevicesQueryKey() });
-      void navigate("/user/devices");
+      leaveDeleted(navigate, "/user/devices");
     },
-    onError: (cause) => {
-      setDeleting(false);
-      setRefusal(errorMessage(cause, "Could not delete that device."));
-    },
+    onError: (cause) =>
+      setRefusal(errorMessage(cause, "Could not delete that device.")),
   });
 
   const submit = (): void => {
@@ -286,8 +295,8 @@ export default function Device() {
         <>
           {!allowed && (
             <p className="settings-notice">
-              The player selector is set up by the host. Ask the host for
-              access.
+              The player selector is set up by the host.{" "}
+              {askForAccess(auth.user)}
             </p>
           )}
 
@@ -296,14 +305,18 @@ export default function Device() {
               {devices.isPending && <Loading />}
 
               {devices.isError && (
-                <p className="error-notice devices-notice" role="alert">
-                  Could not load the device.
-                </p>
+                <LoadError
+                  className="devices-notice"
+                  message="Could not load the device."
+                  error={devices.error}
+                  onRetry={() => void devices.refetch()}
+                />
               )}
 
               {devices.isSuccess && device === undefined && !vanished && (
-                <p className="settings-notice">
-                  There is no such device. It may have been deleted.
+                <p className="error-notice devices-notice" role="alert">
+                  This device is gone.{" "}
+                  <Link to="/user/devices">Back to the player selector</Link>
                 </p>
               )}
 
@@ -549,10 +562,16 @@ export default function Device() {
       {deleting && device !== undefined && (
         <ConfirmModal
           title="Delete this device?"
-          message={`Delete ${device.name}? The cards stay.`}
+          message={`Delete ${device.name}? The device stops working until you set it up again over USB. The cards stay.`}
           confirmLabel="Delete"
           danger
-          onConfirm={() => remove.mutate({ path: { device_id: device.id } })}
+          onConfirm={() => {
+            // Closed before the page is left, or its history entry is stepped
+            // back over with the list on screen, and the browser puts the
+            // list at this page's scroll offset.
+            setDeleting(false);
+            remove.mutate({ path: { device_id: device.id } });
+          }}
           onCancel={() => setDeleting(false)}
         />
       )}

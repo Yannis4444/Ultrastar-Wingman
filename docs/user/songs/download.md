@@ -23,7 +23,8 @@ USDB needs a login, and an account is free. An administrator does this once.
 
 If the login fails, see
 [The USDB login fails](../help/downloads.md#the-usdb-login-fails). To change the
-account later, use the **USDB** group in the [settings](../settings/index.md).
+account later, use **USDB username** and **USDB password** in the **Downloads**
+group of the [settings](../settings/index.md).
 
 ## Search and download
 
@@ -58,7 +59,7 @@ restart.
 The clock marks a queued download, and the ring beside it marks the one running.
 ///
 
-- :wingman-refresh: **Retry download** fetches a song again.
+- :wingman-refresh: **Try again** fetches a failed song again.
 - :wingman-close: **Dismiss** removes a finished or failed row for everybody.
 - **Clear finished** removes every download that succeeded.
 
@@ -68,7 +69,7 @@ When a download fails, tap its reason to read all of it, then look it up in
 ## Where songs land
 
 Every download gets its own folder, `Artist - Title (USDB id)`, in the folder
-the **Directory** setting names. Wingman also
+the **Songs folder** setting names. Wingman also
 [evens out the volume](../start/ultrastar-deluxe.md#even-out-the-volume) of the
 new song.
 
@@ -76,8 +77,8 @@ Two settings in the **Downloads** group are worth knowing:
 
 - **Video quality** sets how large the video may be. The default is **High
   (1080p)**.
-- **Parallel** sets how many songs download at once. The default is 2, and a
-  change applies after a restart.
+- **Downloads at once** sets how many songs download at the same time. The
+  default is 2, and a change applies after a restart.
 
 To correct a misspelled artist or remove a bad song, see
 [Fix a song's details or delete it](fix-or-delete.md).

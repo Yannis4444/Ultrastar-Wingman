@@ -158,7 +158,7 @@ test("an update over Wi-Fi needs an image for it, and another version", () => {
 
 test("a refused update says which of the three things is in the way", () => {
   expect(updateRefusal({ detail: "no_firmware" })).toBe(
-    "This Wingman has no firmware image.",
+    "This Wingman carries no firmware image.",
   );
   expect(updateRefusal({ detail: "no_ota_image" })).toBe(
     "The bundled firmware has no image for an update over Wi-Fi. Use the cable.",

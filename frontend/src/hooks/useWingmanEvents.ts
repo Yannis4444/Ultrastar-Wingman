@@ -19,6 +19,13 @@ const listeners = new Map<string, Set<Listener>>();
 let socket: WebSocket | null = null;
 let reconnectDelay = RECONNECT_MIN_MS;
 let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+let drops = 0;
+
+/** How often the socket was lost, or never came about, while somebody listened:
+ *  whatever was broadcast until the next connection is gone. */
+export function socketDrops(): number {
+  return drops;
+}
 
 function socketUrl(): string {
   // Same origin as the page — the dev server proxies /api to the backend, so
@@ -55,6 +62,7 @@ function connect(): void {
     if (socket !== ws) return; // superseded by a newer connection
     socket = null;
     if (listeners.size === 0) return;
+    drops += 1;
     reconnectTimer = setTimeout(connect, reconnectDelay);
     reconnectDelay = Math.min(reconnectDelay * 2, RECONNECT_MAX_MS);
   };

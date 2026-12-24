@@ -12,8 +12,16 @@
   color: var(--color-dark);
 }
 
-.usdx-setup-guide .button {
-  display: inline-block;
+/* One link per setting to fill in, each on a line of its own: two side by
+   side would not fit their words at 360px. */
+.usdx-setup-fixes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   margin: 0 16px;
+}
+
+.usdx-setup-fixes .button {
+  text-align: center;
   text-decoration: none;
 }

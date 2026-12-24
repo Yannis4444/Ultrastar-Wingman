@@ -120,6 +120,8 @@ class SettingRead(BaseModel):
     secret: bool
     # Shown folded away inside its group: a normal setup never touches it.
     advanced: bool
+    # The only values it takes, in the order to offer them. Null: anything of its type.
+    choices: list[str] | None
     # The only thing a client learns about a secret's value: that there is one.
     is_set: bool
 
@@ -144,6 +146,7 @@ def _read(
         description=definition.description,
         secret=definition.secret,
         advanced=definition.advanced,
+        choices=None if definition.choices is None else list(definition.choices),
         is_set=is_set,
     )
 
@@ -186,8 +189,9 @@ async def update_setting(key: str, update: SettingUpdate, session: SessionDep) -
     except UnknownSettingError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
     except (SettingTypeError, SettingValueError) as error:
-        # The registry's own complaint, verbatim: the settings UI shows it under the field.
-        raise HTTPException(status_code=422, detail=str(error)) from error
+        # The reason alone, a sentence: the settings UI shows it under the field, whose label
+        # says which setting it is about.
+        raise HTTPException(status_code=422, detail=error.reason) from error
     # Asked rather than assumed from the request: a reset stores a computed default.
     result = _read(
         service.definition(key),
@@ -195,9 +199,7 @@ async def update_setting(key: str, update: SettingUpdate, session: SessionDep) -
         service.default(key),
         is_set=key in await service.stored_keys(),
     )
-    # `result.value`, never `value`: the websocket is open to anonymous clients, so a secret
-    # setting (usdb.password) must reach it masked exactly like the GET response masks it.
-    await event_bus.broadcast(SettingChanged(key=key, value=result.value))
+    await event_bus.broadcast(SettingChanged(key=key))
     if key in MUSIC_KEYS:
         # The music service caches the volumes and the reel switch, and the host screen
         # reads them off the music state: a slider moved here has to reach the speakers
@@ -211,7 +213,7 @@ async def update_setting(key: str, update: SettingUpdate, session: SessionDep) -
 
 
 # Deliberately open to anonymous clients: a guest's song list has to stay live too. Nothing
-# secret goes over the bus — see the masking above.
+# secret goes over the bus, and no setting's value at all (`SettingChanged`).
 @router.websocket("/ws")
 async def websocket_events(websocket: WebSocket) -> None:
     await event_bus.connect(websocket)

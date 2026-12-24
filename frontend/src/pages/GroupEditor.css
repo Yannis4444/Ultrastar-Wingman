@@ -7,8 +7,9 @@
   margin-top: 16px;
 }
 
-/* Where the members are changed, set off from the last capability row the
-   way a section is (§1.1): spacing, no box. */
+/* What the gray ticks are, over the list, and where the members are changed,
+   under it: set off the way a section is (§1.1): spacing, no box. */
+.group-editor-note,
 .group-editor-members {
   margin-top: 16px;
 }

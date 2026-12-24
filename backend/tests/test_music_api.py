@@ -110,8 +110,8 @@ async def test_a_scope_the_app_does_not_know_is_refused(client: AsyncClient) -> 
 async def test_a_resume_delay_out_of_range_is_refused(client: AsyncClient) -> None:
     response = await client.patch("/api/v1/music/settings", json={"resume_delay_s": 9999})
     assert response.status_code == 422
-    # The registry's own sentence, verbatim, which is what the panel shows under the field.
-    assert response.json()["detail"].endswith("between 0 and 120 seconds")
+    # The registry's own sentence and no key, which is what the panel shows.
+    assert response.json()["detail"] == "Enter a number of seconds from 0 to 120."
 
 
 async def test_the_volume_is_written_without_the_settings_right(
@@ -127,7 +127,7 @@ async def test_the_volume_is_written_without_the_settings_right(
 
     # And a Settings page somebody has open is told, as well as every player.
     changed = events_named(broadcast_events, "setting.changed")
-    assert [event["key"] for event in changed] == ["sound.music_volume"]
+    assert [(event["key"], event["value"]) for event in changed] == [("sound.music_volume", None)]
     assert events_named(broadcast_events, "music.changed")
 
 
@@ -194,13 +194,20 @@ async def test_the_sound_effects_switch_rides_the_music_state(
     assert (await client.get("/api/v1/music")).json()["sound_effects"] is False
 
 
-async def test_the_sound_effects_switch_sits_next_to_the_song_preview(
+async def test_each_sound_switch_stands_right_above_its_volume(
     client: AsyncClient,
 ) -> None:
-    """Registered right after `sound.reel_preview`, so the Settings page, which keeps the
-    registry's order inside a group, draws the two switches together."""
+    """The Settings page keeps the registry's order inside a group, so a switch and the
+    volume of what it switches are registered as a pair: the song preview and its volume,
+    then the sound effects and theirs."""
     keys = [row["key"] for row in (await client.get("/api/v1/settings")).json()]
-    assert keys.index("sound.effects") == keys.index("sound.reel_preview") + 1
+    preview = keys.index("sound.reel_preview")
+    assert keys[preview : preview + 4] == [
+        "sound.reel_preview",
+        "sound.preview_volume",
+        "sound.effects",
+        "sound.effects_volume",
+    ]
 
 
 async def test_only_the_volumes_named_are_written(client: AsyncClient) -> None:

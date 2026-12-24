@@ -298,8 +298,9 @@ export const lookupUsersQueryKey = (options: Options<LookupUsersData>) => create
 /**
  * Lookup Users
  *
- * Accounts whose username starts with `q`. For picking somebody to share with, so it
- * answers names and pictures and nothing about roles or rights.
+ * Accounts whose username starts with `q`, or for a single letter the one account
+ * called exactly that. For picking somebody to share with, so it answers names and
+ * pictures and nothing about roles or rights.
  */
 export const lookupUsersOptions = (options: Options<LookupUsersData>) => queryOptions<LookupUsersResponse, DefaultError, LookupUsersResponse, ReturnType<typeof lookupUsersQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {
@@ -1381,7 +1382,7 @@ export const readLoudnessPassOptions = (options?: Options<ReadLoudnessPassData>)
  * Start Loudness Pass
  *
  * Write a ReplayGain tag into every song's audio file that has none yet, one song at a
- * time, holding still while a song is being sung. Runs whatever the Normalize loudness
+ * time, holding still while a song is being sung. Runs whatever the Even out loudness
  * setting says, which tags the downloads; but Ultrastar Deluxe hears the tags only while
  * its own ReplayGain option is on, which that setting switches on before every song.
  */

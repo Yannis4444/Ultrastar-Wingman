@@ -1653,12 +1653,12 @@ async def test_the_eight_options(client: AsyncClient) -> None:
 
     refused = await client.patch("/api/v1/devices/settings", json={"auto_start_delay_s": 99})
     assert refused.status_code == 422
-    assert "0 and 30" in refused.json()["detail"]
+    assert refused.json()["detail"] == "Enter a number of seconds from 0 to 30."
     assert (await client.get("/api/v1/devices/settings")).json()["auto_start_delay_s"] == 10
 
     too_short = await client.patch("/api/v1/devices/settings", json={"selection_idle_s": 10})
     assert too_short.status_code == 422
-    assert "30 and 900" in too_short.json()["detail"]
+    assert too_short.json()["detail"] == "Enter a number of seconds from 30 to 900."
     assert (await client.get("/api/v1/devices/settings")).json()["selection_idle_s"] == 120
 
 

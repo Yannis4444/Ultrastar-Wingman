@@ -37,6 +37,7 @@ const SETTING: SettingRead = {
   description: "The singing slots, as Ultrastar Deluxe color names.",
   secret: false,
   advanced: false,
+  choices: null,
   is_set: true,
 };
 
@@ -77,7 +78,7 @@ test("the count and one row per slot come from the stored value", async () => {
   renderField();
   await ready();
 
-  expect(screen.getByLabelText("Players")).toHaveValue("2");
+  expect(screen.getByLabelText("Singers at once")).toHaveValue("2");
   expect(screen.getByLabelText("Slot 1")).toHaveValue("blue");
   expect(screen.getByLabelText("Slot 2")).toHaveValue("red");
   expect(screen.queryByLabelText("Slot 3")).toBeNull();
@@ -101,7 +102,7 @@ test("raising the count appends the colors USDX would have used", async () => {
   renderField();
   await ready();
 
-  fireEvent.change(screen.getByLabelText("Players"), {
+  fireEvent.change(screen.getByLabelText("Singers at once"), {
     target: { value: "4" },
   });
 
@@ -116,7 +117,7 @@ test("lowering the count drops the slots from the end", async () => {
   renderField();
   await ready();
 
-  fireEvent.change(screen.getByLabelText("Players"), {
+  fireEvent.change(screen.getByLabelText("Singers at once"), {
     target: { value: "1" },
   });
 
@@ -150,18 +151,17 @@ test("picking a color another slot has swaps the two", async () => {
 
 test("the backend's complaint is shown verbatim", async () => {
   updateSetting.mockRejectedValueOnce({
-    detail:
-      "setting 'karaoke.player_colors': every player needs a color of their own",
+    detail: "Give every singer a color of their own.",
   });
   renderField();
   await ready();
 
-  fireEvent.change(screen.getByLabelText("Players"), {
+  fireEvent.change(screen.getByLabelText("Singers at once"), {
     target: { value: "6" },
   });
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "every player needs a color of their own",
+    "Give every singer a color of their own.",
   );
 });
 
@@ -172,7 +172,7 @@ test("without the palette the count cannot be changed", async () => {
   renderField();
   await screen.findByRole("option", { name: "6" });
 
-  expect(screen.getByLabelText("Players")).toBeDisabled();
+  expect(screen.getByLabelText("Singers at once")).toBeDisabled();
   expect(screen.getByLabelText("Slot 1")).toBeDisabled();
 });
 
@@ -180,9 +180,48 @@ test("a viewer who may not change settings gets no editable control", async () =
   renderField(SETTING, true);
   await ready();
 
-  expect(screen.getByLabelText("Players")).toBeDisabled();
+  expect(screen.getByLabelText("Singers at once")).toBeDisabled();
   expect(screen.getByLabelText("Slot 1")).toBeDisabled();
   expect(
-    screen.queryByRole("button", { name: "Reset the player slots" }),
+    screen.queryByRole("button", { name: "Reset Singers at once" }),
   ).toBeNull();
+});
+
+test("the reset is named after the field, and says the colors it goes back to", async () => {
+  renderField({ ...SETTING, value: "blue,red" });
+  await ready();
+
+  expect(
+    screen.getByRole("button", { name: "Reset Singers at once" }),
+  ).toHaveAttribute(
+    "title",
+    `Reset to ${String(SETTING.default).split(",").join(", ")}`,
+  );
+});
+
+test("the slots being saved are the ones drawn, until they are refused", async () => {
+  let refuse: (error: unknown) => void = () => {};
+  updateSetting.mockReturnValue(
+    new Promise((_, reject) => {
+      refuse = reject;
+    }),
+  );
+  renderField();
+  await ready();
+  const count = screen.getByLabelText("Singers at once");
+
+  fireEvent.change(count, { target: { value: "3" } });
+
+  await waitFor(() => expect(count).toHaveAttribute("aria-busy", "true"));
+  expect(count).toHaveValue("3");
+  expect(screen.getByLabelText("Slot 3")).toHaveValue("green");
+
+  refuse({ detail: "Give every singer a color of their own." });
+
+  await screen.findByRole("alert");
+  expect(count).toHaveValue("2");
+  expect(screen.queryByLabelText("Slot 3")).not.toBeInTheDocument();
+  expect(count).toHaveAccessibleDescription(
+    "The singing slots, as Ultrastar Deluxe color names. Give every singer a color of their own.",
+  );
 });
