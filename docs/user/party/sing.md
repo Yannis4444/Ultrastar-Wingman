@@ -31,8 +31,8 @@ take them off. Your phone remembers who stood where for the next song.
 ## Sing a duet
 
 Each slot sings one part of a duet: the first slot part 1, the second part 2, the
-third part 1 again, and so on. The slots show their part, with the singer's name if
-the song has one. To change your part, tap a slot with the other one, then your
+third part 1 again, and so on. The slots show their part, with its name if the song
+file has one. To change your part, tap a free slot with the other one, then your
 name.
 
 ## Your name is not in the list

@@ -80,8 +80,7 @@ payload. This is a song that starts:
 slot sings, `1` or `2`, and `duet_singer_1` and `duet_singer_2` name the two
 parts if the song file does. The slots of `selection.changed` carry `part` too.
 
-The scores follow when the song is
-over:
+The scores follow when the song is over:
 
 ```json
 {

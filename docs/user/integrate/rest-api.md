@@ -90,7 +90,7 @@ it by default.
   one slot needs a player.
 - In a duet, the order of `slots` decides the parts: the first, third, and fifth
   sing part 1, the others part 2. An empty slot (`"player_id": null`) keeps its
-  place.
+  place if its color is a configured one, and not a repeated one.
 - `"force": true` stops the song that is playing, closes an open Ultrastar
   Deluxe, or takes over from whoever is picking singers. It takes `karaoke.stop`
   as well.

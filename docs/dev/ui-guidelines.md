@@ -1159,7 +1159,12 @@ saved) where a jump to the top would throw away the place they were working in.
   the card keeps its size; the short box is `clamp(58px, 9vh, 104px)` for its second line, the
   head gets no line at all, and the parts wait for the reel with the title, which they would give
   away. (A running duet says the same line under each singer's name in `CurrentlyPlaying`, no
-  higher than the avatar, `--color-darker`, at most 12em wide.) All words on the cards but a
+  higher than the avatar, `--color-darker`, at most 12em wide. The phone's picker says it on
+  every slot row, an empty one too, as a 0.8em `--color-darker` line under the name that leaves
+  the row its height, and in the slot button's accessible name. Under its slots stands
+  `samePartHint`, one quiet 0.85em line, while two or more singers are all on one part and a slot
+  of the other part is free of a card: never for a singer alone, and it never holds Play back.)
+  All words on the cards but a
   singer's name are in `--color-dark` (`--color-darker` is 3.4:1 on the darkened yellow, §1.6's reasoning). The cards are the one
   sanctioned departure from §1.1. A spin a **phone** started draws no row at all and centres
   the head in the stage (the slots are the picker's, the next screen); the selector's spin
