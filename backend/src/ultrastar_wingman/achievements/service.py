@@ -41,7 +41,7 @@ from ..images import (
 from ..karaoke.model import Score, Sing
 from ..players.model import Player
 from ..players.schema import read_player
-from ..songs.model import RemovedSong, Song
+from ..songs.model import Song
 from . import builtin
 from . import settings as achievement_settings
 from .archive import (
@@ -52,7 +52,7 @@ from .archive import (
     build_archive,
     read_archive,
 )
-from .evaluate import NOT_EARNED, ScoreRow, could_not_look, evaluate
+from .evaluate import NOT_EARNED, ScoreRow, evaluate
 from .model import Achievement, PlayerAchievement
 from .schema import (
     AchievementImportResult,
@@ -154,7 +154,7 @@ async def load_rows(session: AsyncSession, player_id: str) -> list[ScoreRow]:
     One query and not one per score: the engine needs the whole set at once, and a party's
     worth of scores is a few hundred rows. The join to `songs` is an outer one — a score
     outlives the song it was sung on, and a condition that filters by nothing still counts
-    it. The one to `removed_songs` tells a song that is only away from one that is gone.
+    it.
     """
     rows = await session.execute(
         select(
@@ -172,11 +172,9 @@ async def load_rows(session: AsyncSession, player_id: str) -> list[ScoreRow]:
             Song.video_file,
             Score.placement,
             Score.field_size,
-            RemovedSong.id,
         )
         .join(Sing, Sing.id == Score.sing_id)
         .outerjoin(Song, Song.id == Sing.song_id)
-        .outerjoin(RemovedSong, RemovedSong.id == Sing.song_id)
         .where(Score.player_id == player_id)
         # Chronological, id breaking ties: which party earned a session-scoped achievement
         # is the first one in this order that satisfies it, so the order has to be stable.
@@ -203,7 +201,6 @@ async def load_rows(session: AsyncSession, player_id: str) -> list[ScoreRow]:
             # whole reason these two are columns (`karaoke.model.Score`).
             placement=placement,
             field_size=field_size,
-            song_away=remembered_id is not None,
         )
         for (
             score,
@@ -220,7 +217,6 @@ async def load_rows(session: AsyncSession, player_id: str) -> list[ScoreRow]:
             video_file,
             placement,
             field_size,
-            remembered_id,
         ) in rows
     ]
 
@@ -328,21 +324,9 @@ async def _write(
         if row is None:
             row = PlayerAchievement(achievement_id=achievement.id, player_id=player_id)
             session.add(row)
-        if (
-            row.earned_at is not None
-            and conditions is not None
-            and combine is not None
-            and could_not_look(conditions, rows)
-        ):
-            # A song the badge may stand on is only away: "could not look", not "gone". The
-            # whole row stays as it is, the numbers it was earned with included, until a pass
-            # can read every song again. Progress towards a badge not earned yet has no such
-            # history to lose and is counted over what is there.
-            continue
         if not outcome.earned:
             # Recomputation is the truth: one whose conditions stopped holding is revoked,
-            # which is the only way a mis-attributed score can be fully corrected. A song
-            # deleted with its files is such a reason too.
+            # which is the only way a mis-attributed score can be fully corrected.
             row.earned_at = None
         elif row.earned_at is None:
             # Earned again after a revocation is stamped fresh, deliberately: the moment an

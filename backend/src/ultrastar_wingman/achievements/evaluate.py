@@ -25,9 +25,6 @@ from .schema import (
 
 logger = logging.getLogger(__name__)
 
-# The metrics that count something written in the song itself, not in the score.
-_SONG_METRICS = frozenset({"different_artists", "different_genres", "different_decades"})
-
 
 @dataclass(frozen=True)
 class ScoreRow:
@@ -52,9 +49,6 @@ class ScoreRow:
     # 0026's reach really carries, and it is `won`'s "no" rather than a special case.
     placement: int | None = None
     field_size: int | None = None
-    # The song is not in the library, but remembered: its drive is unplugged, or its folder
-    # taken out of the settings (`songs.model.RemovedSong`). See `could_not_look`.
-    song_away: bool = False
 
     @property
     def won(self) -> bool:
@@ -157,30 +151,6 @@ def evaluate(
         progress_target=target,
         progress_session_id=progress_session,
     )
-
-
-def could_not_look(conditions: Sequence[Condition], rows: Sequence[ScoreRow]) -> bool:
-    """Whether one of these conditions needs to know something about a song that is only away.
-
-    What `evaluate` says over such rows is not that the conditions stopped holding, only that
-    a part of the record cannot be read right now, so the pass takes no badge back on it
-    (`service._write`). A condition asks about the song when it chooses songs or counts
-    artists, genres or decades. A score its own score filter drops, or on a song its list of
-    ids does not name, would not have counted anyway and is no reason to hold back.
-    """
-    return any(
-        row.song_away and not row.song_known and _might_be_kept(condition, row)
-        for condition in conditions
-        for row in rows
-    )
-
-
-def _might_be_kept(condition: Condition, row: ScoreRow) -> bool:
-    if condition.score_filter is not None and not _in_range(condition.score_filter, row.score):
-        return False
-    if condition.songs is not None:
-        return row.song_id in condition.songs.ids
-    return condition.match is not None or condition.metric in _SONG_METRICS
 
 
 def _evaluate_any(
