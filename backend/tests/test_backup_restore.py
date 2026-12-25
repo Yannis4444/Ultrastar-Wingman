@@ -15,8 +15,16 @@ import pytest
 from alembic import command
 from alembic.config import Config
 
-from backup_files import JPEG, PNG, backup_members, execute, manifest, rows, zipped
-from ultrastar_wingman.backup import folders, restore, service
+from backup_files import (
+    JPEG,
+    PNG,
+    backup_members,
+    execute,
+    manifest,
+    rows,
+    zipped,
+)
+from ultrastar_wingman.backup import database, folders, restore, service
 from ultrastar_wingman.backup.archive import BackupError
 from ultrastar_wingman.config import BootstrapSettings, sqlite_url
 from ultrastar_wingman.db import known_revisions, migrations_dir, run_migrations
@@ -289,15 +297,33 @@ async def test_a_picture_that_is_not_in_the_backup_is_none(
     ) == [(None, "manual", None, None)]
 
 
+async def test_the_picture_of_that_very_name_comes_first(
+    source: BootstrapSettings, home: BootstrapSettings
+) -> None:
+    """Both formats are there where Wingman could not delete the older one."""
+    (source.avatars_dir / "anna.jpg").write_bytes(JPEG)
+    (source.avatars_dir / "anna.webp").write_bytes(b"RIFF\x1a\0\0\0WEBPVP8X" + bytes(14))
+    await move_over(source, home)
+    await restore.apply_staged(home)
+
+    assert rows(home.database_path, "SELECT avatar_file FROM players") == [
+        (str(home.avatars_dir / "anna.png"),)
+    ]
+
+
+def upgrade(path: Path, revision: str) -> None:
+    config = Config()
+    config.set_main_option("script_location", str(migrations_dir()))
+    config.set_main_option("sqlalchemy.url", sqlite_url(path).replace("%", "%%"))
+    command.upgrade(config, revision)
+
+
 async def test_an_older_backup_is_brought_up_to_date(
     home: BootstrapSettings, tmp_path: Path
 ) -> None:
     old = tmp_path / "old.db"
-    config = Config()
-    config.set_main_option("script_location", str(migrations_dir()))
-    config.set_main_option("sqlalchemy.url", sqlite_url(old))
     # Before the avatars' source (0036) and the permission groups (0039).
-    await asyncio.to_thread(command.upgrade, config, "0035")
+    await asyncio.to_thread(upgrade, old, "0035")
     execute(
         old,
         "INSERT INTO players (id, name, registered, avatar_file, created_at)"
@@ -464,7 +490,7 @@ async def test_a_database_without_its_tables_is_not_restored(
     )
     await service.stage_restore(home, zipped(backup_members(hollow, HEAD)))
 
-    await assert_failed(home, before, "its database lacks", caplog)
+    await assert_failed(home, before, "in its database is not Wingman's", caplog)
 
 
 async def test_a_waiting_backup_that_lost_a_part_is_not_restored(
@@ -611,3 +637,102 @@ async def test_a_wingman_without_data_takes_a_restore(
 def test_a_manifest_of_this_wingman_is_one_it_takes() -> None:
     """The version and the revision are held to a shape; the ones in use have to fit it."""
     assert manifest(HEAD, app_version=service.__version__).app_version == service.__version__
+
+
+# --- A database is a program too --------------------------------------------------------------
+
+REFUSED = r"something Wingman never puts in one|its database cannot be read"
+ENDLESS = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n)"
+
+
+def hidden_trigger(path: Path) -> None:
+    """A trigger whose row in the schema says that it is a table. SQLite may refuse it itself."""
+    execute(path, "CREATE TRIGGER t AFTER INSERT ON players BEGIN DELETE FROM scores; END")
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute("PRAGMA writable_schema = ON")
+        connection.execute("UPDATE sqlite_master SET type = 'table', rootpage = 2 WHERE name = 't'")
+
+
+@pytest.mark.parametrize(
+    "statements",
+    [
+        # Every start deletes the logins: this one would never get past it.
+        [
+            "CREATE TRIGGER t BEFORE DELETE ON sessions BEGIN"
+            " SELECT count(*) FROM (WITH RECURSIVE n(i) AS"
+            " (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT i FROM n); END"
+        ],
+        # Whoever registers becomes an administrator.
+        [
+            "CREATE TRIGGER t AFTER INSERT ON users BEGIN"
+            " INSERT INTO user_groups (user_id, group_id) VALUES (new.id, 'admin'); END"
+        ],
+        # The first thing that is read of it.
+        [
+            "DROP TABLE alembic_version",
+            f"CREATE VIEW alembic_version AS {ENDLESS} SELECT i AS version_num FROM n WHERE i < 0",
+        ],
+        ["CREATE VIRTUAL TABLE t USING fts5(a)"],
+        hidden_trigger,
+    ],
+)
+async def test_a_database_with_a_program_in_it_is_refused(
+    source: BootstrapSettings,
+    home: BootstrapSettings,
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    statements: list[str] | Callable[[Path], None],
+) -> None:
+    rigged = tmp_path / "rigged.db"
+    shutil.copyfile(source.database_path, rigged)
+    add_login(rigged, "another")
+    if callable(statements):
+        statements(rigged)
+    else:
+        execute(rigged, *statements)
+
+    async with asyncio.timeout(20):
+        await refused(home, zipped(backup_members(rigged, HEAD)), REFUSED)
+
+        # Nor at the start, whatever let it in.
+        before = snapshot_of(home)
+        await move_over(source, home)
+        shutil.copyfile(rigged, home.data_dir / folders.PENDING / "wingman.db")
+        await assert_failed(home, before, "This backup is damaged", caplog)
+
+
+def test_reading_a_database_ends(
+    source: BootstrapSettings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(database, "READING_SECONDS", 0.2)
+
+    with (
+        pytest.raises(BackupError, match="does not come to an end"),
+        database._stranger(source.database_path) as connection,
+    ):
+        connection.execute(f"{ENDLESS} SELECT count(*) FROM n").fetchall()
+
+
+@pytest.mark.parametrize(
+    "statements",
+    [
+        ("DROP TABLE settings", "CREATE TABLE settings (key TEXT)"),
+        ("DROP TABLE settings", "CREATE TABLE settings (key TEXT, value TEXT)"),
+        ("ALTER TABLE settings ADD COLUMN more TEXT",),
+        (
+            "DROP TABLE settings",
+            "CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT AS (key))",
+        ),
+    ],
+)
+async def test_a_database_with_other_columns_is_not_restored(
+    source: BootstrapSettings,
+    home: BootstrapSettings,
+    caplog: pytest.LogCaptureFixture,
+    statements: tuple[str, ...],
+) -> None:
+    before = snapshot_of(home)
+    execute(source.database_path, *statements)
+    await service.stage_restore(home, zipped(backup_members(source.database_path, HEAD)))
+
+    await assert_failed(home, before, "the table 'settings' in its database", caplog)
