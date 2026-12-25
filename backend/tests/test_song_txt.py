@@ -34,6 +34,8 @@ def test_all_tags_are_parsed() -> None:
         "edition": "Party Classics",
         "creator": "wingman",
         "is_duet": False,
+        "duet_singer_1": None,
+        "duet_singer_2": None,
         # Both in seconds here: "#START:12.5" already is, "#END:210000" is milliseconds.
         "start": 12.5,
         "end": 210.0,
@@ -180,6 +182,35 @@ def test_one_duet_singer_header_alone_is_not_a_duet() -> None:
     assert (
         parse_song_txt("#TITLE:T\n#ARTIST:A\n#DUETSINGERP1:Her\n: 0 4 0 la\nE\n").is_duet is False
     )
+
+
+def duet_singers(text: str) -> tuple[str | None, str | None]:
+    txt = parse_song_txt(f"#TITLE:T\n#ARTIST:A\n{text}")
+    return txt.duet_singer_1, txt.duet_singer_2
+
+
+def test_the_singer_headers_name_the_parts() -> None:
+    txt = read_song_txt(SONGS / "duet_headers.txt")
+    assert (txt.duet_singer_1, txt.duet_singer_2) == ("Barbie", "Ken")
+    # The older spelling, and the current one first where a file has both.
+    assert duet_singers("#P1:Her\n#P2:Him\n") == ("Her", "Him")
+    assert duet_singers("#P1:Old\n#P2:Him\n#DUETSINGERP1:New\n") == ("New", "Him")
+
+
+def test_a_duet_marked_in_its_body_alone_names_nobody() -> None:
+    txt = read_song_txt(SONGS / "duet_body.txt")
+    assert (txt.is_duet, txt.duet_singer_1, txt.duet_singer_2) == (True, None, None)
+
+
+def test_a_duet_may_name_one_singer_only() -> None:
+    body = "P1\n: 0 4 0 la\nP2\n: 8 4 0 la\nE\n"
+    assert duet_singers(f"#DUETSINGERP2:Ken\n{body}") == (None, "Ken")
+    # The word some writers leave for "nothing", as in the genre.
+    assert duet_singers(f"#DUETSINGERP1:None\n#DUETSINGERP2:Ken\n{body}") == (None, "Ken")
+
+
+def test_a_song_that_is_no_duet_has_no_named_parts() -> None:
+    assert duet_singers("#DUETSINGERP1:Her\n: 0 4 0 la\nE\n") == (None, None)
 
 
 def test_a_song_without_artist_is_refused() -> None:

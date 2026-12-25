@@ -37,6 +37,11 @@ class SongRead(BaseModel):
     # touches (`scanner._mutable_values` leaves it out). The song list's *Recently added*
     # order sorts on it.
     created_at: datetime
+    # Who sings part 1 and part 2 of a duet, where the file names them. None for every other
+    # song and for a duet that names nobody. Defaulted so the generated client keeps them
+    # optional: most songs have neither.
+    duet_singer_1: str | None = None
+    duet_singer_2: str | None = None
 
 
 class SongList(BaseModel):
@@ -156,4 +161,6 @@ def read_song(song: Song) -> SongRead:
         creator=song.creator,
         # Naive coming out of SQLite; everything we write is UTC (see `as_utc`).
         created_at=as_utc(song.created_at),
+        duet_singer_1=song.duet_singer_1,
+        duet_singer_2=song.duet_singer_2,
     )

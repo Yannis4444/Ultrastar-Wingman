@@ -673,6 +673,8 @@ def _mutable_values(scanned: ScannedSong) -> dict[str, object]:
         "edition": txt.edition,
         "creator": txt.creator,
         "is_duet": txt.is_duet,
+        "duet_singer_1": txt.duet_singer_1,
+        "duet_singer_2": txt.duet_singer_2,
     }
 
 
