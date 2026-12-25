@@ -215,7 +215,9 @@ is dropped without a word, on load and so on save.
   for the first three, `SILENT_GAIN` (0 dB, no peak) for `silent`, nothing for the rest.
 - `songs.replay_gain_db` and `songs.replay_gain_peak` (migration 0037, no backfill). A rescan
   leaves them alone and clears them when the txt names an audio file of another **name** (a
-  library moved to another drive keeps them). A download writes them, or clears them.
+  library moved to another drive keeps them). A song that left the library and is found again
+  gets them back from `removed_songs` under the same rule. A download writes them, or clears
+  them.
 - `karaoke/usdx_config.write_player_config(..., replay_gain=True)` sets `[Sound]
   ReplayGain=On`, before every sing, while the setting is on; while it is off the key is the
   host's and is never written. `start_standalone` still writes no config at all.

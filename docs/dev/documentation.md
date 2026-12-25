@@ -217,8 +217,9 @@ search the other pages for it.
 
 The app links to `help/downloads.md` from the **Browser cookies** and **Extra yt-dlp
 options** settings and from a failed download, to `start/join.md` from the **Address for
-phones** setting, and to `people/single-sign-on.md` from the **Offer single sign-on**
-setting (`DOCS_LINKS` in `frontend/src/links.ts`). Keep those pages and the headings the
+phones** setting, to `people/single-sign-on.md` from the **Offer single sign-on**
+setting, and to `selector/build.md` from the **Build** step of the player selector's setup
+(`DOCS_LINKS` in `frontend/src/links.ts`). Keep those pages and the headings the
 links name, or change `DOCS_LINKS` in the same commit: `links.test.ts` fails otherwise.
 
 ### Merged pages and their redirects
@@ -693,8 +694,8 @@ own library, names, and scores never appear.
 - One player selector, called *The box by the TV*. Six reader positions, the first two
   wired with a card lying on each: one card is Leela's, the other belongs to nobody. It
   reports a firmware one version behind the bundled image, so its page offers the update
-  over Wi-Fi. Fry holds no card, which is why the **My cards** block is photographed on
-  his page.
+  over Wi-Fi. Leela holds the known card, which is why the **My cards** block is
+  photographed on her page.
 - Ultrastar Deluxe is set up on the scratch instance, so the setup banner on Home stays
   hidden. Point the **Ultrastar Deluxe folder** setting in the **Ultrastar Deluxe** group at
   the stand-in launcher's folder before capturing anything.
@@ -799,7 +800,7 @@ about, and the **Must be visible** column names that part alone.
 | `selector-device` | `selector/setup.md` | `/user/devices/:id` | The same device, running one firmware version behind the bundled image | 390x844 | The status lines, **Update firmware** and **Update over Wi-Fi**, the reader rows |
 | `user-my-cards` | `selector/: unused since the 2026-12 overhaul` | `/user` | Signed in as Leela, her own card and an unknown card both on a reader | 390x844 | The **My cards** heading, the unknown card's number with **This is mine**, and Leela's card with its glyph lit |
 | `host-picking` | `selector/index.md` | `/host` | A selection open while the device is online, both cards on their slots | 1280x720 | The song in one centered column over *Picking singers*, the slots with the card holder and **Unknown card**, and no rail |
-| `host-reel` | `host-screen/: index.md (landing page)` | `/host` | The selector's start button pressed while the device is online, with **Start a random song** set: a spun selection over both cards, the reel landed | 1280x720 | The reel at rest where the cover stands, the title and artist under it, *Picking singers*, the slots along the foot, and no rail |
+| `host-reel` | `host-screen/: index.md (landing page)` | `/host` | The selector's start button pressed while the device is online, with **Start a random song** set to a playlist that holds only "Zombie" by The Cranberries: a spun selection over both cards, the reel landed on it | 1280x720 | The reel at rest where the cover stands, the title and artist under it, *Picking singers*, the slots along the foot, and no rail |
 
 ## 7. Links and cross references
 

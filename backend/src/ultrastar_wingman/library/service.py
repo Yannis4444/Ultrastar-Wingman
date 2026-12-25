@@ -140,12 +140,14 @@ def _counted(caller_user_id: str | None) -> ColumnElement[bool]:
 async def _aggregate(
     session: AsyncSession, song_id: str, caller_user_id: str | None = None
 ) -> tuple[int, datetime | None]:
-    """A song's wish count and newest wish, under `_counted`'s rule."""
+    """A song's wish count and newest wish, under `_counted`'s rule. None at all for a song
+    that is not in the library: its wishes wait for it, and no listing has them meanwhile."""
     count, latest = (
         await session.execute(
-            select(func.count(), func.max(Wish.created_at)).where(
-                Wish.song_id == song_id, _counted(caller_user_id)
-            )
+            select(func.count(), func.max(Wish.created_at))
+            .select_from(Wish)
+            .join(Song, Song.id == Wish.song_id)
+            .where(Wish.song_id == song_id, _counted(caller_user_id))
         )
     ).one()
     return count, None if latest is None else as_utc(latest)
@@ -293,6 +295,15 @@ async def clear_wishes(session: AsyncSession, song_id: str) -> int:
     await _broadcast(session, song_id)
     logger.debug("every wish for '%s' cleared (%d)", song_id, len(wish_ids))
     return len(wish_ids)
+
+
+async def announce_song_gone(session: AsyncSession, song_id: str) -> None:
+    """Announce that a wished song dropped off the wishlist because it left the library. Its
+    wishes stay and are listed again once the song is back. Nothing goes out for a song nobody
+    wished for."""
+    if await session.scalar(select(Wish.id).where(Wish.song_id == song_id).limit(1)) is None:
+        return
+    await _broadcast(session, song_id)
 
 
 async def merge_guest_wishes(session: AsyncSession, guest_id: str, user_id: str) -> None:
@@ -820,9 +831,13 @@ async def reorder_entries(
     A song a tag keeps back (`auth.deps.HiddenSongsDep`) was never in the list the caller
     was shown, so it cannot come back in the order they send. Such an entry keeps the slot
     it sits in and the sent songs fill the rest: demanding the whole list would leave a
-    playlist holding one broken song impossible to reorder ever again.
+    playlist holding one broken song impossible to reorder ever again. The same goes for an
+    entry whose song is not in the library, which `read_playlist_detail` leaves out: its drive
+    is unplugged, and it is back in its slot when the song is.
     """
     rows = list(await _entries(session, playlist.id))
+    entries = [row.song_id for row in rows]
+    hidden |= set(entries) - set(await session.scalars(select(Song.id).where(Song.id.in_(entries))))
     visible = {row.song_id: row for row in rows if row.song_id not in hidden}
     if sorted(song_ids) != sorted(visible):
         raise OrderMismatchError

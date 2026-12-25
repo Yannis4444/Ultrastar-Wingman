@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -1338,6 +1339,75 @@ test("the Filter chip counts the reader's choices, not a tag's own hiding", asyn
   expect(screen.getByRole("button", { name: "Filter" }).textContent).toBe(
     "Filter · 1",
   );
+});
+
+test("a choice the host has since made the default is no choice any more", async () => {
+  withTags([ARCHIVE], [{ tag_id: "t-archive", song_ids: ["local:abc"] }]);
+  renderSongs([QUEEN, AFRICA]);
+  await screen.findByText("Dancing Queen");
+  const dialog = await openFilter();
+  setCriterion(dialog, "archive", "Any");
+  const filter = screen.getByRole("button", { name: "Filter" });
+  expect(filter.textContent).toBe("Filter · 1");
+
+  // Nothing hides by default any more: every chip in the panel reads *Any*, so
+  // the page is back on All.
+  withTags(
+    [{ ...ARCHIVE, hide_by_default: false }],
+    [{ tag_id: "t-archive", song_ids: ["local:abc"] }],
+  );
+  act(() => FakeSocket.deliver({ event: "tags.changed" }));
+
+  await waitFor(() => expect(filter.textContent).toBe(""));
+  expect(screen.getByRole("button", { name: "All" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(screen.getByText("Africa")).toBeInTheDocument();
+
+  // Hiding again: the *Any* is a choice once more, and still the reader's.
+  withTags([ARCHIVE], [{ tag_id: "t-archive", song_ids: ["local:abc"] }]);
+  act(() => FakeSocket.deliver({ event: "tags.changed" }));
+
+  await waitFor(() => expect(filter.textContent).toBe("Filter · 1"));
+  expect(screen.getByText("Africa")).toBeInTheDocument();
+});
+
+test.each([
+  ["a tag that is gone", () => withTags([])],
+  [
+    "a facet out of the filter",
+    () =>
+      withTags(
+        [PARTY],
+        [],
+        builtInTagReads().map((row) =>
+          row.id === "video" ? { ...row, show_in_filter: false } : row,
+        ),
+      ),
+  ],
+])("a choice about %s is set aside until it is back", async (what, change) => {
+  withTags([PARTY]);
+  renderSongs([QUEEN, AFRICA]);
+  await screen.findByText("Dancing Queen");
+  const dialog = await openFilter();
+  setCriterion(dialog, what.includes("tag") ? "party" : "Video", "Yes");
+  const filter = screen.getByRole("button", { name: "Filter" });
+  expect(filter.textContent).toBe("Filter · 1");
+
+  change();
+  act(() => FakeSocket.deliver({ event: "tags.changed" }));
+
+  await waitFor(() => expect(filter.textContent).toBe(""));
+  expect(screen.getByRole("button", { name: "All" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  withTags([PARTY]);
+  act(() => FakeSocket.deliver({ event: "tags.changed" }));
+
+  await waitFor(() => expect(filter.textContent).toBe("Filter · 1"));
 });
 
 test("Reset puts every criterion back, the hidden-by-default ones included", async () => {

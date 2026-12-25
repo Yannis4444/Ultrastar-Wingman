@@ -5,6 +5,7 @@ import {
   explainUsdxProblem,
   explainUsdxProblems,
   groupMessage,
+  handOutMessage,
   missingPermission,
   settingMessage,
   setupHeadline,
@@ -73,15 +74,39 @@ test("every refusal of the groups API has its own sentence", () => {
     ["last_admin", "There has to be one administrator left."],
   ])
     expect(groupMessage({ detail: slug }, "Nope.")).toContain(sentence);
-  // Rule 2's refusal is the ordinary 403, and anything else the fallback.
-  expect(
-    groupMessage({ detail: "missing_permission:songs.rescan" }, "Nope."),
-  ).toBe("You may not rescan the song folders. Ask the host for access.");
+  // A missing right is the ordinary 403, and anything else the fallback.
+  const refusal = { detail: "missing_permission:tags.manage" };
+  expect(groupMessage(refusal, "Nope.")).toBe(errorMessage(refusal, "Nope."));
   expect(groupMessage({ detail: "something_else" }, "Nope.")).toBe("Nope.");
   // No sentence anywhere says "role" any more.
   expect(
     errorMessage({ detail: "missing_permission:x.y" }, "Nope."),
   ).not.toMatch(/role/);
+});
+
+test("a right that was to be handed out is told from the write's own", () => {
+  const missing = (capability: string) => ({
+    detail: `missing_permission:${capability}`,
+  });
+  const NOT_HELD = "You can only hand out a right you hold yourself.";
+
+  for (const [own, other] of [
+    ["permissions.manage", "users.manage"],
+    ["users.manage", "permissions.manage"],
+  ] as const) {
+    expect(handOutMessage(missing(own), "Nope.", own)).toBe(
+      errorMessage(missing(own), "Nope."),
+    );
+    expect(handOutMessage(missing(other), "Nope.", own)).toBe(NOT_HELD);
+    expect(handOutMessage(missing("songs.delete"), "Nope.", own)).toBe(
+      NOT_HELD,
+    );
+    // Everything else is the groups API's own words, or the fallback.
+    expect(handOutMessage({ detail: "last_admin" }, "Nope.", own)).toBe(
+      "There has to be one administrator left.",
+    );
+    expect(handOutMessage(null, "Nope.", own)).toBe("Nope.");
+  }
 });
 
 test("the USDX report comes out of the object detail", () => {

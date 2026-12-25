@@ -914,7 +914,8 @@ test("a Play that failed while the page was away leaves nothing to press Play on
     await new Promise<void>((resolve) => {
       refuse = resolve;
     });
-    throw { detail: "no_selection" };
+    // Not `no_selection`, which says by itself that the selection is gone.
+    throw { detail: "already_playing" };
   });
   renderSelection();
   await screen.findByRole("button", { name: "Slot blue: empty" });
@@ -932,6 +933,382 @@ test("a Play that failed while the page was away leaves nothing to press Play on
   expect(
     await screen.findByRole("button", { name: "Pick again" }),
   ).toBeInTheDocument();
+  expect(screen.getByText("The selection was closed.")).toBeInTheDocument();
+  // Nothing of this phone's is left that could replace the running song.
+  expect(
+    screen.queryByRole("dialog", { name: "Already playing" }),
+  ).not.toBeInTheDocument();
+});
+
+test("a tap that failed while the page was away keeps the reason on screen", async () => {
+  let refuse: (() => void) | null = null;
+  setPlayerSelectionSlots.mockImplementationOnce(async () => {
+    await new Promise<void>((resolve) => {
+      refuse = resolve;
+    });
+    throw new TypeError("Failed to fetch");
+  });
+  renderSelection();
+  await screen.findByRole("button", { name: "Slot blue: empty" });
+  fireEvent.click(screen.getByRole("button", { name: "Alice" }));
+  await waitFor(() => expect(refuse).not.toBeNull());
+
+  pageHide(true);
+  pageTransition("pageshow", true);
+  await screen.findByText("The selection was closed.");
+  await act(async () => refuse?.());
+
+  expect(screen.getByText("The selection was closed.")).toBeInTheDocument();
+  expect(
+    screen.queryByText("Could not move the singers."),
+  ).not.toBeInTheDocument();
+});
+
+test("a tap that failed for an earlier selection leaves the fresh one alone", async () => {
+  let refuse: (() => void) | null = null;
+  setPlayerSelectionSlots.mockImplementationOnce(async () => {
+    await new Promise<void>((resolve) => {
+      refuse = resolve;
+    });
+    throw { detail: "no_selection" };
+  });
+  renderSelection();
+  await screen.findByRole("button", { name: "Slot blue: empty" });
+  fireEvent.click(screen.getByRole("button", { name: "Alice" }));
+  await waitFor(() => expect(refuse).not.toBeNull());
+
+  pageHide(true);
+  pageTransition("pageshow", true);
+  openPlayerSelection.mockResolvedValueOnce({
+    data: { selection: selectionFrom([]), token: "fresh-token" },
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Pick again" }));
+  await screen.findByRole("button", { name: "Play" });
+  await act(async () => refuse?.());
+
+  expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+});
+
+const FRESH_TOKEN = "fresh-token";
+
+/** Another phone takes the room, and this one takes it back: a fresh selection
+ *  with its own token and `opened_at`, nobody on its slots. */
+async function takenOverAndPickedAgain(): Promise<void> {
+  broadcast(selectionWith([], { opened_at: "2026-09-06T20:05:00.000Z" }));
+  await screen.findByText("Somebody else took over the selection.");
+  openPlayerSelection.mockResolvedValueOnce({
+    data: {
+      selection: selectionFrom([], { opened_at: "2026-09-06T20:06:00.000Z" }),
+      token: FRESH_TOKEN,
+    },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Pick again" }));
+  await waitFor(() =>
+    expect(slot("blue")).toHaveAccessibleName("Slot blue: empty"),
+  );
+}
+
+test("a tap for an earlier selection leaves the fresh one's queue alone", async () => {
+  const answers: ((fail: boolean) => void)[] = [];
+  setPlayerSelectionSlots.mockImplementation(
+    async (options: { body: { slots?: SlotCreate[] } }) => {
+      const fail = await new Promise<boolean>((resolve) => {
+        answers.push(resolve);
+      });
+      if (fail) throw new TypeError("Failed to fetch");
+      return { data: selectionFrom(options.body.slots) };
+    },
+  );
+  renderSelection();
+  await screen.findByRole("button", { name: "Slot blue: empty" });
+  fireEvent.click(screen.getByRole("button", { name: "Alice" }));
+  await waitFor(() => expect(answers).toHaveLength(1));
+  await takenOverAndPickedAgain();
+  fireEvent.click(screen.getByRole("button", { name: "Alice" }));
+  await waitFor(() => expect(answers).toHaveLength(2));
+
+  // The old tap fails while the fresh one is still on its way.
+  await act(async () => answers[0](true));
+  fireEvent.click(screen.getByRole("button", { name: "Bob" }));
+  await act(async () => {});
+  // One at a time: Bob waits for Alice's answer.
+  expect(answers).toHaveLength(2);
+
+  await act(async () => answers[1](false));
+  await waitFor(() => expect(answers).toHaveLength(3));
+  expect(setPlayerSelectionSlots.mock.calls[2][0].body.token).toBe(FRESH_TOKEN);
+  expect(putBody(2)).toEqual([
+    { color: "blue", player_id: "aaa" },
+    { color: "red", player_id: "bbb" },
+  ]);
+});
+
+/** Play with Alice on blue, answered only when the test says so: `null` is a
+ *  started song, anything else what the start is refused with. */
+async function pressHeldPlay(
+  onClose = vi.fn(),
+): Promise<(refusal: unknown) => Promise<void>> {
+  let answer: ((refusal: unknown) => void) | null = null;
+  startPlayerSelection.mockImplementationOnce(async () => {
+    const refusal = await new Promise<unknown>((resolve) => {
+      answer = resolve;
+    });
+    if (refusal !== null) throw refusal;
+    return { data: {} };
+  });
+  renderSelection(onClose);
+  await screen.findByRole("button", { name: "Slot blue: empty" });
+  fireEvent.click(screen.getByRole("button", { name: "Alice" }));
+  await waitFor(() =>
+    expect(slot("blue")).toHaveAccessibleName("Slot blue: Alice"),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Play" }));
+  await waitFor(() => expect(answer).not.toBeNull());
+  return (refusal) => act(async () => answer?.(refusal));
+}
+
+test.each([
+  ["no_selection", { detail: "no_selection" }],
+  ["already_playing", { detail: "already_playing" }],
+  [
+    "a setup problem",
+    {
+      detail: {
+        error: "usdx_not_configured",
+        problems: ["'songs.directory' is not set"],
+      },
+    },
+  ],
+  ["a network failure", new TypeError("Failed to fetch")],
+])(
+  "an old Play refused with %s leaves the fresh selection alone",
+  async (_, refusal) => {
+    const onClose = vi.fn();
+    const answer = await pressHeldPlay(onClose);
+    await takenOverAndPickedAgain();
+
+    await answer(refusal);
+
+    // Still picking: no other dialog, no notice, and the room still held.
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(releases()).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Bob" }));
+    await waitFor(() =>
+      expect(setPlayerSelectionSlots.mock.lastCall?.[0].body.token).toBe(
+        FRESH_TOKEN,
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Play" })).toBeEnabled(),
+    );
+  },
+);
+
+/** The group the next picker opens with. */
+function remembered(): unknown {
+  return JSON.parse(
+    window.localStorage.getItem("wingman.playerSlots") ?? "null",
+  );
+}
+
+test("an old Play that starts after all gives the fresh selection back", async () => {
+  const onClose = vi.fn();
+  const answer = await pressHeldPlay(onClose);
+  await takenOverAndPickedAgain();
+  fireEvent.click(screen.getByRole("button", { name: "Bob" }));
+  await waitFor(() =>
+    expect(slot("blue")).toHaveAccessibleName("Slot blue: Bob"),
+  );
+
+  await answer(null);
+
+  // Alice is who sings, whoever stands on the fresh selection.
+  expect(remembered()).toEqual({ blue: "aaa" });
+
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(releases()).toHaveLength(1);
+  expectRelease(releases()[0], FRESH_TOKEN);
+});
+
+test("a fresh selection that is closed says so while an old Play still waits", async () => {
+  const answer = await pressHeldPlay();
+  await takenOverAndPickedAgain();
+
+  broadcast(null);
+
+  expect(screen.getByText("The selection was closed.")).toBeInTheDocument();
+  await answer({ detail: "no_selection" });
+  expect(screen.getByText("The selection was closed.")).toBeInTheDocument();
+});
+
+test("a Play that starts with no selection left remembers its own group", async () => {
+  const onClose = vi.fn();
+  const answer = await pressHeldPlay(onClose);
+  await takenOverAndPickedAgain();
+  fireEvent.click(screen.getByRole("button", { name: "Bob" }));
+  await waitFor(() =>
+    expect(slot("blue")).toHaveAccessibleName("Slot blue: Bob"),
+  );
+  broadcast(null);
+
+  await answer(null);
+
+  expect(remembered()).toEqual({ blue: "aaa" });
+  expect(onClose).toHaveBeenCalledTimes(1);
+  // Closed by the room, so there was nothing to give back.
+  expect(releases()).toHaveLength(0);
+});
+
+test("a tap after Play is not who is remembered as singing", async () => {
+  const answer = await pressHeldPlay();
+  fireEvent.click(screen.getByRole("button", { name: "Bob" }));
+  await waitFor(() =>
+    expect(slot("red")).toHaveAccessibleName("Slot red: Bob"),
+  );
+
+  await answer(null);
+
+  expect(remembered()).toEqual({ blue: "aaa" });
+});
+
+/** The two ways this phone hears that its selection is gone while Play waits. */
+const CLOSED_MEANWHILE: [string, () => Promise<void>][] = [
+  ["the room says so", async () => broadcast(null)],
+  [
+    "a tap is told so",
+    async () => {
+      setPlayerSelectionSlots.mockRejectedValueOnce({ detail: "no_selection" });
+      fireEvent.click(screen.getByRole("button", { name: "Bob" }));
+      await waitFor(() =>
+        expect(setPlayerSelectionSlots).toHaveBeenCalledTimes(2),
+      );
+      await act(async () => {});
+    },
+  ],
+];
+
+const REFUSALS: [string, unknown][] = [
+  ["already_playing", { detail: "already_playing" }],
+  ["a network failure", new TypeError("Failed to fetch")],
+  [
+    "a setup problem",
+    {
+      detail: {
+        error: "usdx_not_configured",
+        problems: ["'songs.directory' is not set"],
+      },
+    },
+  ],
+  ["no_selection", { detail: "no_selection" }],
+];
+
+test.each(
+  CLOSED_MEANWHILE.flatMap(([how, close]) =>
+    REFUSALS.map(([what, refusal]) => ({ how, close, what, refusal })),
+  ),
+)(
+  "closed while Play waits ($how), then $what: it says closed",
+  async ({ close, refusal }) => {
+    const answer = await pressHeldPlay();
+    await close();
+    // Until the answer it may be this phone's own song that closed it.
+    expect(
+      screen.queryByText("The selection was closed."),
+    ).not.toBeInTheDocument();
+
+    await answer(refusal);
+
+    expect(screen.getByText("The selection was closed.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pick again" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
+    // Neither *Already playing* nor the setup guide over a selection that is gone.
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  },
+);
+
+test.each(CLOSED_MEANWHILE)(
+  "closed while Play waits (%s), then the song starts: the picker closes",
+  async (_, close) => {
+    const onClose = vi.fn();
+    const answer = await pressHeldPlay(onClose);
+    await close();
+    expect(
+      screen.queryByText("The selection was closed."),
+    ).not.toBeInTheDocument();
+
+    await answer(null);
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(remembered()).toEqual({ blue: "aaa" });
+    expect(releases()).toHaveLength(0);
+  },
+);
+
+test("a tap refused for a closed selection still says so once Play is over", async () => {
+  const answer = await pressHeldPlay();
+  await answer({ detail: "already_playing" });
+  const question = screen.getByRole("dialog", { name: "Already playing" });
+  fireEvent.click(within(question).getByRole("button", { name: "Cancel" }));
+  setPlayerSelectionSlots.mockRejectedValueOnce({ detail: "no_selection" });
+  fireEvent.click(screen.getByRole("button", { name: "Bob" }));
+
+  expect(
+    await screen.findByText("The selection was closed."),
+  ).toBeInTheDocument();
+});
+
+test("a Play that landed while the page was away closes the picker", async () => {
+  const onClose = vi.fn();
+  const answer = await pressHeldPlay(onClose);
+  pageHide(true);
+  pageTransition("pageshow", true);
+  // Not lost yet: only the answer tells whether the song started.
+  expect(
+    screen.queryByText("The selection was closed."),
+  ).not.toBeInTheDocument();
+
+  await answer(null);
+
+  expect(onClose).toHaveBeenCalledTimes(1);
+  // The one the page sent when it was left.
+  expect(releases()).toHaveLength(1);
+  expectRelease(releases()[0]);
+});
+
+test.each([
+  [
+    "closed",
+    () => FakeSocket.deliver({ event: "selection.changed", selection: null }),
+  ],
+  [
+    "left and come back to",
+    () => {
+      pageHide(true);
+      pageTransition("pageshow", true);
+    },
+  ],
+])("a selection %s takes the replace prompt with it", async (_, lose) => {
+  startPlayerSelection.mockRejectedValueOnce({ detail: "already_playing" });
+  renderSelection();
+  await screen.findByRole("button", { name: "Slot blue: empty" });
+  fireEvent.click(screen.getByRole("button", { name: "Alice" }));
+  await waitFor(() =>
+    expect(slot("blue")).toHaveAccessibleName("Slot blue: Alice"),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Play" }));
+  await screen.findByRole("dialog", { name: "Already playing" });
+
+  act(lose);
+
+  expect(
+    await screen.findByText("The selection was closed."),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("dialog", { name: "Already playing" }),
+  ).not.toBeInTheDocument();
 });
 
 test("the countdown never reads zero", async () => {

@@ -199,6 +199,40 @@ test("a name another group holds is refused in words", async () => {
   );
 });
 
+test.each([
+  ["permissions.manage", "You may not manage groups. Ask the host for access."],
+  ["users.manage", "You can only hand out a right you hold yourself."],
+  ["songs.delete", "You can only hand out a right you hold yourself."],
+])("a save refused for %s says which act it was", async (right, sentence) => {
+  updateGroup.mockRejectedValue({ detail: `missing_permission:${right}` });
+  renderEditor(`/user/groups/${DJS}`);
+
+  fireEvent.change(await screen.findByLabelText("Name"), {
+    target: { value: "Music crew" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(sentence);
+});
+
+test("a delete hands nothing out, so its refusal is the ordinary one", async () => {
+  deleteGroup.mockRejectedValue({
+    detail: "missing_permission:permissions.manage",
+  });
+  renderEditor(`/user/groups/${DJS}`);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Delete group" }));
+  fireEvent.click(
+    within(await screen.findByRole("dialog")).getByRole("button", {
+      name: /Delete/,
+    }),
+  );
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "You may not manage groups. Ask the host for access.",
+  );
+});
+
 test("a built-in keeps its name: the heading is the name and there is no Delete", async () => {
   renderEditor("/user/groups/guest");
 

@@ -23,7 +23,12 @@ import GroupCapabilities, {
 import LoadError from "../components/LoadError";
 import Loading from "../components/Loading";
 import PageHeader from "../components/PageHeader";
-import { askForAccess, errorDetail, groupMessage } from "../errors";
+import {
+  askForAccess,
+  errorDetail,
+  groupMessage,
+  handOutMessage,
+} from "../errors";
 import { ADMIN, GUEST, USER, isBuiltIn } from "../groups";
 import { useGroups } from "../hooks/useGroups";
 import { leaveDeleted } from "../leaveDeleted";
@@ -176,7 +181,11 @@ function Editor({ groupId }: { groupId: string | undefined }) {
   const refusal = (cause: unknown): string =>
     errorDetail(cause) === "duplicate_group_name"
       ? `A group called "${trimmed}" already exists. Pick another name.`
-      : groupMessage(cause, "Could not save the group.");
+      : handOutMessage(
+          cause,
+          "Could not save the group.",
+          "permissions.manage",
+        );
 
   const save = async () => {
     if (saveDisabled) return;

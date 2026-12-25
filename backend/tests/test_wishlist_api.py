@@ -831,3 +831,19 @@ async def test_no_spin_picks_from_a_hidden_player_s_wishes(
     async with admin_client(app_with_songs) as admin:
         await set_hidden(admin, alice_player, False)
     assert await top_and_pools() == everybody
+
+
+async def test_a_wish_for_a_song_that_is_not_listed_is_never_counted(
+    session: AsyncSession, broadcast_events: list[dict[str, object]]
+) -> None:
+    """The wish of a song that is away goes along with the login and is kept, but no listing
+    has it, so the event says none."""
+    session.add(Wish(song_id="usdb:away", guest_id="g"))
+    await session.commit()
+
+    await library.merge_guest_wishes(session, "g", "u")
+
+    assert [(event["event"], event["count"]) for event in broadcast_events] == [
+        ("wishlist.updated", 0)
+    ]
+    assert (await session.scalars(select(Wish.user_id))).all() == ["u"]

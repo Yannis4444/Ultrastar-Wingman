@@ -21,11 +21,23 @@ would compute it.
 Deleting a song takes the song *directory* with it, not only the row: a row alone would be
 put straight back by the next startup scan, so "delete" would mean "hide until the next
 restart". The files go first and the row second — the other way round, a failed `rmtree`
-would leave a folder nothing points at any more, which the next scan re-imports under a
-fresh `local:` id and a lost history. A folder that also holds another song — a second song
-file beside the song's own, or a song folder below it, the library being scanned at every
-depth — is refused rather than taken: removing the folder would delete a song nobody asked to
-delete (`folders.find_other_song`).
+would leave a folder nothing points at any more, which the next scan puts straight back. Of the
+files the song's own txt goes last (`_remove_files`), so a delete that failed on a file still
+open somewhere can be repeated until the folder is gone. A folder that also holds another song —
+a second song file beside the song's own, or a song folder below it, the library being scanned
+at every depth — is refused rather than taken: removing the folder would delete a song nobody
+asked to delete (`folders.find_other_song`).
+
+Files are only ever taken while the row still describes the folder (`_remove_directory`). A
+song stays listed after the songs folder was changed, until the next rescan or start
+(`scanner.scan_changed_folders`), and by then its folder may be no part of the library, hold
+everything but the song, or be another row's: a song file that lay loose in a wrongly chosen
+`Downloads` would take all of it along. Deleting such a leftover takes the row alone, as the
+next rescan would, and like the rescan remembers its id (`scanner.remember`): whenever Wingman
+did not remove the folder itself, one already gone included, the song has its history back
+when a scan finds it again. A folder Wingman did remove was deleted on purpose, and nothing is
+remembered: copied back in, it has none of its history (only another copy of the song, removed
+from another place before, may still be recognized in it).
 
 What the referencing tables do is deliberately *nothing*, which is exactly what a song
 leaving the library in a scan already means to them, and every one of them documents it:
@@ -35,16 +47,19 @@ listings already skip, and a finished download keeps its row as history. A `usdb
 that is downloaded again gets that very id back (`scanner.scan_song_directory`), so its
 tags, its comments and what it scored come back with it.
 
-The one exception is the wishlist: a wish is "somebody should sing this tonight", and
-after the file is gone nobody can. Those rows go, with the count broadcast the wishlist
-tiles listen for.
+The one exception is the wishlist: a wish is "somebody should sing this tonight", and once
+Wingman removed the files nobody can. Those rows go, with the count broadcast the wishlist
+tiles listen for. A song that only left the list keeps its wishes like the rest of its history,
+as after a scan: the listing skips them until the song is back.
 """
 
 import asyncio
+import contextlib
 import logging
 import os
 import shutil
 from pathlib import Path
+from typing import Literal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -127,8 +142,10 @@ class SongGoneError(RuntimeError):
 
 class SongFilesError(RuntimeError):
     """The folder could not be removed — on Windows usually a file still open somewhere.
-    The row is untouched, so the song is still whole (or whatever survived is, and the next
-    scan reconciles it)."""
+    The row and the song's txt are still there, so the delete can be repeated; other files of
+    the folder may be gone already. Only where the emptied folder would not go and the txt could
+    not be put back either is the txt gone too: the next delete then takes the row alone, and an
+    empty folder stays."""
 
     def __init__(self, directory: Path, cause: OSError) -> None:
         super().__init__(f"cannot delete '{directory}': {cause}")
@@ -268,9 +285,13 @@ def _replace(path: Path, data: bytes) -> None:
 
 
 async def delete_song(session: AsyncSession, song: Song) -> None:
-    """Delete a song: its folder on disk, then its row. Raises `SongGoneError`,
-    `SongIsPlayingError`, `LibraryRootError`, `SharedSongFolderError` or `SongFilesError` —
-    in each case nothing has been deleted."""
+    """Delete a song: its folder on disk, then its row, then its wishes. The row alone when it
+    no longer describes that folder or the folder is gone already: the song is then remembered,
+    and everything about it, the wishes included, is back when a scan finds it again.
+
+    Raises `SongGoneError`, `SongIsPlayingError`, `LibraryRootError` or
+    `SharedSongFolderError`, and then nothing has been deleted, or `SongFilesError`, and then
+    the row and the song's txt are still there (but see there) and other files may be gone."""
     song_id = song.id
     # The scanner's lock: a scan that listed the directories before this ran would
     # otherwise re-add the row after the commit below, and the song would be back.
@@ -290,39 +311,115 @@ async def delete_song(session: AsyncSession, song: Song) -> None:
         directory = Path(current.directory)
         roots = await scanner.configured_roots(session)
         # `resolve()` and `rmtree` both touch the file system, so both belong in a thread.
-        await asyncio.to_thread(_remove_directory, directory, roots, Path(current.txt_file))
+        folder = await asyncio.to_thread(
+            _remove_directory, directory, roots, Path(current.txt_file)
+        )
         label = song_label(current)
+        if folder == "removed":
+            await scanner.forget(session, current)
+        else:
+            await scanner.remember(session, [current])
         await session.delete(current)
         await session.commit()
-        logger.info("Deleted %s and its folder %s", label, directory)
+        if folder == "removed":
+            logger.info("Deleted %s and its folder", label)
+        elif folder == "left":
+            logger.info("Took %s out of the library. None of its files was removed", label)
+        else:
+            logger.info("Took %s out of the library. Its folder is not there", label)
+        logger.debug("the folder of %s: %s (%s)", label, directory, folder)
 
     # After the commit: the wishes for a song nobody can sing any more, and the news for
     # every other phone in the room. Both are about a song that no longer exists, so
     # neither may run before the row is actually gone.
-    await library.clear_wishes(session, song_id)
+    if folder == "removed":
+        await library.clear_wishes(session, song_id)
+    else:
+        await library.announce_song_gone(session, song_id)
     await event_bus.broadcast(SongDeleted(song_id=await tags.public_song_id(session, song_id)))
 
 
-def _remove_directory(directory: Path, roots: list[Path], own_txt: Path) -> None:
+def _remove_directory(
+    directory: Path, roots: list[Path], own_txt: Path
+) -> Literal["removed", "left", "gone"]:
     """Blocking. Removes the song folder, or does nothing when it is already gone —
-    a row whose files vanished is exactly what this endpoint has to be able to clean up."""
+    a row whose files vanished is exactly what this endpoint has to be able to clean up.
+    "left" when the folder is there and stays.
+
+    Files are removed only when this row verifiably still describes that folder. After the
+    refusals, which come first, every one of these has to hold, or every file stays: the
+    row's path is the folder's own (the scan records resolved paths, so another spelling is a
+    stale one, leading through a junction left behind or a changed case to a folder that
+    another row stands for); the row's song txt is still a file in it (else what is left there
+    is not the song's); and the library leads to it now (`_is_in_library`). Raises
+    `SongFilesError` when a file or the folder will not go, normally with the txt still in it."""
     resolved = directory.resolve()
+    resolved_roots = [root.resolve() for root in roots]
     # A configured root, *or anything above one* — `D:\` above `D:\songs` is the same
     # catastrophe one level bigger — and a drive root even when nothing is configured under
     # it. `is_relative_to` is the equality check as well: a root is relative to itself.
     if resolved == Path(resolved.anchor) or any(
-        root.resolve().is_relative_to(resolved) for root in roots
+        root.is_relative_to(resolved) for root in resolved_roots
     ):
         raise LibraryRootError(resolved)
     if not resolved.is_dir():
         logger.debug("song directory %s is already gone", resolved)
-        return
+        return "gone"
     # Asked of the disk and not of the rows: a song folder copied in below this one since
     # the last scan has no row yet, and would go all the same.
     other = folders.find_other_song(resolved, besides=own_txt.resolve())
     if other is not None:
         raise SharedSongFolderError(resolved, other)
+    if (
+        str(resolved) != str(directory)
+        or own_txt.parent != directory
+        or not os.path.isfile(own_txt)
+        or not _is_in_library(resolved, resolved_roots)
+    ):
+        return "left"
     try:
-        shutil.rmtree(resolved)
+        _remove_files(resolved, own_txt)
     except OSError as error:
         raise SongFilesError(resolved, error) from error
+    return "removed"
+
+
+def _remove_files(directory: Path, own_txt: Path) -> None:
+    """Blocking. Removes the folder and everything in it, the song's own txt last.
+
+    The txt is what says that the folder is the song's (`_remove_directory`): were it gone
+    after a failure halfway, the next try would take the row alone and leave the rest. So it is
+    also put back when the emptied folder itself will not go, which is how Windows treats one
+    that another program has open; if that fails as well, all that is left is an empty folder. A
+    link is removed and never followed, as `rmtree` does it further down."""
+    with os.scandir(directory) as iterator:
+        entries = [entry for entry in iterator if not _is_same_file(entry.path, own_txt)]
+    for entry in entries:
+        if entry.is_dir(follow_symlinks=False) and not entry.is_junction():
+            shutil.rmtree(entry.path)
+        else:
+            os.unlink(entry.path)
+    txt = own_txt.read_bytes()
+    own_txt.unlink()
+    try:
+        directory.rmdir()
+    except OSError:
+        with contextlib.suppress(OSError):
+            own_txt.write_bytes(txt)
+        raise
+
+
+def _is_same_file(path: str, other: Path) -> bool:
+    return os.path.normcase(path) == os.path.normcase(other)
+
+
+def _is_in_library(directory: Path, roots: list[Path]) -> bool:
+    """Blocking. Whether the configured folders, all paths resolved, still lead to this one.
+
+    A song behind a link or junction is recorded under its real path, outside every root, and
+    is the library's all the same: only walking the roots as the scan does tells it from a
+    folder that was one of them once. A folder the walk could not reach, because one above it
+    cannot be listed, counts as not found: nothing is removed on doubt."""
+    if any(directory.is_relative_to(root) for root in roots):
+        return True
+    return any(folder.path == directory for folder in folders.walk(roots).folders)

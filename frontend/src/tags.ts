@@ -497,6 +497,34 @@ export function facetShown(builtIns: BuiltInTags, facet: FacetId): boolean {
 }
 
 /**
+ * The reader's choices that still stand. The host can move the ground under a
+ * stored one: switch a tag's `hide_by_default`, so the choice asks for no more
+ * than the default; delete the tag or take it out of the reader's sight; take a
+ * facet out of the filter. The panel then shows nothing chosen, and so must the
+ * chips and their number. Worked out from the stored choices each time, so one
+ * counts again as soon as it means something again.
+ */
+export function standingOverrides(
+  tags: readonly TagRead[],
+  builtIns: BuiltInTags,
+  overrides: CriteriaOverrides,
+): CriteriaOverrides {
+  const defaults = defaultTagCriteria(tags);
+  return {
+    ...overrides,
+    tags: new Map(
+      [...overrides.tags].filter(
+        ([tagId, criterion]) =>
+          defaults.has(tagId) && criterion !== defaults.get(tagId),
+      ),
+    ),
+    facets: new Map(
+      [...overrides.facets].filter(([facet]) => facetShown(builtIns, facet)),
+    ),
+  };
+}
+
+/**
  * The defaults with the reader's choices laid over them. An override for a tag
  * the reader may no longer view is dropped rather than applied: the panel has no
  * row for it, so nothing on screen would explain why the list is short. Same for

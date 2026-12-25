@@ -287,7 +287,11 @@ exception). Tests identify glyphs with `iconNames()` from `src/test/icons.ts`.
   act here keeps its state's drawing at 40% opacity under `aria-disabled` — the glyph and
   the bar, never the button, whose focus ring would fade with it — and stays focusable. Its name is the option's (`aria-label` and `title`), never the action. The share
   panel's options row (share-cards §5) is its first user; `eye` / `eye-off` stay glyphs,
-  reading a state that is not an option.
+  reading a state that is not an option. An `aria-pressed` icon button whose glyph does not
+  change shape when it is on and whose on state is the blue fill (a playlist's Edit and Follow,
+  the achievements' Arrange; not the icon picker's cells, whose chosen cell is `--input-bg`)
+  takes no hover fill while it is off, on any device: a pointer lights its glyph to `--color` and
+  nothing else, and on it looks the same under a pointer as at rest.
 - **A link that leaves Wingman from a line of text** is `ExternalLink`
   (`components/ExternalLink.tsx`): the words in the line's own size and colour, underlined,
   `--color` on hover, and a trailing `external-link` at 1em glued to them; its focus ring
@@ -312,7 +316,12 @@ exception). Tests identify glyphs with `iconNames()` from `src/test/icons.ts`.
   `DownloadHelp`, which for a failure over cookies puts one line above the links and, for
   `settings.manage`, a link to the *Browser cookies* setting before the help: a router
   `Link` in `.external-link`'s look **without** the glyph, because it stays in Wingman.
-  Everybody else reads *Ask the host.* at the end of the line. *Log in* on *Your scores* for
+  Everybody else reads *Ask the host.* at the end of the line. The **USDB login card** follows
+  the same rule (the owner's decision of 2026-12-24): its form is for `settings.manage` alone,
+  and a reader without it reads the card's sentence ending in *Ask the host.* where only the
+  host can put it right (no account, refused credentials, a failed login; `ASKING_MESSAGES` in
+  `pages/Usdb.tsx`), but not for a USDB that cannot be reached, which is out of the host's hands
+  too. *Log in* on *Your scores* for
   a guest wears the same look, for the same reason.
 - **`Loading`** (`components/Loading.tsx`) is the only loading indicator — every `Suspense`
   fallback and `isPending` branch uses it. `SongSpinner` is the reel, not a loader.
@@ -891,7 +900,12 @@ saved) where a jump to the top would throw away the place they were working in.
   *Change your picture*, `image` in its lower-right corner on `--highlight-blue-dark` — and a
   refusal is one `.error-notice` under the head, inside the tile. The host draws `shield` in
   the avatar's square on `--input-bg` over *Host screen*; logged out there is no tile, the `h1`
-  *You* over the login form; nothing is drawn before `/auth/me` answers. Uncapped on a wide
+  *You* over the login form; nothing is drawn before `/auth/me` answers. While Wingman has no
+  account, both forms that make one (*New account*, and the name a first single sign-on is
+  asked for) say *The first account becomes the administrator.* to every reader, one quiet
+  `.login-hint` (`FirstAccountNote`; the owner's decision of 2026-12-24): whoever makes the
+  first one runs the place, and that must not be a surprise. It goes from an open form once
+  somebody else was first. Uncapped on a wide
   screen, unlike the stage: it starts at the gutter like every section under it. The record
   is the score overview of every score the reader has, on the page gutter, unnamed and with
   no action, and no favorites count: favorites are a filter, not an achievement. Under it *All
@@ -934,8 +948,8 @@ saved) where a jump to the top would throw away the place they were working in.
   `permissions.manage`; `/user/permissions` redirects there) is the tags admin's shape, one row
   per group in one fixed order — Guest, User, the host's groups by name, Admin last: the 40px
   square (`users` on `--input-bg` in `--color-darker`, `shield` for Admin), the name, a meta
-  line saying who is in it and what it gives — *Everybody without an account · 8 rights*,
-  *Every account · 13 rights*, *3 members · adds 11 rights*, *2 members · every right* — and a
+  line saying who is in it and what it gives — *Everybody without an account · 11 rights*,
+  *Every account · 16 rights*, *3 members · adds 11 rights*, *2 members · every right* — and a
   `chevron-right`; Admin's row is no link and has no chevron, its line already saying there is
   nothing to edit. One `.section-note` over the rows: *Rights are given through groups. Every account is in User. A group adds
   its rights to User's. Admins hold every right, so nothing here can lock the host out.* The

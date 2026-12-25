@@ -12,7 +12,7 @@ Every score is filed under a player, whether that player has an account or not.
 
 | | What it is | What it can do by default |
 |---|---|---|
-| **Guest** | Anybody at the party without an account | Browse songs, add wishes, start a song, see tonight's scores |
+| **Guest** | Anybody at the party without an account | Browse and download songs, add wishes, start a song, see tonight's scores |
 | **Account** | A name and a password somebody registered | All of that, plus favorites, playlists, comments, past parties, the background music, and stopping a song |
 | **Player** | The name a score is filed under | Stand on a microphone color, collect scores and earn badges |
 

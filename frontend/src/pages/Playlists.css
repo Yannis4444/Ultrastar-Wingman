@@ -245,11 +245,28 @@
   margin: 12px 16px 4px 16px;
 }
 
-/* The pressed Edit button, lit like a pressed chip. */
-.playlist-actions [aria-pressed="true"] {
+/* The pressed Edit and Follow buttons, lit like a pressed chip and just the
+   same under a pointer. */
+.playlist-actions [aria-pressed="true"],
+.playlist-actions [aria-pressed="true"]:hover:enabled {
   color: var(--highlight-blue-light);
   background-color: var(--highlight-blue-dark);
   border-color: var(--highlight-blue-light);
+}
+
+/* The blue fill is the only sign of these two being on, so the icon button's
+   hover fill stays off the one that is not: a phone keeps `:hover` on what was
+   tapped last (§1.12), and a playlist just unfollowed read as still followed.
+   A pointer lights the glyph alone. */
+.playlist-actions [aria-pressed="false"]:hover:enabled {
+  color: var(--color-dark);
+  background: none;
+}
+
+@media (hover: hover) {
+  .playlist-actions [aria-pressed="false"]:hover:enabled {
+    color: var(--color);
+  }
 }
 
 /* 8px plus the row's own 8px of padding: the same axis the playlists list

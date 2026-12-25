@@ -91,11 +91,6 @@ grows faster than you like, take the right away:
 
 **Trusted** keeps the rights.
 
-!!! note
-    An installation from before this default keeps the rights it has. If guests
-    cannot download there, tick the same three rights in **Guest** and
-    **User**.
-
 ## Delete a group
 
 1. Open the group.
@@ -105,6 +100,9 @@ Its members keep their accounts and lose the rights the group gave them. The
 group also disappears from every [tag](../tags/index.md) that named it.
 
 ??? note "Less common cases"
+    - **Guests cannot download songs.** Their group lacks the rights. Tick
+      **Search** under **USDB**, and **View** and **Manage** under
+      **Downloads**, in **Guest** and in **User**.
     - **A helper who may manage accounts or groups** can always take a right
       away, except from Admin. Only an administrator can delete an
       administrator's account.

@@ -113,9 +113,12 @@ class Api:
     cookies: dict[str, str]
 
     def request(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
-        response = httpx.request(
-            method, f"{self.base}/api/v1{path}", cookies=self.cookies, timeout=60.0, **kwargs
-        )
+        try:
+            response = httpx.request(
+                method, f"{self.base}/api/v1{path}", cookies=self.cookies, timeout=60.0, **kwargs
+            )
+        except httpx.HTTPError as error:
+            raise SeedError(f"{method} {path} got no answer: {error!r}") from error
         if response.status_code >= 400:
             raise SeedError(f"{method} {path} answered {response.status_code}: {response.text}")
         return response
@@ -724,12 +727,15 @@ def device_report(state: State) -> None:
     device = state.data.get("device")
     if device is None:
         raise SeedError("no device in the state file — run 'seed.py up' first")
-    response = httpx.post(
-        f"{state.data['base_url']}/api/v1/devices/report",
-        json=device["report"],
-        headers={"Authorization": f"Bearer {device['token']}"},
-        timeout=30.0,
-    )
+    try:
+        response = httpx.post(
+            f"{state.data['base_url']}/api/v1/devices/report",
+            json=device["report"],
+            headers={"Authorization": f"Bearer {device['token']}"},
+            timeout=30.0,
+        )
+    except httpx.HTTPError as error:
+        raise SeedError(f"the device report got no answer: {error!r}") from error
     if response.status_code >= 400:
         raise SeedError(f"the device report answered {response.status_code}: {response.text}")
 

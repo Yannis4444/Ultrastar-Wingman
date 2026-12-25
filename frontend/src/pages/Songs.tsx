@@ -54,6 +54,7 @@ import {
   NO_OVERRIDES,
   passesSongCriteria,
   sameOverrides,
+  standingOverrides,
   SUNG_ONLY,
   type TagCriterion,
   tagColorClass,
@@ -172,7 +173,7 @@ export default function Songs() {
   // Only so clearing can hand the caret back: the X disappears with the text it
   // clears, and focus would otherwise land nowhere.
   const searchInput = useRef<HTMLInputElement>(null);
-  const [overrides, setOverrides] = useState<CriteriaOverrides>(NO_OVERRIDES);
+  const [chosen, setOverrides] = useState<CriteriaOverrides>(NO_OVERRIDES);
   const [recentMode, setRecentMode] = useState(false);
   const [filtering, setFiltering] = useState(false);
   const [selected, setSelected] = useState<SongRead | null>(null);
@@ -236,6 +237,12 @@ export default function Songs() {
   // the page with no pressed filter and no way back.
   const showRecent = recent.songs.length > 0 || recentMode;
 
+  // What the reader chose, without what a change to the tags has since emptied
+  // of meaning.
+  const overrides = useMemo(
+    () => standingOverrides(tags.tags, tags.builtIns, chosen),
+    [tags.tags, tags.builtIns, chosen],
+  );
   // What the page is actually filtering on: the defaults the tags dictate, with
   // whatever the reader set in the panel laid over them.
   const criteria = useMemo(

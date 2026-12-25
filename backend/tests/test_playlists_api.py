@@ -825,6 +825,36 @@ async def test_reordering_must_be_a_permutation(app_with_songs: FastAPI) -> None
         assert song_ids(await detail(client, playlist_id)) == [THIRD_SONG, SONG, OTHER_SONG]
 
 
+async def test_an_entry_whose_song_is_away_keeps_its_slot_in_a_new_order(
+    app_with_songs: FastAPI,
+) -> None:
+    """Its song is not in the list the reader was shown, so it cannot be in the order they
+    send; and nothing of it is lost."""
+    client = await account(app_with_songs, "singer")
+    async with client:
+        playlist = await create(client, "Party")
+        for song_id in (SONG, OTHER_SONG, THIRD_SONG):
+            await add_entry(client, playlist["id"], song_id)
+        async with factory(app_with_songs)() as session:
+            song = await session.get(Song, OTHER_SONG)
+            await session.delete(song)
+            await session.commit()
+        assert song_ids(await detail(client, playlist["id"])) == [SONG, THIRD_SONG]
+
+        reordered = await client.put(
+            f"/api/v1/playlists/{playlist['id']}/entries",
+            json={"song_ids": [THIRD_SONG, SONG]},
+        )
+
+        assert reordered.status_code == 200, reordered.text
+        assert song_ids(reordered.json()) == [THIRD_SONG, SONG]
+    assert await stored_positions(app_with_songs, playlist["id"]) == [
+        (THIRD_SONG, 0),
+        (OTHER_SONG, 1),
+        (SONG, 2),
+    ]
+
+
 async def test_unknown_playlists_are_404(app_with_songs: FastAPI) -> None:
     client = await account(app_with_songs, "singer")
     async with client:

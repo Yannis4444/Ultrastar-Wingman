@@ -16,6 +16,7 @@ import {
   passesSongCriteria,
   passesTagCriteria,
   sameOverrides,
+  standingOverrides,
   songDecade,
   songEdition,
   songGenre,
@@ -345,6 +346,42 @@ it("tells the chips apart by what the reader chose, not by the result", () => {
       { tags: new Map(), facets: new Map([["genre", "Rock"]]) },
     ),
   ).toBe(false);
+});
+
+it("keeps a choice only while it asks for something", () => {
+  const chosen = {
+    tags: new Map([
+      ["archive", "any" as const],
+      ["party", "yes" as const],
+    ]),
+    facets: new Map([["genre" as const, "Pop"]]),
+  };
+
+  // The archive tag hides by default, so *Any* is a choice.
+  expect(standingOverrides([ARCHIVE, PARTY], BUILT_INS, chosen)).toEqual(
+    chosen,
+  );
+  // The host switched that off: the same *Any* asks for nothing.
+  const shown = { ...ARCHIVE, hide_by_default: false };
+  expect(standingOverrides([shown, PARTY], BUILT_INS, chosen)).toEqual({
+    ...chosen,
+    tags: new Map([["party", "yes"]]),
+  });
+  // The party tag is deleted, or out of the reader's sight.
+  expect(standingOverrides([ARCHIVE], BUILT_INS, chosen)).toEqual({
+    ...chosen,
+    tags: new Map([["archive", "any"]]),
+  });
+  // The genre is no chip in the panel any more.
+  const noGenre = builtInTags(
+    builtInTagReads().map((row) =>
+      row.id === "genre" ? { ...row, show_in_filter: false } : row,
+    ),
+  );
+  expect(standingOverrides([ARCHIVE, PARTY], noGenre, chosen)).toEqual({
+    ...chosen,
+    facets: new Map(),
+  });
 });
 
 it("lifts only the hiding nobody asked for", () => {

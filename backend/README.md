@@ -59,8 +59,22 @@ path per line) are the roots Wingman scans; every folder at any depth below them
 a root itself included, holding a song `.txt` is one song (`songs/folders.py`).
 A song folder that moved keeps its row and id when its folder name, txt name and
 artist/title still match (`scanner._moves`). The library is scanned once at
-startup in the background and on `POST /api/v1/songs/rescan` (202, or 409 while a scan runs) — progress arrives
-as `songs.scan_started` / `songs.scan_finished` websocket events. Scanning is
+startup in the background, on `POST /api/v1/songs/rescan` (202, or 409 while a
+scan runs), and by itself after a change of either folder setting
+(`scanner.scan_changed_folders`). That last one adds new songs, updates changed
+ones and recognises a move, but never takes a song out of the library: the songs
+of a folder that is no longer configured stay, with their ids and scores, until
+the next rescan or start. It looks through the folders that are there; one that
+is not is a warning in the console and nothing else. A song that leaves the
+library while Wingman did not delete its files is remembered in `removed_songs`,
+and any later scan that finds its folder again gives the new row the old id, so
+everything keyed by that id (scores, wishes, favorites, tags, comments, playlist
+entries) fits again. A new folder is matched by its place first (the directory with
+the txt name, or with the same artist and title), then by the same key as a move;
+of several copies, the one whose path shares the longest end with the old one gets
+the id and the others are new songs. The table also keeps the song fields the
+achievement rules read, so scores on an away song count as before. Progress arrives as
+`songs.scan_started` / `songs.scan_finished` websocket events. Scanning is
 read-only: nothing is ever written into a song directory.
 
 ## Checks

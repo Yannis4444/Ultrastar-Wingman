@@ -69,7 +69,10 @@ class SongUpdated(Event):
 
 
 class DownloadUpdated(Event):
-    """Every state change of a download, plus throttled progress while it runs."""
+    """Every state change of a download, plus throttled progress while it runs.
+
+    This and the download list (`GET /downloads`) name a song even when a tag hides it from
+    guests, which is accepted (the owner's decision of 2026-12-24)."""
 
     event: Literal["download.updated"] = "download.updated"
     download: DownloadRead
@@ -213,7 +216,9 @@ class WishlistUpdated(Event):
     """One song's wish count changed: somebody wished for it, took the wish back, or logged
     in and brought their guest wishes along — or the song started, or was taken off the
     wishlist for everybody, or deleted, which drop every wish for it — or a wisher's player
-    was hidden or shown again, which takes their wish out of the count or puts it back.
+    was hidden or shown again, which takes their wish out of the count or puts it back, or a
+    delete took the song off the list and left its files, which hides its wishes until the
+    song is back.
     `count` is what everybody's listing counts, and 0 when the last such wish is gone.
     `song_id` is None for a song a tag hides from guests (`tags.service.public_song_id`):
     every socket gets this, so a listener fetches the wishlist again."""

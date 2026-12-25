@@ -1,4 +1,5 @@
-"""The `songs` table: Wingman's own view of the library, source of truth for song metadata."""
+"""The `songs` table: Wingman's own view of the library, source of truth for song metadata —
+and `removed_songs`, the ids of the songs that left it."""
 
 import uuid
 from datetime import UTC, datetime
@@ -63,6 +64,44 @@ class Song(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, onupdate=_now
     )
+
+
+class RemovedSong(Base):
+    """A song that left the library while its files were not Wingman's to delete: its folder
+    was not found by a scan (an unplugged drive, a folder taken out of the settings), or its
+    row was deleted alone. Found again it gets its `id` back (`scanner._at_their_place`,
+    `scanner._by_key`), and with it every score, wish, favorite, tag, comment and playlist
+    entry, which are keyed by that id and were never removed.
+
+    One row per song: two songs may well have been at the same place one after the other. That
+    no id here is also a row of `songs` is the code's to keep and not the table's: whatever
+    adds such a row drops the one here (`scanner.scan_song_directory`, every scan that adds a
+    song), and a scan never gives out an id that is in use."""
+
+    __tablename__ = "removed_songs"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    # As the song's row recorded them: where it was, and what it was.
+    directory: Mapped[str] = mapped_column(Text)
+    txt_file: Mapped[str] = mapped_column(Text)
+    fingerprint: Mapped[str] = mapped_column(String(512))
+    # What the badges ask about a song (`achievements.service.load_rows`): a score on one that
+    # is only away counts as if it were listed.
+    title: Mapped[str] = mapped_column(Text)
+    artist: Mapped[str] = mapped_column(Text)
+    genre: Mapped[str | None] = mapped_column(Text, nullable=True)
+    language: Mapped[str | None] = mapped_column(Text, nullable=True)
+    edition: Mapped[str | None] = mapped_column(Text, nullable=True)
+    year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    is_duet: Mapped[bool] = mapped_column(Boolean)
+    video_file: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Whose loudness the two ReplayGain columns say.
+    audio_file: Mapped[str | None] = mapped_column(Text, nullable=True)
+    replay_gain_db: Mapped[float | None] = mapped_column(Float, nullable=True)
+    replay_gain_peak: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # The song's own: when the library first found it.
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    removed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
 def song_id(usdb_id: int | None) -> str:

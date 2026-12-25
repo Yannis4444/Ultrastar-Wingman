@@ -875,6 +875,21 @@ it("explains a name another tag already has", async () => {
   ).toBeInTheDocument();
 });
 
+it("a right lost meanwhile is the page's own, never one handed out", async () => {
+  updateTag.mockRejectedValue({ detail: "missing_permission:tags.manage" });
+  replaceTagPermissions.mockRejectedValue({
+    detail: "missing_permission:tags.manage",
+  });
+  renderEditor();
+
+  fireEvent.click(await screen.findByLabelText("Tag songs for User"));
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "You may not manage tags. Ask the host for access.",
+  );
+});
+
 it("words a group deleted since the page read the groups", async () => {
   replaceTagPermissions.mockRejectedValue({ detail: "unknown_group" });
   renderEditor();

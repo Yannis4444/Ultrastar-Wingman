@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any
 
 import anyio
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ..events import AchievementsChanged, event_bus
@@ -41,7 +41,7 @@ from ..images import (
 from ..karaoke.model import Score, Sing
 from ..players.model import Player
 from ..players.schema import read_player
-from ..songs.model import Song
+from ..songs.model import RemovedSong, Song
 from . import builtin
 from . import settings as achievement_settings
 from .archive import (
@@ -154,27 +154,43 @@ async def load_rows(session: AsyncSession, player_id: str) -> list[ScoreRow]:
     One query and not one per score: the engine needs the whole set at once, and a party's
     worth of scores is a few hundred rows. The join to `songs` is an outer one — a score
     outlives the song it was sung on, and a condition that filters by nothing still counts
-    it.
+    it. A song that is only away (`songs.model.RemovedSong`: its drive is unplugged, or its
+    folder taken out of the settings) is read as it was when it left, so that it counts as if
+    it were listed: no badge is lost, earned or announced again because a drive was away.
     """
+    title, artist, genre, language, edition, year, is_duet, video_file = (
+        case((Song.id.is_not(None), listed), else_=remembered)
+        for listed, remembered in (
+            (Song.title, RemovedSong.title),
+            (Song.artist, RemovedSong.artist),
+            (Song.genre, RemovedSong.genre),
+            (Song.language, RemovedSong.language),
+            (Song.edition, RemovedSong.edition),
+            (Song.year, RemovedSong.year),
+            (Song.is_duet, RemovedSong.is_duet),
+            (Song.video_file, RemovedSong.video_file),
+        )
+    )
     rows = await session.execute(
         select(
             Score.score,
             Sing.id,
             Sing.session_id,
             Sing.song_id,
-            Song.title,
-            Song.artist,
-            Song.genre,
-            Song.language,
-            Song.edition,
-            Song.year,
-            Song.is_duet,
-            Song.video_file,
+            title,
+            artist,
+            genre,
+            language,
+            edition,
+            year,
+            is_duet,
+            video_file,
             Score.placement,
             Score.field_size,
         )
         .join(Sing, Sing.id == Score.sing_id)
         .outerjoin(Song, Song.id == Sing.song_id)
+        .outerjoin(RemovedSong, RemovedSong.id == Sing.song_id)
         .where(Score.player_id == player_id)
         # Chronological, id breaking ties: which party earned a session-scoped achievement
         # is the first one in this order that satisfies it, so the order has to be stable.

@@ -237,10 +237,10 @@ payload, the `tags.changed` precedent, because what a reader may know about grou
 who they are) goes out after every write to a group or a membership: a group created, renamed,
 its capabilities set, deleted; a membership written. Not on an account registered or deleted:
 that moves only a member count, which is a manager's number, and `players.changed` already goes
-out for both — the Groups page refetches `GET /groups` on it, so no phone in the room reads
+out for both — the Permissions page refetches `GET /groups` on it, so no phone in the room reads
 `/auth/me` again because somebody signed up. The frontend invalidates `/auth/me`, the groups
-list and the accounts list on `groups.changed` (§15.4), so a helper put in Trusted sees the download
-button appear without a reload, and one taken out sees it go instead of meeting a 403. Today a
+list and the accounts list on `groups.changed` (§15.4), so a helper put in Trusted sees *Rescan*
+appear on the Songs page without a reload, and one taken out sees it go instead of meeting a 403. Today a
 role change reaches nobody's page until a reload; this closes that.
 
 ## 5. Who may change what
@@ -257,8 +257,9 @@ capability each route requires, two rules — checked in the service, which is h
    setting a group's capabilities may add only capabilities they hold themselves (taking away
    is free); putting somebody in a group needs every capability that group carries (taking
    somebody out is free). The refusal names the first missing capability in catalogue order:
-   403 `missing_permission:<capability>`, the slug every 403 already uses, so `errorMessage`
-   words it with no new code.
+   403 `missing_permission:<capability>`, the slug every 403 already uses; the group editor
+   and the account's groups panel word it through `handOutMessage` as *You can only hand out a
+   right you hold yourself.* (`NOT_HELD`).
 
 **Both rules bind on the change, never on the body.** `PATCH /groups/{id}` and
 `PUT /users/{id}/groups` carry the whole set, so the service compares it with what is stored
@@ -573,8 +574,8 @@ The *Permissions* entry of the manage menu (`shield`, gated on `permissions.mana
 and the page's own title since 2026-12-24, see decision 11) opens `/user/groups`, the shape of the tags admin: one row
 per group in §2.5's order — the 40px square (`users` on `--input-bg`, `shield` for Admin), the
 name, a meta line, a `chevron-right` — and the header's `+` opening `/user/groups/new`. The meta
-line says who is in it and what it gives: *Everybody without an account · 8 rights* (Guest),
-*Every account · 13 rights* (User), *3 members · adds 11 rights* (a group: the capabilities it
+line says who is in it and what it gives: *Everybody without an account · 11 rights* (Guest),
+*Every account · 16 rights* (User), *3 members · adds 11 rights* (a group: the capabilities it
 holds beyond User's), *2 members · every right* (Admin). Admin's row is not a link: there is
 nothing to edit, and its line already says why. One `.section-note` over the rows: *Rights
 are given through groups. Every account is in User. A group adds its rights to User's. Admins hold every right, so nothing here
@@ -992,7 +993,7 @@ Each with what this document builds; the alternative in brackets.
   `MEMBER_OF` stay as the tests' idiom, and `TRUSTED_GROUP_ID` is re-exported from `groups.ts`.
 - `groups.ts` (new, + test): the ids `GUEST`, `USER`, `ADMIN`, `TRUSTED_GROUP_ID`;
   `groupWords(groups, isAdmin)` for the tile and the accounts button (§9.3), `accountGroups`
-  naming an account's ids out of `GET /groups` for it; `addedRights(group)` — *8 rights*,
+  naming an account's ids out of `GET /groups` for it; `addedRights(group)` — *11 rights*,
   *adds 11 rights*, *every right* — and `memberWords(group)`, the two halves of a meta line,
   both over `right_count` and `member_count` alone (built: an `addedRights(group, user)` that
   took User's capabilities would need `capabilities`, which the accounts page's reader is

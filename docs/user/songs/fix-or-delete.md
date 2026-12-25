@@ -43,15 +43,21 @@ Scores stay and still count for the singers. Wishes for the song are removed.
 Tags, comments, favorites, and playlist entries are hidden. They come back if
 you download the same song from USDB again.
 
+A song whose folder is no longer one of your song folders, or is on a drive that
+is not connected, only leaves the list. Its files stay on the disk. It comes back
+with its scores and wishes when Wingman finds
+[its folder](../start/ultrastar-deluxe.md#your-song-folder) again.
+
 ## When Wingman refuses
 
-When you see one of these messages, the edit or the deletion did not happen.
+When you see one of these messages, Wingman did not finish the edit or the
+deletion.
 
 | Message | What to do |
 |---|---|
 | *This song's file changed while the editor was open.* | Close the song and open it again to see what the file says now |
 | *Its file is still open.* | Close Ultrastar Deluxe, or wait for the song to end, and save again |
-| *Its files are still open.* | Close Ultrastar Deluxe and delete the song again. Some of its files may already be gone |
+| *Its files are still open.* | Close Ultrastar Deluxe and every other program that uses them, then delete the song again. Some of its files may already be gone |
 | *This file cannot spell one of those values* | Convert the song's `.txt` file to UTF-8, or use other letters |
 | *Wingman cannot write this file back without garbling the rest of it.* | Convert the song's `.txt` file to UTF-8, or download the song again |
 | *The song's file is not there any more.* | Tap :wingman-refresh: **Rescan** on the **Songs** tab |

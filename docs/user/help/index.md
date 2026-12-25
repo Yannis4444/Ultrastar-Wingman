@@ -65,6 +65,8 @@ logs in to an account there. To make a browser the host again:
   it with **Ultrastar Wingman songs** in the Start menu and copy songs in.
 - **You copied songs in by hand.** Tap :wingman-refresh: **Rescan** on the
   **Songs** tab.
+- **The songs of a whole drive are gone.** Connect the drive and tap **Rescan**.
+  They return [with their scores](../start/ultrastar-deluxe.md#your-song-folder).
 - **One song never appears.** Its folder needs a song text file with a title
   and an artist. Give each song a folder of its own.
 - **Others see the song and you do not.** A tag hides it. See

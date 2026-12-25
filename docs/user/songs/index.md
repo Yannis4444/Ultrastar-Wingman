@@ -98,12 +98,12 @@ See [Tags](../tags/index.md) for how a host sets either one.
       :wingman-heart: a favorite, :wingman-users: a duet, :wingman-video: has a
       video. Other glyphs are the party's tags. Duet and video marks start
       switched off.
-    - **You copied songs in by hand.** Helpers (the Trusted group) and
-      administrators tap :wingman-refresh: **Rescan** beside the count. A moved
-      song keeps its scores if its folder and files keep their names.
-    - **The song is missing altogether.** Helpers and administrators tap
-      :wingman-plus: **Add songs** to download it. See
-      [Download songs](download.md).
+    - **You copied songs in or deleted some by hand.** Helpers (the Trusted
+      group) and administrators tap :wingman-refresh: **Rescan** beside the
+      count. A moved song keeps its scores if its folder and files keep their
+      names.
+    - **The song is missing altogether.** Tap :wingman-plus: **Add songs** to
+      download it. See [Download songs](download.md).
     - **A song without a genre or a year.** It drops out as soon as you filter by
       that value.
     - **A detail is wrong.** See

@@ -5,9 +5,8 @@ description: Connect Ultrastar Wingman to an Ultrastar Deluxe you already have. 
 
 # Use your own Ultrastar Deluxe (USDX)
 
-If you installed the setup with Ultrastar Deluxe included, skip the first
-section: Wingman already knows where everything is. Otherwise, two settings
-connect Ultrastar Wingman to your own Ultrastar Deluxe.
+Two settings connect Ultrastar Wingman to your Ultrastar Deluxe. If you installed
+the setup that includes Ultrastar Deluxe, skip the first section.
 
 Who can do this: administrators, and the browser that shows the host screen.
 { .who }
@@ -16,7 +15,7 @@ Who can do this: administrators, and the browser that shows the host screen.
 
 !!! warning
     Wingman needs Ultrastar Deluxe 2026.12.1 or newer. An older one opens its
-    menu and plays nothing. Get the latest version from the
+    menu and plays nothing. Get the latest from the
     [Ultrastar Deluxe releases](https://github.com/UltraStar-Deluxe/USDX/releases).
 
 1. Open **User** > **Settings**. On the host screen, that is
@@ -26,20 +25,25 @@ Who can do this: administrators, and the browser that shows the host screen.
 3. In the **Songs** group, type the folder that holds your songs into
    **Songs folder**, and press ++enter++.
 
-Wingman scans the folder right away, and your songs appear in the list on every
-phone. If **Home** still says that
+Your songs then appear on every phone. If **Home** still says
 Ultrastar Deluxe is not set up, see
 [Ultrastar Deluxe does not start the song](../help/ultrastar-deluxe.md).
 
 ## Your song folder
 
 **Songs folder** can be any folder on any drive. Wingman looks through it at every
-depth, and every folder with a song text file in it is one song. To scan more
-folders, such as the songs of an older installation, add them to **Other song
-folders** behind **Advanced**, one path per line.
+depth, and every folder with a song text file is one song. Add more folders to
+**Other song folders** behind **Advanced**, one path per line.
 
-A song outside Ultrastar Deluxe's own `songs` folder is copied there while it
-plays. The copy is removed when Ultrastar Deluxe closes.
+A change adds new songs right away. Songs of a removed folder stay listed
+until the next :wingman-refresh: **Rescan** or start of Wingman.
+
+Songs on a drive that is not connected leave the list then too. Put the folder
+back, or connect the drive and rescan. The songs return with their scores, wishes,
+favorites, tags, comments, and playlist entries.
+
+To move your library, move the files or change the setting to the new place. Do
+not list both and remove the old one later: the scores stay with the old copy.
 
 ## Start Ultrastar Deluxe on its own
 
@@ -47,17 +51,17 @@ Some things are set in Ultrastar Deluxe itself, such as which microphone is
 player one.
 
 1. Move the mouse on the host screen and click :wingman-power: **Open Ultrastar
-   Deluxe**. **Open** in the **Ultrastar Deluxe** settings group does the same.
+   Deluxe**.
 2. Change what you need.
 3. Close Ultrastar Deluxe. While it is open, a guest cannot start a song, and an
    account has to close it with **Replace**.
 
 ## Even out the volume
 
-Wingman measures how loud each downloaded song is and writes the result into
-its audio file as a ReplayGain tag. Ultrastar Deluxe and the
-[background music](../party/music.md) use it to play every song at about the
-same volume. This is on by default, so new downloads need nothing from you.
+Wingman measures how loud each downloaded song is and writes a ReplayGain tag
+into its audio file. Ultrastar Deluxe and the
+[background music](../party/music.md) then play every song at about the same
+volume.
 
 **Even out loudness** in the **Downloads** group controls it:
 
@@ -68,27 +72,23 @@ same volume. This is on by default, so new downloads need nothing from you.
 
 ### The songs you already have
 
-Songs that did not come through Wingman's downloads are not measured until you
-say so.
+Songs you added yourself are not measured yet.
 
 1. In the **Downloads** group, find **Songs already in the library**.
 2. Click **Even out**.
 
-Wingman goes through every song without a measured loudness and writes the tag
-into its audio file. It changes nothing else in the file. It pauses while
-somebody sings, and **Stop** ends it. Click **Even out** again later to
-continue, or to retry songs that failed.
+Wingman measures these songs and writes the tag into their audio files. It
+changes nothing else. It pauses while somebody sings, and **Stop** ends it. Click
+**Even out** again to continue or retry failed songs.
 
 ??? note "Less common cases"
-    **The installation is spread over several folders.** Wingman derives the
-    program, `config.ini`, `avatars`, `Ultrastar.db`, and `songs` from
-    **Ultrastar Deluxe folder**. Each has its own override behind **Advanced**
-    in the **Ultrastar Deluxe** group.
+    **A song came back without its scores.** A song of your own that you deleted
+    in Wingman and copied in again is a new song. So is one whose folder was
+    renamed, or that moved and got another title or artist. Of several copies,
+    one keeps the scores.
+
+    **The installation is spread over several folders.** Each file and folder has
+    its own setting behind **Advanced** in the **Ultrastar Deluxe** group.
 
     **You have the setup with Ultrastar Deluxe and changed Songs folder.**
-    :wingman-refresh: **Reset** on that setting puts the included `songs` folder
-    back.
-
-    **You want your config.ini back.** Wingman rewrites it before every song
-    and keeps your original. See
-    [Wingman changed my config.ini](../help/ultrastar-deluxe.md#wingman-changed-my-configini).
+    :wingman-refresh: **Reset** on that setting brings the included one back.

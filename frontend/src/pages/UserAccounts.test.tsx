@@ -642,6 +642,22 @@ test("removing the last admin is stopped with an explanation", async () => {
   ).toBeInTheDocument();
 });
 
+test("deleting an account without the right to is the ordinary refusal", async () => {
+  deleteUser.mockRejectedValue({ detail: "missing_permission:users.manage" });
+  renderPage();
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Delete account Alice" }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+  expect(
+    await screen.findByText(
+      "You may not manage accounts. Ask the host for access.",
+    ),
+  ).toBeInTheDocument();
+});
+
 test("deleting an account says what happens to its player", async () => {
   deleteUser.mockResolvedValue({ data: undefined });
   renderPage();

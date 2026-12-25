@@ -141,11 +141,13 @@ A report buys fifteen seconds of being online and no more, which is shorter than
 takes. Those rows are therefore captured over a heartbeat: `capture.py` sends the same
 report every three seconds for as long as the picture is being taken (`device_online`),
 and stops when it is done. `host-picking` also opens a player selection before the page
-and gives it up afterwards (`selection_open`), and `host-reel` opens a *spun* one — the
-server picks the song out of the whole library, so the row cannot say which song lands.
-That one is the selector's own spin, because the TV draws the slot cards for the
-selector's spin alone: the row holds **When the start button is pressed with nothing
-open** at a random song (`Row.settings`, put back afterwards), `press_start` sends the
+and gives it up afterwards (`selection_open`), and `host-reel` opens a *spun* one, which
+always lands on "Zombie" by The Cranberries (`REEL_SONG` in `scenario.py`): the landing
+page cuts the reel out of that picture 400 pixels wide, so the title has to be a short one,
+and its alt text names the song. Change the song and that text together. The spin is the
+selector's own, because the TV draws the slot cards for the selector's spin alone:
+`one_song_reel` sets the start button to a random song out of a playlist that holds nothing
+but that one (settings put back and playlist deleted afterwards), `press_start` sends the
 device's report once with the start button's counter at 1 — the heartbeat's body,
 changed in place and reset before the row ends, so the next heartbeat reads as a reboot
 and not a press — and the host closes the selection with a token-less `DELETE`, the host
@@ -245,6 +247,12 @@ Two places, and a check that they agree:
    looking, the viewport, the route, the steps that put the surface in that state, and a
    JavaScript expression that is true once the picture can be taken.
 
+A picture that starts at a heading or a block scrolls to it with `showAtTop`. The other
+helper, `show`, is `scrollIntoView`, which stops 74px short of the top: the app's
+`scroll-padding-top` keeps room for a bar that sticks there (`--top-bar-height` and 8px). On
+a page without such a bar, the end of the section above shows in that room, and the last
+thing the picture is about can slip under the fold.
+
 `capture.py` parses the manifest table and refuses to start when the two lists differ.
 It names what is missing on either side.
 
@@ -253,8 +261,10 @@ It names what is missing on either side.
 - `docs/screenshots/scenario.py` is the story: the roster, both parties with every
   score, the wishes, favorites, playlists, tags, comments and achievements. Its module
   docstring names the two rules the numbers have to keep.
-- `docs/screenshots/songs.json` is the library. Four entries are fixed Easter eggs and
-  must not be renamed: Sandstorm, Tequila, Rap God and the duet I Got You Babe.
+- `docs/screenshots/songs.json` is the library. Five entries are fixed Easter eggs and
+  must not be renamed: Sandstorm, Tequila, Rap God, Walking on Sunshine and the duet I
+  Got You Babe. Zombie has to stay too: it is the song of `host-reel` (`REEL_SONG`), and
+  `capture.py` does not start without it.
 - `docs/screenshots/usdb_catalogue.json` is what the stand-in USDB server offers.
 
 Re-seed after any of these. The scratch instance is not migrated, it is rebuilt.

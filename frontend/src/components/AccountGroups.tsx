@@ -7,7 +7,7 @@ import {
   listUsersQueryKey,
   setUserGroupsMutation,
 } from "../api/@tanstack/react-query.gen";
-import { groupMessage } from "../errors";
+import { handOutMessage } from "../errors";
 import { ADMIN, addedRights, isAssignable } from "../groups";
 import GroupSquare from "./GroupSquare";
 import Modal from "./Modal";
@@ -83,7 +83,9 @@ export default function AccountGroups({
         void queryClient.invalidateQueries({ queryKey });
     },
     onError: (cause) =>
-      setError(groupMessage(cause, "Could not change the groups.")),
+      setError(
+        handOutMessage(cause, "Could not change the groups.", "users.manage"),
+      ),
   });
 
   const assignable = groups.filter((group) => isAssignable(group.id));
