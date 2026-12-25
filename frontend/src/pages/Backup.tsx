@@ -120,7 +120,7 @@ function Waiting({ staged, isHost, busy, onCancel }: WaitingProps) {
         <li>
           Everybody is logged out then.{" "}
           {isHost
-            ? "The host screen opens by itself in the karaoke PC's browser."
+            ? "The host screen opens on the karaoke PC. If it does not, open the host link from Wingman's window."
             : "Log in here with an account from the backup."}
         </li>
       </ol>
@@ -144,14 +144,7 @@ function Waiting({ staged, isHost, busy, onCancel }: WaitingProps) {
 }
 
 /** How the last one went, once Wingman has started again. */
-function LastRestore({
-  last,
-  previousData,
-}: {
-  last: RestoreOutcome;
-  /** The folder with the replaced data, `null` once that was taken out. */
-  previousData: string | null;
-}) {
+function LastRestore({ last }: { last: RestoreOutcome }) {
   if (last.outcome === "failed")
     return (
       <p className="error-notice backup-notice">
@@ -165,15 +158,6 @@ function LastRestore({
         The {backupLabel(last)} was restored on {cardDate(last.finished_at)},{" "}
         {shortTime(last.finished_at)}.
       </p>
-      {previousData !== null && (
-        <p>
-          What was here before is in the {previousData} folder of Wingman's data
-          folder.{" "}
-          <ExternalLink href={docsUrl(DOCS_LINKS.takeBackRestore)}>
-            How to take back a restore
-          </ExternalLink>
-        </p>
-      )}
     </div>
   );
 }
@@ -245,11 +229,20 @@ function Restore({
         />
       ) : (
         status.last_restore !== null && (
-          <LastRestore
-            last={status.last_restore}
-            previousData={status.previous_data}
-          />
+          <LastRestore last={status.last_restore} />
         )
+      )}
+
+      {/* Whatever happened since: the documentation sends the host here for
+          the name of the folder. */}
+      {status.previous_data !== null && (
+        <p className="section-note backup-previous">
+          What the last restore replaced is in the {status.previous_data} folder
+          of Wingman's data folder.{" "}
+          <ExternalLink href={docsUrl(DOCS_LINKS.takeBackRestore)}>
+            How to take back a restore
+          </ExternalLink>
+        </p>
       )}
 
       <div className="backup-action">

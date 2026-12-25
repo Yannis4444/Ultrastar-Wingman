@@ -336,38 +336,48 @@ test("the host is told that its screen comes back by itself", async () => {
   renderPage();
 
   await screen.findByText(
-    /The host screen opens by itself in the karaoke PC's browser\./,
+    /The host screen opens on the karaoke PC\. If it does not, open the host link/,
   );
   expect(screen.queryByText(/Log in here/)).toBeNull();
 });
 
-test.each([
-  ["before-restore-new", /in the before-restore-new folder/],
-  [null, null],
-])(
-  "the page names the folder the replaced data is in: %s",
-  async (previous_data, words) => {
-    getBackupStatus.mockResolvedValue({
-      data: {
-        ...NOTHING,
-        previous_data,
-        last_restore: {
-          outcome: "applied",
-          finished_at: "2026-12-25T13:00:00Z",
-          created_at: "2026-12-24T12:00:00Z",
-          app_version: "2.0.0",
-          error: null,
-        },
-      } satisfies BackupStatus,
-    });
-    renderPage();
+const APPLIED: BackupStatus["last_restore"] = {
+  outcome: "applied",
+  finished_at: "2026-12-25T13:00:00Z",
+  created_at: "2026-12-24T12:00:00Z",
+  app_version: "2.0.0",
+  error: null,
+};
 
-    await screen.findByText(/was restored on/);
-    if (words === null)
-      expect(screen.queryByText(/What was here before/)).toBeNull();
-    else expect(screen.getByText(words)).toBeTruthy();
-  },
-);
+test.each<[string, Partial<BackupStatus>]>([
+  ["after a restore", { last_restore: APPLIED }],
+  [
+    "after a later one failed",
+    { last_restore: { ...APPLIED, outcome: "failed", error: "Damaged." } },
+  ],
+  ["while another waits", { ...WAITING, last_restore: APPLIED }],
+  ["with nothing said about it", {}],
+])("the page names the folder of the replaced data %s", async (_, state) => {
+  getBackupStatus.mockResolvedValue({
+    data: { ...NOTHING, ...state, previous_data: "before-restore-new" },
+  });
+  renderPage();
+
+  await screen.findByText(/is in the before-restore-new folder/);
+  expect(
+    screen.getAllByRole("link", { name: /How to take back a restore/ }),
+  ).toHaveLength(1);
+});
+
+test("replaced data that is gone is not mentioned", async () => {
+  getBackupStatus.mockResolvedValue({
+    data: { ...NOTHING, last_restore: APPLIED },
+  });
+  renderPage();
+
+  await screen.findByText(/was restored on/);
+  expect(screen.queryByText(/What the last restore replaced/)).toBeNull();
+});
 
 test("the same file can be chosen again", async () => {
   renderPage();
