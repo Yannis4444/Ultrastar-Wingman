@@ -33,17 +33,13 @@ import Modal from "../components/Modal";
 import PageHeader from "../components/PageHeader";
 import PickerRow from "../components/PickerRow";
 import { SettingSaved } from "../components/SettingField";
-import {
-  askForAccess,
-  errorDetail,
-  errorMessage,
-  missingPermission,
-} from "../errors";
+import { askForAccess, complaint, errorDetail, errorMessage } from "../errors";
 import {
   useReorderFocus,
   type ReorderDirection,
 } from "../hooks/useReorderFocus";
 import { useWingmanEvent } from "../hooks/useWingmanEvents";
+import { fileNameOf, saveFile } from "../saveFile";
 import "./Achievements.css";
 
 /** The bound `achievements/settings.py` refuses a second count outside. */
@@ -422,58 +418,10 @@ function SecondsField({
   );
 }
 
-/**
- * A 4xx carries the backend's own complaint — worth showing verbatim. A refused
- * archive is the case this matters most for: the message names *which*
- * achievement was wrong and *what* about it (achievements.md), which is the
- * difference between a fixable file and "invalid archive".
- *
- * A permission denial is the exception: it explains itself, and its slug is not
- * a sentence.
- */
-function complaint(error: unknown, fallback: string): string {
-  const detail = errorDetail(error);
-  return detail !== null && missingPermission(error) === null
-    ? detail
-    : errorMessage(error, fallback);
-}
-
 /** The cap `archive.MAX_ARCHIVE_BYTES` puts on an upload. Checked here as well,
  *  so an archive that could never be read is not sent at all — the same
  *  courtesy the editor does an oversized picture. */
 const MAX_ARCHIVE_BYTES = 32 * 1024 * 1024;
-
-/** What the backend called the archive it just made. Same-origin, so the header
- *  it set is readable; a proxy that dropped it leaves the shape it uses. */
-function archiveName(response: Response): string {
-  const disposition = response.headers.get("Content-Disposition") ?? "";
-  const quoted = /filename="?([^";\r\n]+)"?/i.exec(disposition)?.[1]?.trim();
-  // The last segment only: what goes on a download is a name, never a path.
-  const name = quoted?.split(/[\\/]/).pop();
-  return name !== undefined && name !== ""
-    ? name
-    : `achievements-${new Date().toISOString().slice(0, 10)}.tar.gz`;
-}
-
-/**
- * Hand the archive to the browser. The bytes come back from a POST, which
- * cannot be a link, so they become an object URL that a synthetic anchor clicks.
- *
- * The anchor goes into the document because a click on a detached one does
- * nothing in some browsers, and the URL is released on the next tick: an object
- * URL pins its blob in memory until it is revoked, and revoking it before the
- * click would cancel the download rather than start it.
- */
-function saveArchive(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-}
 
 interface ExportProps {
   /** Everything the archive could hold, in the order the page lists it. */
@@ -678,10 +626,16 @@ export default function Achievements() {
         parseAs: "blob",
         throwOnError: true,
       });
-      return { archive: data as Blob, filename: archiveName(response) };
+      return {
+        archive: data as Blob,
+        filename: fileNameOf(
+          response,
+          `achievements-${new Date().toISOString().slice(0, 10)}.tar.gz`,
+        ),
+      };
     },
     onSuccess: ({ archive, filename }) => {
-      saveArchive(archive, filename);
+      saveFile(archive, filename);
       setPicking(false);
     },
   });

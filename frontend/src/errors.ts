@@ -78,6 +78,23 @@ export function errorMessage(
 }
 
 /**
+ * A 4xx carries the backend's own complaint, worth showing verbatim on the
+ * surfaces whose refusals are written as sentences. A refused archive is the
+ * case this matters most for: the message names *which* file was wrong and
+ * *what* about it, which is the difference between a fixable file and "invalid
+ * archive".
+ *
+ * A permission denial is the exception: it explains itself, and its slug is not
+ * a sentence.
+ */
+export function complaint(error: unknown, fallback: string): string {
+  const detail = errorDetail(error);
+  return detail !== null && missingPermission(error) === null
+    ? detail
+    : errorMessage(error, fallback);
+}
+
+/**
  * The way in, at the end of a page's "not open to you": logging in helps a
  * guest, and only the host helps somebody who has.
  */

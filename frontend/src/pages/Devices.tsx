@@ -43,12 +43,7 @@ import {
   RANDOM_SCOPES,
   START_WITHOUT_SELECTION,
 } from "../devices";
-import {
-  askForAccess,
-  errorDetail,
-  errorMessage,
-  missingPermission,
-} from "../errors";
+import { askForAccess, complaint } from "../errors";
 import { useWingmanEvent } from "../hooks/useWingmanEvents";
 import "./Devices.css";
 
@@ -69,15 +64,6 @@ const MAX_IDLE_SECONDS = 900;
 /** What a card nobody has claimed is called, on the reader row and in the
  *  panel that claims it. One phrase, so the panel says what was tapped. */
 const UNKNOWN_CARD = "Unknown card";
-
-/** A 4xx carries the backend's own complaint, which is worth showing. A
- *  permission denial is the exception: its slug is not a sentence. */
-function complaint(error: unknown, fallback: string): string {
-  const detail = errorDetail(error);
-  return detail !== null && missingPermission(error) === null
-    ? detail
-    : errorMessage(error, fallback);
-}
 
 /** One card lying on a reader right now: which device and which reader, so a
  *  party with two boxes can tell two cards apart. */
