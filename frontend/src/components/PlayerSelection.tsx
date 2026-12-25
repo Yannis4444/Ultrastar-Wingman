@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { PlayerRead, SelectionRead, SongRead } from "../api";
 import {
   listKaraokeSlotsOptions,
+  listKaraokeSlotsQueryKey,
   listPlayersOptions,
   listPlayersQueryKey,
   openPlayerSelectionMutation,
@@ -21,7 +22,7 @@ import {
   type SelectionLostReason,
 } from "../hooks/useSelectionLock";
 import { useSelectorStatus } from "../hooks/useSelectorStatus";
-import { useWingmanEvent } from "../hooks/useWingmanEvents";
+import { useWingmanEvent, type WingmanEvent } from "../hooks/useWingmanEvents";
 import {
   rememberedAssignment,
   slotBody,
@@ -43,6 +44,10 @@ import Modal from "./Modal";
 import PlayerAvatar from "./PlayerAvatar";
 import UsdxSetupGuide from "./UsdxSetupGuide";
 import "./PlayerSelection.css";
+
+interface SettingChanged extends WingmanEvent {
+  key: string;
+}
 
 /** The hint a tap on a slot a card holds is answered with. */
 const HELD_HINT = "That slot is held by a card on the player selector.";
@@ -125,6 +130,15 @@ export default function PlayerSelection({
     void queryClient.invalidateQueries({ queryKey: listPlayersQueryKey() });
   });
 
+  // The host can change the slots under the open picker. The selection brings the
+  // new ones along by itself; the color of one that was not there before is here.
+  useWingmanEvent<SettingChanged>("setting.changed", ({ key }) => {
+    if (key === "karaoke.player_colors")
+      void queryClient.invalidateQueries({
+        queryKey: listKaraokeSlotsQueryKey(),
+      });
+  });
+
   // An adopted selection is already open: straight to picking on it.
   const [phase, setPhase] = useState<Phase>(adopt ? "picking" : "opening");
   const [selection, setSelection] = useState<SelectionRead | null>(
@@ -193,9 +207,13 @@ export default function PlayerSelection({
   );
   // A card can land on the slot that is picked. It stops being the phone's the
   // moment it does, so the tap on a player that follows fills a free slot
-  // instead of repointing a card.
+  // instead of repointing a card. The same for a slot the host has taken away.
   const activeColor =
-    pickedColor !== null && heldColors.has(pickedColor) ? null : pickedColor;
+    pickedColor !== null &&
+    colorNames.includes(pickedColor) &&
+    !heldColors.has(pickedColor)
+      ? pickedColor
+      : null;
 
   // This is the one surface hiding a player is for: somebody put out of sight
   // for the evening is not offered here and not standing on a slot either.

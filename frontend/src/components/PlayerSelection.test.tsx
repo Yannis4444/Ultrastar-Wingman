@@ -2098,3 +2098,75 @@ test("a singer alone on a duet gets no hint", async () => {
   await screen.findByRole("button", { name: /^Slot blue: Alice/ });
   expect(screen.queryByText(/Everybody is on part/)).not.toBeInTheDocument();
 });
+
+test("a tap that puts the second singer on the first one's part brings the hint", async () => {
+  openPlayerSelection.mockImplementation(async () => ({
+    data: {
+      selection: selectionWith(duetSlots(), { song: DUET }),
+      token: TOKEN,
+    },
+  }));
+  setPlayerSelectionSlots.mockImplementation(
+    async (options: { body: { slots: SlotCreate[] } }) => ({
+      data: selectionWith(
+        duetSlots(
+          ...SLOTS.map(({ name }) => {
+            const id = options.body.slots.find(
+              (slot) => slot.color === name,
+            )?.player_id;
+            return PLAYERS.find((person) => person.id === id) ?? null;
+          }),
+        ),
+        { song: DUET },
+      ),
+    }),
+  );
+  renderSelection();
+  await screen.findByRole("button", { name: /^Slot blue: empty/ });
+
+  fireEvent.click(within(grid()).getByRole("button", { name: "Alice" }));
+  await screen.findByRole("button", { name: /^Slot blue: Alice/ });
+  expect(screen.queryByText(SAME_PART)).not.toBeInTheDocument();
+
+  fireEvent.click(slot("green"));
+  fireEvent.click(within(grid()).getByRole("button", { name: "Bob" }));
+
+  expect(await screen.findByText(SAME_PART)).toBeInTheDocument();
+});
+
+test("a slot the host takes away while it is picked is not filled", async () => {
+  renderSelection();
+  await screen.findByRole("button", { name: "Slot red: empty" });
+  fireEvent.click(slot("red"));
+
+  // The host leaves two slots, in another order.
+  const reads = listKaraokeSlots.mock.calls.length;
+  act(() =>
+    FakeSocket.deliver({
+      event: "setting.changed",
+      key: "karaoke.player_colors",
+      value: null,
+    }),
+  );
+  await waitFor(() =>
+    expect(listKaraokeSlots.mock.calls.length).toBeGreaterThan(reads),
+  );
+  broadcast(
+    selectionWith(
+      ["green", "blue"].map((color) => ({
+        color,
+        player: null,
+        has_card: false,
+      })),
+    ),
+  );
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("button", { name: /^Slot red/ }),
+    ).not.toBeInTheDocument(),
+  );
+
+  fireEvent.click(within(grid()).getByRole("button", { name: "Alice" }));
+  await waitFor(() => expect(setPlayerSelectionSlots).toHaveBeenCalled());
+  expect(putBody(0)).toEqual([{ color: "green", player_id: "aaa" }]);
+});
