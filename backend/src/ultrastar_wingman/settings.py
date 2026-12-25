@@ -777,13 +777,19 @@ class SettingsService:
         return checked
 
     def _decode(self, definition: SettingDefinition, raw: str) -> SettingValue:
+        # Everything a stored text can do to its reader, not only being no JSON: a list nested
+        # past the recursion limit, a number of more digits than Python reads. The start reads
+        # settings, and must not end over one of them.
         try:
             value = json.loads(raw)
+            if isinstance(value, str):
+                # Half a surrogate pair, which JSON can spell and no answer can carry.
+                value.encode()
             if definition.bounds is not None and type(value) is int:
                 least, most = definition.bounds
                 value = min(max(value, least), most)
             return self._check(definition, value)
-        except (json.JSONDecodeError, SettingTypeError, SettingValueError):
+        except (ValueError, TypeError, RecursionError, SettingTypeError, SettingValueError):
             logger.warning(
                 "stored value of '%s' does not match its definition, falling back to the default",
                 definition.key,
