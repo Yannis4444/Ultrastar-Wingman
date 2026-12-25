@@ -1223,13 +1223,23 @@ def test_the_folder_whose_path_ends_like_the_old_one_is_the_song(tmp_path: Path)
     assert paired([], [was("local:a", old)], [found(backup), found(library)]) == {
         str(library): "local:a"
     }
-    # The best fit wins over a listed row and over a later removal as well.
-    other = tmp_path / "X" / "Artist - Song"
-    assert paired(
-        [listed("local:l", other)],
-        [was("local:a", old), was("local:b", tmp_path / "Y" / "Artist - Song", days=1)],
-        [found(library)],
-    ) == {str(library): "local:a"}
+    # Over a later removal as well.
+    later = was("local:b", tmp_path / "Y" / "Artist - Song", days=1)
+    assert paired([], [was("local:a", old), later], [found(library)]) == {str(library): "local:a"}
+
+
+def test_a_listed_song_comes_before_every_removed_one(tmp_path: Path) -> None:
+    """However well the removed one's path fits. It gets what the listed ones leave over."""
+    old = was("local:a", tmp_path / "D" / "songs" / "Artist - Song")
+    rows = [listed("local:l", tmp_path / "E" / "karaoke" / "Artist - Song")]
+    library = tmp_path / "F" / "songs" / "Artist - Song"
+    other = tmp_path / "F" / "other" / "Artist - Song"
+
+    assert paired(rows, [old], [found(library)]) == {str(library): "local:l"}
+    assert paired(rows, [old], [found(other), found(library)]) == {
+        str(other): "local:l",
+        str(library): "local:a",
+    }
 
 
 def test_equally_good_fits_go_to_the_listed_then_to_the_newest(tmp_path: Path) -> None:
@@ -1409,6 +1419,33 @@ async def test_a_copy_given_up_long_ago_does_not_block_the_song(
     await scan_library(session_factory)
 
     assert await ids_by_directory(session) == {str(c / "Artist - Song"): own}
+
+
+async def test_a_library_given_up_long_ago_does_not_take_the_folder_of_the_one_that_moves(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+) -> None:
+    """Its folder happened to have the name the current library's folder gets now."""
+    given_up, current, moved = (
+        tmp_path / "D" / "songs",
+        tmp_path / "E" / "karaoke",
+        tmp_path / "F" / "songs",
+    )
+    make_song_dir(given_up, "Artist - Song")
+    make_song_dir(current, "Artist - Song")
+    await configure(session, given_up, additional=str(current))
+    await scan_library(session_factory)
+    own = (await ids_by_directory(session))[str(current / "Artist - Song")]
+    shutil.rmtree(given_up)
+    await configure(session, current)
+    await scan_library(session_factory)
+
+    move(current, moved)
+    await configure(session, moved)
+    await scan_library(session_factory)
+
+    assert await ids_by_directory(session) == {str(moved / "Artist - Song"): own}
 
 
 async def test_two_drives_with_the_same_songs_keep_their_own_histories(

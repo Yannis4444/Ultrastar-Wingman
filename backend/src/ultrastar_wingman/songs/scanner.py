@@ -417,10 +417,11 @@ def _by_key(
     into a subfolder, a library on another drive, or under another drive letter.
 
     Such a song keeps its folder name, its txt name and what the txt says, and nothing else
-    about it is the same. Those three together are the key. With several folders or several
-    known songs to a key, the pair whose paths end alike the longest goes first (`E:\\songs`
-    and not `E:\\backup` is what `D:\\songs` became), then a listed song before a removed one,
-    then the one removed last, then path order; every song and every folder is in one pair at
+    about it is the same. Those three together are the key. Of the songs with one key the listed
+    ones choose first, and the removed ones among the folders left: the library in use never
+    loses its folder to one given up long ago. Within each of the two, the pair whose paths end
+    alike the longest goes first (`E:\\songs` and not `E:\\backup` is what `D:\\songs` became),
+    then the one removed last, then path order. Every song and every folder is in one pair at
     most, and the folders left over are new songs.
 
     Of several listed rows, those whose txt is `still_there` (a second copy in a folder that is
@@ -452,12 +453,17 @@ def _by_key(
     known: dict[str, Song | RemovedSong] = {}
     for key, directories in songs.items():
         pairs = sorted(
-            (-_shared_tail(was.directory, directory), rank, directory)
+            (
+                isinstance(was, RemovedSong),
+                -_shared_tail(was.directory, directory),
+                rank,
+                directory,
+            )
             for rank, was in enumerate(candidates[key])
             for directory in directories
         )
         used: set[int] = set()
-        for _, rank, directory in pairs:
+        for _, _, rank, directory in pairs:
             if rank not in used and directory not in known:
                 used.add(rank)
                 known[directory] = candidates[key][rank]
