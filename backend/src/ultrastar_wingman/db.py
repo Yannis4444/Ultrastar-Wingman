@@ -82,6 +82,10 @@ def known_revisions() -> frozenset[str]:
 
 
 def upgrade_to_head(database_url: str) -> list[MigrationInfo]:
+    return upgrade_to(database_url, "head")
+
+
+def upgrade_to(database_url: str, revision: str) -> list[MigrationInfo]:
     """The revisions this upgrade applied, oldest first. Sync, and never to be called from an
     event loop's thread: `migrations/env.py` runs a loop of its own."""
     applied: list[MigrationInfo] = []
@@ -91,5 +95,5 @@ def upgrade_to_head(database_url: str) -> list[MigrationInfo]:
     config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
     # `migrations/env.py` hands this to `context.configure`; alembic calls it per revision.
     config.attributes["on_version_apply"] = lambda *, step, **_: applied.append(step)
-    command.upgrade(config, "head")
+    command.upgrade(config, revision)
     return applied

@@ -41,6 +41,7 @@ logger = logging.getLogger(__name__)
 
 _lock = asyncio.Lock()
 
+TRANSPLANTED_FILE = "transplanted.db"
 SNAPSHOT_FILE = "snapshot.db"
 ARCHIVE_FILE = "backup.zip"
 
@@ -160,7 +161,10 @@ def _stage_restore(data_dir: Path, source: BinaryIO) -> StagedRestore:
             manifest = read_archive(source, work)
             if manifest.schema_revision not in known_revisions():
                 raise newer_wingman(manifest.app_version)
-            database.check(work / DATABASE_FILE, manifest.schema_revision)
+            # From here on it is a database Wingman made, with the rows of the uploaded one.
+            transplanted = work / TRANSPLANTED_FILE
+            database.transplant(work / DATABASE_FILE, transplanted, manifest.schema_revision)
+            folders.replace(transplanted, work / DATABASE_FILE)
             staged = StagedRestore(
                 created_at=manifest.created_at,
                 app_version=manifest.app_version,

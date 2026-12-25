@@ -1,16 +1,19 @@
-"""What a backup does to a database file: copy the running one, check a stranger's, and make a
-restored one at home in this data folder. Sync, for a worker thread, and never on the database
-Wingman has open but to read it.
+"""What a backup does to a database file: copy the running one, take the rows out of a stranger's,
+and make a restored one at home in this data folder. Sync, for a worker thread, and never on the
+database Wingman has open but to read it.
 
-A database is a program as much as a file: a trigger runs whenever Wingman writes, a view
-whenever it reads, and either can run forever or do something nobody asked for. Wingman's own
-has neither, so a file with one is refused before anything else is read from it."""
+A database is a program as much as a file. Its schema can hold a trigger, a view, an index over an
+expression, a computed column or a constraint, and each of them runs when Wingman reads or writes:
+for as long as it likes, or doing something nobody asked for. So Wingman never works on the schema
+of an uploaded file. `transplant` moves its rows into a database of Wingman's own, and that is the
+one that is laid ready, migrated and restored."""
 
+import json
 import os
 import shutil
 import sqlite3
 import time
-from collections.abc import Collection, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path, PureWindowsPath
@@ -19,15 +22,22 @@ from sqlalchemy import URL, Connection, create_engine, delete, select, update
 
 from ..achievements.model import Achievement
 from ..auth.model import UserSession
-from ..db import Base
+from ..config import sqlite_url
+from ..db import upgrade_to
 from ..downloads.model import FAILED, RESTORED_ERROR, UNFINISHED, Download
 from ..players.model import AVATAR_MANUAL, Player
 from .archive import damaged
 
-# How long one look into an uploaded database may take, all statements together. The full check of
-# a few megabytes is far below a second; this only ends what would never end by itself, while no
-# other backup can be made or taken in.
+# How long reading an uploaded database may take, all of it together. A few megabytes are read in
+# well under a second; this only ends what would never end by itself, while no other backup can
+# be made or taken in.
 READING_SECONDS = 120.0
+
+# The longest value in it. The longest Wingman writes are the conditions of an achievement
+# (`achievements/archive.py` takes 256 KB) and what yt-dlp said about a failed download.
+MAX_VALUE_BYTES = 4 * 1024 * 1024
+# The same while SQLite takes in the schema, where one entry is a few kilobytes at most.
+MAX_SCHEMA_VALUE_BYTES = 64 * 1024
 
 
 def _read_only(path: Path) -> str:
@@ -42,14 +52,19 @@ def _stranger(path: Path) -> Iterator[sqlite3.Connection]:
     what the caller asks of it, is a `BackupError`."""
     deadline = time.monotonic() + READING_SECONDS
     try:
-        with closing(sqlite3.connect(_read_only(path), uri=True)) as connection:
-            # Asked every so many steps of a statement; `True` ends it.
+        # `immutable`: nobody else has it, so SQLite needs no lock and leaves no file beside it,
+        # which it otherwise does for a database in WAL mode.
+        with closing(sqlite3.connect(f"{_read_only(path)}&immutable=1", uri=True)) as connection:
+            # Asked every so many steps of a statement; `True` ends it. One step is not
+            # interrupted, which is why no value may be long enough to make one last.
             connection.set_progress_handler(lambda: time.monotonic() > deadline, 10_000)
+            connection.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, MAX_SCHEMA_VALUE_BYTES)
             # No function with side effects out of a schema. Extensions are off by default.
             connection.execute("PRAGMA trusted_schema = OFF")
-            # The list itself is no table a file could put something else in the place of. A
-            # virtual table is a program too, and like the other two has no page of its own. The
-            # statement has to be of its row's type, which not every SQLite compares by itself.
+            # The first query, which has SQLite take in the schema. A view in the place of a table
+            # would run when it is read, and so would a virtual table. Neither has a page of its
+            # own, and the statement has to be of its row's type, which not every SQLite compares
+            # by itself.
             programs = connection.execute(
                 "SELECT count(*) FROM sqlite_master"
                 " WHERE type NOT IN ('table', 'index') OR coalesce(rootpage, 0) = 0"
@@ -58,6 +73,7 @@ def _stranger(path: Path) -> Iterator[sqlite3.Connection]:
             ).fetchone()[0]
             if programs:
                 raise damaged("its database holds something Wingman never puts in one")
+            connection.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, MAX_VALUE_BYTES)
             yield connection
     except sqlite3.Error as error:
         if is_full(error):
@@ -94,24 +110,156 @@ def snapshot(database: Path, target: Path) -> None:
 
 
 def revision(database: Path) -> str:
-    """The version `alembic` left in the file. Raises `BackupError` for a file without one."""
-    with _stranger(database) as connection:
-        rows = connection.execute("SELECT version_num FROM alembic_version LIMIT 2").fetchall()
+    """The version `alembic` left in one of Wingman's own files."""
+    try:
+        with closing(sqlite3.connect(_read_only(database), uri=True)) as connection:
+            return _revision(connection)
+    except sqlite3.Error as error:
+        raise damaged("its database cannot be read") from error
+
+
+def _revision(connection: sqlite3.Connection) -> str:
+    rows = connection.execute(
+        "SELECT version_num FROM alembic_version NOT INDEXED LIMIT 2"
+    ).fetchall()
     if len(rows) != 1:
         raise damaged("its database does not say which version it is")
     return str(rows[0][0])
 
 
-def check(database: Path, expected_revision: str) -> None:
-    """Refuse a file that is no sound Wingman database of the version the manifest names."""
-    if revision(database) != expected_revision:
-        raise damaged("its database is not the one it was made with")
-    with _stranger(database) as connection:
-        # The whole check and not `quick_check`, which leaves out whether an index matches its
-        # table. It takes well under a second for a database of this size.
-        result = connection.execute("PRAGMA integrity_check(1)").fetchall()
-    if result != [("ok",)]:
-        raise damaged("its database is broken")
+def transplant(uploaded: Path, target: Path, expected_revision: str) -> None:
+    """Move the rows of an uploaded database into a new one that Wingman's own migrations make at
+    `target`, of the version the manifest names. Raises `BackupError` for a file that is no
+    Wingman database of that version.
+
+    Of the uploaded file only tables are read, each from its first row to its last, and only the
+    columns Wingman has, once it is known that they are plain ones. So nothing its schema says
+    is ever carried out: no constraint, no index, no computed column, no table Wingman does not
+    know. What the rows have to fulfil is what Wingman's own schema asks of every row."""
+    with _stranger(uploaded) as stranger:
+        _refuse_other_columns(stranger, "alembic_version", ["version_num"])
+        if _revision(stranger) != expected_revision:
+            raise damaged("its database is not the one it was made with")
+        upgrade_to(sqlite_url(target), expected_revision)
+        with closing(sqlite3.connect(target)) as fresh:
+            tables = _tables(fresh)
+            for name, columns in tables.items():
+                _refuse_other_columns(stranger, name, list(columns))
+            # An honest file is larger than all the text in it. One whose rows share their pages
+            # is not, and could fill the drive out of a few megabytes.
+            left = uploaded.stat().st_size
+            with fresh:
+                for name in tables:
+                    # The rows a migration puts in: the backup has its own, or had them deleted.
+                    fresh.execute(f'DELETE FROM "{name}"')
+                for name, columns in tables.items():
+                    if name == UserSession.__tablename__:
+                        continue
+                    names = ", ".join(f'"{column}"' for column in columns)
+                    reader = _Reader(name, list(columns.values()), left)
+                    # Closed whatever happens: a statement that is not through keeps the file
+                    # open, and Windows then deletes neither it nor its folder.
+                    with closing(
+                        stranger.execute(f'SELECT {names} FROM "{name}" NOT INDEXED')
+                    ) as found:
+                        fresh.executemany(
+                            f'INSERT INTO "{name}" ({names})'
+                            f" VALUES ({', '.join('?' * len(columns))})",
+                            reader.checked(found),
+                        )
+                    left = reader.left
+            if fresh.execute("PRAGMA integrity_check(1)").fetchall() != [("ok",)]:
+                raise damaged("its database is broken")
+    settle(target)
+
+
+def _tables(connection: sqlite3.Connection) -> dict[str, dict[str, str]]:
+    """The columns of every table of Wingman's and the type each was declared with."""
+    names = connection.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table'"
+        " AND name NOT LIKE 'sqlite~_%' ESCAPE '~' AND name <> 'alembic_version'"
+    ).fetchall()
+    return {
+        name: {row[1]: row[2] for row in connection.execute(f'PRAGMA table_xinfo("{name}")')}
+        for (name,) in names
+    }
+
+
+def _refuse_other_columns(
+    stranger: sqlite3.Connection, table: str, columns: Collection[str]
+) -> None:
+    """The names, all of them and no more, and none that SQLite computes itself: reading that one
+    would run what its schema says."""
+    found = stranger.execute(f'PRAGMA table_xinfo("{table}")').fetchall()
+    if sorted(row[1] for row in found) != sorted(columns) or any(row[6] for row in found):
+        raise damaged(f"the table '{table}' in its database is not Wingman's")
+
+
+class _Reader:
+    """The rows of one uploaded table, each value held to what its column is declared as. SQLite
+    does not do that, and SQLAlchemy trusts it: a date that is none, or conditions that are no
+    JSON, would fail wherever Wingman next reads the row."""
+
+    def __init__(self, table: str, types: list[str], left: int) -> None:
+        self._table = table
+        self._fits = [FITS[declared.partition("(")[0]] for declared in types]
+        self.left = left
+
+    def checked(self, rows: Iterable[tuple[object, ...]]) -> Iterator[tuple[object, ...]]:
+        for row in rows:
+            for value, fits in zip(row, self._fits, strict=True):
+                # `None` is for the column's own NOT NULL to refuse.
+                if value is not None and not fits(value):
+                    raise damaged(f"a value in the table '{self._table}' is not Wingman's")
+                if isinstance(value, str):
+                    self.left -= len(value)
+            if self.left < 0:
+                raise damaged("its database is not as large as what is in it")
+            yield row
+
+
+def _is_text(value: object) -> bool:
+    return isinstance(value, str)
+
+
+def _is_whole(value: object) -> bool:
+    return isinstance(value, int)
+
+
+def _is_number(value: object) -> bool:
+    return isinstance(value, int | float)
+
+
+def _is_moment(value: object) -> bool:
+    """As SQLAlchemy writes one: without a zone, which Wingman could compare with none of its
+    own."""
+    try:
+        return isinstance(value, str) and datetime.fromisoformat(value).tzinfo is None
+    except ValueError:
+        return False
+
+
+def _is_json(value: object) -> bool:
+    try:
+        # And back again, because JSON can spell half a surrogate pair and no answer carry it.
+        return isinstance(value, str) and bool(
+            json.dumps(json.loads(value), ensure_ascii=False).encode()
+        )
+    except (ValueError, RecursionError):
+        return False
+
+
+# Every type a migration has ever declared a column with, up to its length. A test holds this
+# to all of them.
+FITS: dict[str, Callable[[object], bool]] = {
+    "TEXT": _is_text,
+    "VARCHAR": _is_text,
+    "INTEGER": _is_whole,
+    "BOOLEAN": _is_whole,
+    "FLOAT": _is_number,
+    "DATETIME": _is_moment,
+    "JSON": _is_json,
+}
 
 
 def copy(source: Path, target: Path) -> None:
@@ -139,7 +287,6 @@ def move_in(
     engine = create_engine(URL.create("sqlite", database=str(database)))
     try:
         with engine.begin() as connection:
-            _refuse_other_tables(connection)
             _rehome_avatars(connection, avatars, avatars_home)
             _rehome_icons(connection, icons, icons_home)
             connection.execute(delete(UserSession))
@@ -150,23 +297,6 @@ def move_in(
             )
     finally:
         engine.dispose()
-
-
-def _refuse_other_tables(connection: Connection) -> None:
-    """Refuse a database whose tables are not the ones this Wingman reads: every start on it
-    would fail. Only a file somebody made up has them, because migrations made all others.
-
-    The names of the columns and which of them are the key, both exactly: one too few breaks
-    every read, one too many can break every insert. Not their types, which SQLite does not hold
-    a value to. A table Wingman does not know is left alone, as nothing asks for it."""
-    for name, table in Base.metadata.tables.items():
-        found = {
-            # `None` for a column SQLite computes itself, which takes no value.
-            row[1]: row[5] > 0 if row[6] == 0 else None
-            for row in connection.exec_driver_sql(f'PRAGMA table_xinfo("{name}")')
-        }
-        if found != {column.name: column.primary_key for column in table.columns}:
-            raise damaged(f"the table '{name}' in its database is not Wingman's")
 
 
 def _rehome_avatars(connection: Connection, pictures: Path, home: Path) -> None:

@@ -5,9 +5,13 @@ import asyncio
 import io
 import logging
 import os
+import random
+import re
 import shutil
 import sqlite3
 import threading
+import uuid
+import zipfile
 from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
@@ -365,31 +369,51 @@ async def test_a_database_that_is_not_the_manifests_is_refused(
 
     empty = tmp_path / "empty.db"
     empty.write_bytes(b"")
-    await refused(home, zipped(backup_members(empty, HEAD)), "its database cannot be read")
+    await refused(home, zipped(backup_members(empty, HEAD)), "the table 'alembic_version'")
 
     text = tmp_path / "text.db"
     text.write_bytes(b"not a database, but long enough to look at" * 100)
     await refused(home, zipped(backup_members(text, HEAD)), "its database cannot be read")
 
 
-async def test_a_damaged_database_is_refused(
-    home: BootstrapSettings, migrated_database: Path, tmp_path: Path
+def page_of(path: Path, name: str) -> tuple[int, int]:
+    """Where the first page of a table or an index begins and ends in the file."""
+    page = rows(path, f"SELECT rootpage FROM sqlite_master WHERE name = '{name}'")[0][0]
+    size = rows(path, "PRAGMA page_size")[0][0]
+    assert isinstance(page, int)
+    assert isinstance(size, int)
+    return (page - 1) * size, page * size
+
+
+async def test_a_damaged_table_is_refused(
+    source: BootstrapSettings, home: BootstrapSettings
 ) -> None:
-    """An index that lost its entry: only the full check notices."""
-    broken = tmp_path / "broken.db"
-    shutil.copyfile(migrated_database, broken)
-    add_player(broken, "anna")
-    with closing(sqlite3.connect(broken)) as connection:
-        page = connection.execute(
-            "SELECT rootpage FROM sqlite_master WHERE name = 'ix_players_name_lower'"
-        ).fetchone()[0]
-        size = connection.execute("PRAGMA page_size").fetchone()[0]
+    broken = source.database_path
+    start, end = page_of(broken, "players")
     data = bytearray(broken.read_bytes())
-    # The number of cells in the index's page.
-    data[(page - 1) * size + 3 : (page - 1) * size + 5] = b"\0\0"
+    data[start:end] = b"\xff" * (end - start)
     broken.write_bytes(data)
 
-    await refused(home, zipped(backup_members(broken, HEAD)), "its database is broken")
+    await refused(home, zipped(backup_members(broken, HEAD)), "its database cannot be read")
+
+
+async def test_a_damaged_index_costs_nothing(
+    source: BootstrapSettings, home: BootstrapSettings
+) -> None:
+    """Only the rows are taken, and the index is made anew."""
+    broken = source.database_path
+    start, _ = page_of(broken, "ix_players_name_lower")
+    data = bytearray(broken.read_bytes())
+    # The number of entries in it.
+    data[start + 3 : start + 5] = b"\0\0"
+    broken.write_bytes(data)
+    assert rows(broken, "PRAGMA integrity_check") != [("ok",)]
+
+    await service.stage_restore(home, zipped(backup_members(broken, HEAD)))
+    await restore.apply_staged(home)
+
+    assert players(home) == ["anna"]
+    assert rows(home.database_path, "PRAGMA integrity_check") == [("ok",)]
 
 
 async def test_a_refused_upload_leaves_the_one_that_waits(
@@ -466,34 +490,16 @@ async def test_an_older_wingman_does_not_restore_a_newer_backup(
 
 
 async def test_a_database_that_cannot_be_brought_up_to_date_is_not_restored(
-    home: BootstrapSettings, tmp_path: Path, caplog: pytest.LogCaptureFixture
+    source: BootstrapSettings,
+    home: BootstrapSettings,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Sound, at a version Wingman knows, and still nothing it could start on."""
     before = snapshot_of(home)
-    hollow = tmp_path / "hollow.db"
-    execute(
-        hollow,
-        "CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)",
-        "INSERT INTO alembic_version VALUES ('0035')",
-    )
-    await service.stage_restore(home, zipped(backup_members(hollow, "0035")))
+    await move_over(source, home)
+    monkeypatch.setattr(restore, "upgrade_to_head", raising(RuntimeError("a migration")))
 
     await assert_failed(home, before, "Something unexpected", caplog)
-
-
-async def test_a_database_without_its_tables_is_not_restored(
-    home: BootstrapSettings, tmp_path: Path, caplog: pytest.LogCaptureFixture
-) -> None:
-    before = snapshot_of(home)
-    hollow = tmp_path / "hollow.db"
-    execute(
-        hollow,
-        "CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)",
-        f"INSERT INTO alembic_version VALUES ('{HEAD}')",
-    )
-    await service.stage_restore(home, zipped(backup_members(hollow, HEAD)))
-
-    await assert_failed(home, before, "in its database is not Wingman's", caplog)
 
 
 async def test_a_waiting_backup_that_lost_a_part_is_not_restored(
@@ -659,7 +665,7 @@ def hidden_trigger(path: Path) -> None:
 @pytest.mark.parametrize(
     "statements",
     [
-        # Every start deletes the logins: this one would never get past it.
+        # Every start deletes the logins.
         [
             "CREATE TRIGGER t BEFORE DELETE ON sessions BEGIN"
             " SELECT count(*) FROM (WITH RECURSIVE n(i) AS"
@@ -683,7 +689,6 @@ async def test_a_database_with_a_program_in_it_is_refused(
     source: BootstrapSettings,
     home: BootstrapSettings,
     tmp_path: Path,
-    caplog: pytest.LogCaptureFixture,
     statements: list[str] | Callable[[Path], None],
 ) -> None:
     rigged = tmp_path / "rigged.db"
@@ -696,12 +701,6 @@ async def test_a_database_with_a_program_in_it_is_refused(
 
     async with asyncio.timeout(20):
         await refused(home, zipped(backup_members(rigged, HEAD)), REFUSED)
-
-        # Nor at the start, whatever let it in.
-        before = snapshot_of(home)
-        await move_over(source, home)
-        shutil.copyfile(rigged, home.data_dir / folders.PENDING / "wingman.db")
-        await assert_failed(home, before, "This backup is damaged", caplog)
 
 
 def test_reading_a_database_ends(
@@ -716,29 +715,297 @@ def test_reading_a_database_ends(
         connection.execute(f"{ENDLESS} SELECT count(*) FROM n").fetchall()
 
 
+def rewrite(path: Path, old: str, new: str) -> None:
+    """Another statement in the schema than the one that ran, as the file's author can write it."""
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute("PRAGMA writable_schema = ON")
+        changed = connection.execute(
+            "UPDATE sqlite_master SET sql = replace(sql, ?, ?) WHERE instr(sql, ?)", (old, new, old)
+        )
+        assert changed.rowcount == 1
+
+
+# One step of SQLite's, which no deadline interrupts, and the square of this long.
+SLOW = "instr(zeroblob(20000000), zeroblob(10000000) || x'01') = 0"
+
+
+def slow_index(path: Path) -> None:
+    execute(path, "CREATE INDEX zz ON settings (key) WHERE key <> 'slow'")
+    rewrite(path, "key <> 'slow'", SLOW)
+
+
+def slow_constraint(path: Path) -> None:
+    """Met by the row that is there, and evaluated once a start calls that download failed."""
+    execute(path, "ALTER TABLE downloads ADD COLUMN slow INTEGER CHECK (slow <> 7)")
+    execute(path, "ALTER TABLE downloads DROP COLUMN slow")
+    rewrite(
+        path,
+        "status VARCHAR(16) NOT NULL",
+        f"status VARCHAR(16) NOT NULL CHECK (status <> 'failed' OR {SLOW})",
+    )
+
+
+def nothing_goes_in(table: str) -> Callable[[Path], None]:
+    def forbid(path: Path) -> None:
+        execute(path, f'DELETE FROM "{table}"')
+        statement = str(rows(path, f"SELECT sql FROM sqlite_master WHERE name = '{table}'")[0][0])
+        rewrite(path, statement, f"{statement.rstrip().removesuffix(')')}, CHECK (0))")
+
+    return forbid
+
+
+def tables_of_a_later_wingman(path: Path) -> None:
+    execute(path, "CREATE TABLE _alembic_tmp_songs (id)", "CREATE TABLE from_the_future (id)")
+
+
+@pytest.mark.parametrize(
+    "rig",
+    [
+        slow_index,
+        slow_constraint,
+        nothing_goes_in("settings"),
+        nothing_goes_in("sessions"),
+        tables_of_a_later_wingman,
+    ],
+)
+async def test_nothing_of_an_uploaded_schema_is_kept_or_run(
+    source: BootstrapSettings,
+    home: BootstrapSettings,
+    migrated_database: Path,
+    rig: Callable[[Path], None],
+) -> None:
+    rig(source.database_path)
+
+    async with asyncio.timeout(30):
+        await service.stage_restore(home, zipped(backup_members(source.database_path, HEAD)))
+        await restore.apply_staged(home)
+
+    assert players(home) == ["anna"]
+    # Without `tag_permissions`, whose constraints alembic writes in an order of its mood.
+    schema = (
+        "SELECT type, name, tbl_name, sql FROM sqlite_master"
+        " WHERE name <> 'tag_permissions' ORDER BY name"
+    )
+    assert rows(home.database_path, schema) == rows(migrated_database, schema)
+    add_login(home.database_path, "new")
+    execute(home.database_path, "INSERT INTO settings VALUES ('new', '1')")
+
+
+async def test_computed_statistics_do_not_hold_up_the_upload(
+    source: BootstrapSettings, home: BootstrapSettings
+) -> None:
+    """SQLite reads this table by itself, before anything is asked of the file."""
+    execute(source.database_path, "ANALYZE")
+    rewrite(
+        source.database_path,
+        "CREATE TABLE sqlite_stat1(tbl,idx,stat)",
+        f"CREATE TABLE sqlite_stat1(tbl,idx,stat AS ({SLOW}))",
+    )
+    archive = zipped(backup_members(source.database_path, HEAD))
+
+    async with asyncio.timeout(30):
+        await service.stage_restore(home, archive)
+
+
 @pytest.mark.parametrize(
     "statements",
     [
+        ("DROP TABLE settings",),
         ("DROP TABLE settings", "CREATE TABLE settings (key TEXT)"),
-        ("DROP TABLE settings", "CREATE TABLE settings (key TEXT, value TEXT)"),
         ("ALTER TABLE settings ADD COLUMN more TEXT",),
+        # Reading a computed column runs what the schema says.
         (
             "DROP TABLE settings",
             "CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT AS (key))",
         ),
+        ("ALTER TABLE settings ADD COLUMN more TEXT AS (key)",),
     ],
 )
-async def test_a_database_with_other_columns_is_not_restored(
-    source: BootstrapSettings,
-    home: BootstrapSettings,
-    caplog: pytest.LogCaptureFixture,
-    statements: tuple[str, ...],
+async def test_a_database_with_other_columns_is_refused(
+    source: BootstrapSettings, home: BootstrapSettings, statements: tuple[str, ...]
 ) -> None:
-    before = snapshot_of(home)
     execute(source.database_path, *statements)
-    await service.stage_restore(home, zipped(backup_members(source.database_path, HEAD)))
 
-    await assert_failed(home, before, "the table 'settings' in its database", caplog)
+    archive = zipped(backup_members(source.database_path, HEAD))
+    await refused(home, archive, "the table 'settings' in its database")
+
+
+BARE_SETTINGS = ("DROP TABLE settings", "CREATE TABLE settings (key, value)")
+
+
+@pytest.mark.parametrize(
+    "statements",
+    [
+        ("UPDATE settings SET value = x'fffefd'",),
+        ("UPDATE settings SET value = CAST(x'22ff22' AS TEXT)",),
+        ("UPDATE settings SET value = CAST(zeroblob(5000000) AS TEXT)",),
+        # What Wingman's own schema asks of its rows.
+        (*BARE_SETTINGS, "INSERT INTO settings VALUES ('a', '1'), ('a', '2')"),
+        (*BARE_SETTINGS, "INSERT INTO settings VALUES ('a', NULL)"),
+        (*BARE_SETTINGS, "INSERT INTO settings VALUES ('a', 1)"),
+        ("UPDATE players SET registered = 'yes'",),
+        ("UPDATE players SET created_at = 'yesterday'",),
+        ("UPDATE players SET created_at = '2026-12-24T20:00:00+01:00'",),
+        ("UPDATE downloads SET progress = 'half'",),
+        ("UPDATE achievements SET definition = '['",),
+        ("UPDATE achievements SET definition = replace(hex(zeroblob(100000)), '0', '[')",),
+        ("UPDATE achievements SET definition = '[\"\\ud800\"]'",),
+    ],
+)
+async def test_a_value_wingman_never_wrote_is_refused(
+    source: BootstrapSettings, home: BootstrapSettings, statements: tuple[str, ...]
+) -> None:
+    execute(source.database_path, *statements)
+
+    await refused(
+        home, zipped(backup_members(source.database_path, HEAD)), "This backup is damaged"
+    )
+
+
+def test_more_text_than_the_file_is_long_is_refused() -> None:
+    """Rows that share their pages: a few megabytes would fill the drive."""
+    reader = database._Reader("tags", ["VARCHAR(32)"], 1000)
+
+    with pytest.raises(BackupError, match="not as large as what is in it"):
+        list(reader.checked(("x" * 100,) for _ in range(11)))
+
+
+# --- Real rows, of every Wingman there was ----------------------------------------------------
+
+
+def contents(path: Path) -> dict[str, list[tuple[object, ...]]]:
+    """Every row of every table but the logins, in the order they lie in."""
+    names = rows(
+        path,
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name <> 'sessions' ORDER BY name",
+    )
+    return {str(name): rows(path, f'SELECT * FROM "{name}" NOT INDEXED') for (name,) in names}
+
+
+def fill(path: Path) -> None:
+    """Two rows in every table that has none, with something in every column."""
+    special: dict[tuple[str, str], object] = {
+        ("wishes", "guest_id"): None,
+        ("playlist_members", "access"): "read",
+        ("players", "avatar_file"): None,
+        ("achievements", "icon_file"): None,
+    }
+    values: dict[str, Callable[[str, int], object]] = {
+        "TEXT": lambda name, number: f"{name} Ä🎤 {number}",
+        "VARCHAR": lambda name, number: f"{name}-{number}",
+        "INTEGER": lambda _, number: number,
+        "BOOLEAN": lambda _, number: number % 2,
+        "FLOAT": lambda _, number: number + 0.25,
+        "DATETIME": lambda _, number: f"2026-12-0{number} 20:00:00.000000",
+        "JSON": lambda _, number: "[]",
+    }
+    with closing(sqlite3.connect(path)) as connection, connection:
+        for name, columns in database._tables(connection).items():
+            if connection.execute(f'SELECT count(*) FROM "{name}"').fetchone()[0]:
+                continue
+            for number in (1, 2):
+                row = [
+                    special[name, column]
+                    if (name, column) in special
+                    else values[declared.partition("(")[0]](column, number)
+                    for column, declared in columns.items()
+                ]
+                marks = ", ".join("?" * len(row))
+                connection.execute(f'INSERT INTO "{name}" VALUES ({marks})', row)
+
+
+def without_the_clock(path: Path) -> dict[str, list[tuple[object, ...]]]:
+    """The same, with one word for every moment a migration read off the clock."""
+    moment = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d")
+    return {
+        name: [
+            tuple(
+                "now"
+                if isinstance(value, str) and moment.match(value) and "20:00:00.000000" not in value
+                else value
+                for value in row
+            )
+            for row in lines
+        ]
+        for name, lines in contents(path).items()
+    }
+
+
+def test_a_backup_of_every_version_there_was_is_taken_in(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Row for row what was in it, and after the update what the same file updates to."""
+    source = tmp_path / "source.db"
+    for revision in sorted(known_revisions()):
+        upgrade(source, revision)
+        fill(source)
+        taken = tmp_path / "taken.db"
+        taken.unlink(missing_ok=True)
+
+        database.transplant(source, taken, revision)
+
+        assert contents(taken) == contents(source), revision
+        updated = tmp_path / "updated.db"
+        shutil.copyfile(source, updated)
+        for path in (updated, taken):
+            # A migration makes ids too: the same ones for both.
+            dice = random.Random(revision)
+            monkeypatch.setattr(
+                uuid, "uuid4", lambda dice=dice: uuid.UUID(int=dice.getrandbits(128))
+            )
+            upgrade(path, "head")
+        assert without_the_clock(taken) == without_the_clock(updated), revision
+
+
+async def test_a_restored_wingman_makes_the_same_backup_again(
+    source: BootstrapSettings, home: BootstrapSettings
+) -> None:
+    fill(source.database_path)
+    assert all(contents(source.database_path).values())
+    before = contents(source.database_path)
+    await move_over(source, home)
+    await restore.apply_staged(home)
+
+    again = await service.make_backup(home)
+    with zipfile.ZipFile(again) as archive:
+        assert archive.read("avatars/anna.png") == PNG
+        archive.extract("wingman.db", home.data_dir / "again")
+    after = contents(home.data_dir / "again" / "wingman.db")
+
+    # The only two things a restore changes: where the pictures are, and what was on its way.
+    del before["downloads"], after["downloads"]
+    old, new = str(source.data_dir), str(home.data_dir)
+    assert after == {
+        name: [
+            tuple(value.replace(old, new) if isinstance(value, str) else value for value in row)
+            for row in lines
+        ]
+        for name, lines in before.items()
+    }
+
+
+async def test_a_database_in_wal_mode_is_backed_up_and_restored(
+    source: BootstrapSettings, home: BootstrapSettings
+) -> None:
+    with closing(sqlite3.connect(source.database_path)) as running:
+        assert running.execute("PRAGMA journal_mode = WAL").fetchone() == ("wal",)
+        # Still in the log, and not in the file.
+        with running:
+            running.execute("DELETE FROM downloads")
+        archive = await service.make_backup(source)
+        with archive.open("rb") as file:
+            await service.stage_restore(home, file)
+    waiting = home.data_dir / folders.PENDING
+    assert sorted(path.name for path in waiting.iterdir()) == [
+        "achievement_icons",
+        "avatars",
+        "restore.json",
+        "wingman.db",
+    ]
+    await restore.apply_staged(home)
+
+    assert players(home) == ["anna"]
+    assert rows(home.database_path, "SELECT * FROM downloads") == []
 
 
 # --- A full drive, and somebody who gives up --------------------------------------------------
@@ -762,7 +1029,7 @@ async def test_a_drive_sqlite_finds_full_is_said(
         with pytest.raises(NotEnoughSpaceError):
             await service.make_backup(source)
     with monkeypatch.context() as patched:
-        patched.setattr(database, "check", raising(full_drive_error()))
+        patched.setattr(database, "transplant", raising(full_drive_error()))
         with pytest.raises(NotEnoughSpaceError):
             await move_over(source, home)
 
@@ -876,8 +1143,8 @@ async def test_a_file_that_is_looked_at_for_a_moment_is_replaced(
     await restore.apply_staged(home)
 
     assert players(home) == ["anna"]
-    # What waited, the prepared database, and the outcome.
-    assert calls == 9
+    # The database with the rows of the upload, what waits, the prepared one, and the outcome.
+    assert calls == 12
 
 
 async def test_a_failed_backup_that_cannot_be_moved_is_not_tried_again(
@@ -924,6 +1191,7 @@ async def test_a_cut_while_preparing_starts_over_from_the_upload(
     await service.stage_restore(home, archive)
     before = snapshot_of(home)
     uploaded = home.data_dir / folders.PENDING / "wingman.db"
+    staged = uploaded.read_bytes()
 
     def half_a_copy(_: Path, target: Path) -> None:
         target.write_bytes(old.read_bytes()[:5000])
@@ -957,7 +1225,7 @@ async def test_a_cut_while_preparing_starts_over_from_the_upload(
         with pytest.raises(PowerCut):
             await restore.apply_staged(home)
     if step != "after":
-        assert uploaded.read_bytes() == old.read_bytes()
+        assert uploaded.read_bytes() == staged
     assert snapshot_of(home) == before
 
     await restore.apply_staged(home)

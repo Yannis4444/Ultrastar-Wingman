@@ -1,5 +1,8 @@
 """Restoring the backup that waits, before anything of Wingman has opened the database.
 
+What waits is a database Wingman made itself at the upload, holding the rows of the uploaded one
+(`database.transplant`), so everything here runs on a schema of Wingman's own.
+
 Everything that can go wrong with the backup itself goes wrong while it still waits in its own
 folder: it is migrated to this Wingman's version there, and its pictures' paths, its logins and
 its downloads are put right there. Only a database that is ready to be opened is swapped in, by

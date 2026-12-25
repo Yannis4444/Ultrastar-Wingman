@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from backup_files import PNG, backup_members, zipped
+from backup_files import PNG, backup_members, execute, zipped
 from conftest import BASE_URL, admin_client, authenticate_admin
 from ultrastar_wingman.app import create_app
 from ultrastar_wingman.backup import api, archive, folders, service
@@ -185,6 +185,23 @@ async def test_a_caller_who_may_not_is_refused_before_the_body_is_read(
     )
 
     assert response.status_code == 403
+
+
+@pytest.mark.parametrize("value", ["[" * 200_000, "1" * 5000])
+async def test_no_restored_setting_keeps_wingman_from_starting(
+    bootstrap_settings: BootstrapSettings, migrated_database: Path, tmp_path: Path, value: str
+) -> None:
+    rigged = tmp_path / "rigged.db"
+    shutil.copyfile(migrated_database, rigged)
+    execute(rigged, f"INSERT INTO settings (key, value) VALUES ('host.join_url', '{value}')")
+    await service.stage_restore(bootstrap_settings, zipped(backup_members(rigged, HEAD)))
+
+    app = create_app(bootstrap_settings)
+    async with app.router.lifespan_context(app):
+        status = await service.status(bootstrap_settings)
+
+    assert status.last_restore is not None
+    assert status.last_restore.outcome == "applied"
 
 
 async def test_a_backup_from_one_wingman_into_another(
