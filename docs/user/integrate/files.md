@@ -40,7 +40,7 @@ The console window names the folder at startup: `Data folder: ...`.
 | Name | What it holds |
 |---|---|
 | `wingman.db` | Players, scores, wishes, playlists, settings: everything Wingman remembers |
-| `avatars\` | One picture per player |
+| `avatars\` | Player pictures |
 | `achievement_icons\` | Uploaded achievement pictures |
 | `bin\` | The yt-dlp and ffmpeg builds Wingman fetched |
 | `restore-pending\` | A backup the next start restores |
@@ -49,7 +49,7 @@ The console window names the folder at startup: `Data folder: ...`.
 | `restore-failed\` | A backup that failed to restore |
 | `last-restore.json` | How the last restore went |
 
-Names that start with `backup-tmp-` are work under way.
+`backup-tmp-…` is work under way.
 
 ## Back up Wingman
 
