@@ -76,10 +76,9 @@ Guest and User are separate. To give a right to everybody, tick it in both. To
 keep something for people with an account, tick it in User alone.
 
 !!! warning
-    A right ticked under **Guest** goes to every phone in the room. Keep
-    managing accounts, editing groups, and backups out of Guest and User. A
-    [backup](../settings/backup.md) holds passwords, and a restore replaces every
-    account and group.
+    A right ticked under **Guest** goes to every phone. Keep
+    managing accounts, editing groups, and [backups](../settings/backup.md) out of
+    Guest and User.
 
 ## Let only helpers download songs
 

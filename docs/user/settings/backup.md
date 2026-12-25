@@ -35,6 +35,8 @@ Three things are not in it:
 ## Restore a backup
 
 A restore replaces everything in Wingman, also what happened since the backup.
+Restore only a backup you made yourself or whose maker you trust: it brings its
+own program paths and yt-dlp options.
 
 1. Open **User** > **Backup**.
 2. Tap :wingman-upload: **Choose a backup** and pick the file.
@@ -52,13 +54,15 @@ If a restore fails, Wingman starts with the data it had, and the page says why.
 
 ## Take back a restore
 
-Wingman keeps what a restore replaced in the `before-restore` folder of its
-[data folder](../integrate/files.md#the-data-folder). The next restore replaces
-that copy.
+Wingman keeps what a restore replaced in its
+[data folder](../integrate/files.md#the-data-folder). The **Backup** page names
+the folder, usually `before-restore`. The next restore replaces that copy.
+
+Taking it back loses everything done since the restore.
 
 1. Close Wingman.
-2. Open the data folder and delete `wingman.db`, `avatars`, and
-   `achievement_icons`.
+2. In the data folder, delete `avatars`, `achievement_icons`,
+   `last-restore.json`, and every file whose name starts with `wingman.db`.
 3. Move everything from `before-restore` into the data folder.
 4. Start Wingman.
 
@@ -67,21 +71,22 @@ that copy.
 1. Install Wingman on the other PC and start it.
 2. Copy your song folders over.
 3. Restore the backup there.
-4. Open **User** > **Settings** and correct the folders under **Ultrastar
-   Deluxe** and **Songs**, because they are the ones of the old PC.
+4. Open **User** > **Settings** and correct what belongs to the old PC: the
+   folders under **Ultrastar Deluxe** and **Songs**, **Address for phones**, and
+   **yt-dlp program** and **ffmpeg program**.
 
 Songs come back with their scores, wishes, and tags as soon as Wingman finds
 their folders.
 
 ??? note "Less common cases"
-    - **The backup is older than Wingman.** That works. Wingman brings it up to
-      date.
-    - **The backup was made by a newer Wingman.** Wingman refuses it. Update
-      Wingman first.
+    - **The backup is older than Wingman.** That works.
+    - **The backup was made by a newer Wingman.** Update Wingman first.
+    - **You want the older Wingman back.** Empty its data folder, start it, and
+      restore a backup it made itself.
     - **Downloads that were waiting** when you made the backup show up as failed.
       Retry the ones you still want.
     - **Player selectors** keep working on the same PC. On a PC with another
       address, [set up the box](../selector/setup.md) again.
     - **Another person** can do this if one of their
       [groups](../people/groups.md) has **Manage** under **Backup**. That right
-      reaches every account and password.
+      reaches every account, group, and password.

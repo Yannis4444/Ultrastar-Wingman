@@ -6,8 +6,8 @@ description: Where Ultrastar Wingman keeps its data, what a backup holds, which 
 # Data folder, backup and environment variables
 
 Ultrastar Wingman keeps everything it remembers in one folder on the karaoke PC.
-Songs live in a folder of their own, and environment variables change the port,
-the data folder, and the rest of what Wingman needs at startup.
+Environment variables change that folder, the port, and the rest of what Wingman
+needs at startup.
 
 ## Environment variables
 
@@ -33,8 +33,7 @@ WINGMAN_PORT=9000
 WINGMAN_OPEN_BROWSER=false
 ```
 
-`warning` and `error` also hide the startup lines, the one with the host link
-included.
+`warning` and `error` also hide the startup lines, host link included.
 
 ## The data folder
 
@@ -46,46 +45,40 @@ The console window names the folder at startup: `Data folder: ...`.
 | `avatars\` | One picture per player |
 | `achievement_icons\` | Uploaded achievement pictures |
 | `bin\` | The yt-dlp and ffmpeg builds Wingman fetched |
-| `restore-pending\` | An uploaded backup that the next start restores |
-| `before-restore\` | What the last restore replaced |
-| `restore-failed\` | The last backup that could not be restored. It is not tried again |
+| `restore-pending\` | A backup the next start restores |
+| `before-restore\`, or `before-restore-new\` | What the last restore replaced |
+| `restore-failed\` | A backup that failed to restore |
 | `last-restore.json` | How the last restore went |
 
-Wingman makes the folders when something first needs them. Songs are never in
-here. Names that start with `backup-tmp-` are work under way, and the next start
-clears what is left of them.
+Names that start with `backup-tmp-` are work under way.
 
 ## Back up Wingman
 
-The **Backup** page downloads and restores everything but the songs. See
-[Back up and restore](../settings/backup.md). A script does the same with
-`POST /api/v1/backup/export`, while Wingman runs:
+A script downloads the [**Backup** page](../settings/backup.md)'s file with:
 
 ```bash
-curl -X POST -b cookies.txt -OJ http://localhost:8080/api/v1/backup/export
+curl --fail -X POST -b wingman.jar -o wingman-backup.zip \
+  http://localhost:8080/api/v1/backup/export
 ```
 
-[Authenticate a script](authentication.md) says how to fill `cookies.txt`. The
-account needs `backup.manage`.
+[Authenticate a script](authentication.md) makes `wingman.jar`. The account needs
+`backup.manage`.
 
 | In the `.zip` | What it is |
 |---|---|
-| `manifest.json` | The `format` (`1`), the `app_version`, the `schema_revision` of the database, and `created_at` in UTC |
-| `wingman.db` | The database, without the logins that are open |
+| `manifest.json` | `format` (`1`), `app_version`, `schema_revision`, and `created_at` in UTC |
+| `wingman.db` | The database without open logins |
 | `avatars/`, `achievement_icons/` | The pictures |
 
-To copy the data folder by hand instead, stop Wingman first, and put the copy back
-in the same place to restore it.
+To copy the data folder by hand, stop Wingman first.
 
 !!! warning
-    Both kinds of copy hold every setting in plain text, passwords included. The
-    accounts' own passwords are stored as hashes.
+    Both hold passwords from the settings in plain text.
 
 ## Read the database
 
-`wingman.db` is SQLite. Open it read only, and never write to it from outside.
-Its tables change with the app, so use the [REST API](rest-api.md) where it
-answers your question.
+`wingman.db` is SQLite. Open it read only. Its tables change with the app, so use
+the [REST API](rest-api.md) where you can.
 
 !!! example "List five songs with the sqlite3 command"
     The path needs forward slashes.

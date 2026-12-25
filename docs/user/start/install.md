@@ -55,14 +55,11 @@ move the mouse. Wingman never updates itself.
 
 1. Finish the song and close Wingman.
 2. Copy the [data folder](../integrate/files.md#the-data-folder) somewhere safe.
-   An older Wingman cannot open a database that a newer one has updated, so this
-   copy is your way back.
+   It is your way back: an older Wingman cannot open a database that a newer one
+   has updated. A [backup](../settings/backup.md) works too.
 3. Run the new setup, or replace `UltrastarWingman.exe` with the new one.
 
 If an update stops halfway, run the setup again.
-
-A [backup](../settings/backup.md) from the **Backup** page is a way back too: an
-older Wingman restores the ones it made itself, once its data folder is empty.
 
 | You run | What happens to Ultrastar Deluxe |
 |---|---|
