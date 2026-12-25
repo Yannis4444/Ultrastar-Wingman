@@ -49,9 +49,9 @@ link from the Wingman window. On any other browser, log in to an account from th
 backup.
 
 Nothing changes before Wingman starts again. Until then, **Cancel restore** keeps
-everything as it is. Afterward the page says what was restored.
+everything as it is.
 
-If a restore fails, Wingman starts with the data it had, and the page says why.
+If a restore fails, Wingman keeps its data and the page says why.
 
 ## Take back a restore
 
@@ -61,19 +61,22 @@ that copy.
 
 Taking it back loses everything done since the restore.
 
-1. Open **User** > **Backup** and note the folder it names under **Restore a
-   backup**. It is `before-restore` or `before-restore-new`.
-2. Close Wingman.
-3. In the data folder, delete `avatars`, `achievement_icons`,
+1. Open **User** > **Backup**. If a backup is waiting, tap **Cancel restore**.
+2. Note the folder the page names, `before-restore` or `before-restore-new`.
+3. Close Wingman.
+4. In the data folder, delete `avatars`, `achievement_icons`,
    `last-restore.json`, and every file whose name starts with `wingman.db`.
-4. Move everything from the folder you noted into the data folder.
-5. Start Wingman.
+5. Move everything from the folder you noted into the data folder.
+6. Start Wingman.
 
 ## Go back to an older Wingman
 
+An older Wingman cannot open a newer one's data.
+
 1. Close Wingman and move everything out of its data folder.
-2. Install the older version and start it.
-3. Restore a backup that version made.
+2. Install the older version.
+3. Start it and restore a backup that version made. If it has no **Backup** page,
+   put your copy of the data folder back before you start it.
 
 ## Move to another karaoke PC
 

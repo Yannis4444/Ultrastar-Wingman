@@ -53,10 +53,10 @@ Open **Ultrastar Wingman** from the Start menu. A console window opens, and the
 When a newer version is out, the host screen says *Update available.* once you
 move the mouse. Wingman never updates itself.
 
-1. [Download a backup](../settings/backup.md). An older Wingman cannot open a
-   newer one's data, so you need it to
-   [go back](../settings/backup.md#go-back-to-an-older-wingman).
-2. Finish the song and close Wingman.
+1. [Download a backup](../settings/backup.md). It is your
+   [way back](../settings/backup.md#go-back-to-an-older-wingman).
+2. Finish the song and close Wingman. If it had no **Backup** page, copy the
+   [data folder](../integrate/files.md#the-data-folder) somewhere safe now.
 3. Run the new setup, or replace `UltrastarWingman.exe` with the new one.
 
 If an update stops halfway, run the setup again.

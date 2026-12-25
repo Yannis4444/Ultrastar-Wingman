@@ -222,7 +222,7 @@ The app links to `help/downloads.md` from the **Browser cookies** and **Extra yt
 options** settings and from a failed download, to `start/join.md` from the **Address for
 phones** setting, to `people/single-sign-on.md` from the **Offer single sign-on**
 setting, to `selector/build.md` from the **Build** step of the player selector's setup, and
-to `settings/backup.md` from the **Backup** page after a restore
+to `settings/backup.md` from the **Backup** page while it names the folder of replaced data
 (`DOCS_LINKS` in `frontend/src/links.ts`). Keep those pages and the headings the
 links name, or change `DOCS_LINKS` in the same commit: `links.test.ts` fails otherwise.
 
