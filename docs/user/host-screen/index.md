@@ -92,6 +92,7 @@ pages are the same ones a phone opens from the **User** tab:
 - **Achievements**: [the badges of your party](../achievements/manage/index.md)
 - **Player selector**: [the card reader and its cards](../selector/index.md)
 - **Permissions**: [who may do what](../people/groups.md)
+- **Backup**: [everything as one file, and back again](../settings/backup.md)
 
 The host screen does not lead to the song list. To search, download, or edit
 songs on the karaoke PC, open `http://localhost:8080` (or your own port) in a

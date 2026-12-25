@@ -1,6 +1,6 @@
 ---
 title: Data folder, backup and environment variables
-description: Where Ultrastar Wingman keeps its data, how to back it up, which environment variables it reads, and which song txt headers it understands.
+description: Where Ultrastar Wingman keeps its data, what a backup holds, which environment variables it reads, and which song txt headers it understands.
 ---
 
 # Data folder, backup and environment variables
@@ -46,21 +46,40 @@ The console window names the folder at startup: `Data folder: ...`.
 | `avatars\` | One picture per player |
 | `achievement_icons\` | Uploaded achievement pictures |
 | `bin\` | The yt-dlp and ffmpeg builds Wingman fetched |
+| `restore-pending\` | An uploaded backup that the next start restores |
+| `before-restore\` | What the last restore replaced |
+| `restore-failed\` | The last backup that could not be restored. It is not tried again |
+| `last-restore.json` | How the last restore went |
 
-The three folders appear when something first needs them. Songs are never in
-here.
+Wingman makes the folders when something first needs them. Songs are never in
+here. Names that start with `backup-tmp-` are work under way, and the next start
+clears what is left of them.
 
 ## Back up Wingman
 
-1. Stop Wingman.
-2. Copy the whole data folder to another place.
-3. Copy your song folder too. It is not part of the data folder.
+The **Backup** page downloads and restores everything but the songs. See
+[Back up and restore](../settings/backup.md). A script does the same with
+`POST /api/v1/backup/export`, while Wingman runs:
 
-To restore, stop Wingman and put the copy back in the same place.
+```bash
+curl -X POST -b cookies.txt -OJ http://localhost:8080/api/v1/backup/export
+```
+
+[Authenticate a script](authentication.md) says how to fill `cookies.txt`. The
+account needs `backup.manage`.
+
+| In the `.zip` | What it is |
+|---|---|
+| `manifest.json` | The `format` (`1`), the `app_version`, the `schema_revision` of the database, and `created_at` in UTC |
+| `wingman.db` | The database, without the logins that are open |
+| `avatars/`, `achievement_icons/` | The pictures |
+
+To copy the data folder by hand instead, stop Wingman first, and put the copy back
+in the same place to restore it.
 
 !!! warning
-    Losing `wingman.db` loses every player, score, and playlist. Copy it before
-    you try anything on it.
+    Both kinds of copy hold every setting in plain text, passwords included. The
+    accounts' own passwords are stored as hashes.
 
 ## Read the database
 

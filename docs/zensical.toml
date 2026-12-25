@@ -95,6 +95,7 @@ nav = [
     ] },
     { "Settings" = [
       "settings/index.md",
+      { "Back up and restore" = "settings/backup.md" },
     ] },
   ] },
   { "Help" = [

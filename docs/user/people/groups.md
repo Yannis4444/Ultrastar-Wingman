@@ -19,7 +19,7 @@ Who can do this: administrators.
 | **Guest** | Everybody without an account | Taking part: browse songs, download new ones from USDB, wish, sing, and see tonight's scores |
 | **User** | Every account | Taking part under a name: the same, plus playlists, comments, past parties, the background music, and stopping a song |
 | **Trusted** | The helpers you put in it | Helping you run the evening: rescan and correct songs, look after players, tags, and wishes, and choose the background music |
-| **Admin** | The first account ever created, and whoever an administrator adds | Running Wingman: every right, always. That includes the settings, the groups, deleting songs, and correcting scores |
+| **Admin** | The first account ever created, and whoever an administrator adds | Running Wingman: every right, always. That includes the settings, the groups, backups, deleting songs, and correcting scores |
 
 Two rules protect the host, whatever you tick:
 
@@ -77,7 +77,9 @@ keep something for people with an account, tick it in User alone.
 
 !!! warning
     A right ticked under **Guest** goes to every phone in the room. Keep
-    managing accounts and editing groups out of Guest and User.
+    managing accounts, editing groups, and backups out of Guest and User. A
+    [backup](../settings/backup.md) holds passwords, and a restore replaces every
+    account and group.
 
 ## Let only helpers download songs
 

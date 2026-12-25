@@ -25,6 +25,7 @@ const AREA_ICONS: Record<string, IconName> = {
   settings: "gear",
   users: "user",
   permissions: "shield",
+  backup: "archive",
 };
 
 /** Areas whose name is not simply their capitalized prefix. */
