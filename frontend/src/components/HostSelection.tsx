@@ -15,6 +15,7 @@ import {
   listSongsOptions,
 } from "../api/@tanstack/react-query.gen";
 import { useAuth } from "../auth";
+import { partLabel } from "../duet";
 import { parseServerTime } from "../duration";
 import { useWingmanEvent, type WingmanEvent } from "../hooks/useWingmanEvents";
 import PlayerAvatar from "./PlayerAvatar";
@@ -263,6 +264,10 @@ export default function HostSelection({
             const unknown = slot.player === null && slot.has_card;
             const name =
               slot.player?.name ?? (unknown ? "Unknown card" : "empty");
+            // Held back with the title while the reel runs: "Part 1 · Barbie"
+            // would give the song away.
+            const part = running ? null : partLabel(selection.song, slot.part);
+            const taken = slot.player !== null || unknown;
             return (
               <li
                 key={slot.color}
@@ -286,26 +291,33 @@ export default function HostSelection({
                   taken: something is lying on that reader. */}
                 <div
                   className={
-                    slot.player !== null || unknown
+                    taken
                       ? "host-selection-card"
-                      : "host-selection-card host-selection-card-empty"
+                      : part === null
+                        ? "host-selection-card host-selection-card-empty"
+                        : "host-selection-card host-selection-card-empty host-selection-card-empty-part"
                   }
                 >
-                  {(slot.player !== null || unknown) && (
+                  {taken && (
                     <PlayerAvatar
                       player={slot.player}
                       className="host-selection-avatar"
                     />
                   )}
-                  <span
-                    className={
-                      slot.player !== null
-                        ? "host-selection-name"
-                        : "host-selection-name host-selection-empty"
-                    }
-                  >
-                    {name}
-                  </span>
+                  <div className="host-selection-who">
+                    <span
+                      className={
+                        slot.player !== null
+                          ? "host-selection-name"
+                          : "host-selection-name host-selection-empty"
+                      }
+                    >
+                      {name}
+                    </span>
+                    {part !== null && (
+                      <span className="host-selection-part">{part}</span>
+                    )}
+                  </div>
                 </div>
               </li>
             );

@@ -750,3 +750,82 @@ test("a spun selection taken over by another spun one spins the reel again", asy
   expect(screen.getByText("Picking singers")).toBeInTheDocument();
   expect(reelSongIds()).toEqual(["usdb:2"]);
 });
+
+const DUET: SongRead = {
+  ...SONG,
+  id: "usdb:3",
+  title: "Barbie Girl",
+  artist: "Aqua",
+  is_duet: true,
+  duet_singer_1: "Barbie",
+  duet_singer_2: "Ken",
+};
+
+const DUET_SLOTS = SLOTS.map((slot, index) => ({
+  ...slot,
+  part: (index % 2) + 1,
+}));
+
+/** The part on each card, `null` for a card without one. */
+function parts(): (string | null)[] {
+  return cards().map(
+    (card) => card.querySelector(".host-selection-part")?.textContent ?? null,
+  );
+}
+
+test("every card of a duet says its part, and the head gets no line for it", async () => {
+  getPlayerSelection.mockResolvedValue({
+    data: { selection: selection({ song: DUET, slots: DUET_SLOTS }) },
+  });
+  renderStage();
+  await screen.findByText("Barbie Girl");
+
+  expect(parts()).toEqual([
+    "Part 1 · Barbie",
+    "Part 2 · Ken",
+    "Part 1 · Barbie",
+  ]);
+  expect(rows()).toEqual(["Alice", "empty", "Unknown card"]);
+  // The free slot's short box makes room for the second line.
+  expect(cards()[1].firstElementChild).toHaveClass(
+    "host-selection-card-empty-part",
+  );
+  expect(document.querySelector(".host-selection-head")).not.toHaveTextContent(
+    "Part",
+  );
+
+  // The next song is no duet: the cards are the ordinary ones again.
+  broadcast(selection());
+  await screen.findByText("Dancing Queen");
+  expect(parts()).toEqual([null, null, null]);
+  expect(cards()[1].firstElementChild).not.toHaveClass(
+    "host-selection-card-empty-part",
+  );
+});
+
+test("the parts wait for the reel, which they would give away", async () => {
+  const spin = {
+    id: 1,
+    spun_at: new Date().toISOString(),
+    scope: "all" as const,
+    origin: "device" as const,
+    revealed: false,
+  };
+  const duet = { song: DUET, slots: DUET_SLOTS };
+  getPlayerSelection.mockResolvedValue({
+    data: { selection: selection({ ...duet, spin }) },
+  });
+  renderStage();
+  await reelRuns();
+  expect(parts()).toEqual([null, null, null]);
+
+  // A press in the room lands it.
+  broadcast(selection({ ...duet, spin: { ...spin, revealed: true } }));
+  await waitFor(() =>
+    expect(parts()).toEqual([
+      "Part 1 · Barbie",
+      "Part 2 · Ken",
+      "Part 1 · Barbie",
+    ]),
+  );
+});

@@ -2011,3 +2011,90 @@ test("a player the host has just added is in the open list, the slots untouched"
   expect(openPlayerSelection).toHaveBeenCalledTimes(1);
   expect(setPlayerSelectionSlots).toHaveBeenCalledTimes(writesBefore);
 });
+
+const DUET: SongRead = {
+  ...SONG,
+  id: "usdb:3",
+  title: "Barbie Girl",
+  artist: "Aqua",
+  is_duet: true,
+  duet_singer_1: "Barbie",
+  duet_singer_2: "Ken",
+};
+
+/** The three slots of the duet, with whoever is given on them in order. */
+function duetSlots(...on: (PlayerRead | null)[]): SelectionSlotRead[] {
+  return SLOTS.map((color, index) => ({
+    color: color.name,
+    player: on[index] ?? null,
+    has_card: false,
+    part: (index % 2) + 1,
+  }));
+}
+
+const SAME_PART =
+  "Everybody is on part 1. Move a singer to a part 2 slot to sing both parts.";
+
+test("every slot of a duet says which part it sings, the empty ones too", async () => {
+  renderAdopted(
+    selectionWith(
+      duetSlots(PLAYERS[0], null, PLAYERS[1]).map((slot) => ({
+        ...slot,
+        has_card: slot.color === "green",
+      })),
+      { song: DUET },
+    ),
+  );
+
+  const slots = await screen.findAllByRole("button", { name: /^Slot / });
+  expect(slots.map((element) => element.getAttribute("aria-label"))).toEqual([
+    "Slot blue: Alice, Part 1 · Barbie",
+    "Slot red: empty, Part 2 · Ken",
+    "Slot green: Bob, Part 1 · Barbie, held by a card",
+  ]);
+  expect(slots[1]).toHaveTextContent("Part 2 · Ken");
+});
+
+test("a duet that names nobody still says the parts, and no other song does", async () => {
+  renderAdopted(
+    selectionWith(duetSlots(), {
+      song: { ...DUET, duet_singer_1: null, duet_singer_2: null },
+    }),
+  );
+  expect(
+    await screen.findByRole("button", { name: "Slot red: empty, Part 2" }),
+  ).toBeInTheDocument();
+
+  // A respin from the room can land on a song that is no duet.
+  broadcast(
+    selectionWith(
+      duetSlots().map((slot) => ({ ...slot, part: null })),
+      { song: SONG },
+    ),
+  );
+  expect(
+    await screen.findByRole("button", { name: "Slot red: empty" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/^Part /)).not.toBeInTheDocument();
+});
+
+test("two singers on one part of a duet are told so, and Play stays on", async () => {
+  renderAdopted(
+    selectionWith(duetSlots(PLAYERS[0], null, PLAYERS[1]), { song: DUET }),
+  );
+
+  expect(await screen.findByText(SAME_PART)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Play" })).toBeEnabled();
+
+  broadcast(selectionWith(duetSlots(...PLAYERS), { song: DUET }));
+  await waitFor(() =>
+    expect(screen.queryByText(SAME_PART)).not.toBeInTheDocument(),
+  );
+});
+
+test("a singer alone on a duet gets no hint", async () => {
+  renderAdopted(selectionWith(duetSlots(PLAYERS[0]), { song: DUET }));
+
+  await screen.findByRole("button", { name: /^Slot blue: Alice/ });
+  expect(screen.queryByText(/Everybody is on part/)).not.toBeInTheDocument();
+});

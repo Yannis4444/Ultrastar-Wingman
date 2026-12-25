@@ -248,6 +248,13 @@
   padding: clamp(4px, 0.8vh, 12px) 8cqw;
 }
 
+/* A free slot of a duet says its part under the word, so the short box is one
+   line taller. Still far below the card it grows into, which is what the height
+   budget at the top counts. */
+.host-page .host-selection-card-empty-part {
+  height: clamp(58px, 9vh, 104px);
+}
+
 /* The placeholder of an unknown card is a step lighter than the card it sits in,
    which is what makes it read as a hole waiting for a face rather than as part
    of the fill. */
@@ -268,6 +275,28 @@
   height: auto;
   aspect-ratio: 1;
   font-size: clamp(40px, 7vh, 100px);
+}
+
+/* The name along the foot of the card, and in a duet the part under it: what is
+   left of the 3:4 under the face holds two lines, so the card keeps its size. */
+.host-page .host-selection-who {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* `--color-dark` for the reason `.host-selection-empty` gives: it stands on the
+   slot's own color. */
+.host-page .host-selection-part {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: clamp(14px, 2vh, 28px);
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-dark);
 }
 
 .host-page .host-selection-name {

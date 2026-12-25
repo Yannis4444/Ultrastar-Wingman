@@ -161,6 +161,26 @@
   height: clamp(40px, 6vh, 88px);
 }
 
+/* The name, and in a duet the part under it: the two lines are as high as the
+   avatar beside them, so the row keeps its height. */
+.host-page .currently-playing-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Capped, so that a long singer name in the song does not put six people on six
+   rows: two still fit side by side at 1280x720. */
+.host-page .currently-playing-part {
+  max-width: 12em;
+  overflow: hidden;
+  font-size: 0.8em;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-darker);
+}
+
 .host-page .currently-playing-name {
   overflow: hidden;
   white-space: nowrap;

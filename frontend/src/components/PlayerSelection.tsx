@@ -10,6 +10,7 @@ import {
   startPlayerSelectionMutation,
 } from "../api/@tanstack/react-query.gen";
 import { useAuth } from "../auth";
+import { partLabel, samePartHint } from "../duet";
 import { parseServerTime } from "../duration";
 import { errorDetail, usdxProblems } from "../errors";
 import { useOtherSelection } from "../hooks/useOtherSelection";
@@ -526,6 +527,9 @@ export default function PlayerSelection({
   const full =
     drawn.length > 0 &&
     !drawn.some((slot) => slot.player === null && !slot.has_card);
+  // A duet whose singers all stand on one part leaves the other one unsung. Said
+  // and not prevented: a song is theirs to sing as they like.
+  const partHint = samePartHint(drawn);
   const countdown = useSecondsUntil(selection?.auto_start_at ?? null);
   const picking = phase === "picking";
 
@@ -616,6 +620,12 @@ export default function PlayerSelection({
                 const held = slot.has_card;
                 const unknown = slot.player === null && held;
                 const name = slotName(slot.player, slot.has_card);
+                // Which half of a duet this slot sings, on an empty one too: it
+                // is where to stand for that part.
+                const part = partLabel(current, slot.part);
+                const spoken = `Slot ${slot.color}: ${name}${
+                  part === null ? "" : `, ${part}`
+                }`;
                 return (
                   <li
                     key={slot.color}
@@ -635,8 +645,8 @@ export default function PlayerSelection({
                       // named singer needs telling that a card put them there.
                       aria-label={
                         held && slot.player !== null
-                          ? `Slot ${slot.color}: ${name}, held by a card`
-                          : `Slot ${slot.color}: ${name}`
+                          ? `${spoken}, held by a card`
+                          : spoken
                       }
                       aria-pressed={active}
                       aria-disabled={held || undefined}
@@ -650,21 +660,28 @@ export default function PlayerSelection({
                       }}
                     >
                       <PlayerAvatar player={slot.player} />
-                      <span className="player-selection-slot-label">
-                        <span
-                          className={
-                            slot.player !== null
-                              ? "player-selection-slot-name"
-                              : "player-selection-slot-name player-selection-empty"
-                          }
-                        >
-                          {name}
+                      <span className="player-selection-slot-text">
+                        <span className="player-selection-slot-label">
+                          <span
+                            className={
+                              slot.player !== null
+                                ? "player-selection-slot-name"
+                                : "player-selection-slot-name player-selection-empty"
+                            }
+                          >
+                            {name}
+                          </span>
+                          {held && (
+                            <Icon
+                              name="card"
+                              className="player-selection-slot-held"
+                            />
+                          )}
                         </span>
-                        {held && (
-                          <Icon
-                            name="card"
-                            className="player-selection-slot-held"
-                          />
+                        {part !== null && (
+                          <span className="player-selection-slot-part">
+                            {part}
+                          </span>
                         )}
                       </span>
                     </button>
@@ -690,6 +707,12 @@ export default function PlayerSelection({
                 );
               })}
             </ul>
+          )}
+
+          {picking && partHint !== null && (
+            <p className="player-selection-parts" role="status">
+              {partHint}
+            </p>
           )}
 
           {/* The cards are picking too. Said under the slots, where the reader
