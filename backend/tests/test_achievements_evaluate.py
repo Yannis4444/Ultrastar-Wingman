@@ -10,7 +10,6 @@ that is how they arrive — out of a JSON column, or off the wire.
 """
 
 import logging
-from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, get_args
 
@@ -24,7 +23,6 @@ from ultrastar_wingman.achievements.evaluate import (
     Outcome,
     ScoreRow,
     _measure,
-    could_not_look,
     evaluate,
 )
 from ultrastar_wingman.achievements.model import Achievement, PlayerAchievement
@@ -40,8 +38,9 @@ from ultrastar_wingman.achievements.schema import (
 )
 from ultrastar_wingman.auth.model import as_utc
 from ultrastar_wingman.karaoke.model import Score, Sing
-from ultrastar_wingman.songs.model import Song
+from ultrastar_wingman.songs.model import RemovedSong, Song
 from ultrastar_wingman.songs.scanner import remember
+from ultrastar_wingman.stats import service as stats
 
 # A fixed instant: nothing here may depend on the wall clock.
 START = datetime(2026, 9, 1, 20, 0, tzinfo=UTC)
@@ -817,33 +816,6 @@ def test_a_song_that_left_the_library_counts_only_for_an_unfiltered_condition() 
 
 
 # ------------------------------------------------------------ global and session scope
-
-
-@pytest.mark.parametrize(
-    ("fields", "blind"),
-    [
-        ({"match": {"clauses": [{"field": "artist", "op": "equals", "value": "ABBA"}]}}, True),
-        ({"songs": {"ids": [GONE_SONG_ID]}}, True),
-        ({"songs": {"ids": ["usdb:1"]}}, False),
-        ({"songs": {"ids": [GONE_SONG_ID]}, "score_filter": {"min": 9001}}, False),
-        ({"metric": "different_artists"}, True),
-        ({"metric": "different_genres", "scope": "session"}, True),
-        ({"metric": "different_decades"}, True),
-        ({"metric": "different_songs"}, False),
-        ({}, False),
-    ],
-)
-def test_an_away_song_matters_to_a_condition_that_would_have_asked_about_it(
-    fields: dict[str, Any], blind: bool
-) -> None:
-    asked = Condition.model_validate(
-        {"metric": "number_of_scores", "comparator": ">=", "value": 1} | fields
-    )
-    gone = orphan(9000)
-
-    assert could_not_look([asked], [row(9000), replace(gone, song_away=True)]) is blind
-    # One that is gone for good, or listed, is never a reason to hold back.
-    assert not could_not_look([asked], [gone, row(9000)])
 
 
 def test_session_conditions_must_hold_inside_one_and_the_same_party() -> None:
@@ -1725,42 +1697,141 @@ async def test_a_session_scoped_badge_records_the_party_it_was_earned_in(
     assert earned.session_id == "party-b"
 
 
-async def test_an_away_song_leaves_an_earned_row_alone_and_no_other(session: AsyncSession) -> None:
-    """Two artists wanted and one of them away: the row of the badge already earned stays to
-    the last number, one not earned yet counts what is there, and one that asks nothing about
-    the song is recomputed as ever."""
-    await add_achievement(
-        session, "a-kept", [{"metric": "different_artists", "comparator": ">=", "value": 1}]
-    )
-    await add_achievement(
-        session, "b-open", [{"metric": "different_artists", "comparator": ">=", "value": 2}]
-    )
-    await add_achievement(session, "c-plain", TWO_SCORES)
-    await add_song(session, "usdb:1")
-    scores = [
-        await add_score(
-            session,
-            sing_id=f"s{index}",
-            song_id="usdb:1",
-            session_id="party-a",
-            player_id=PLAYER,
-            score=9000,
-            at=START + timedelta(minutes=index),
-        )
-        for index in range(2)
-    ]
-    assert await service.evaluate_player(session, PLAYER, now=START) == ["a-kept", "c-plain"]
-    song = await session.get(Song, "usdb:1")
+# --------------------------------------------------------------- songs that are only away
+
+
+ABBA = "usdb:1"
+QUEEN = "usdb:2"
+
+
+def by_abba(**fields: Any) -> dict[str, Any]:
+    return {
+        "metric": "number_of_scores",
+        "comparator": ">=",
+        "value": 1,
+        "match": {"clauses": [{"field": "artist", "op": "equals", "value": "ABBA"}]},
+    } | fields
+
+
+async def add_song_by(session: AsyncSession, song_id: str, artist: str, **fields: Any) -> None:
+    await add_song(session, song_id, video=True)
+    song = await session.get(Song, song_id)
+    assert song is not None
+    for name, value in ({"artist": artist} | fields).items():
+        setattr(song, name, value)
+    await session.commit()
+
+
+async def go_away(session: AsyncSession, song_id: str) -> None:
+    """As a scan that no longer finds the song leaves it."""
+    song = await session.get(Song, song_id)
     assert song is not None
     await remember(session, [song])
     await session.delete(song)
-    await session.delete(scores[1])
     await session.commit()
 
-    assert await service.evaluate_player(session, PLAYER, now=START + timedelta(days=1)) == []
 
-    kept, still_open, plain = await player_rows(session, PLAYER)
-    assert kept.earned_at is not None and as_utc(kept.earned_at) == START
-    assert (kept.progress_current, kept.progress_target) == (1, 1)
-    assert (still_open.earned_at, still_open.progress_current) == (None, 0)
-    assert (plain.earned_at, plain.progress_current) == (None, 1)
+async def scored(session: AsyncSession, number: int, song_id: str, score: int = 9000) -> Score:
+    return await add_score(
+        session,
+        sing_id=f"s{number}",
+        song_id=song_id,
+        session_id="party-a",
+        player_id=PLAYER,
+        score=score,
+        at=START + timedelta(minutes=number),
+    )
+
+
+async def test_a_song_that_is_away_is_read_as_if_it_were_listed(session: AsyncSession) -> None:
+    await add_song_by(
+        session,
+        ABBA,
+        "ABBA",
+        genre="Pop",
+        language="English",
+        edition="Party",
+        year=1975,
+        is_duet=True,
+    )
+    await add_song(session, QUEEN)
+    await scored(session, 1, ABBA)
+    await scored(session, 2, QUEEN)
+    whole = await service.load_rows(session, PLAYER)
+    assert whole[0].artist == "ABBA" and whole[0].year == 1975
+
+    await go_away(session, ABBA)
+    await go_away(session, QUEEN)
+
+    assert await service.load_rows(session, PLAYER) == whole
+
+
+async def test_a_correction_costs_a_badge_whatever_else_is_away(session: AsyncSession) -> None:
+    """The ABBA score was the mistake; a Queen song of the same singer is away for good."""
+    await add_achievement(session, "abba", [by_abba()])
+    await add_song_by(session, ABBA, "ABBA")
+    await add_song_by(session, QUEEN, "Queen")
+    wrong = await scored(session, 1, ABBA)
+    await scored(session, 2, QUEEN)
+    assert await service.evaluate_player(session, PLAYER) == ["abba"]
+    await go_away(session, QUEEN)
+
+    await stats.delete_score(session, wrong)
+
+    (badge,) = await player_rows(session, PLAYER)
+    assert badge.earned_at is None
+
+
+async def test_a_condition_that_fails_beside_an_away_song_costs_the_badge(
+    session: AsyncSession,
+) -> None:
+    await add_achievement(
+        session, "both", [by_abba(), {"metric": "any_score", "comparator": ">=", "value": 9500}]
+    )
+    await add_song_by(session, ABBA, "ABBA")
+    await scored(session, 1, ABBA, 5000)
+    wrong = await scored(session, 2, ABBA, 9600)
+    assert await service.evaluate_player(session, PLAYER) == ["both"]
+    await go_away(session, ABBA)
+
+    await stats.delete_score(session, wrong)
+
+    (badge,) = await player_rows(session, PLAYER)
+    assert badge.earned_at is None
+
+
+async def test_a_raised_number_costs_the_badge_while_a_song_is_away(session: AsyncSession) -> None:
+    await add_achievement(session, "abba", [by_abba()])
+    await add_song_by(session, ABBA, "ABBA")
+    await add_song_by(session, QUEEN, "Queen")
+    await scored(session, 1, ABBA)
+    await scored(session, 2, QUEEN)
+    await service.evaluate_player(session, PLAYER)
+    await go_away(session, QUEEN)
+    achievement = await session.get(Achievement, "abba")
+    assert achievement is not None
+    achievement.definition = [by_abba(value=50)]
+    await session.commit()
+
+    await service.evaluate_player(session, PLAYER)
+
+    (badge,) = await player_rows(session, PLAYER)
+    assert (badge.earned_at, badge.progress_current, badge.progress_target) == (None, 1, 50)
+
+
+async def test_an_average_is_not_earned_by_its_bad_score_going_away(session: AsyncSession) -> None:
+    await add_achievement(session, "average", [by_abba(metric="average_score", value=8000)])
+    await add_song_by(session, ABBA, "ABBA")
+    await add_song_by(session, QUEEN, "ABBA")
+    await scored(session, 1, ABBA, 9000)
+    await scored(session, 2, QUEEN, 3000)
+    assert await service.evaluate_player(session, PLAYER) == []
+
+    for _ in range(2):
+        await go_away(session, QUEEN)
+        assert await service.evaluate_player(session, PLAYER) == []
+        away = await session.get(RemovedSong, QUEEN)
+        assert away is not None
+        await session.delete(away)
+        await add_song_by(session, QUEEN, "ABBA")
+        assert await service.evaluate_player(session, PLAYER) == []

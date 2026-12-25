@@ -14,24 +14,27 @@ folder settings changed (`scan_changed_folders`). Only the first two take songs 
 longer found out of the library; the last one adds, updates and follows moves.
 
 A song taken out is remembered (`RemovedSong`, `remember`), and every scan gives it its old id
-back when it finds it again (`_returns`): an unplugged drive, or a folder taken out of the
-settings and put back, costs a song none of its history (the owner's decision of 2026-12-24).
+back when it finds it again (`_at_their_place`, `_by_key`): an unplugged drive, or a folder
+taken out of the settings and put back, costs a song none of its history (the owner's decision
+of 2026-12-24).
 """
 
 import asyncio
 import contextlib
 import logging
+import os
 import re
 from collections import Counter
 from collections.abc import Coroutine
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from functools import partial
 from pathlib import Path
 from typing import Any
 
 import mutagen
 from pydantic import BaseModel, ConfigDict, ValidationError
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ..events import SongsScanFinished, SongsScanStarted, event_bus
@@ -286,9 +289,10 @@ async def _reconcile(
     walk could not list: the rows below them are left exactly as they are, because "could not
     look" is not "gone" — a folder that is locked for one scan must not cost the list its songs.
 
-    A new folder is, in this order, a listed song that moved (`_moves`), a removed song that
-    came back (`_returns`), or a new song. A remembered song whose id a row holds by the end is
-    forgotten: it is back, or somebody else has its id."""
+    A new folder is a song that is known at that very place (`_at_their_place`), or else one
+    known by its names and its artist and title (`_by_key`), or else a new song; known are the
+    rows that were not found and the songs remembered. A remembered song whose id a row holds
+    by the end is forgotten: it is back, or somebody else has its id."""
     existing = {row.directory: row for row in await session.scalars(select(Song))}
     taken_ids = {row.id for row in existing.values()}
     added = updated = removed = 0
@@ -299,21 +303,34 @@ async def _reconcile(
         if directory not in found_directories and not _below_any(directory, unreadable)
     ]
     new = [song for song in scanned if str(song.directory) not in existing]
-    # Only a song with several vanished rows needs the disk asked, which is next to none.
-    keys = Counter(_row_key(row) for row in vanished)
-    wanted = {_song_key(song) for song in new}
-    unclear = [
-        row.txt_file for row in vanished if keys[(key := _row_key(row))] > 1 and key in wanted
-    ]
-    still_there = await asyncio.to_thread(_files_on_disk, unclear) if unclear else frozenset()
-    moved = _moves(vanished, new, still_there)
-    remembered = list(await session.scalars(select(RemovedSong).order_by(RemovedSong.removed_at)))
-    returned = _returns(
-        [song for song in remembered if song.id not in taken_ids],
-        [song for song in new if str(song.directory) not in moved],
-    )
-    # Before any new id is handed out: a `wingman.json` elsewhere may name one of these.
-    taken_ids |= {song.id for song in returned.values()}
+    moved: dict[str, Song] = {}
+    returned: dict[str, RemovedSong] = {}
+    if new:
+        # An id a row holds is nobody's to have back.
+        remembered = [
+            song for song in await session.scalars(select(RemovedSong)) if song.id not in taken_ids
+        ]
+        known = _at_their_place(vanished, remembered, new)
+        used = {song.id for song in known.values()}
+        rows = [row for row in vanished if row.id not in used]
+        left = [song for song in new if str(song.directory) not in known]
+        # Only a song with several vanished rows needs the disk asked, which is next to none.
+        keys = Counter(_row_key(row) for row in rows)
+        wanted = {_song_key(song) for song in left}
+        unclear = [
+            row.txt_file for row in rows if keys[(key := _row_key(row))] > 1 and key in wanted
+        ]
+        still_there = await asyncio.to_thread(_files_on_disk, unclear) if unclear else frozenset()
+        known |= _by_key(
+            rows, [song for song in remembered if song.id not in used], left, still_there
+        )
+        for directory, match in known.items():
+            if isinstance(match, Song):
+                moved[directory] = match
+            else:
+                returned[directory] = match
+        # Before any new id is handed out: a `wingman.json` elsewhere may name one of these.
+        taken_ids |= {song.id for song in returned.values()}
 
     for song in scanned:
         directory = str(song.directory)
@@ -335,9 +352,8 @@ async def _reconcile(
         elif _apply_values(row, song):
             updated += 1
 
-    for remembered_song in remembered:
-        if remembered_song.id in taken_ids:
-            await session.delete(remembered_song)
+    if new:
+        await _forget_listed(session)
 
     if remove:
         moved_ids = {row.id for row in moved.values()}
@@ -355,115 +371,163 @@ async def _reconcile(
     return ScanResult(added=added, removed=removed, updated=updated, total=total)
 
 
-def _moves(
-    vanished: list[Song], new: list[ScannedSong], still_there: frozenset[str]
-) -> dict[str, Song]:
-    """The new folders that are a vanished row's song moved elsewhere, by new directory.
+def _at_their_place(
+    rows: list[Song], remembered: list[RemovedSong], new: list[ScannedSong]
+) -> dict[str, Song | RemovedSong]:
+    """The new folders that are a known song at the very place it was, by new directory.
 
-    A song moved into a subfolder (or the whole library onto another drive) keeps its folder
-    name, its txt name and what the txt says, and nothing else about it is the same — the
-    row is matched by its directory, which is exactly what moved. Those three together are
-    the key, and only a key that names exactly one vanished row and exactly one new folder
-    is a move: two copies of one song, or two rows that could be either, stay what they
-    would have been without this, an addition and a removal — the latter only in a scan that
-    removes; after a changed folder the old row stays listed beside the new one until then.
+    `rows` are the listed songs that were not found and `remembered` the removed ones; neither
+    is used twice. Places are compared as the file system does, so a folder of which only the
+    case changed is the same one. A listed song is known by its folder alone, as it always is.
+    Of the removed ones it is the one with the same txt name, whatever the txt says by now, or
+    failing that the one with the same artist and title, whose txt was renamed; and of several
+    the one removed last.
 
-    Of several vanished rows, those whose txt is `still_there` (a second copy in a folder that
-    is no longer configured) did not move, so the one left over is the song that did. A single
-    row is not asked, so a library that was *copied* to another drive keeps its history too —
-    but only while no second row of the song is left over. Beside one, the original counts as
-    still there like any copy: the new folder is a new song, or goes to the second row when that
-    one's files are gone, and the original leaves the list with the next scan that removes.
-
-    Without all this a moved song came back under a fresh id — a `usdb:` one included, its old
-    id still being taken while the new row was added — without any score, wish and favorite
-    hanging off the old one.
+    This comes before any move (`_by_key`): a copy of the song that went away in the same
+    moment must not take a folder its own history is waiting for.
     """
-    songs = Counter(_song_key(song) for song in new)
-    rows: dict[tuple[str, str, str], list[Song]] = {}
-    for row in vanished:
-        rows.setdefault(_row_key(row), []).append(row)
-    by_key: dict[tuple[str, str, str], Song] = {}
-    for key, candidates in rows.items():
-        if len(candidates) > 1:
-            candidates = [row for row in candidates if row.txt_file not in still_there]
-        if len(candidates) == 1:
-            by_key[key] = candidates[0]
-    return {
-        str(song.directory): by_key[key]
-        for song in new
-        if (key := _song_key(song)) in by_key and songs[key] == 1
-    }
+    listed = {os.path.normcase(row.directory): row for row in rows}
+    removed: dict[str, list[RemovedSong]] = {}
+    for was in _newest_first(remembered):
+        removed.setdefault(os.path.normcase(was.directory), []).append(was)
+    known: dict[str, Song | RemovedSong] = {}
+    used: set[str] = set()
+    for song in sorted(new, key=lambda song: str(song.directory)):
+        place = os.path.normcase(song.directory)
+        candidates = [was for was in removed.get(place, []) if was.id not in used]
+        _, txt_name, content = _song_key(song)
+        match = (
+            listed.pop(place, None)
+            or next((was for was in candidates if _row_key(was)[1] == txt_name), None)
+            or next((was for was in candidates if was.fingerprint == content), None)
+        )
+        if match is not None:
+            used.add(match.id)
+            known[str(song.directory)] = match
+    return known
 
 
-def _returns(remembered: list[RemovedSong], new: list[ScannedSong]) -> dict[str, RemovedSong]:
-    """The new folders that are a removed song found again, by new directory.
+def _by_key(
+    rows: list[Song],
+    remembered: list[RemovedSong],
+    new: list[ScannedSong],
+    still_there: frozenset[str],
+) -> dict[str, Song | RemovedSong]:
+    """The new folders that are a known song at another place, by new directory: a song moved
+    into a subfolder, a library on another drive, or under another drive letter.
 
-    First by place: the same folder and the same txt name is that song, whatever the txt says
-    by now, as it is for a listed one. Then, among what is left, by what tells a move
-    (`_moves`): the same folder name, txt name, artist and title, and only one to one — a
-    drive that came back under another letter, or a library moved while it was not listed.
+    Such a song keeps its folder name, its txt name and what the txt says, and nothing else
+    about it is the same. Those three together are the key. With several folders or several
+    known songs to a key, the pair whose paths end alike the longest goes first (`E:\\songs`
+    and not `E:\\backup` is what `D:\\songs` became), then a listed song before a removed one,
+    then the one removed last, then path order; every song and every folder is in one pair at
+    most, and the folders left over are new songs.
 
-    What this deliberately does not solve, and a new song each time: two copies of one song
-    listed together (an id is one song's, so one of them has it; of two removed copies found in
-    new places neither can be told), and a song whose place changed together with its folder
-    name, its txt name, its artist or its title while it was away.
+    Of several listed rows, those whose txt is `still_there` (a second copy in a folder that is
+    no longer configured) did not move and are left out. A single row is not asked, so a library
+    that was *copied* to another drive keeps its history too.
+
+    Without all this a song found elsewhere came back under a fresh id, a `usdb:` one included,
+    without any score, wish and favorite hanging off the old one.
+
+    What this deliberately does not solve: a copy that is listed already has an id of its own.
+    When the one with the history leaves for good after that, its history stays with its own id
+    and does not go over to the copy, which is no new folder. And a song whose *folder* was
+    renamed while it was away, or whose artist or title changed together with its place, is a
+    new song.
     """
-    places = {_place(song): song for song in remembered}
-    found = {
-        str(song.directory): places[place]
-        for song in new
-        if (place := (str(song.directory), song.txt_file.name.casefold())) in places
-    }
-    used = {song.id for song in found.values()}
-    left = [song for song in remembered if song.id not in used]
-    unplaced = [song for song in new if str(song.directory) not in found]
-    candidates = Counter(_row_key(song) for song in left)
-    songs = Counter(_song_key(song) for song in unplaced)
-    by_key = {key: song for song in left if candidates[key := _row_key(song)] == 1}
-    return found | {
-        str(song.directory): by_key[key]
-        for song in unplaced
-        if (key := _song_key(song)) in by_key and songs[key] == 1
-    }
+    asked = Counter(_row_key(row) for row in rows)
+    candidates: dict[tuple[str, str, str], list[Song | RemovedSong]] = {}
+    # In the order that decides between equally good fits.
+    for row in sorted(rows, key=lambda row: row.directory):
+        if asked[key := _row_key(row)] == 1 or row.txt_file not in still_there:
+            candidates.setdefault(key, []).append(row)
+    for removed in _newest_first(remembered):
+        candidates.setdefault(_row_key(removed), []).append(removed)
+    songs: dict[tuple[str, str, str], list[str]] = {}
+    for song in new:
+        if (key := _song_key(song)) in candidates:
+            songs.setdefault(key, []).append(str(song.directory))
+
+    known: dict[str, Song | RemovedSong] = {}
+    for key, directories in songs.items():
+        pairs = sorted(
+            (-_shared_tail(was.directory, directory), rank, directory)
+            for rank, was in enumerate(candidates[key])
+            for directory in directories
+        )
+        used: set[int] = set()
+        for _, rank, directory in pairs:
+            if rank not in used and directory not in known:
+                used.add(rank)
+                known[directory] = candidates[key][rank]
+    return known
+
+
+def _newest_first(remembered: list[RemovedSong]) -> list[RemovedSong]:
+    """In path order where they were removed together."""
+    in_order = sorted(remembered, key=lambda song: (song.directory, song.txt_file, song.id))
+    return sorted(in_order, key=lambda song: song.removed_at, reverse=True)
+
+
+def _shared_tail(one: str, other: str) -> int:
+    """How many folder names two paths have in common, counted from their ends."""
+    count = 0
+    for mine, theirs in zip(reversed(Path(one).parts), reversed(Path(other).parts), strict=False):
+        if mine.casefold() != theirs.casefold():
+            break
+        count += 1
+    return count
 
 
 async def remember(session: AsyncSession, rows: list[Song]) -> None:
     """Keep the ids of songs whose rows are about to go while their files were not removed, for
-    `_returns`. The caller holds `library_lock`, deletes the rows and commits."""
+    the scan that finds them again. An older memory of the same song is replaced; one of another
+    song that was at the same place before stays, being another history (`_at_their_place` takes
+    the newest). The caller holds `library_lock`, deletes the rows and commits."""
     if not rows:
         return
-    await forget(session, rows)
+    await _forget_listed(session)
+    # One moment for all of them: which came first in one scan says nothing.
+    now = datetime.now(UTC)
     session.add_all(
         RemovedSong(
             id=row.id,
             directory=row.directory,
             txt_file=row.txt_file,
             fingerprint=row.fingerprint,
+            title=row.title,
+            artist=row.artist,
+            genre=row.genre,
+            language=row.language,
+            edition=row.edition,
+            year=row.year,
+            is_duet=row.is_duet,
+            video_file=row.video_file,
             audio_file=row.audio_file,
             replay_gain_db=row.replay_gain_db,
             replay_gain_peak=row.replay_gain_peak,
             created_at=row.created_at,
+            removed_at=now,
         )
         for row in rows
     )
 
 
-async def forget(session: AsyncSession, rows: list[Song]) -> None:
-    """Drop what is remembered under these songs' ids or for the places they are at: the song
-    that was there last is the one that is there again, or, once Wingman deleted its folder,
-    none is."""
-    ids = {row.id for row in rows}
-    places = {_place(row) for row in rows}
+async def forget(session: AsyncSession, row: Song) -> None:
+    """Drop what is remembered for the place of a song whose folder Wingman removed, whatever id
+    it is under: the host deleted that song on purpose, and one copied back there is new."""
+    place = os.path.normcase(row.directory)
     for song in await session.scalars(select(RemovedSong)):
-        if song.id in ids or _place(song) in places:
+        if song.id == row.id or os.path.normcase(song.directory) == place:
             await session.delete(song)
-    # Now and not with the caller's commit, which would insert before it deletes.
+
+
+async def _forget_listed(session: AsyncSession) -> None:
+    """Drop every remembered song whose id a row of `songs` holds, in one statement: it is back,
+    or its id is in use again."""
     await session.flush()
-
-
-def _place(row: Song | RemovedSong) -> tuple[str, str]:
-    return row.directory, Path(row.txt_file).name.casefold()
+    await session.execute(delete(RemovedSong).where(RemovedSong.id.in_(select(Song.id))))
 
 
 def _files_on_disk(paths: list[str]) -> frozenset[str]:

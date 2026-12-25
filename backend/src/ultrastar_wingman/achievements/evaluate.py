@@ -29,7 +29,8 @@ logger = logging.getLogger(__name__)
 @dataclass(frozen=True)
 class ScoreRow:
     """One score with everything an achievement can be evaluated against. The song fields
-    are None when that song has left the library."""
+    are None when that song has left the library for good; one that is only away still says
+    what it is (`service.load_rows`)."""
 
     score: int
     sing_id: str
@@ -63,8 +64,9 @@ class ScoreRow:
 
     @property
     def song_known(self) -> bool:
-        """Whether the song is still in the library. `title` is the witness: `songs.title`
-        is NOT NULL, so it is None here only because the outer join found no row."""
+        """Whether the song is in the library, or remembered as one that is only away. `title`
+        is the witness: it is NOT NULL in both tables, so it is None here only because the
+        outer joins found no row."""
         return self.title is not None
 
 
@@ -332,8 +334,8 @@ def _kept(condition: Condition, row: ScoreRow) -> bool:
     if condition.score_filter is not None and not _in_range(condition.score_filter, row.score):
         return False
     if condition.songs is not None:
-        # A song-filtered condition cannot match a score whose song left the library: the
-        # metadata row it would have been matched against is gone. An unfiltered condition
+        # A song-filtered condition cannot match a score whose song left the library for good:
+        # the metadata row it would have been matched against is gone. An unfiltered condition
         # still counts it.
         return row.song_known and row.song_id in condition.songs.ids
     if condition.match is not None:

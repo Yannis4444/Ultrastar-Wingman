@@ -69,12 +69,14 @@ class Song(Base):
 class RemovedSong(Base):
     """A song that left the library while its files were not Wingman's to delete: its folder
     was not found by a scan (an unplugged drive, a folder taken out of the settings), or its
-    row was deleted alone. Found again it gets its `id` back (`scanner._returns`), and with it
-    every score, wish, favorite, tag, comment and playlist entry, which are keyed by that id
-    and were never removed. Never holds an id a row of `songs` has.
+    row was deleted alone. Found again it gets its `id` back (`scanner._at_their_place`,
+    `scanner._by_key`), and with it every score, wish, favorite, tag, comment and playlist
+    entry, which are keyed by that id and were never removed.
 
-    One row per place: the newest removal from a folder and txt name replaces an earlier one
-    (`scanner.remember`). Not a constraint, because file names are compared without case."""
+    One row per song: two songs may well have been at the same place one after the other. That
+    no id here is also a row of `songs` is the code's to keep and not the table's: whatever
+    adds such a row drops the one here (`scanner.scan_song_directory`, every scan that adds a
+    song), and a scan never gives out an id that is in use."""
 
     __tablename__ = "removed_songs"
 
@@ -83,6 +85,16 @@ class RemovedSong(Base):
     directory: Mapped[str] = mapped_column(Text)
     txt_file: Mapped[str] = mapped_column(Text)
     fingerprint: Mapped[str] = mapped_column(String(512))
+    # What the badges ask about a song (`achievements.service.load_rows`): a score on one that
+    # is only away counts as if it were listed.
+    title: Mapped[str] = mapped_column(Text)
+    artist: Mapped[str] = mapped_column(Text)
+    genre: Mapped[str | None] = mapped_column(Text, nullable=True)
+    language: Mapped[str | None] = mapped_column(Text, nullable=True)
+    edition: Mapped[str | None] = mapped_column(Text, nullable=True)
+    year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    is_duet: Mapped[bool] = mapped_column(Boolean)
+    video_file: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Whose loudness the two ReplayGain columns say.
     audio_file: Mapped[str | None] = mapped_column(Text, nullable=True)
     replay_gain_db: Mapped[float | None] = mapped_column(Float, nullable=True)

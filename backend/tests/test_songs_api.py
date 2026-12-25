@@ -1319,30 +1319,28 @@ async def test_a_leftover_whose_txt_was_moved_out_takes_no_folder_along(
 async def test_a_leftover_leading_to_another_songs_folder_leaves_it(
     client: AsyncClient, session: AsyncSession, tmp_path: Path, how: str
 ) -> None:
-    """The song twice in one library, so moving it is no move that could be recognised: the
-    old rows stay, and their paths still open the folders the new rows stand for."""
-    old = tmp_path / "songs"
-    make_library(old / "Pop", "One")
-    make_library(old / "Rock", "One")
+    """Moved with a junction left at the old place, and retitled, so it is no move that could
+    be recognised: the old row stays, and its path still opens the folder the new one stands
+    for."""
+    old = make_library(tmp_path / "songs", "One")
     await set_folder(client, str(old))
     await scans_over()
-    leftovers = await directories_in_library(session)
-    new = relocate(old, how)
+    ((_, leftover),) = (await directories_in_library(session)).items()
+    new = relocate(old, "junction")
+    live = new / "Somebody - One"
+    write_txt(live / "song.txt", "#TITLE:Uno\n#ARTIST:Somebody\n: 0 4 0 la\nE\n")
     await set_folder(client, str(new))
     await scans_over()
-    assert len(await directories_in_library(session)) == 4
+    assert len(await directories_in_library(session)) == 2
 
-    for leftover in leftovers.values():
-        assert (await client.delete(f"/api/v1/songs/{leftover}")).status_code == 204
+    assert (await client.delete(f"/api/v1/songs/{leftover}")).status_code == 204
 
-    live = {str(new / genre / "Somebody - One") for genre in ("Pop", "Rock")}
-    assert set(await directories_in_library(session)) == live
-    assert all(file_on_disk(Path(directory) / "song.txt") for directory in live)
+    assert list(await directories_in_library(session)) == [str(live)]
+    assert file_on_disk(live / "song.txt")
 
 
-@pytest.mark.parametrize("how", ["junction", "case"])
 async def test_a_song_is_deleted_from_disk_however_the_setting_spells_its_folder(
-    client: AsyncClient, session: AsyncSession, tmp_path: Path, how: str
+    client: AsyncClient, session: AsyncSession, tmp_path: Path
 ) -> None:
     """The scan records the folder's own path, so a current row is never taken for a stale
     one: not with a junction as the songs folder, nor with the setting in another case."""
@@ -1429,21 +1427,20 @@ async def test_a_move_is_recognised_beside_a_copy_that_stayed(
     assert [song["id"] for song in songs] == [own]
 
 
-async def test_a_move_that_could_be_either_of_two_gone_songs_is_no_move(
+async def test_a_move_that_could_be_either_of_two_gone_songs_is_the_first_of_them(
     client: AsyncClient, tmp_path: Path
 ) -> None:
-    library, backup, _ = await backup_once_listed(client, tmp_path)
-    before = {song["id"] for song in (await client.get("/api/v1/songs")).json()["songs"]}
-
+    """Neither fits better, so path order decides, and the song has one of the histories."""
+    library, backup, own = await backup_once_listed(client, tmp_path)
     shutil.move(library, tmp_path / "c")
     shutil.rmtree(backup)
     await set_folder(client, str(tmp_path / "c"))
     await scans_over()
-    assert await titles_in_library(client) == ["One", "One", "One"]
+    assert await titles_in_library(client) == ["One", "One"]
     await rescan(client)
 
-    (song,) = (await client.get("/api/v1/songs")).json()["songs"]
-    assert song["id"] not in before
+    assert await ids_in_library(client) == {"One": own}
+    assert await titles_in_library(client) == ["One"]
 
 
 @pytest.mark.parametrize("how", ["junction", "case"])
@@ -1464,10 +1461,9 @@ async def test_a_move_the_old_path_still_leads_to_is_a_move_all_the_same(
 async def test_a_gone_copy_does_not_take_the_place_of_the_song_that_moved(
     client: AsyncClient, session: AsyncSession, tmp_path: Path, how: str
 ) -> None:
-    """Neither file is where it was, so which row the new folder is cannot be told: a new
-    song, never the copy's id."""
-    library, backup, _ = await backup_once_listed(client, tmp_path)
-    before = set((await directories_in_library(session)).values())
+    """Neither file is where it was. In another case it is the same place, and otherwise the
+    first of the two in path order."""
+    library, backup, own = await backup_once_listed(client, tmp_path)
 
     moved = relocate(library, how)
     shutil.rmtree(backup)
@@ -1475,9 +1471,7 @@ async def test_a_gone_copy_does_not_take_the_place_of_the_song_that_moved(
     await scans_over()
     await rescan(client)
 
-    rows = await directories_in_library(session)
-    assert list(rows) == [str(moved / "Somebody - One")]
-    assert not before & set(rows.values())
+    assert await directories_in_library(session) == {str(moved / "Somebody - One"): own}
 
 
 async def test_a_move_beside_a_copy_that_stayed_is_recognised_by_a_rescan_alone(

@@ -310,7 +310,7 @@ async def delete_song(session: AsyncSession, song: Song) -> None:
         )
         label = song_label(current)
         if folder == "removed":
-            await scanner.forget(session, [current])
+            await scanner.forget(session, current)
         else:
             await scanner.remember(session, [current])
         await session.delete(current)
