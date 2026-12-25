@@ -1,15 +1,22 @@
 """The backup file: what goes in comes out, and what a stranger may put in it does not."""
 
+import contextlib
+import errno
 import io
 import json
 import logging
+import os
+import random
 import stat
+import struct
+import tracemalloc
 import zipfile
+import zlib
 from pathlib import Path
 
 import pytest
 
-from backup_files import CREATED_AT, JPEG, PNG, backup_members, manifest, zipped
+from backup_files import CREATED_AT, JPEG, PNG, backup_members, declaring, manifest, zipped
 from ultrastar_wingman.backup import archive as backup_archive
 from ultrastar_wingman.backup.archive import (
     BackupError,
@@ -268,7 +275,7 @@ def test_a_bomb_that_lies_about_its_size_is_a_broken_file(unpacked: Path) -> Non
     lying = data.replace(size.to_bytes(4, "little"), (100).to_bytes(4, "little"))
     assert lying != data
 
-    with pytest.raises(BackupError, match="cannot be unpacked"):
+    with pytest.raises(BackupError, match="not as large as it says|cannot be unpacked"):
         read_archive(io.BytesIO(lying), unpacked)
 
     assert (unpacked / "wingman.db").stat().st_size <= 100
@@ -314,3 +321,137 @@ def test_a_truncated_file_is_refused(tmp_path: Path, unpacked: Path) -> None:
 
     with pytest.raises(BackupError):
         read_archive(io.BytesIO(data[: len(data) // 2]), unpacked)
+
+
+@pytest.mark.parametrize("name", ["avatars/a1.png", "manifest.json", "wingman.db"])
+@pytest.mark.parametrize("more", [b"", b"\0"])
+def test_a_member_longer_than_it_says_is_refused_without_unpacking_it(
+    unpacked: Path, name: str, more: bytes
+) -> None:
+    """With the checksum of just the part it declares, so nothing else is wrong with it, or of
+    the one byte more that is looked at."""
+    honest = members(**{"avatars/a1.png": PNG})[name]
+    data = zipped(members(**{"avatars/a1.png": PNG}) | {name: honest + bytes(100 * 1024 * 1024)})
+    lying = declaring(data.getvalue(), name, size=len(honest), crc=zlib.crc32(honest + more))
+    del data
+
+    tracemalloc.start()
+    try:
+        with pytest.raises(BackupError, match="This backup is damaged"):
+            read_archive(io.BytesIO(lying), unpacked)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+
+    assert peak < 20 * 1024 * 1024
+
+
+def test_a_member_shorter_than_it_says_is_refused(unpacked: Path) -> None:
+    data = zipped(members()).getvalue()
+    lying = declaring(data, "wingman.db", size=len(DATABASE) + 5, crc=zlib.crc32(DATABASE))
+
+    with pytest.raises(BackupError, match="not as large as it says"):
+        read_archive(io.BytesIO(lying), unpacked)
+
+
+@pytest.mark.parametrize("cut", [100, 1_200_000])
+def test_a_large_file_that_lost_its_start_is_refused(unpacked: Path, cut: int) -> None:
+    """Every offset in it is then wrong, some to before the file."""
+    data = zipped(members() | {"wingman.db": random.Random(1).randbytes(2_500_000)}).getvalue()
+
+    with pytest.raises(BackupError):
+        read_archive(io.BytesIO(data[cut:]), unpacked)
+
+
+def with_offset(data: bytes, name: str, offset: int) -> bytes:
+    """The zip with a zip64 offset for one member, past the four bytes of an ordinary one."""
+    entry = data.index(b"PK\x01\x02")
+    while data[entry + 46 : entry + 46 + len(name)] != name.encode():
+        entry = data.index(b"PK\x01\x02", entry + 4)
+    changed = bytearray(data)
+    extra = struct.pack("<HHQ", 1, 8, offset)
+    struct.pack_into("<H", changed, entry + 30, len(extra))
+    struct.pack_into("<I", changed, entry + 42, 0xFFFFFFFF)
+    changed[entry + 46 + len(name) : entry + 46 + len(name)] = extra
+    end = changed.rindex(b"PK\x05\x06")
+    size = struct.unpack_from("<I", changed, end + 12)[0]
+    struct.pack_into("<I", changed, end + 12, size + len(extra))
+    return bytes(changed)
+
+
+@pytest.mark.parametrize("name", ["manifest.json", "wingman.db"])
+@pytest.mark.parametrize("offset", [2**40, 2**63 - 1, 2**63, 2**64 - 1])
+def test_an_offset_no_file_has_is_refused(
+    tmp_path: Path, unpacked: Path, name: str, offset: int
+) -> None:
+    """From a real file: its seek fails in other ways than a buffer's."""
+    path = tmp_path / "backup.zip"
+    path.write_bytes(with_offset(zipped(members()).getvalue(), name, offset))
+
+    with path.open("rb") as file, pytest.raises(BackupError):
+        read_archive(file, unpacked)
+
+
+def test_no_broken_file_is_anything_but_refused(tmp_path: Path) -> None:
+    dice = random.Random(20261225)
+    data = zipped(members(**{"avatars/a1.png": PNG})).getvalue()
+    for number in range(400):
+        broken = bytearray(data)
+        for _ in range(dice.randint(1, 4)):
+            broken[dice.randrange(len(broken))] = dice.randrange(256)
+        target = tmp_path / str(number)
+        target.mkdir()
+        with contextlib.suppress(BackupError):
+            read_archive(io.BytesIO(bytes(broken[dice.choice((0, 0, 7)) :])), target)
+
+
+def many_members(count: int, *, zip64: bool) -> bytes:
+    """A zip that says it holds one member and lists `count` of them."""
+    buffer = zipped({f"{number:06}": b"" for number in range(count)})
+    data = buffer.getvalue()
+    end = data.rindex(b"PK\x05\x06")
+    size, start = struct.unpack_from("<II", data, end + 12)
+    if not zip64:
+        return data[: end + 8] + struct.pack("<HH", 1, 1) + data[end + 12 :]
+    record = struct.pack("<4sQ2H2I4Q", b"PK\x06\x06", 44, 45, 45, 0, 0, 1, 1, size, start)
+    locator = struct.pack("<4sIQI", b"PK\x06\x07", 0, end, 1)
+    last = struct.pack("<4s4H2IH", b"PK\x05\x06", 0, 0, 1, 1, 0xFFFFFFFF, 0xFFFFFFFF, 0)
+    return data[:end] + record + locator + last
+
+
+@pytest.mark.parametrize("zip64", [False, True])
+def test_a_list_of_members_past_the_cap_is_not_even_read(
+    unpacked: Path, monkeypatch: pytest.MonkeyPatch, zip64: bool
+) -> None:
+    class Counting(io.BytesIO):
+        largest = 0
+
+        def read(self, size: int | None = -1) -> bytes:
+            data = super().read(size)
+            self.largest = max(self.largest, len(data))
+            return data
+
+    monkeypatch.setattr(backup_archive, "MAX_DIRECTORY_BYTES", 70_000)
+    source = Counting(many_members(5000, zip64=zip64))
+
+    with pytest.raises(BackupTooLargeError, match="files, which is more than Wingman takes"):
+        read_archive(source, unpacked)
+
+    assert source.largest < 70_000
+
+
+def test_as_many_files_as_a_backup_may_hold_fit_the_cap_on_their_list(unpacked: Path) -> None:
+    longest = "achievement_icons/" + "x" * 64 + ".jpeg"
+    assert (46 + len(longest)) * backup_archive.MAX_MEMBERS < backup_archive.MAX_DIRECTORY_BYTES
+
+
+def test_a_drive_that_fills_up_while_unpacking_is_not_a_damaged_file(
+    unpacked: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full(*_: object) -> None:
+        raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+
+    monkeypatch.setattr(backup_archive, "_unpack", full)
+
+    with pytest.raises(OSError, match=os.strerror(errno.ENOSPC)):
+        read_archive(zipped(members()), unpacked)

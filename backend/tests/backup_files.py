@@ -2,6 +2,7 @@
 
 import io
 import sqlite3
+import struct
 import zipfile
 from collections.abc import Mapping
 from contextlib import closing
@@ -53,3 +54,26 @@ def execute(database: Path, *statements: str) -> None:
     with closing(sqlite3.connect(database)) as connection, connection:
         for statement in statements:
             connection.execute(statement)
+
+
+def declaring(data: bytes, name: str, *, size: int, crc: int) -> bytes:
+    """The zip with another size and checksum in both headers of one member."""
+    changed = bytearray(data)
+    for signature, crc_at, name_at in ((b"PK\x03\x04", 14, 30), (b"PK\x01\x02", 16, 46)):
+        start = data.find(signature)
+        while data[start + name_at : start + name_at + len(name)] != name.encode():
+            start = data.index(signature, start + 4)
+        struct.pack_into("<I", changed, start + crc_at, crc)
+        struct.pack_into("<I", changed, start + crc_at + 8, size)
+    return bytes(changed)
+
+
+def full_drive_error() -> sqlite3.Error:
+    """What SQLite raises when it cannot write any more, from SQLite itself."""
+    with closing(sqlite3.connect(":memory:")) as connection:
+        connection.execute("PRAGMA max_page_count = 1")
+        try:
+            connection.execute("CREATE TABLE a (b)")
+        except sqlite3.Error as error:
+            return error
+    raise AssertionError("that did not fill it")

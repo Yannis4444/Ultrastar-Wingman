@@ -16,14 +16,16 @@ The file comes off somebody's disk and is treated as if a stranger had written i
 * nothing is extracted by the name the zip gives. A name has to be one of the four shapes above,
   character by character, before any path is made from it, so no name can lead out of the folder;
 * a link, an encrypted member and a name that is there twice are refused;
-* the caps are checked against the sizes the zip declares before a byte is written, and `zipfile`
-  never hands out more than a member declares, so a file that lies about them is a broken one;
+* the caps are checked against the sizes the zip declares before a byte is written, and every
+  member is unpacked in pieces and refused once it is longer than it declares (`_chunks`);
+* the list of members is capped before it is read (`_GuardedFile`);
 * a picture has to be one Wingman would have accepted as an upload.
 
 Every refusal is a `BackupError` whose message is a whole sentence for the host: the API hands
 it on as it is. What `write_archive` makes is always something `read_archive` takes.
 """
 
+import copy
 import json
 import logging
 import re
@@ -32,10 +34,10 @@ import stat
 import struct
 import zipfile
 import zlib
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import BinaryIO
+from typing import IO, BinaryIO, cast
 
 from pydantic import AwareDatetime, BaseModel, Field, ValidationError
 
@@ -63,6 +65,11 @@ MAX_UNCOMPRESSED_BYTES = 4 * 1024 * 1024 * 1024
 # One picture per player and per achievement: far past any party, and few enough to list.
 MAX_MEMBERS = 20_000
 
+# The zip's list of its members. One entry is 46 bytes, a name of at most 87 here, and whatever
+# another zip program adds (its own times, a comment); 64 KB more for the end of the file, which
+# `zipfile` searches for the list.
+MAX_DIRECTORY_BYTES = MAX_MEMBERS * 256 + 128 * 1024
+
 # Four short fields.
 MAX_MANIFEST_BYTES = 64 * 1024
 
@@ -79,6 +86,15 @@ class BackupError(ValueError):
 
 class BackupTooLargeError(BackupError):
     """Past one of the caps."""
+
+
+class FileInUseError(BackupError):
+    """Another program keeps a file open that has to be moved."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "Another program has a file in Wingman's data folder open. Close it, then try again."
+        )
 
 
 class NotEnoughSpaceError(BackupError):
@@ -200,13 +216,7 @@ def read_archive(source: BinaryIO, directory: Path) -> Manifest:
     Afterwards the folder holds `wingman.db` and both picture folders, empty ones included.
     Raises `BackupError`, and then whatever was already written is the caller's to delete. What
     is *in* the database is not looked at here (`database.check`)."""
-    try:
-        archive = zipfile.ZipFile(source)
-    except (zipfile.BadZipFile, NotImplementedError, ValueError, OSError, struct.error) as error:
-        raise BackupError(
-            "This is not a Wingman backup. Choose the .zip file Wingman saved."
-        ) from error
-    with archive:
+    with _open(source) as archive:
         infos = _unique(archive.infolist())
         # First, so a backup in a later format is told apart from a broken one.
         manifest = _read_manifest(archive, infos)
@@ -235,9 +245,7 @@ def read_archive(source: BinaryIO, directory: Path) -> Manifest:
 def _unique(infos: list[zipfile.ZipInfo]) -> dict[str, zipfile.ZipInfo]:
     """The members by name. Compared without case, as Windows would when it writes them."""
     if len(infos) > MAX_MEMBERS:
-        raise BackupTooLargeError(
-            f"This backup holds more than {MAX_MEMBERS} files, which is more than Wingman takes."
-        )
+        raise _too_many_members()
     found: dict[str, zipfile.ZipInfo] = {}
     seen: set[str] = set()
     for info in infos:
@@ -324,21 +332,102 @@ def _check_member(info: zipfile.ZipInfo) -> None:
         raise damaged(f"{info.filename[:100]!r} cannot be unpacked")
 
 
-# What `zipfile` raises for a member that is not what the zip says it is.
-_BROKEN = (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError, ValueError)
+# What `zipfile` raises for a file that is not what it says it is. An offset before the start or
+# past what a file can have is an `OSError` or an `OverflowError` of the seek.
+_BROKEN = (
+    zipfile.BadZipFile,
+    zlib.error,
+    struct.error,
+    EOFError,
+    NotImplementedError,
+    RuntimeError,
+    OverflowError,
+    ValueError,
+    OSError,
+)
 
 
 def _read_member(archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> bytes:
-    """One small member, whole. Its declared size was checked, and `zipfile` stops there."""
-    try:
-        return archive.read(info)
-    except _BROKEN as error:
-        raise damaged(f"'{info.filename}' cannot be unpacked") from error
+    """One small member, whole. Its declared size was checked."""
+    return b"".join(_chunks(archive, info))
 
 
 def _unpack(archive: zipfile.ZipFile, info: zipfile.ZipInfo, target: Path) -> None:
+    with target.open("xb") as unpacked:
+        for chunk in _chunks(archive, info):
+            unpacked.write(chunk)
+
+
+def _chunks(archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> Iterator[bytes]:
+    """The member's bytes, refused as soon as there are more of them than it declares.
+
+    Piece by piece, because `ZipFile.read` unpacks up to a gigabyte before it looks at the size.
+    And `zipfile` hands out no more than the declared size without a word about the rest, so it
+    is told of one byte more, and that byte is the one no honest member has. Only reading is
+    caught here: an error of whoever writes the bytes stays what it is."""
+    one_more = copy.copy(info)
+    one_more.file_size += 1
+    left = info.file_size
     try:
-        with archive.open(info) as packed, target.open("xb") as unpacked:
-            shutil.copyfileobj(packed, unpacked, CHUNK_BYTES)
+        with archive.open(one_more) as packed:
+            while chunk := packed.read(CHUNK_BYTES):
+                left -= len(chunk)
+                if left < 0:
+                    break
+                yield chunk
     except _BROKEN as error:
         raise damaged(f"'{info.filename}' cannot be unpacked") from error
+    if left != 0:
+        raise damaged(f"'{info.filename}' is not as large as it says")
+
+
+class _GuardedFile:
+    """The uploaded file as `zipfile` reads it, with a cap on what it may read to find out what
+    is in there. It loads the whole list of members in one go, and one of a million tiny entries
+    is half a gigabyte of memory. Capping the read itself holds for every shape of that list,
+    whatever the file says about its length or its number of entries."""
+
+    def __init__(self, source: BinaryIO) -> None:
+        self._source = source
+        self.allowed: int | None = MAX_DIRECTORY_BYTES
+
+    def read(self, size: int = -1) -> bytes:
+        if self.allowed is None:
+            return self._source.read(size)
+        if size > self.allowed:
+            raise _too_many_members()
+        data = self._source.read(self.allowed + 1 if size < 0 else size)
+        self.allowed -= len(data)
+        if self.allowed < 0:
+            raise _too_many_members()
+        return data
+
+    def seek(self, offset: int, whence: int = 0) -> int:
+        return self._source.seek(offset, whence)
+
+    def tell(self) -> int:
+        return self._source.tell()
+
+    def seekable(self) -> bool:
+        return True
+
+
+def _open(source: BinaryIO) -> zipfile.ZipFile:
+    guarded = _GuardedFile(source)
+    try:
+        # The cast: it is all of a file `zipfile` asks for when it only reads.
+        archive = zipfile.ZipFile(cast(IO[bytes], guarded))
+    except BackupError:
+        raise
+    except _BROKEN as error:
+        raise BackupError(
+            "This is not a Wingman backup. Choose the .zip file Wingman saved."
+        ) from error
+    guarded.allowed = None
+    return archive
+
+
+def _too_many_members() -> BackupTooLargeError:
+    return BackupTooLargeError(
+        f"This backup holds more than {MAX_MEMBERS} files, which is more than Wingman takes."
+    )
