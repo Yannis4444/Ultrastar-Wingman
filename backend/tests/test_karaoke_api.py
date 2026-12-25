@@ -960,6 +960,7 @@ async def test_the_parts_of_a_duet_follow_the_player_numbers_usdx_gets(
     await session.commit()
     alice = await add_player(client, "Alice")
     bob = await add_player(client, "Bob")
+    configured.behave(sleep=FOREVER)
 
     started = await sing(
         client,
@@ -971,8 +972,9 @@ async def test_the_parts_of_a_duet_follow_the_player_numbers_usdx_gets(
             {"color": "red", "player_id": bob["id"]},
         ],
     )
-    current = (await client.get("/api/v1/karaoke/current")).json()["sing"]
-    await service.wait_for_sing_end()
+    current = await client.get("/api/v1/karaoke/current")
+    assert current.json() == {"sing": started}
+    assert (await client.post("/api/v1/karaoke/stop")).status_code == 204
 
     names = configured.config()["Name"]
     assert [names["P1"], names["P2"], names["P3"]] == ["Alice", "-", "Bob"]
@@ -983,8 +985,6 @@ async def test_the_parts_of_a_duet_follow_the_player_numbers_usdx_gets(
     ]
     told: Any = next(event for event in broadcast_events if event["event"] == "karaoke.started")
     assert told["sing"]["slots"] == started["slots"]
-    # Read while the song ran, or right after it: the fake may be done already.
-    assert current is None or current["slots"] == started["slots"]
 
 
 async def test_the_same_slot_twice_is_refused(
