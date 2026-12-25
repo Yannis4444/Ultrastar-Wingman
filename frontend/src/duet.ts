@@ -15,15 +15,18 @@ export function partLabel(song: SongRead, part: Part): string | null {
 
 /**
  * The line for two or more singers who all stand on slots of the same part, so
- * the other half of the duet would go unsung. `null` otherwise, and for a singer
- * alone, who has nobody to share the song with.
+ * the other half of the duet would go unsung. `null` otherwise, for a singer
+ * alone, who has nobody to share the song with, and while a card nobody owns
+ * holds every slot of the other part, which leaves nowhere to move to.
  */
 export function samePartHint(
-  slots: readonly { player: unknown; part?: Part }[],
+  slots: readonly { player: unknown; part?: Part; has_card: boolean }[],
 ): string | null {
   const singers = slots.filter((slot) => slot.player !== null);
   const part = singers[0]?.part;
   if (part === null || part === undefined || singers.length < 2) return null;
   if (singers.some((slot) => slot.part !== part)) return null;
-  return `Everybody is on part ${part}. Move a singer to a part ${part === 1 ? 2 : 1} slot to sing both parts.`;
+  const other = part === 1 ? 2 : 1;
+  if (!slots.some((slot) => slot.part === other && !slot.has_card)) return null;
+  return `Everybody is on part ${part}. Move a singer to a part ${other} slot to sing both parts.`;
 }

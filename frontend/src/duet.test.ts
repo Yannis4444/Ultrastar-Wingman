@@ -19,8 +19,16 @@ const SONG: SongRead = {
   duet_singer_2: "Ken",
 };
 
-const on = (part: number | null | undefined) => ({ player: {}, part });
-const empty = (part: number | null) => ({ player: null, part });
+const on = (part: number | null | undefined, has_card = false) => ({
+  player: {},
+  part,
+  has_card,
+});
+const empty = (part: number | null, has_card = false) => ({
+  player: null,
+  part,
+  has_card,
+});
 
 test("a part carries its singer's name where the song has one", () => {
   expect(partLabel(SONG, 1)).toBe("Part 1 · Barbie");
@@ -41,6 +49,14 @@ test("two singers on the same part are told about the other one", () => {
   expect(samePartHint([empty(1), on(2), empty(1), on(2)])).toBe(
     "Everybody is on part 2. Move a singer to a part 1 slot to sing both parts.",
   );
+});
+
+test("no hint while unknown cards hold every slot of the other part", () => {
+  expect(samePartHint([on(1), empty(2, true), on(1)])).toBeNull();
+  // One of them is free, and that is enough.
+  expect(samePartHint([on(1), empty(2, true), on(1), empty(2)])).not.toBeNull();
+  // The singers' own cards can be moved, which is what the hint asks for.
+  expect(samePartHint([on(1, true), empty(2), on(1, true)])).not.toBeNull();
 });
 
 test("no hint while both parts are sung, for one singer, or without parts", () => {
