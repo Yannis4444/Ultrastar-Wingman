@@ -4,7 +4,7 @@ Revision ID: 0042
 Revises: 0041
 
 Two nullable columns on `songs`: `duet_singer_1` and `duet_singer_2`, the names a duet's file
-gives its two parts (`#DUETSINGERP1` / `#DUETSINGERP2`, or the older `#P1` / `#P2`). The player
+gives its two parts (`#P1` / `#P2`, or the older `#DUETSINGERP1` / `#DUETSINGERP2`). The player
 selection, the host screen and the running song say them beside the part each slot sings.
 
 No backfill: every scan re-parses every txt and writes the columns, so the next start fills

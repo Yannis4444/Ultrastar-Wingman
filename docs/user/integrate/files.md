@@ -112,7 +112,7 @@ settings of the **Songs** group.
 | `#START`, `#END` | The part Ultrastar Deluxe plays, and so the length. `#START` is in seconds, `#END` in milliseconds |
 | `#PREVIEWSTART` | Where the song preview starts, in seconds |
 | `#GAP`, `#BPM` | Without `#PREVIEWSTART`, they place the preview two seconds before the first note |
-| `#DUETSINGERP1` and `#DUETSINGERP2`, or `#P1` and `#P2` | The names of a duet's two parts, `duet_singer_1` and `duet_singer_2` in the API. The headers alone make no duet: lines for two singers (`P1` and `P2`) among the notes do |
+| `#P1` and `#P2`, or `#DUETSINGERP1` and `#DUETSINGERP2` in older files | The names of a duet's two parts, `duet_singer_1` and `duet_singer_2` in the API. The headers alone make no duet: lines for two singers (`P1` and `P2`) among the notes do |
 
 A file header names a file inside the same folder. Anything else is ignored.
 

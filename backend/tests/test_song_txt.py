@@ -186,9 +186,14 @@ def duet_singers(headers: str) -> tuple[str | None, str | None]:
 def test_the_singer_headers_name_the_parts() -> None:
     txt = read_song_txt(SONGS / "duet_named.txt")
     assert (txt.is_duet, txt.duet_singer_1, txt.duet_singer_2) == (True, "Dolly", "Kenny")
-    # The older spelling, and the current one first where a file has both.
-    assert duet_singers("#P1:Her\n#P2:Him\n") == ("Her", "Him")
-    assert duet_singers("#P1:Old\n#P2:Him\n#DUETSINGERP1:New\n") == ("New", "Him")
+    # The deprecated spelling, and the current one first where a file has both, whatever
+    # their order: Ultrastar Deluxe reads it last, over the other.
+    assert duet_singers("#DUETSINGERP1:Her\n#DUETSINGERP2:Him\n") == ("Her", "Him")
+    assert duet_singers("#DUETSINGERP1:Old\n#DUETSINGERP2:Him\n#P1:New\n") == ("New", "Him")
+    assert duet_singers("#P1:New\n#P2:None\n#DUETSINGERP1:Old\n#DUETSINGERP2:Him\n") == (
+        "New",
+        "Him",
+    )
 
 
 def test_a_duet_marked_in_its_body_alone_names_nobody() -> None:

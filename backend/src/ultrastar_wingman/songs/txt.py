@@ -37,12 +37,12 @@ _NOTE_LINE = re.compile(r"[:*FRG]\s+(-?\d+)\s+\d+\s+-?\d+")
 # first word, short enough that the intro is skipped.
 LYRICS_LEAD_IN_SECONDS = 2.0
 
-# The header pairs that name a duet's two singers — the current spelling and the one
-# older files use. Their values are the names `_duet_singers` reads; they do not make a song
-# a duet (`_is_duet`).
+# The header pairs that name a duet's two singers — the current spelling, then the
+# deprecated one, which Ultrastar Deluxe overwrites with the other where a file has both. Their
+# values are the names `_duet_singers` reads; they do not make a song a duet (`_is_duet`).
 _DUET_HEADER_PAIRS: tuple[tuple[str, str], ...] = (
-    ("DUETSINGERP1", "DUETSINGERP2"),
     ("P1", "P2"),
+    ("DUETSINGERP1", "DUETSINGERP2"),
 )
 
 # The character a UTF-8 BOM decodes to. It sits in front of the first line, which is a
@@ -370,7 +370,7 @@ def _is_duet(text: str) -> bool:
 
 
 def _duet_singers(tags: Mapping[str, str]) -> tuple[str | None, str | None]:
-    """The names of a duet's two parts, each from the current header or else the older one.
+    """The names of a duet's two parts, each from the current header or else the deprecated one.
 
     Read one by one and not as a pair: a duet marked in its body may name one singer only.
     """
