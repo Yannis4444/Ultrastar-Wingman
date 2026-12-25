@@ -24,7 +24,7 @@ router = APIRouter(tags=["players"])
 
 def get_avatars_dir(request: Request) -> Path:
     settings: BootstrapSettings = request.app.state.bootstrap_settings
-    return settings.data_dir / "avatars"
+    return settings.avatars_dir
 
 
 AvatarsDirDep = Annotated[Path, Depends(get_avatars_dir)]

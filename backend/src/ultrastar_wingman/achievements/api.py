@@ -76,7 +76,7 @@ UNKNOWN_ACHIEVEMENT: dict[int | str, dict[str, object]] = {
 
 def get_icons_dir(request: Request) -> Path:
     settings: BootstrapSettings = request.app.state.bootstrap_settings
-    return settings.data_dir / "achievement_icons"
+    return settings.achievement_icons_dir
 
 
 IconsDirDep = Annotated[Path, Depends(get_icons_dir)]
