@@ -399,6 +399,9 @@ export default function PlayerSelection({
   const playerRows = players.data?.players;
   const slotColors = slots.data?.slots;
   const slotsCurrent = slots.current;
+  // Opening again waits like the first open does, but not for a list that
+  // cannot be had: the drawn slots stand in for it.
+  const reopenHeld = !slotsCurrent && !slots.failed;
 
   // Opened once both lists are in and the slots are not known to be out of
   // date: the remembered assignment is filtered
@@ -851,7 +854,10 @@ export default function PlayerSelection({
                 <button
                   type="button"
                   className="button button-primary"
-                  onClick={() => reopen(false)}
+                  aria-disabled={reopenHeld || undefined}
+                  onClick={() => {
+                    if (!reopenHeld) reopen(false);
+                  }}
                 >
                   {phase === "lost" ? "Pick again" : "Pick singers"}
                 </button>
@@ -894,6 +900,7 @@ export default function PlayerSelection({
           message="Whoever is picking now loses their singers."
           confirmLabel="Take over"
           danger
+          held={reopenHeld}
           onConfirm={() => {
             setAskTakeOver(false);
             reopen(true);

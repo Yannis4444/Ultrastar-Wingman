@@ -2232,6 +2232,86 @@ test("Pick again offers no slot the host has taken away since", async () => {
   ]);
 });
 
+/** The next read of the slots stays open until the returned function is called. */
+function holdSlots(...slots: typeof SLOTS): () => Promise<void> {
+  let answer: () => void = () => {};
+  listKaraokeSlots.mockImplementationOnce(async () => {
+    await new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    return { data: { slots, player_counts: [1, 2] } };
+  });
+  return () => act(async () => answer());
+}
+
+test("Pick again waits for the slots the host has just changed", async () => {
+  window.localStorage.setItem(
+    "wingman.playerSlots",
+    JSON.stringify({ blue: "bbb", red: "aaa" }),
+  );
+  renderSelection();
+  await screen.findByRole("button", { name: "Slot red: Alice" });
+  broadcast(null);
+  const answer = holdSlots(SLOTS[0], YELLOW);
+  act(() =>
+    FakeSocket.deliver({
+      event: "setting.changed",
+      key: "karaoke.player_colors",
+      value: null,
+    }),
+  );
+  const again = screen.getByRole("button", { name: "Pick again" });
+  await waitFor(() => expect(again).toHaveAttribute("aria-disabled", "true"));
+  fireEvent.click(again);
+  await act(async () => {});
+  expect(openPlayerSelection).toHaveBeenCalledTimes(1);
+
+  await answer();
+  await waitFor(() => expect(again).not.toHaveAttribute("aria-disabled"));
+  fireEvent.click(again);
+  await waitFor(() => expect(openPlayerSelection).toHaveBeenCalledTimes(2));
+  expect(openPlayerSelection.mock.calls[1][0].body.slots).toEqual([
+    { color: "blue", player_id: "bbb" },
+  ]);
+});
+
+test("Take over waits for the slots the host has just changed", async () => {
+  window.localStorage.setItem(
+    "wingman.playerSlots",
+    JSON.stringify({ blue: "bbb", red: "aaa" }),
+  );
+  openPlayerSelection.mockRejectedValueOnce({ detail: "selection_open" });
+  getPlayerSelection.mockResolvedValue({
+    data: { selection: selectionFrom([]) },
+  });
+  renderSelection();
+  fireEvent.click(await screen.findByRole("button", { name: "Take over" }));
+  const confirm = within(
+    await screen.findByRole("dialog", { name: "Take over the selection" }),
+  ).getByRole("button", { name: "Take over" });
+  const answer = holdSlots(SLOTS[0], YELLOW);
+  act(() =>
+    FakeSocket.deliver({
+      event: "setting.changed",
+      key: "karaoke.player_colors",
+      value: null,
+    }),
+  );
+  await waitFor(() => expect(confirm).toHaveAttribute("aria-disabled", "true"));
+  fireEvent.click(confirm);
+  await act(async () => {});
+  expect(openPlayerSelection).toHaveBeenCalledTimes(1);
+
+  await answer();
+  await waitFor(() => expect(confirm).not.toHaveAttribute("aria-disabled"));
+  fireEvent.click(confirm);
+  await waitFor(() => expect(openPlayerSelection).toHaveBeenCalledTimes(2));
+  expect(openPlayerSelection.mock.calls[1][0].body).toMatchObject({
+    force: true,
+    slots: [{ color: "blue", player_id: "bbb" }],
+  });
+});
+
 test("a picker opened after the slots changed waits for the new ones", async () => {
   window.localStorage.setItem(
     "wingman.playerSlots",

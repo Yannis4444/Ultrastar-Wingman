@@ -15,6 +15,9 @@ interface ConfirmModalProps {
   confirmLabel: string;
   /** Paints the confirm button as destructive (delete, replace, stop). */
   danger?: boolean;
+  /** Not to be confirmed for a moment: the button ignores a press and says so
+   *  in `aria-disabled`, and keeps the focus `disabled` would drop. */
+  held?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -26,6 +29,7 @@ export default function ConfirmModal({
   children,
   confirmLabel,
   danger,
+  held = false,
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
@@ -40,7 +44,10 @@ export default function ConfirmModal({
         <button
           type="button"
           className={danger ? "button button-danger" : "button button-primary"}
-          onClick={onConfirm}
+          aria-disabled={held || undefined}
+          onClick={() => {
+            if (!held) onConfirm();
+          }}
         >
           {confirmLabel}
         </button>

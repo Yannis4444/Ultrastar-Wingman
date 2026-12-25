@@ -122,8 +122,9 @@ export interface HostSpin {
   rolling: boolean;
   /** A request is on the wire: SPIN and Play wait for its answer. */
   busy: boolean;
-  /** The lists the remembered slots are filtered against have answered. */
-  ready: boolean;
+  /** A press over this pool may go out: it only respins, or the lists the
+      remembered slots are filtered against have answered. */
+  ready(request: SpinRequest): boolean;
   /** Play may move the room on to its singers. */
   playable: boolean;
   /** Set by Play: the selection and its token, for the player selection. */
@@ -219,9 +220,13 @@ export function useHostSpin({ active }: { active: boolean }): HostSpin {
   // A list that failed is no reason to keep SPIN off: the room opens with
   // nobody remembered instead. Slots the host has just changed are one: a
   // remembered singer on a color that is gone would refuse the spin.
-  const ready =
+  const listsReady =
     (playerRows !== undefined || players.isError) &&
-    (slots.current || slots.isError);
+    (slots.current || slots.failed);
+  // A respin over the selection this phone holds sends no slots.
+  const ready = (request: SpinRequest): boolean =>
+    listsReady ||
+    (phase === "spun" && asked !== null && samePool(request, asked));
 
   /**
    * Take the room's lock with a spin over `request`, the remembered group
@@ -317,7 +322,7 @@ export function useHostSpin({ active }: { active: boolean }): HostSpin {
     adoption !== null;
 
   const press = (request: SpinRequest): void => {
-    if (busy || !ready) return;
+    if (busy || !ready(request)) return;
     const token = lock.token();
     if (phase === "spun" && token !== null && asked !== null) {
       if (samePool(request, asked)) {
@@ -341,7 +346,7 @@ export function useHostSpin({ active }: { active: boolean }): HostSpin {
   };
 
   const takeOver = (request: SpinRequest): void => {
-    if (busy) return;
+    if (busy || !ready(request)) return;
     epochRef.current += 1;
     openWith(request, true);
   };

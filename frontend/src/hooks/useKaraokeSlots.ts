@@ -29,7 +29,8 @@ export function useSlotsChanged(): void {
 export interface KaraokeSlots {
   /** The last answer, `undefined` before the first one. */
   data: SlotConfigRead | undefined;
-  isError: boolean;
+  /** There is no answer at all: the read failed, and none came before it. */
+  failed: boolean;
   /**
    * `data` may seed a selection. False without an answer, and while the one
    * there is is known to be out of date and its successor is on the way: a
@@ -49,7 +50,9 @@ export function useKaraokeSlots(enabled = true): KaraokeSlots {
       true;
   return {
     data: slots.data,
-    isError: slots.isError,
+    // An answer keeps its error after a failed re-read, also while the next one
+    // is on its way: with an answer there, only `current` tells.
+    failed: slots.isError && slots.data === undefined,
     current: slots.data !== undefined && !outdated,
   };
 }

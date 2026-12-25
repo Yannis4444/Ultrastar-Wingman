@@ -433,7 +433,7 @@ export default function SongSpinner({
   // nothing and a keyboard's focus stays on the button. On the TV's spin it is
   // `busy` until the open's answer, and nothing more.
   const spinDisabled = onHost
-    ? host.busy || !host.ready || candidates.length === 0
+    ? host.busy || !host.ready(request) || candidates.length === 0
     : candidates.length === 0;
   const spinHeld = !onHost && spinning && !landable;
 
@@ -689,6 +689,7 @@ export default function SongSpinner({
           message="Whoever is picking now loses their singers."
           confirmLabel="Take over"
           danger
+          held={!host.ready(request)}
           onConfirm={() => {
             setAskTakeOver(false);
             host.takeOver(request);
