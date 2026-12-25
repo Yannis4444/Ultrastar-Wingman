@@ -36,7 +36,8 @@ everything but the song, or be another row's: a song file that lay loose in a wr
 next rescan would, and like the rescan remembers its id (`scanner.remember`): whenever Wingman
 did not remove the folder itself, one already gone included, the song has its history back
 when a scan finds it again. A folder Wingman did remove was deleted on purpose, and nothing is
-remembered: copied back in, it is a new song.
+remembered: copied back in, it has none of its history (only another copy of the song, removed
+from another place before, may still be recognized in it).
 
 What the referencing tables do is deliberately *nothing*, which is exactly what a song
 leaving the library in a scan already means to them, and every one of them documents it:
@@ -142,7 +143,9 @@ class SongGoneError(RuntimeError):
 class SongFilesError(RuntimeError):
     """The folder could not be removed — on Windows usually a file still open somewhere.
     The row and the song's txt are still there, so the delete can be repeated; other files of
-    the folder may be gone already."""
+    the folder may be gone already. Only where the emptied folder would not go and the txt could
+    not be put back either is the txt gone too: the next delete then takes the row alone, and an
+    empty folder stays."""
 
     def __init__(self, directory: Path, cause: OSError) -> None:
         super().__init__(f"cannot delete '{directory}': {cause}")
@@ -288,7 +291,7 @@ async def delete_song(session: AsyncSession, song: Song) -> None:
 
     Raises `SongGoneError`, `SongIsPlayingError`, `LibraryRootError` or
     `SharedSongFolderError`, and then nothing has been deleted, or `SongFilesError`, and then
-    the row and the song's txt are still there but other files may be gone."""
+    the row and the song's txt are still there (but see there) and other files may be gone."""
     song_id = song.id
     # The scanner's lock: a scan that listed the directories before this ran would
     # otherwise re-add the row after the commit below, and the song would be back.
@@ -348,7 +351,8 @@ def _remove_directory(
     row's path is the folder's own (the scan records resolved paths, so another spelling is a
     stale one, leading through a junction left behind or a changed case to a folder that
     another row stands for); the row's song txt is still a file in it (else what is left there
-    is not the song's); and the library leads to it now (`_is_in_library`)."""
+    is not the song's); and the library leads to it now (`_is_in_library`). Raises
+    `SongFilesError` when a file or the folder will not go, normally with the txt still in it."""
     resolved = directory.resolve()
     resolved_roots = [root.resolve() for root in roots]
     # A configured root, *or anything above one* — `D:\` above `D:\songs` is the same
@@ -386,8 +390,8 @@ def _remove_files(directory: Path, own_txt: Path) -> None:
     The txt is what says that the folder is the song's (`_remove_directory`): were it gone
     after a failure halfway, the next try would take the row alone and leave the rest. So it is
     also put back when the emptied folder itself will not go, which is how Windows treats one
-    that another program has open. A link is removed and never followed, as `rmtree` does it
-    further down."""
+    that another program has open; if that fails as well, all that is left is an empty folder. A
+    link is removed and never followed, as `rmtree` does it further down."""
     with os.scandir(directory) as iterator:
         entries = [entry for entry in iterator if not _is_same_file(entry.path, own_txt)]
     for entry in entries:
