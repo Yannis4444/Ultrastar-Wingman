@@ -1153,8 +1153,14 @@ saved) where a jump to the top would throw away the place they were working in.
   full card under a placeholder a step lighter (32%), saying *Unknown card*; a slot nobody is
   on is a **short box** along the foot of the row (`clamp(40px, 6.5vh, 76px)`), its colour and
   the word *empty*, that grows into the card the moment somebody takes it, so the free slots
-  are told apart at a glance (`player-selector.md` §7). Both words are in
-  `--color-dark` (`--color-darker` is 3.4:1 on the darkened yellow, §1.6's reasoning). The cards are the one
+  are told apart at a glance (`player-selector.md` §7). **In a duet** every card says its slot's
+  part under the name (`duet.ts` `partLabel`: *Part 1 · Barbie*, *Part 1* where the song names
+  nobody), one ellipsed line at `clamp(14px, 2vh, 28px)` in what the 3:4 leaves under the face, so
+  the card keeps its size; the short box is `clamp(58px, 9vh, 104px)` for its second line, the
+  head gets no line at all, and the parts wait for the reel with the title, which they would give
+  away. (A running duet says the same line under each singer's name in `CurrentlyPlaying`, no
+  higher than the avatar, `--color-darker`, at most 12em wide.) All words on the cards but a
+  singer's name are in `--color-dark` (`--color-darker` is 3.4:1 on the darkened yellow, §1.6's reasoning). The cards are the one
   sanctioned departure from §1.1. A spin a **phone** started draws no row at all and centres
   the head in the stage (the slots are the picker's, the next screen); the selector's spin
   keeps the cards, and counts down once the reel has landed. The song plays the way the

@@ -57,7 +57,8 @@ payload. This is a song that starts:
       "duration_seconds": 233, "has_video": true, "is_duet": false,
       "language": "English", "genre": "Dance", "year": 1999,
       "edition": "Party Classics", "creator": "Wingman documentation",
-      "created_at": "2026-12-23T22:16:19.733056Z"
+      "created_at": "2026-12-23T22:16:19.733056Z",
+      "duet_singer_1": null, "duet_singer_2": null
     },
     "started_at": "2026-12-23T22:18:04.119793Z",
     "slots": [
@@ -67,14 +68,19 @@ payload. This is a song that starts:
           "id": "df11aea258c749b1b96679f6c11f85e9", "name": "Fry",
           "registered": true, "hidden": false,
           "has_avatar": false, "avatar_version": null
-        }
+        },
+        "part": null
       }
     ]
   }
 }
 ```
 
-`player` is `null` on a slot nobody sings on. The scores follow when the song is
+`player` is `null` on a slot nobody sings on. In a duet, `part` is the part the
+slot sings, `1` or `2`, and `duet_singer_1` and `duet_singer_2` name the two
+parts if the song file does. The slots of `selection.changed` carry `part` too.
+
+The scores follow when the song is
 over:
 
 ```json

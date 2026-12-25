@@ -28,6 +28,13 @@ The bar at the left of each slot is its microphone color.
 To choose a color, tap that slot first, then the player. Tap a player again to
 take them off. Your phone remembers who stood where for the next song.
 
+## Sing a duet
+
+Each slot sings one part of a duet: the first slot part 1, the second part 2, the
+third part 1 again, and so on. The slots show their part, with the singer's name if
+the song has one. To change your part, tap a slot with the other one, then your
+name.
+
 ## Your name is not in the list
 
 - **Ask a helper or the host.** They type your name into **New player** at the
