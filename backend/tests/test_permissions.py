@@ -300,6 +300,13 @@ ROUTES: list[tuple[str, str, str, dict[str, object] | None]] = [
     ("permissions.manage", "POST", "/api/v1/groups", {"name": "Admin"}),
     ("permissions.manage", "PATCH", "/api/v1/groups/nope", {"name": "Nope"}),
     ("permissions.manage", "DELETE", "/api/v1/groups/nope", None),
+    # A backup holds every password hash and a restore replaces every account, so not even
+    # `settings.manage` reaches them. No multipart body from this matrix: a permitted caller
+    # gets the 422 for a missing file, and nothing waits for a restart.
+    ("backup.manage", "GET", "/api/v1/backup", None),
+    ("backup.manage", "POST", "/api/v1/backup/export", None),
+    ("backup.manage", "POST", "/api/v1/backup/restore", None),
+    ("backup.manage", "DELETE", "/api/v1/backup/restore", None),
 ]
 
 # The routes one of several capabilities opens (`deps.require_any`). An identity holding

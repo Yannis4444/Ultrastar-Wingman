@@ -12,6 +12,7 @@ from . import APP_NAME, __version__
 from .achievements.api import router as achievements_router
 from .auth.api import router as auth_router
 from .auth.deps import require
+from .backup.api import router as backup_router
 from .comments.api import router as comments_router
 from .config import BootstrapSettings
 from .db import SessionDep
@@ -62,6 +63,7 @@ router.include_router(comments_router)
 router.include_router(achievements_router)
 router.include_router(devices_router)
 router.include_router(updates_router)
+router.include_router(backup_router)
 
 
 class Health(BaseModel):

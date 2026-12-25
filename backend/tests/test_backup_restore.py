@@ -1,0 +1,613 @@
+"""A backup from one data folder into another: made, laid ready, and applied at a start, with
+every way that can go wrong leaving the data as it was."""
+
+import asyncio
+import io
+import logging
+import os
+import shutil
+import sqlite3
+from collections.abc import Callable
+from contextlib import closing
+from pathlib import Path
+
+import pytest
+from alembic import command
+from alembic.config import Config
+
+from backup_files import JPEG, PNG, backup_members, execute, manifest, rows, zipped
+from ultrastar_wingman.backup import folders, restore, service
+from ultrastar_wingman.backup.archive import BackupError
+from ultrastar_wingman.config import BootstrapSettings, sqlite_url
+from ultrastar_wingman.db import known_revisions, migrations_dir, run_migrations
+
+NOW = "2026-12-24 20:00:00.000000"
+HEAD = max(known_revisions())
+
+
+def settings_for(directory: Path) -> BootstrapSettings:
+    directory.mkdir(parents=True)
+    return BootstrapSettings(
+        data_dir=directory,
+        open_browser=False,
+        frontend_dir=directory / "no-frontend",
+        usdx_dir=None,
+    )
+
+
+def add_player(database: Path, player_id: str, avatar: str | None = None) -> None:
+    with closing(sqlite3.connect(database)) as connection, connection:
+        connection.execute(
+            "INSERT INTO players (id, name, registered, avatar_file, avatar_source,"
+            " avatar_source_url, avatar_source_etag, created_at)"
+            " VALUES (?, ?, 0, ?, 'oidc', 'https://id.test/p', 'tag', ?)",
+            (player_id, f"player {player_id}", avatar, NOW),
+        )
+
+
+def add_login(database: Path, token: str) -> None:
+    execute(
+        database,
+        "INSERT INTO sessions (token_hash, is_host, created_at, last_seen_at, expires_at)"
+        f" VALUES ('{token}', 1, '{NOW}', '{NOW}', '2099-01-01 00:00:00.000000')",
+    )
+
+
+@pytest.fixture
+def source(tmp_path: Path, migrated_database: Path) -> BootstrapSettings:
+    """The Wingman a backup is made of."""
+    settings = settings_for(tmp_path / "source")
+    shutil.copyfile(migrated_database, settings.database_path)
+    settings.avatars_dir.mkdir()
+    settings.achievement_icons_dir.mkdir()
+    (settings.avatars_dir / "anna.png").write_bytes(PNG)
+    (settings.achievement_icons_dir / "own.jpg").write_bytes(JPEG)
+    add_player(settings.database_path, "anna", str(settings.avatars_dir / "anna.png"))
+    add_login(settings.database_path, "source-login")
+    execute(
+        settings.database_path,
+        "INSERT INTO settings (key, value) VALUES ('usdb.password', '\"a secret\"')",
+        "INSERT INTO achievements (id, name, description, color, hidden, enabled, built_in,"
+        " sort_order, definition, combine, icon_file, created_at)"
+        " VALUES ('own', 'Own', '', 'gold', 0, 1, 0, 99, '[]', 'all',"
+        f" '{settings.achievement_icons_dir / 'own.jpg'}', '{NOW}')",
+        *(
+            "INSERT INTO downloads (source, source_song_id, status, created_at, updated_at)"
+            f" VALUES ('usdb', '{number}', '{status}', '{NOW}', '{NOW}')"
+            for number, status in enumerate(("queued", "running", "finished"))
+        ),
+    )
+    return settings
+
+
+@pytest.fixture
+def home(tmp_path: Path, migrated_database: Path) -> BootstrapSettings:
+    """The Wingman it is restored into: data of its own, in a folder with a name to trip over."""
+    settings = settings_for(tmp_path / "Jörg's 100% dåta #1")
+    shutil.copyfile(migrated_database, settings.database_path)
+    settings.avatars_dir.mkdir()
+    (settings.avatars_dir / "old.png").write_bytes(PNG)
+    add_player(settings.database_path, "old", str(settings.avatars_dir / "old.png"))
+    add_login(settings.database_path, "home-login")
+    (settings.data_dir / "bin").mkdir()
+    (settings.data_dir / "bin" / "yt-dlp.exe").write_bytes(b"tool")
+    return settings
+
+
+def players(settings: BootstrapSettings) -> list[object]:
+    return [row[0] for row in rows(settings.database_path, "SELECT id FROM players ORDER BY id")]
+
+
+def snapshot_of(settings: BootstrapSettings) -> dict[str, bytes]:
+    """Every file of the data itself: what a failed restore must leave exactly alone."""
+    return {
+        path.relative_to(settings.data_dir).as_posix(): path.read_bytes()
+        for name in folders.ITEMS
+        for path in (settings.data_dir / name, *(settings.data_dir / name).glob("*"))
+        if path.is_file()
+    }
+
+
+async def move_over(source: BootstrapSettings, home: BootstrapSettings) -> None:
+    archive = await service.make_backup(source)
+    with archive.open("rb") as file:
+        await service.stage_restore(home, file)
+    folders.remove(archive.parent)
+
+
+def names(settings: BootstrapSettings) -> list[str]:
+    return sorted(path.name for path in settings.data_dir.iterdir())
+
+
+async def test_a_backup_leaves_the_logins_out_and_the_running_database_alone(
+    source: BootstrapSettings, tmp_path: Path
+) -> None:
+    before = snapshot_of(source)
+
+    archive = await service.make_backup(source)
+
+    target = tmp_path / "read"
+    target.mkdir()
+    with archive.open("rb") as file:
+        read = service.read_archive(file, target)
+    assert read.schema_revision == HEAD
+    assert read.app_version == service.__version__
+    assert rows(target / "wingman.db", "SELECT * FROM sessions") == []
+    # Not merely deleted: a deleted row stays readable in the file until it is overwritten.
+    assert b"source-login" not in (target / "wingman.db").read_bytes()
+    assert rows(target / "wingman.db", "SELECT value FROM settings") == [('"a secret"',)]
+    assert snapshot_of(source) == before
+    assert len(rows(source.database_path, "SELECT * FROM sessions")) == 1
+    # Alone in its folder, which is what the response deletes.
+    assert [path.name for path in archive.parent.iterdir()] == [service.ARCHIVE_FILE]
+
+
+async def test_a_backup_waits_out_a_write(source: BootstrapSettings) -> None:
+    with closing(sqlite3.connect(source.database_path, isolation_level=None)) as writer:
+        writer.execute("BEGIN EXCLUSIVE")
+        writer.execute("DELETE FROM players")
+        making = asyncio.create_task(service.make_backup(source))
+        done, _ = await asyncio.wait({making}, timeout=0.3)
+        assert not done
+        writer.execute("ROLLBACK")
+        archive = await making
+
+    folders.remove(archive.parent)
+
+
+async def test_a_backup_that_fails_leaves_no_copy_behind(
+    source: BootstrapSettings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_: object) -> None:
+        raise OSError("gone")
+
+    before = names(source)
+    monkeypatch.setattr(service, "write_archive", broken)
+
+    with pytest.raises(OSError, match="gone"):
+        await service.make_backup(source)
+
+    assert names(source) == before
+
+
+async def test_a_restore_waits_and_then_replaces_everything(
+    source: BootstrapSettings, home: BootstrapSettings, caplog: pytest.LogCaptureFixture
+) -> None:
+    before = snapshot_of(home)
+    await move_over(source, home)
+
+    # Laid ready only.
+    assert snapshot_of(home) == before
+    waiting = await service.status(home)
+    assert waiting.staged is not None
+    assert waiting.last_restore is None
+
+    with caplog.at_level(logging.INFO):
+        await restore.apply_staged(home)
+    said = [record for record in caplog.records if record.name.startswith("ultrastar_wingman")]
+    assert [record.levelname for record in said] == ["INFO"]
+    assert said[0].getMessage().startswith("Restored the backup of ")
+
+    assert names(home) == [
+        "achievement_icons",
+        "avatars",
+        "before-restore",
+        "bin",
+        "last-restore.json",
+        "wingman.db",
+    ]
+    assert players(home) == ["anna"]
+    avatar = home.avatars_dir / "anna.png"
+    icon = home.achievement_icons_dir / "own.jpg"
+    assert avatar.read_bytes() == PNG
+    assert icon.read_bytes() == JPEG
+    assert rows(home.database_path, "SELECT avatar_file, avatar_source FROM players") == [
+        (str(avatar), "oidc")
+    ]
+    assert rows(
+        home.database_path, "SELECT icon_file FROM achievements WHERE icon_file IS NOT NULL"
+    ) == [(str(icon),)]
+    assert rows(home.database_path, "SELECT * FROM sessions") == []
+    assert rows(home.database_path, "SELECT value FROM settings") == [('"a secret"',)]
+    # Nothing somebody queued back then starts by itself today.
+    assert rows(home.database_path, "SELECT status, error FROM downloads ORDER BY id") == [
+        ("failed", "interrupted by a restore"),
+        ("failed", "interrupted by a restore"),
+        ("finished", None),
+    ]
+    kept = home.data_dir / folders.KEPT
+    assert {
+        path.relative_to(kept).as_posix(): path.read_bytes()
+        for path in kept.rglob("*")
+        if path.is_file()
+    } == before
+
+    status = await service.status(home)
+    assert status.staged is None
+    assert status.last_restore is not None
+    assert status.last_restore.outcome == "applied"
+    assert status.last_restore.created_at == waiting.staged.created_at
+    assert status.last_restore.error is None
+
+    # The next start has nothing to do, and the restored database is one Wingman opens.
+    after = snapshot_of(home)
+    await restore.apply_staged(home)
+    await run_migrations(home.database_url)
+    assert snapshot_of(home) == after
+
+
+async def test_a_second_restore_replaces_the_safety_copy(
+    source: BootstrapSettings, home: BootstrapSettings
+) -> None:
+    await move_over(source, home)
+    await restore.apply_staged(home)
+    add_player(home.database_path, "bert")
+    # Windows deletes no read-only file by itself.
+    os.chmod(home.data_dir / folders.KEPT / "avatars" / "old.png", 0o444)
+    await move_over(source, home)
+    await restore.apply_staged(home)
+
+    assert players(home) == ["anna"]
+    kept = home.data_dir / folders.KEPT / "wingman.db"
+    assert rows(kept, "SELECT id FROM players ORDER BY id") == [("anna",), ("bert",)]
+    assert not (home.data_dir / folders.KEPT / "avatars" / "old.png").exists()
+
+
+@pytest.mark.parametrize(
+    "stored",
+    [
+        r"C:\Users\Jörg\AppData\Local\Ultrastar Wingman\avatars\anna.png",
+        "/home/joerg/.local/share/Ultrastar Wingman/avatars/anna.png",
+        # Replaced by a picture of another format between the snapshot and the packing.
+        r"D:\data\avatars\anna.webp",
+    ],
+)
+async def test_a_picture_is_found_whatever_machine_it_comes_from(
+    source: BootstrapSettings, home: BootstrapSettings, stored: str
+) -> None:
+    execute(source.database_path, f"UPDATE players SET avatar_file = '{stored}'")
+    await move_over(source, home)
+    await restore.apply_staged(home)
+
+    assert rows(home.database_path, "SELECT avatar_file FROM players") == [
+        (str(home.avatars_dir / "anna.png"),)
+    ]
+
+
+async def test_a_picture_that_is_not_in_the_backup_is_none(
+    source: BootstrapSettings, home: BootstrapSettings
+) -> None:
+    """And as if there had never been one, or single sign-on would only ask whether the picture
+    has changed and never bring it back."""
+    (source.avatars_dir / "anna.png").unlink()
+    await move_over(source, home)
+    await restore.apply_staged(home)
+
+    assert rows(
+        home.database_path,
+        "SELECT avatar_file, avatar_source, avatar_source_url, avatar_source_etag FROM players",
+    ) == [(None, "manual", None, None)]
+
+
+async def test_an_older_backup_is_brought_up_to_date(
+    home: BootstrapSettings, tmp_path: Path
+) -> None:
+    old = tmp_path / "old.db"
+    config = Config()
+    config.set_main_option("script_location", str(migrations_dir()))
+    config.set_main_option("sqlalchemy.url", sqlite_url(old))
+    # Before the avatars' source (0036) and the permission groups (0039).
+    await asyncio.to_thread(command.upgrade, config, "0035")
+    execute(
+        old,
+        "INSERT INTO players (id, name, registered, avatar_file, created_at)"
+        rf" VALUES ('anna', 'Anna', 0, 'C:\old\avatars\anna.png', '{NOW}')",
+    )
+    archive = zipped(backup_members(old, "0035") | {"avatars/anna.png": PNG})
+
+    await service.stage_restore(home, archive)
+    await restore.apply_staged(home)
+
+    assert rows(home.database_path, "SELECT version_num FROM alembic_version") == [(HEAD,)]
+    assert rows(home.database_path, "SELECT id, avatar_file FROM players") == [
+        ("anna", str(home.avatars_dir / "anna.png"))
+    ]
+
+
+async def refused(home: BootstrapSettings, archive: io.BytesIO, match: str) -> None:
+    before = names(home)
+    with pytest.raises(BackupError, match=match):
+        await service.stage_restore(home, archive)
+    assert names(home) == before
+
+
+async def test_a_newer_backup_is_refused(home: BootstrapSettings, migrated_database: Path) -> None:
+    await refused(
+        home,
+        zipped(backup_members(migrated_database, "9999")),
+        r"newer Wingman \(1\.2\.3\)\. Update Wingman first",
+    )
+
+
+async def test_a_database_that_is_not_the_manifests_is_refused(
+    home: BootstrapSettings, migrated_database: Path, tmp_path: Path
+) -> None:
+    await refused(home, zipped(backup_members(migrated_database, "0035")), "not the one")
+
+    empty = tmp_path / "empty.db"
+    empty.write_bytes(b"")
+    await refused(home, zipped(backup_members(empty, HEAD)), "its database cannot be read")
+
+    text = tmp_path / "text.db"
+    text.write_bytes(b"not a database, but long enough to look at" * 100)
+    await refused(home, zipped(backup_members(text, HEAD)), "its database cannot be read")
+
+
+async def test_a_damaged_database_is_refused(
+    home: BootstrapSettings, migrated_database: Path, tmp_path: Path
+) -> None:
+    """An index that lost its entry: only the full check notices."""
+    broken = tmp_path / "broken.db"
+    shutil.copyfile(migrated_database, broken)
+    add_player(broken, "anna")
+    with closing(sqlite3.connect(broken)) as connection:
+        page = connection.execute(
+            "SELECT rootpage FROM sqlite_master WHERE name = 'ix_players_name_lower'"
+        ).fetchone()[0]
+        size = connection.execute("PRAGMA page_size").fetchone()[0]
+    data = bytearray(broken.read_bytes())
+    # The number of cells in the index's page.
+    data[(page - 1) * size + 3 : (page - 1) * size + 5] = b"\0\0"
+    broken.write_bytes(data)
+
+    await refused(home, zipped(backup_members(broken, HEAD)), "its database is broken")
+
+
+async def test_a_refused_upload_leaves_the_one_that_waits(
+    source: BootstrapSettings, home: BootstrapSettings
+) -> None:
+    await move_over(source, home)
+    waiting = await service.status(home)
+
+    await refused(home, io.BytesIO(b"nonsense"), "not a Wingman backup")
+
+    assert await service.status(home) == waiting
+
+
+async def test_a_second_upload_takes_the_place_of_the_first(
+    source: BootstrapSettings, home: BootstrapSettings
+) -> None:
+    await move_over(source, home)
+    add_player(source.database_path, "bert")
+    await move_over(source, home)
+    await restore.apply_staged(home)
+
+    assert players(home) == ["anna", "bert"]
+
+
+async def test_a_discarded_restore_does_not_happen(
+    source: BootstrapSettings, home: BootstrapSettings
+) -> None:
+    before = names(home)
+    await move_over(source, home)
+    await service.discard_restore(home)
+    # A second press, or another host's, is no error.
+    await service.discard_restore(home)
+
+    assert names(home) == before
+    await restore.apply_staged(home)
+    assert players(home) == ["old"]
+
+
+async def assert_failed(
+    home: BootstrapSettings, before: dict[str, bytes], reason: str, logs: pytest.LogCaptureFixture
+) -> None:
+    """The start goes on with the data it had, and says why; the next one does not try again."""
+    await restore.apply_staged(home)
+
+    assert snapshot_of(home) == before
+    status = await service.status(home)
+    assert status.staged is None
+    assert status.last_restore is not None
+    assert status.last_restore.outcome == "failed"
+    assert reason in (status.last_restore.error or "")
+    assert str(home.data_dir) not in (status.last_restore.error or "")
+    assert (home.data_dir / folders.FAILED / "wingman.db").exists()
+    assert not (home.data_dir / folders.KEPT).exists()
+    assert [record.levelname for record in logs.records] == ["WARNING"]
+    logs.clear()
+
+    await restore.apply_staged(home)
+    assert snapshot_of(home) == before
+    assert logs.records == []
+
+
+async def test_an_older_wingman_does_not_restore_a_newer_backup(
+    source: BootstrapSettings,
+    home: BootstrapSettings,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Uploaded, and then Wingman was downgraded before it started again."""
+    before = snapshot_of(home)
+    await move_over(source, home)
+    monkeypatch.setattr(restore, "known_revisions", lambda: known_revisions() - {HEAD})
+
+    await assert_failed(home, before, "Update Wingman first", caplog)
+
+
+async def test_a_database_that_cannot_be_brought_up_to_date_is_not_restored(
+    home: BootstrapSettings, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Sound, at a version Wingman knows, and still nothing it could start on."""
+    before = snapshot_of(home)
+    hollow = tmp_path / "hollow.db"
+    execute(
+        hollow,
+        "CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)",
+        "INSERT INTO alembic_version VALUES ('0035')",
+    )
+    await service.stage_restore(home, zipped(backup_members(hollow, "0035")))
+
+    await assert_failed(home, before, "Something unexpected", caplog)
+
+
+async def test_a_database_without_its_tables_is_not_restored(
+    home: BootstrapSettings, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    before = snapshot_of(home)
+    hollow = tmp_path / "hollow.db"
+    execute(
+        hollow,
+        "CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)",
+        f"INSERT INTO alembic_version VALUES ('{HEAD}')",
+    )
+    await service.stage_restore(home, zipped(backup_members(hollow, HEAD)))
+
+    await assert_failed(home, before, "its database lacks", caplog)
+
+
+async def test_a_waiting_backup_that_lost_a_part_is_not_restored(
+    source: BootstrapSettings, home: BootstrapSettings, caplog: pytest.LogCaptureFixture
+) -> None:
+    before = snapshot_of(home)
+    await move_over(source, home)
+    (home.data_dir / folders.PENDING / folders.STAGED_FILE).unlink()
+
+    await assert_failed(home, before, "part of it is missing", caplog)
+
+
+class PowerCut(BaseException):
+    """Ends the process where it stands: nothing after it runs."""
+
+
+def moves_of_a_restore(home: BootstrapSettings) -> int:
+    # The folder itself; the database and the avatars out; three in; the step that counts.
+    assert not home.achievement_icons_dir.exists()
+    return 1 + 2 + 3 + 1
+
+
+def failing_move(
+    number: int, error: Callable[[], BaseException], *, for_good: bool = False
+) -> Callable[[Path, Path], None]:
+    """`folders.move` whose `number`th call fails, and every one after it `for_good`."""
+    calls = 0
+
+    def move(source: Path, target: Path) -> None:
+        nonlocal calls
+        calls += 1
+        if calls == number or (for_good and calls > number):
+            raise error()
+        os.rename(source, target)
+
+    return move
+
+
+@pytest.mark.parametrize("number", range(1, 8))
+async def test_a_file_in_use_puts_everything_back(
+    source: BootstrapSettings,
+    home: BootstrapSettings,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    number: int,
+) -> None:
+    assert moves_of_a_restore(home) == 7
+    before = snapshot_of(home)
+    await move_over(source, home)
+    monkeypatch.setattr(folders, "move", failing_move(number, PermissionError))
+
+    await assert_failed(home, before, "Another program has a file", caplog)
+
+
+@pytest.mark.parametrize("number", range(1, 8))
+async def test_a_power_cut_is_made_good_by_the_next_start(
+    source: BootstrapSettings,
+    home: BootstrapSettings,
+    monkeypatch: pytest.MonkeyPatch,
+    number: int,
+) -> None:
+    before = snapshot_of(home)
+    await move_over(source, home)
+    with monkeypatch.context() as patched:
+        # `for_good`: a process that is gone puts nothing back either.
+        patched.setattr(folders, "move", failing_move(number, PowerCut, for_good=True))
+        with pytest.raises(PowerCut):
+            await restore.apply_staged(home)
+
+    await restore.apply_staged(home)
+
+    assert players(home) == ["anna"]
+    assert names(home) == [
+        "achievement_icons",
+        "avatars",
+        "before-restore",
+        "bin",
+        "last-restore.json",
+        "wingman.db",
+    ]
+    kept = home.data_dir / folders.KEPT
+    assert {
+        path.relative_to(kept).as_posix(): path.read_bytes()
+        for path in kept.rglob("*")
+        if path.is_file()
+    } == before
+
+
+async def test_a_swap_that_cannot_be_undone_does_not_start_on_an_empty_database(
+    source: BootstrapSettings,
+    home: BootstrapSettings,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    await move_over(source, home)
+    with monkeypatch.context() as patched:
+        patched.setattr(folders, "move", failing_move(4, PermissionError, for_good=True))
+        for _ in range(2):
+            with pytest.raises(PermissionError):
+                await restore.apply_staged(home)
+    assert "Nothing is lost" in caplog.text
+
+    await restore.apply_staged(home)
+
+    assert players(home) == ["anna"]
+
+
+async def test_the_journal_of_the_old_database_goes_with_it(
+    source: BootstrapSettings, home: BootstrapSettings
+) -> None:
+    """Left beside the restored one, SQLite would roll it back into that."""
+    journal = home.data_dir / "wingman.db-journal"
+    journal.write_bytes(b"of the old one")
+    await move_over(source, home)
+    await restore.apply_staged(home)
+
+    assert not journal.exists()
+    assert (home.data_dir / folders.KEPT / journal.name).read_bytes() == b"of the old one"
+
+
+async def test_what_a_crash_left_is_cleared_and_never_restored(home: BootstrapSettings) -> None:
+    before = names(home)
+    leftover = folders.temporary(home.data_dir)
+    (leftover / "wingman.db").write_bytes(b"half of an upload")
+
+    await restore.apply_staged(home)
+
+    assert names(home) == before
+    assert players(home) == ["old"]
+
+
+async def test_a_wingman_without_data_takes_a_restore(
+    source: BootstrapSettings, tmp_path: Path
+) -> None:
+    empty = settings_for(tmp_path / "empty")
+    await move_over(source, empty)
+    await restore.apply_staged(empty)
+
+    assert players(empty) == ["anna"]
+    # Nothing was there to keep.
+    assert names(empty) == ["achievement_icons", "avatars", "last-restore.json", "wingman.db"]
+
+
+def test_a_manifest_of_this_wingman_is_one_it_takes() -> None:
+    """The version and the revision are held to a shape; the ones in use have to fit it."""
+    assert manifest(HEAD, app_version=service.__version__).app_version == service.__version__
