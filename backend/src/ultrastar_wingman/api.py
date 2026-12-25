@@ -15,12 +15,14 @@ from .auth.deps import require
 from .comments.api import router as comments_router
 from .config import BootstrapSettings
 from .db import SessionDep
+from .devices import service as devices
 from .devices.api import router as devices_router
 from .downloads.api import router as downloads_router
 from .events import ServerReady, SettingChanged, event_bus
 from .join_url import normalize_join_url
-from .karaoke import usdx_paths
+from .karaoke import selection, usdx_paths
 from .karaoke.api import router as karaoke_router
+from .karaoke.slots import SLOT_COLORS_SETTING, parse_slot_colors
 from .library.api import router as library_router
 from .music import service as music
 from .music.api import router as music_router
@@ -212,6 +214,12 @@ async def update_setting(
         # now, not at the next restart, and the switch going off ends a playing preview
         # (and going on again brings back the one of a selection still standing).
         await music.broadcast(await music.apply_settings(session))
+    if key == SLOT_COLORS_SETTING:
+        # A selection standing open keeps the slots it was opened with otherwise, and would
+        # promise somebody a place, and in a duet a part, that the song does not start with.
+        await selection.reconfigure_slots(
+            session, parse_slot_colors(str(before)), lambda: devices.cards_on_slots(session)
+        )
     if key == CHECK_FOR_UPDATES:
         # Off drops a release already found, at once; on asks again soon, not in twelve hours.
         await updates.switched(bool(result.value))

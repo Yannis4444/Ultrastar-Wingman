@@ -26,7 +26,7 @@ import asyncio
 import contextlib
 import logging
 import secrets
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Literal
@@ -43,6 +43,7 @@ from ..songs.schema import SongRead, read_song, song_label
 from ..tags import service as tags
 from . import reel, service
 from .schema import CurrentSing, Scope, SelectionRead, SelectionSlotRead, SpinOrigin, SpinRead
+from .slots import duet_part
 
 logger = logging.getLogger(__name__)
 
@@ -484,6 +485,55 @@ async def set_slots(
         return _read(selection)
 
 
+async def reconfigure_slots(
+    session: AsyncSession,
+    previous: Sequence[str],
+    read_cards: Callable[[], Awaitable[Mapping[str, CardOnSlot]]],
+) -> None:
+    """The host changed the slot colors (`karaoke.player_colors`) from `previous` while a
+    selection may be open: give it the slots a song started now would have, in the new order.
+
+    A color that is still there keeps whoever stands on it and the card on its reader; one
+    that is gone takes its singer with it, because no microphone is left for them. A color the
+    host just added takes the card already lying on the reader wired to it: that card has not
+    moved, so no report would ever put it there. A tap on a phone may have rebuilt the slots
+    for the new colors before this runs, which is why the added ones are told by `previous`
+    too and not by the selection alone.
+
+    `read_cards` answers what lies on the slot readers, and is asked with the lock held. A
+    device says a card moved right after it has recorded it, and that waits for this lock: so
+    whatever moves while the slots are rebuilt is applied on top of them. Read any earlier, a
+    card lifted in between would be put on a slot that no later report empties. The devices
+    module never waits for this lock while it holds its own.
+
+    Like the phone's own changes this starts no countdown and ends one the room is no longer
+    full for.
+    """
+    async with _lock:
+        await _expire_locked()
+        if _selection is None:
+            return
+        configured = await service.slot_colors(session)
+        stood = _standing(_selection.slots)
+        before = {slot.color: slot for slot in _selection.slots}
+        slots = [
+            before.get(color) or _Slot(color=color, player=None, card_uid=None)
+            for color in configured
+        ]
+        added = {color for color in configured if color not in before or color not in previous}
+        for color, card in (await read_cards()).items() if added else ():
+            slot = _slot_of_states(slots, color)
+            if slot is not None and color in added and slot.card_uid != card.uid:
+                _put_on_slot(slots, slot, await _player_row(session, card.player_id), card.uid)
+        _selection.slots = slots
+        if _standing(slots) == stood:
+            return
+        # Also what the clients tell the newer of two selections by.
+        _touch(_selection)
+        _refresh_auto_start(_selection, None, None)
+        await _broadcast_locked()
+
+
 async def start_selection(
     session: AsyncSession,
     session_factory: async_sessionmaker[AsyncSession],
@@ -794,9 +844,15 @@ def _read(selection: _Selection) -> SelectionRead:
         song=selection.song,
         slots=[
             SelectionSlotRead(
-                color=slot.color, player=slot.player, has_card=slot.card_uid is not None
+                color=slot.color,
+                player=slot.player,
+                has_card=slot.card_uid is not None,
+                part=duet_part(selection.song.is_duet, position),
             )
-            for slot in selection.slots
+            # Every configured slot goes to the sing flow in this order (`_slot_requests`), so
+            # a place here is the player number in USDX. Worked out on every read, because a
+            # respin puts another song on the same slots.
+            for position, slot in enumerate(selection.slots, start=1)
         ],
         opened_at=selection.opened_at,
         updated_at=selection.updated_at,
@@ -1266,6 +1322,15 @@ async def _player_row(session: AsyncSession, player_id: str | None) -> PlayerRea
         return None
     player = await session.get(Player, player_id)
     return None if player is None else read_player(player)
+
+
+def _standing(slots: list[_Slot]) -> list[tuple[str, str | None, str | None]]:
+    """The slots as something to compare: each color, who stands on it and which card lies
+    there."""
+    return [
+        (slot.color, None if slot.player is None else slot.player.id, slot.card_uid)
+        for slot in slots
+    ]
 
 
 def _put_on_slot(

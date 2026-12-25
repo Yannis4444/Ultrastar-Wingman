@@ -193,3 +193,31 @@ test("a karaoke.ended event takes the block away again", async () => {
     expect(screen.queryByText("Dancing Queen")).not.toBeInTheDocument(),
   );
 });
+
+test("a singer of a duet stands beside the part they sing", async () => {
+  const [alice, empty] = SING.slots;
+  getCurrentSing.mockResolvedValue({
+    data: {
+      sing: {
+        ...SING,
+        song: { ...SING.song, is_duet: true, duet_singer_1: "Barbie" },
+        slots: [
+          { ...alice, part: 1 },
+          { ...empty, part: 2 },
+        ],
+      },
+    },
+  });
+  renderBlock();
+
+  const singer = await screen.findByRole("listitem");
+  expect(singer).toHaveTextContent("AlicePart 1 · Barbie");
+});
+
+test("a song that is no duet names no part", async () => {
+  getCurrentSing.mockResolvedValue({ data: { sing: SING } });
+  renderBlock();
+
+  await screen.findByRole("listitem");
+  expect(screen.queryByText(/Part \d/)).not.toBeInTheDocument();
+});

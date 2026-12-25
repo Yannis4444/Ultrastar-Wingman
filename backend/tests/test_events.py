@@ -300,6 +300,7 @@ def test_no_playlist_and_no_card_reaches_the_socket(
             "color": color,
             "player": None,
             "has_card": True,
+            "part": None,
         }
         assert sent[-1]["selection"]["spin"]["scope"] == "playlist"
         read = as_guest(client, "/api/v1/karaoke/selection")

@@ -42,6 +42,7 @@ import Usdb from "./pages/Usdb";
 import User from "./pages/User";
 import UserAccounts from "./pages/UserAccounts";
 import { useCatchUp } from "./hooks/useCatchUp";
+import { useSlotsChanged } from "./hooks/useKaraokeSlots";
 import { useWingmanEvent } from "./hooks/useWingmanEvents";
 
 // Split out: the two stats pages carry the chart drawing nothing else needs.
@@ -103,6 +104,7 @@ function useGroupsChanged(): void {
 
 export default function App() {
   useGroupsChanged();
+  useSlotsChanged();
   useCatchUp();
   const auth = useAuth();
   const location = useLocation();

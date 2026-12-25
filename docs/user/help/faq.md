@@ -121,8 +121,9 @@ Up to six. Wingman starts with four microphone colors, and the host can set 1,
 ## How do we sing a duet?
 
 Open a song that was made as a duet, tap **Sing**, and pick two singers before
-you tap **Play**. Each singer gets a microphone color of their own. See
-[Start a song from your phone](../party/sing.md).
+you tap **Play**. Every slot shows which of the two parts it sings, so put each
+singer on the slot with their part. See
+[Sing a duet](../party/sing.md#sing-a-duet).
 
 ## Why is my name not in the singer list?
 

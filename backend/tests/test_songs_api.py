@@ -71,6 +71,8 @@ async def library(session: AsyncSession, tmp_path: Path) -> AsyncIterator[Path]:
                 edition="Party",
                 creator="someone",
                 is_duet=True,
+                duet_singer_1="Mark",
+                duet_singer_2="Bruno",
             ),
             make_song("local:aaaa", "abba", "Mamma Mia"),
             make_song("local:bbbb", "ABBA", "Dancing Queen"),
@@ -123,6 +125,8 @@ async def test_song_detail_carries_the_full_contract(client: AsyncClient, librar
         "year": 2014,
         "edition": "Party",
         "creator": "someone",
+        "duet_singer_1": "Mark",
+        "duet_singer_2": "Bruno",
     }
 
 

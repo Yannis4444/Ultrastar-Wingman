@@ -44,6 +44,7 @@ from ultrastar_wingman.config import BootstrapSettings
 from ultrastar_wingman.devices import firmware
 from ultrastar_wingman.devices import service as devices
 from ultrastar_wingman.devices.protocol import DeviceReport
+from ultrastar_wingman.events import Event, SettingChanged, event_bus
 from ultrastar_wingman.karaoke import selection
 from ultrastar_wingman.karaoke import service as karaoke
 from ultrastar_wingman.karaoke.schema import SelectionRead
@@ -563,6 +564,110 @@ async def test_a_card_on_a_slot_reader_puts_its_player_on_that_slot(
     await post_report(client, token, readers=[reader(0), reader(1)])
 
     assert player_names(await current_slots()) == [None, None]
+
+
+async def set_colors(client: AsyncClient, colors: str) -> None:
+    response = await client.patch("/api/v1/settings/karaoke.player_colors", json={"value": colors})
+    assert response.status_code == 200, response.text
+
+
+def report_while_the_slots_change(
+    monkeypatch: pytest.MonkeyPatch, client: AsyncClient, token: str, uid: str | None
+) -> list[asyncio.Task[Response]]:
+    """Let the device report `uid` on its green reader right after the slot change has read the
+    readers. Whatever the read answered is out of date by then.
+
+    A report that can be dealt with at once is, before the slots are rebuilt; with the
+    selection's lock held it has to wait for them. Returns the report, to wait for."""
+    reports: list[asyncio.Task[Response]] = []
+    read = devices.cards_on_slots
+
+    async def read_and_report(session: AsyncSession) -> dict[str, selection.CardOnSlot]:
+        cards = await read(session)
+        reports.append(
+            asyncio.create_task(post_report(client, token, readers=[reader(0), reader(1, uid)]))
+        )
+        if not selection._lock.locked():
+            await reports[0]
+        return cards
+
+    monkeypatch.setattr(devices, "cards_on_slots", read_and_report)
+    return reports
+
+
+async def test_a_card_put_down_while_the_slots_change_is_on_its_new_slot(
+    client: AsyncClient, session: AsyncSession, song: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    alice = await add_player(client, "Alice")
+    await client.put(f"/api/v1/devices/cards/{KNOWN_UID}", json={"player_id": alice["id"]})
+    _, token = await mapped_device(client, reader_roles={"0": "slot:blue", "1": "slot:green"})
+    await two_slot_selection(session, song)
+    reports = report_while_the_slots_change(monkeypatch, client, token, KNOWN_UID)
+
+    await set_colors(client, "blue,green")
+    await reports[0]
+
+    assert player_names(await current_slots()) == [None, "Alice"]
+    assert card_uids() == [None, KNOWN_UID]
+
+
+async def test_a_card_lifted_while_the_slots_change_leaves_nobody_behind(
+    client: AsyncClient, session: AsyncSession, song: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """No later report would say again that the card is gone, and the phone may not clear a
+    slot a card holds: whoever stayed there would stay for the evening."""
+    alice = await add_player(client, "Alice")
+    await client.put(f"/api/v1/devices/cards/{KNOWN_UID}", json={"player_id": alice["id"]})
+    _, token = await mapped_device(client, reader_roles={"0": "slot:blue", "1": "slot:green"})
+    await post_report(client, token, readers=[reader(0), reader(1, KNOWN_UID)])
+    await two_slot_selection(session, song)
+    reports = report_while_the_slots_change(monkeypatch, client, token, None)
+
+    await set_colors(client, "blue,green")
+    await reports[0]
+
+    assert player_names(await current_slots()) == [None, None]
+    assert card_uids() == [None, None]
+
+
+async def test_a_tap_that_lands_first_does_not_cost_a_new_slot_its_card(
+    client: AsyncClient,
+    session: AsyncSession,
+    song: str,
+    broadcast_events: list[dict[str, object]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The phone's write between the setting and the rebuild gives the selection the new
+    colors already. The card on green's reader has still to be put there."""
+    alice = await add_player(client, "Alice")
+    bob = await add_player(client, "Bob")
+    await client.put(f"/api/v1/devices/cards/{KNOWN_UID}", json={"player_id": alice["id"]})
+    _, device = await mapped_device(client, reader_roles={"0": "slot:blue", "1": "slot:green"})
+    await post_report(client, device, readers=[reader(0), reader(1, KNOWN_UID)])
+    token = await two_slot_selection(session, song)
+    broadcast = event_bus.broadcast
+    tapped: list[list[str]] = []
+
+    async def tap_first(event: Event) -> None:
+        await broadcast(event)
+        if isinstance(event, SettingChanged):
+            response = await client.put(
+                "/api/v1/karaoke/selection/slots",
+                json={"token": token, "slots": [{"color": "blue", "player_id": bob["id"]}]},
+            )
+            assert response.status_code == 200, response.text
+            tapped.append([slot["color"] for slot in response.json()["slots"]])
+
+    monkeypatch.setattr(event_bus, "broadcast", tap_first)
+
+    await set_colors(client, "blue,green")
+
+    assert tapped == [["blue", "green"]]
+    assert player_names(await current_slots()) == ["Bob", "Alice"]
+    assert card_uids() == [None, KNOWN_UID]
+    # And the room is told, although the colors were the new ones already.
+    told: Any = selection_events(broadcast_events)[-1]
+    assert player_names(told["selection"]["slots"]) == ["Bob", "Alice"]
 
 
 async def test_a_card_nobody_owns_holds_the_slot_as_an_unknown_card(

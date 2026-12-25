@@ -1,0 +1,11 @@
+#TITLE:Islands in the Stream
+#ARTIST:Dolly Parton & Kenny Rogers
+#BPM:230
+#P1:Dolly
+#P2:Kenny
+P1
+: 0 4 0 Is-
+- 10
+P2
+: 20 4 0 lands
+E

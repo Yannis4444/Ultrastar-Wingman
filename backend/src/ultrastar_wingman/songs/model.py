@@ -51,6 +51,10 @@ class Song(Base):
     # yes or no for every file, and "unknown" would be a third state nothing can produce —
     # the migration fills the column for the songs scanned before it existed.
     is_duet: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
+    # Who sings part 1 and part 2 of a duet (`txt.SongTxt.duet_singer_1`), NULL where the file
+    # names nobody. Filled by every scan, so `removed_songs` has no twin of them.
+    duet_singer_1: Mapped[str | None] = mapped_column(Text, nullable=True)
+    duet_singer_2: Mapped[str | None] = mapped_column(Text, nullable=True)
     # The audio file's ReplayGain (`downloads.loudness`): the track gain in dB and the true
     # peak as a linear value, written when Wingman tags the file or finds it tagged, and 0 with
     # no peak for a silent file (`loudness.SILENT_GAIN`: it plays as it is, and the pass over

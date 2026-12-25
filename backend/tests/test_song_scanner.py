@@ -162,13 +162,17 @@ async def test_a_rescan_keeps_the_replay_gain_of_the_same_audio_file(
     assert (second.replay_gain_db, second.replay_gain_peak) == (None, None)
 
 
+# Headers that name the parts, and the body lines that make them parts of a duet.
+NAMED_DUET = "#DUETSINGERP1:Her\n#DUETSINGERP2:Him\nP1\n: 0 4 0 la\nP2\n"
+
+
 async def test_the_duet_flag_comes_off_the_txt(
     session: AsyncSession,
     session_factory: async_sessionmaker[AsyncSession],
     tmp_path: Path,
 ) -> None:
     library = tmp_path / "songs"
-    make_song_dir(library, "duet", tags="#DUETSINGERP1:Her\n#DUETSINGERP2:Him\n")
+    make_song_dir(library, "duet", tags=NAMED_DUET)
     make_song_dir(library, "solo")
     await configure(session, library)
 
@@ -177,6 +181,38 @@ async def test_the_duet_flag_comes_off_the_txt(
     duet, solo = await songs_in_db(session)
     assert duet.is_duet is True
     assert solo.is_duet is False
+    assert (duet.duet_singer_1, duet.duet_singer_2) == ("Her", "Him")
+    assert (solo.duet_singer_1, solo.duet_singer_2) == (None, None)
+
+
+async def test_a_rescan_fills_the_singer_names_and_follows_an_edit(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+) -> None:
+    """0042 adds the two columns empty, and the next scan fills them from the same txt."""
+    library = tmp_path / "songs"
+    make_song_dir(library, "duet", tags=NAMED_DUET)
+    await configure(session, library)
+    await scan_library(session_factory)
+    async with session_factory() as other:
+        (row,) = await songs_in_db(other)
+        row.duet_singer_1 = row.duet_singer_2 = None
+        await other.commit()
+
+    assert (await scan_library(session_factory)).updated == 1
+
+    session.expire_all()
+    (duet,) = await songs_in_db(session)
+    assert (duet.duet_singer_1, duet.duet_singer_2) == ("Her", "Him")
+
+    # The headers go, the body still makes it a duet: the names go with them.
+    make_song_dir(library, "duet", tags="P1\n: 0 4 0 la\nP2\n")
+    await scan_library(session_factory)
+
+    session.expire_all()
+    (duet,) = await songs_in_db(session)
+    assert (duet.is_duet, duet.duet_singer_1, duet.duet_singer_2) == (True, None, None)
 
 
 async def test_a_rescan_fills_the_duet_flag_the_migration_only_placeheld(
@@ -193,7 +229,7 @@ async def test_a_rescan_fills_the_duet_flag_the_migration_only_placeheld(
     next scan reads the real value out of the file again.
     """
     library = tmp_path / "songs"
-    make_song_dir(library, "duet", tags="#DUETSINGERP1:Her\n#DUETSINGERP2:Him\n")
+    make_song_dir(library, "duet", tags=NAMED_DUET)
     make_song_dir(library, "solo")
     await configure(session, library)
     await scan_library(session_factory)

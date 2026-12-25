@@ -5,6 +5,7 @@ import {
   getCurrentSingQueryKey,
   listKaraokeColorsOptions,
 } from "../api/@tanstack/react-query.gen";
+import { partLabel } from "../duet";
 import { formatDuration } from "../duration";
 import { useNow } from "../hooks/useNow";
 import { parseServerTime } from "../duration";
@@ -89,23 +90,31 @@ export default function CurrentlyPlaying() {
       <ul className="currently-playing-players">
         {sing.slots
           .filter((slot) => slot.player !== null)
-          .map((slot) => (
-            <li key={slot.color}>
-              <span
-                className="currently-playing-dot"
-                /* The slot's USDX color, fetched from the backend. */
-                style={{
-                  backgroundColor:
-                    hexFor(slot.color) ?? "var(--color-darkerer)",
-                }}
-                aria-hidden="true"
-              />
-              <PlayerAvatar player={slot.player} />
-              <span className="currently-playing-name">
-                {slot.player?.name}
-              </span>
-            </li>
-          ))}
+          .map((slot) => {
+            const part = partLabel(song, slot.part);
+            return (
+              <li key={slot.color}>
+                <span
+                  className="currently-playing-dot"
+                  /* The slot's USDX color, fetched from the backend. */
+                  style={{
+                    backgroundColor:
+                      hexFor(slot.color) ?? "var(--color-darkerer)",
+                  }}
+                  aria-hidden="true"
+                />
+                <PlayerAvatar player={slot.player} />
+                <span className="currently-playing-who">
+                  <span className="currently-playing-name">
+                    {slot.player?.name}
+                  </span>
+                  {part !== null && (
+                    <span className="currently-playing-part">{part}</span>
+                  )}
+                </span>
+              </li>
+            );
+          })}
       </ul>
     </section>
   );

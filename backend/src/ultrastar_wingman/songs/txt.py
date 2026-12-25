@@ -37,11 +37,12 @@ _NOTE_LINE = re.compile(r"[:*FRG]\s+(-?\d+)\s+\d+\s+-?\d+")
 # first word, short enough that the intro is skipped.
 LYRICS_LEAD_IN_SECONDS = 2.0
 
-# The header pairs that name a duet's two singers — the current spelling and the one
-# older files use. Either pair, complete, marks a duet even when the body has no switch.
+# The header pairs that name a duet's two singers — the current spelling, then the
+# deprecated one, which Ultrastar Deluxe overwrites with the other where a file has both. Their
+# values are the names `_duet_singers` reads; they do not make a song a duet (`_is_duet`).
 _DUET_HEADER_PAIRS: tuple[tuple[str, str], ...] = (
-    ("DUETSINGERP1", "DUETSINGERP2"),
     ("P1", "P2"),
+    ("DUETSINGERP1", "DUETSINGERP2"),
 )
 
 # The character a UTF-8 BOM decodes to. It sits in front of the first line, which is a
@@ -117,9 +118,14 @@ class SongTxt(BaseModel):
     year: int | None = None
     edition: str | None = None
     creator: str | None = None
-    # Two people share this song: the body hands it over at least once, or both duet
-    # singer headers name somebody. A fact about the file, not a tag anybody set.
+    # Two people share this song: the body hands it over at least once. A fact about the
+    # file, not a tag anybody set.
     is_duet: bool = False
+    # Who sings part 1 and part 2 of a duet ("Barbie", "Ken"), each None where the file does
+    # not say. A duet known by its body alone names nobody, and a song that is no duet has no
+    # parts, so both are None there whatever its headers say.
+    duet_singer_1: str | None = None
+    duet_singer_2: str | None = None
     # The playback window USDX honours, both in **seconds** — `#START` is written in
     # seconds, `#END` in milliseconds, and normalizing that here keeps the unit trap in
     # one place. `start` skips the intro, `end` cuts the song off before the audio ends.
@@ -137,6 +143,8 @@ def parse_song_txt(text: str) -> SongTxt:
     title, artist = tags.get("TITLE"), tags.get("ARTIST")
     if not title or not artist:
         raise SongTxtError("song txt without a TITLE and ARTIST tag")
+    is_duet = _is_duet(text)
+    duet_singer_1, duet_singer_2 = _duet_singers(tags) if is_duet else (None, None)
     return SongTxt(
         title=title,
         artist=artist,
@@ -151,7 +159,9 @@ def parse_song_txt(text: str) -> SongTxt:
         year=_year(tags.get("YEAR")),
         edition=no_value(tags.get("EDITION")),
         creator=tags.get("CREATOR"),
-        is_duet=_is_duet(text, tags),
+        is_duet=is_duet,
+        duet_singer_1=duet_singer_1,
+        duet_singer_2=duet_singer_2,
         start=_positive(_decimal(tags.get("START"))),
         # Milliseconds in the file, seconds in the model.
         end=_positive(_milliseconds_to_seconds(_decimal(tags.get("END")))),
@@ -337,16 +347,15 @@ def _tags(text: str) -> dict[str, str]:
     return tags
 
 
-def _is_duet(text: str, tags: dict[str, str]) -> bool:
+def _is_duet(text: str) -> bool:
     """Whether two singers share the song.
 
-    Two independent marks, either of which is enough: both duet singer headers, or a body
-    that switches singer. *Two* different singer numbers are needed in the body — a file
-    that opens with "P1" and never hands over is one person singing under a marker, which
-    is what a converted solo song looks like.
+    The body alone says so, as it does for Ultrastar Deluxe (`USong.pas` sets `isDuet` on a
+    "P" line among the notes): the singer headers name the parts of a duet and make none, so
+    a file that has them over an undivided body is sung as a solo. *Two* different singer
+    numbers are needed — a file that opens with "P1" and never hands over is one person
+    singing under a marker, which is what a converted solo song looks like.
     """
-    if any(first in tags and second in tags for first, second in _DUET_HEADER_PAIRS):
-        return True
     singers: set[int] = set()
     for line in text.splitlines():
         stripped = line.strip().lstrip(_BOM_CHARACTER)
@@ -358,6 +367,18 @@ def _is_duet(text: str, tags: dict[str, str]) -> bool:
             if len(singers) > 1:
                 return True
     return False
+
+
+def _duet_singers(tags: Mapping[str, str]) -> tuple[str | None, str | None]:
+    """The names of a duet's two parts, each from the current header or else the deprecated one.
+
+    Read one by one and not as a pair: a duet marked in its body may name one singer only.
+    """
+    first, second = (
+        next((name for header in headers if (name := no_value(tags.get(header)))), None)
+        for headers in zip(*_DUET_HEADER_PAIRS, strict=True)
+    )
+    return first, second
 
 
 def _preview_start(text: str, tags: Mapping[str, str]) -> float | None:
@@ -406,7 +427,8 @@ def no_value(value: str | None) -> str | None:
 
     All three headers, not the genre alone — the same writer fills them in the same way (a
     real library holds `#EDITION:None` by the dozen) — and the year is not among them because
-    `_year` already refuses everything that is not digits.
+    `_year` already refuses everything that is not digits. The two duet singer names go
+    through here as well: a part whose singer is called "None" has no name to show.
 
     **No migration goes with this.** The scanner re-parses every txt on every start, so a row
     scanned before this rule existed puts itself right the next time Wingman starts. A song

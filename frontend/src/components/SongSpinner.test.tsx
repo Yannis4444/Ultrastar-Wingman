@@ -23,6 +23,7 @@ import { FakeSocket } from "../test/fakeSocket";
 import { iconNames } from "../test/icons";
 import { tagRead } from "../test/tags";
 import { REVEAL_MS } from "./SongReel";
+import { useSlotsChanged } from "../hooks/useKaraokeSlots";
 import SongSpinner, { SHOW_IT_DELAY_MS } from "./SongSpinner";
 
 // Same seam as the other tests: the real TanStack wiring runs, only the
@@ -187,6 +188,12 @@ const ACCOUNT: Partial<MeRead> = { user: userRead(), ...AS.user };
 
 const SINGING = ["songs.view", "wishlist.view", "karaoke.sing"];
 
+/** The app's one listener for the host's slot colors, which `App.tsx` mounts. */
+function SlotsListener() {
+  useSlotsChanged();
+  return null;
+}
+
 function renderSpinner(
   songs: SongRead[],
   wishes: WishRead[],
@@ -208,6 +215,7 @@ function renderSpinner(
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
       }
     >
+      <SlotsListener />
       <MemoryRouter>
         <SongSpinner {...props} />
       </MemoryRouter>
@@ -1455,6 +1463,145 @@ test("Spin opens the room's selection with a spin and waits for the TV's reel", 
   expect(spinAgain()).toBeEnabled();
   expect(spinAgain()).not.toHaveClass("spinner-spin-running");
   expect(playButton()).toBeEnabled();
+});
+
+test("Spin waits for the slots the host has just changed", async () => {
+  window.localStorage.setItem(
+    "wingman.playerSlots",
+    JSON.stringify({ blue: "aaa", red: "bbb" }),
+  );
+  await onHostScreen(LIBRARY, []);
+  const reads = listKaraokeSlots.mock.calls.length;
+  let answer: () => void = () => {};
+  listKaraokeSlots.mockImplementationOnce(async () => {
+    await new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    return { data: { slots: [SLOTS[0]], player_counts: [1, 2] } };
+  });
+
+  // Red is gone: a spin that still put Bob there would be refused.
+  act(() =>
+    FakeSocket.deliver({
+      event: "setting.changed",
+      key: "karaoke.player_colors",
+      value: null,
+    }),
+  );
+  await waitFor(() => expect(spinButton()).toBeDisabled());
+  fireEvent.click(spinButton());
+  expect(openPlayerSelection).not.toHaveBeenCalled();
+
+  await act(async () => answer());
+  await waitFor(() => expect(spinButton()).toBeEnabled());
+  await spunOnHost();
+  expect(openPlayerSelection.mock.calls[0][0].body.slots).toEqual([
+    { color: "blue", player_id: "aaa" },
+  ]);
+  expect(listKaraokeSlots).toHaveBeenCalledTimes(reads + 1);
+});
+
+/** The next read of the slots stays open until the returned function is called. */
+function holdSlots(...slots: typeof SLOTS): () => Promise<void> {
+  let answer: () => void = () => {};
+  listKaraokeSlots.mockImplementationOnce(async () => {
+    await new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    return { data: { slots, player_counts: [1, 2] } };
+  });
+  return () => act(async () => answer());
+}
+
+function slotsChanged(): void {
+  act(() =>
+    FakeSocket.deliver({
+      event: "setting.changed",
+      key: "karaoke.player_colors",
+      value: null,
+    }),
+  );
+}
+
+test("Take over waits for the slots the host has just changed", async () => {
+  window.localStorage.setItem(
+    "wingman.playerSlots",
+    JSON.stringify({ blue: "aaa", red: "bbb" }),
+  );
+  openPlayerSelection.mockRejectedValueOnce({ detail: "selection_open" });
+  getPlayerSelection.mockResolvedValue({
+    data: { selection: spunSelection(AFRICA) },
+  });
+  await onHostScreen(LIBRARY, []);
+  fireEvent.click(spinButton());
+  fireEvent.click(await screen.findByRole("button", { name: "Take over" }));
+  const confirm = within(
+    await screen.findByRole("dialog", { name: "Take over the selection" }),
+  ).getByRole("button", { name: "Take over" });
+  const answer = holdSlots(SLOTS[0]);
+  slotsChanged();
+  await waitFor(() => expect(confirm).toHaveAttribute("aria-disabled", "true"));
+  fireEvent.click(confirm);
+  await act(async () => {});
+  expect(openPlayerSelection).toHaveBeenCalledTimes(1);
+
+  await answer();
+  await waitFor(() => expect(confirm).not.toHaveAttribute("aria-disabled"));
+  fireEvent.click(confirm);
+  await waitFor(() => expect(openPlayerSelection).toHaveBeenCalledTimes(2));
+  expect(openPlayerSelection.mock.calls[1][0].body).toEqual({
+    spin: { scope: "all" },
+    slots: [{ color: "blue", player_id: "aaa" }],
+    force: true,
+  });
+});
+
+test("a respin sends no slots and waits for none", async () => {
+  await onHostScreen(LIBRARY, [wish(QUEEN)]);
+  await spunOnHost();
+  const reads = listKaraokeSlots.mock.calls.length;
+  const answer = holdSlots(SLOTS[0]);
+  slotsChanged();
+  await waitFor(() =>
+    expect(listKaraokeSlots).toHaveBeenCalledTimes(reads + 1),
+  );
+  await act(async () => {});
+
+  // Another pool would open the room anew, and that does wait.
+  await chooseScope("Wishlist");
+  expect(showIt()).toBeDisabled();
+  await chooseScope("All songs");
+  expect(showIt()).toBeEnabled();
+  fireEvent.click(showIt());
+  await waitFor(() => expect(spinPlayerSelection).toHaveBeenCalledTimes(1));
+  await answer();
+});
+
+test("a failed read of the slots does not let the next change's old ones out", async () => {
+  window.localStorage.setItem(
+    "wingman.playerSlots",
+    JSON.stringify({ blue: "aaa", red: "bbb" }),
+  );
+  await onHostScreen(LIBRARY, []);
+  const reads = listKaraokeSlots.mock.calls.length;
+  listKaraokeSlots.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  slotsChanged();
+  await waitFor(() =>
+    expect(listKaraokeSlots).toHaveBeenCalledTimes(reads + 1),
+  );
+  // The old list is the best there is: SPIN goes on with it.
+  await waitFor(() => expect(spinButton()).toBeEnabled());
+
+  const answer = holdSlots(SLOTS[0]);
+  slotsChanged();
+  await waitFor(() => expect(spinButton()).toBeDisabled());
+
+  await answer();
+  await waitFor(() => expect(spinButton()).toBeEnabled());
+  await spunOnHost();
+  expect(openPlayerSelection.mock.calls[0][0].body.slots).toEqual([
+    { color: "blue", player_id: "aaa" },
+  ]);
 });
 
 test("the wait is capped at REVEAL_MS from the answer, whatever the phone's clock says", async () => {

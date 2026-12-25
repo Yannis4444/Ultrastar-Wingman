@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { PlayerRead, SelectionRead, SongRead } from "../api";
 import {
-  listKaraokeSlotsOptions,
   listPlayersOptions,
   listPlayersQueryKey,
   openPlayerSelectionMutation,
@@ -10,8 +9,10 @@ import {
   startPlayerSelectionMutation,
 } from "../api/@tanstack/react-query.gen";
 import { useAuth } from "../auth";
+import { partLabel, samePartHint } from "../duet";
 import { parseServerTime } from "../duration";
 import { errorDetail, usdxProblems } from "../errors";
+import { useKaraokeSlots } from "../hooks/useKaraokeSlots";
 import { useOtherSelection } from "../hooks/useOtherSelection";
 import {
   latest,
@@ -115,8 +116,10 @@ export default function PlayerSelection({
   const selector = useSelectorStatus();
   // The host's setting decides how many people sing and in which colors. The
   // open selection carries the same colors; this is what has their hex, and
-  // what seeds the very first request.
-  const slots = useQuery(listKaraokeSlotsOptions());
+  // what seeds the very first request. The host can change them under the open
+  // picker: the selection brings the new ones along, and the app's one listener
+  // has these read again.
+  const slots = useKaraokeSlots();
   const players = useQuery(listPlayersOptions());
   // The line under the list sends whoever is missing to the host: once the host
   // has added them, they are here without the picker being opened again.
@@ -165,6 +168,8 @@ export default function PlayerSelection({
   const pendingRef = useRef(false);
   const queuedRef = useRef<Assignment | null>(null);
   const desiredRef = useRef<Assignment | null>(null);
+  // What the last refused write said, until one succeeds.
+  const refusedWriteRef = useRef<string | null>(null);
 
   // What somebody else is picking, so the blocked head can name their song and
   // move on once they are done.
@@ -192,9 +197,13 @@ export default function PlayerSelection({
   );
   // A card can land on the slot that is picked. It stops being the phone's the
   // moment it does, so the tap on a player that follows fills a free slot
-  // instead of repointing a card.
+  // instead of repointing a card. The same for a slot the host has taken away.
   const activeColor =
-    pickedColor !== null && heldColors.has(pickedColor) ? null : pickedColor;
+    pickedColor !== null &&
+    colorNames.includes(pickedColor) &&
+    !heldColors.has(pickedColor)
+      ? pickedColor
+      : null;
 
   // This is the one surface hiding a player is for: somebody put out of sight
   // for the evening is not offered here and not standing on a slot either.
@@ -248,12 +257,15 @@ export default function PlayerSelection({
     setPhase("lost");
   };
 
-  /** What a refused request says, with whatever it proved stale read again. */
-  const refuse = (error: unknown, fallback: string): void => {
-    setNotice(selectionMessage(error, fallback, auth.user));
+  /** Says why a request was refused, and has whatever it proved stale read
+   *  again. Returns the sentence. */
+  const refuse = (error: unknown, fallback: string): string => {
+    const message = selectionMessage(error, fallback, auth.user);
+    setNotice(message);
     if (playerIsGone(error))
       void queryClient.invalidateQueries({ queryKey: listPlayersQueryKey() });
     if (songIsGone(error)) setPhase("gone");
+    return message;
   };
 
   const open = useMutation({
@@ -277,7 +289,15 @@ export default function PlayerSelection({
 
   const write = useMutation({
     ...setPlayerSelectionSlotsMutation(),
-    onSuccess: apply,
+    onSuccess: (next) => {
+      apply(next);
+      // The singers have moved, so the line that they could not is over. Only
+      // that one: a tap says nothing about why Play was refused.
+      const refused = refusedWriteRef.current;
+      refusedWriteRef.current = null;
+      if (refused !== null)
+        setNotice((shown) => (shown === refused ? null : shown));
+    },
     onError: (error, { body }) => {
       // The selection this write was for is not this phone's any more, and the
       // head already says why, or a fresh one has been opened since.
@@ -293,7 +313,7 @@ export default function PlayerSelection({
         lose(reason);
         return;
       }
-      refuse(error, "Could not move the singers.");
+      refusedWriteRef.current = refuse(error, "Could not move the singers.");
     },
     onSettled: (_data, _error, { body }) => {
       // The queue is the fresh selection's by now: `lose` emptied the old one.
@@ -378,14 +398,20 @@ export default function PlayerSelection({
   const { mutate: openSelection } = open;
   const playerRows = players.data?.players;
   const slotColors = slots.data?.slots;
+  const slotsCurrent = slots.current;
+  // Opening again waits like the first open does, but not for a list that
+  // cannot be had: the drawn slots stand in for it.
+  const reopenHeld = !slotsCurrent && !slots.failed;
 
-  // Opened once both lists are in: the remembered assignment is filtered
+  // Opened once both lists are in and the slots are not known to be out of
+  // date: the remembered assignment is filtered
   // against them first, so a player who left the party since cannot 404 the
   // request that opens the evening's next song. Not in adopt mode: the
   // selection is open, and `openedRef` says so from the start.
   useEffect(() => {
     if (openedRef.current) return;
     if (playerRows === undefined || slotColors === undefined) return;
+    if (!slotsCurrent) return;
     openedRef.current = true;
     const colors = slotColors.map((color) => color.name);
     openSelection({
@@ -394,7 +420,7 @@ export default function PlayerSelection({
         slots: slotBody(colors, rememberedAssignment(playerRows, colors)),
       },
     });
-  }, [openSelection, playerRows, slotColors, song.id]);
+  }, [openSelection, playerRows, slotColors, slotsCurrent, song.id]);
 
   /**
    * What the next tap builds on: what this phone last asked for, with every
@@ -490,12 +516,13 @@ export default function PlayerSelection({
 
   /**
    * Take the room's lock, either from somebody else or after losing it. With a
-   * selection on the screen its own slots are what comes back; without one —
-   * nothing was ever drawn here — the stored configuration is.
+   * selection on the screen whoever stood on it comes back; without one —
+   * nothing was ever drawn here — the remembered group does. The slots are the
+   * host's, who may have changed them since that selection went: its own are
+   * only used while the list has not answered.
    */
   const reopen = (force: boolean): void => {
-    const configured = slotColors?.map((color) => color.name) ?? [];
-    const colors = colorNames.length > 0 ? colorNames : configured;
+    const colors = slotColors?.map((color) => color.name) ?? colorNames;
     const next =
       desiredRef.current ??
       (selection !== null
@@ -526,6 +553,9 @@ export default function PlayerSelection({
   const full =
     drawn.length > 0 &&
     !drawn.some((slot) => slot.player === null && !slot.has_card);
+  // A duet whose singers all stand on one part leaves the other one unsung. Said
+  // and not prevented: a song is theirs to sing as they like.
+  const partHint = samePartHint(drawn);
   const countdown = useSecondsUntil(selection?.auto_start_at ?? null);
   const picking = phase === "picking";
 
@@ -616,6 +646,12 @@ export default function PlayerSelection({
                 const held = slot.has_card;
                 const unknown = slot.player === null && held;
                 const name = slotName(slot.player, slot.has_card);
+                // Which half of a duet this slot sings, on an empty one too: it
+                // is where to stand for that part.
+                const part = partLabel(current, slot.part);
+                const spoken = `Slot ${slot.color}: ${name}${
+                  part === null ? "" : `, ${part}`
+                }`;
                 return (
                   <li
                     key={slot.color}
@@ -635,8 +671,8 @@ export default function PlayerSelection({
                       // named singer needs telling that a card put them there.
                       aria-label={
                         held && slot.player !== null
-                          ? `Slot ${slot.color}: ${name}, held by a card`
-                          : `Slot ${slot.color}: ${name}`
+                          ? `${spoken}, held by a card`
+                          : spoken
                       }
                       aria-pressed={active}
                       aria-disabled={held || undefined}
@@ -650,21 +686,28 @@ export default function PlayerSelection({
                       }}
                     >
                       <PlayerAvatar player={slot.player} />
-                      <span className="player-selection-slot-label">
-                        <span
-                          className={
-                            slot.player !== null
-                              ? "player-selection-slot-name"
-                              : "player-selection-slot-name player-selection-empty"
-                          }
-                        >
-                          {name}
+                      <span className="player-selection-slot-text">
+                        <span className="player-selection-slot-label">
+                          <span
+                            className={
+                              slot.player !== null
+                                ? "player-selection-slot-name"
+                                : "player-selection-slot-name player-selection-empty"
+                            }
+                          >
+                            {name}
+                          </span>
+                          {held && (
+                            <Icon
+                              name="card"
+                              className="player-selection-slot-held"
+                            />
+                          )}
                         </span>
-                        {held && (
-                          <Icon
-                            name="card"
-                            className="player-selection-slot-held"
-                          />
+                        {part !== null && (
+                          <span className="player-selection-slot-part">
+                            {part}
+                          </span>
                         )}
                       </span>
                     </button>
@@ -690,6 +733,12 @@ export default function PlayerSelection({
                 );
               })}
             </ul>
+          )}
+
+          {picking && partHint !== null && (
+            <p className="player-selection-parts" role="status">
+              {partHint}
+            </p>
           )}
 
           {/* The cards are picking too. Said under the slots, where the reader
@@ -805,7 +854,10 @@ export default function PlayerSelection({
                 <button
                   type="button"
                   className="button button-primary"
-                  onClick={() => reopen(false)}
+                  aria-disabled={reopenHeld || undefined}
+                  onClick={() => {
+                    if (!reopenHeld) reopen(false);
+                  }}
                 >
                   {phase === "lost" ? "Pick again" : "Pick singers"}
                 </button>
@@ -848,6 +900,7 @@ export default function PlayerSelection({
           message="Whoever is picking now loses their singers."
           confirmLabel="Take over"
           danger
+          held={reopenHeld}
           onConfirm={() => {
             setAskTakeOver(false);
             reopen(true);

@@ -2307,6 +2307,10 @@ export type SelectionSlotRead = {
      * Has Card
      */
     has_card: boolean;
+    /**
+     * Part
+     */
+    part?: number | null;
 };
 
 /**
@@ -2639,6 +2643,10 @@ export type SlotRead = {
      */
     color: string;
     player: PlayerRead | null;
+    /**
+     * Part
+     */
+    part?: number | null;
 };
 
 /**
@@ -2778,6 +2786,14 @@ export type SongRead = {
      * Created At
      */
     created_at: string;
+    /**
+     * Duet Singer 1
+     */
+    duet_singer_1?: string | null;
+    /**
+     * Duet Singer 2
+     */
+    duet_singer_2?: string | null;
 };
 
 /**

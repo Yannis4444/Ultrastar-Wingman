@@ -1,9 +1,8 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import type { SettingRead } from "../api";
 import {
   listKaraokeColorsOptions,
   listKaraokeSlotsOptions,
-  listKaraokeSlotsQueryKey,
 } from "../api/@tanstack/react-query.gen";
 import { useSettingSave } from "../hooks/useSettingSave";
 import { parseSlots, recolored, resized } from "../karaokeSlots";
@@ -25,21 +24,12 @@ interface Props {
  * instead of the comma-separated string it is stored as.
  */
 export default function KaraokeSlotsField({ setting, readOnly }: Props) {
-  const queryClient = useQueryClient();
   // The whole palette to choose from, and the counts USDX accepts. Both come
   // from the backend: no color and no count is ever hardcoded here.
   const colors = useQuery(listKaraokeColorsOptions());
   const slotConfig = useQuery(listKaraokeSlotsOptions());
 
-  const { busy, saving, saved, error, write } = useSettingSave(setting, {
-    onSaved: () => {
-      // The player selection reads the same slots — it must not keep offering
-      // a color that is no longer one.
-      void queryClient.invalidateQueries({
-        queryKey: listKaraokeSlotsQueryKey(),
-      });
-    },
-  });
+  const { busy, saving, saved, error, write } = useSettingSave(setting);
 
   const palette = colors.data?.colors ?? [];
   const hexOf = (name: string): string =>

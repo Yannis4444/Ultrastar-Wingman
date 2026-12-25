@@ -24,6 +24,9 @@ DEFAULT_SLOT_COLORS: tuple[str, ...] = COLOR_NAMES[:4]
 
 SEPARATOR = ","
 
+# The setting that holds the list.
+SLOT_COLORS_SETTING = "karaoke.player_colors"
+
 
 class InvalidSlotColorsError(ValueError):
     """The configured color list is not something USDX could be pointed at."""
@@ -60,6 +63,22 @@ def validate_slot_colors(value: object) -> None:
     free of the settings import — the registry imports *this* one.
     """
     parse_slot_colors(str(value))
+
+
+def duet_part(is_duet: bool, position: int) -> int | None:
+    """Which part of a duet the singer on slot `position` gets, 1 or 2 — None for any other song.
+
+    `position` counts from 1 and is the slot's place in the whole list the launcher is handed,
+    empty slots included, because that place is the player number USDX gives it
+    (`usdx._playable` drops only the empty slots at the end). USDX deals the parts out by that
+    number alone (`UScreenSingController`: `Track := PlayerIndex mod 2`, counted from 0): P1,
+    P3 and P5 sing part 1, P2, P4 and P6 part 2, and no option of its changes that. A player
+    number is also a microphone, so nobody is moved here: whoever wants the other part stands
+    on another slot.
+    """
+    if not is_duet:
+        return None
+    return 1 if position % 2 == 1 else 2
 
 
 def format_slot_colors(names: list[str] | tuple[str, ...]) -> str:
