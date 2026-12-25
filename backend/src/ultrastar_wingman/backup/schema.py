@@ -29,5 +29,8 @@ class RestoreOutcome(BaseModel):
 class BackupStatus(BaseModel):
     staged: StagedRestore | None
     last_restore: RestoreOutcome | None
+    # The folder in the data folder that holds what the last restore replaced. `None` once it
+    # has been taken out of there, or where there never was one.
+    previous_data: str | None
     # The largest file `POST /backup/restore` takes, so a page can say so before it sends one.
     max_bytes: int

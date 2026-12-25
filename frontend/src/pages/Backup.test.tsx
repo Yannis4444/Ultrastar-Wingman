@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { BackupStatus, MeRead } from "../api";
+import { cardDate, shortTime } from "../duration";
 import { AS, meResponse, userRead } from "../test/auth";
 import { FakeSocket } from "../test/fakeSocket";
 import Backup from "./Backup";
@@ -34,6 +35,7 @@ const ADMIN: Partial<MeRead> = { user: userRead(), ...AS.admin };
 const NOTHING: BackupStatus = {
   staged: null,
   last_restore: null,
+  previous_data: null,
   max_bytes: 2 * 1024 ** 3,
 };
 const WAITING: BackupStatus = {
@@ -77,12 +79,15 @@ function renderPage() {
   );
 }
 
-async function choose(size = 2048): Promise<File> {
+/** The file input, by the words on its button: what is seen is its name. */
+async function fileInput(name = "Choose a backup…"): Promise<HTMLInputElement> {
+  return screen.findByLabelText<HTMLInputElement>(name);
+}
+
+async function choose(size = 2048, name?: string): Promise<File> {
   const file = new File(["x"], "my backup.zip", { type: "application/zip" });
   Object.defineProperty(file, "size", { value: size });
-  fireEvent.change(await screen.findByLabelText("Choose a backup"), {
-    target: { files: [file] },
-  });
+  fireEvent.change(await fileInput(name), { target: { files: [file] } });
   return file;
 }
 
@@ -171,16 +176,20 @@ test("a chosen backup is sent only once the reader has confirmed it", async () =
 
   const file = await choose();
   expect(
-    screen.getByText(/"my backup\.zip" replaces everything in Wingman/),
+    screen.getByText(
+      /"my backup\.zip" replaces everything when Wingman next starts/,
+    ),
   ).toBeTruthy();
   expect(restoreBackup).not.toHaveBeenCalled();
   confirm();
 
-  // What to do now, the way back to host rights included.
+  // What to do now, the way back in included.
   await screen.findByText(/\(Wingman 2\.0\.0\) is ready to be restored\./);
   expect(restoreBackup.mock.calls[0][0].body).toEqual({ file });
   expect(screen.getByText("Start Wingman again.")).toBeTruthy();
-  expect(screen.getByText(/open the new host link/)).toBeTruthy();
+  expect(
+    screen.getByText(/Log in here with an account from the backup\./),
+  ).toBeTruthy();
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
@@ -252,6 +261,7 @@ test("after the restart the page says what was restored", async () => {
   getBackupStatus.mockResolvedValue({
     data: {
       ...NOTHING,
+      previous_data: "before-restore",
       last_restore: {
         outcome: "applied",
         finished_at: "2026-12-25T13:00:00Z",
@@ -263,7 +273,11 @@ test("after the restart the page says what was restored", async () => {
   });
   renderPage();
 
-  await screen.findByText(/\(Wingman 2\.0\.0\) was restored on/);
+  // The day and the time depend on where the test runs.
+  const at = (moment: string) => `${cardDate(moment)}, ${shortTime(moment)}`;
+  await screen.findByText(
+    `The backup of ${at("2026-12-24T12:00:00Z")} (Wingman 2.0.0) was restored on ${at("2026-12-25T13:00:00Z")}.`,
+  );
   expect(screen.getByText(/before-restore folder/)).toBeTruthy();
   expect(
     screen
@@ -298,4 +312,121 @@ test("the download stays open while the status cannot be read", async () => {
 
   await screen.findByRole("button", { name: "Try again" });
   expect(screen.getByRole("button", { name: "Download backup" })).toBeTruthy();
+});
+
+test("the focus goes to the section's heading when a second try succeeds", async () => {
+  getBackupStatus.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  renderPage();
+
+  const again = await screen.findByRole("button", { name: "Try again" });
+  again.focus();
+  fireEvent.click(again);
+
+  await fileInput();
+  await waitFor(() =>
+    expect(document.activeElement?.textContent).toBe("Restore a backup"),
+  );
+});
+
+test("the host is told that its screen comes back by itself", async () => {
+  getMe.mockResolvedValue(
+    meResponse(["backup.manage"], { ...AS.host, is_host: true }),
+  );
+  getBackupStatus.mockResolvedValue({ data: WAITING });
+  renderPage();
+
+  await screen.findByText(
+    /The host screen opens by itself in the karaoke PC's browser\./,
+  );
+  expect(screen.queryByText(/Log in here/)).toBeNull();
+});
+
+test.each([
+  ["before-restore-new", /in the before-restore-new folder/],
+  [null, null],
+])(
+  "the page names the folder the replaced data is in: %s",
+  async (previous_data, words) => {
+    getBackupStatus.mockResolvedValue({
+      data: {
+        ...NOTHING,
+        previous_data,
+        last_restore: {
+          outcome: "applied",
+          finished_at: "2026-12-25T13:00:00Z",
+          created_at: "2026-12-24T12:00:00Z",
+          app_version: "2.0.0",
+          error: null,
+        },
+      } satisfies BackupStatus,
+    });
+    renderPage();
+
+    await screen.findByText(/was restored on/);
+    if (words === null)
+      expect(screen.queryByText(/What was here before/)).toBeNull();
+    else expect(screen.getByText(words)).toBeTruthy();
+  },
+);
+
+test("the same file can be chosen again", async () => {
+  renderPage();
+  const input = await fileInput();
+  // jsdom lets nobody fill a file input, so what is written to it is watched.
+  const written: string[] = [];
+  Object.defineProperty(input, "value", {
+    configurable: true,
+    get: () => "C:\\fakepath\\my backup.zip",
+    set: (value: string) => written.push(value),
+  });
+
+  await choose();
+
+  expect(written).toEqual([""]);
+});
+
+test("no second backup is chosen while one is being checked", async () => {
+  restoreBackup.mockReturnValue(new Promise(() => {}));
+  renderPage();
+
+  await choose();
+  confirm();
+
+  const busy = await fileInput("Checking the backup…");
+  expect(busy.getAttribute("aria-busy")).toBe("true");
+  // Busy, never disabled, and the click that would open the dialog is undone.
+  expect(busy.disabled).toBe(false);
+  expect(fireEvent.click(busy)).toBe(false);
+});
+
+test("a restore that cannot be canceled says why and still waits", async () => {
+  getBackupStatus.mockResolvedValue({ data: WAITING });
+  discardRestore.mockRejectedValue({
+    detail: "Another program is in the way.",
+  });
+  renderPage();
+
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Cancel restore" }),
+  );
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Another program is in the way.",
+  );
+  expect(screen.getByText(/is ready to be restored/)).toBeTruthy();
+});
+
+test("a refused backup leaves the one that waits", async () => {
+  getBackupStatus.mockResolvedValue({ data: WAITING });
+  restoreBackup.mockRejectedValue({ detail: "This backup is damaged." });
+  renderPage();
+
+  await choose(2048, "Choose another backup…");
+  confirm();
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "This backup is damaged.",
+  );
+  expect(screen.getByText(/is ready to be restored/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Cancel restore" })).toBeTruthy();
 });

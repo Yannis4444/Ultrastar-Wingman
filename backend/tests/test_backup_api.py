@@ -12,7 +12,7 @@ from httpx import ASGITransport, AsyncClient
 from backup_files import PNG, backup_members, zipped
 from conftest import BASE_URL, admin_client, authenticate_admin
 from ultrastar_wingman.app import create_app
-from ultrastar_wingman.backup import api, archive, service
+from ultrastar_wingman.backup import api, archive, folders, service
 from ultrastar_wingman.config import BootstrapSettings
 from ultrastar_wingman.db import known_revisions
 
@@ -69,7 +69,12 @@ async def test_a_full_drive_is_said(client: AsyncClient, monkeypatch: pytest.Mon
 
 
 async def test_an_upload_waits_until_it_is_taken_back(client: AsyncClient, sound: bytes) -> None:
-    nothing = {"staged": None, "last_restore": None, "max_bytes": archive.MAX_BACKUP_BYTES}
+    nothing = {
+        "staged": None,
+        "last_restore": None,
+        "previous_data": None,
+        "max_bytes": archive.MAX_BACKUP_BYTES,
+    }
     assert (await client.get(BACKUP)).json() == nothing
 
     response = await client.post(RESTORE, files=upload(sound))
@@ -83,6 +88,40 @@ async def test_an_upload_waits_until_it_is_taken_back(client: AsyncClient, sound
     assert (await client.delete(RESTORE)).status_code == 204
     assert (await client.get(BACKUP)).json() == nothing
     assert (await client.delete(RESTORE)).status_code == 204
+
+
+async def test_a_file_in_use_is_a_conflict(
+    client: AsyncClient, sound: bytes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """And the backup that waited still does."""
+    waiting = (await client.post(RESTORE, files=upload(sound))).json()
+
+    def held(*_: object) -> None:
+        raise PermissionError
+
+    monkeypatch.setattr(folders, "move", held)
+
+    for response in (
+        await client.post(RESTORE, files=upload(sound)),
+        await client.delete(RESTORE),
+    ):
+        assert response.status_code == 409
+        assert response.json()["detail"].startswith("Another program has a file")
+    assert (await client.get(BACKUP)).json() == waiting
+
+
+async def test_too_little_memory_is_said(
+    client: AsyncClient, sound: bytes, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def greedy(*_: object) -> None:
+        raise MemoryError
+
+    monkeypatch.setattr(service, "read_archive", greedy)
+
+    response = await client.post(RESTORE, files=upload(sound))
+
+    assert response.status_code == 422
+    assert "too little free memory" in response.json()["detail"]
 
 
 @pytest.mark.parametrize("data", [b"", b"no zip"])
@@ -202,6 +241,7 @@ async def test_a_backup_from_one_wingman_into_another(
             status = (await client.get(BACKUP)).json()
             assert status["staged"] is None
             assert status["last_restore"]["outcome"] == "applied"
+            assert status["previous_data"] == "before-restore"
             stored = (await client.get("/api/v1/settings")).json()
             password = next(row for row in stored if row["key"] == "usdb.password")
             assert password["is_set"] is True

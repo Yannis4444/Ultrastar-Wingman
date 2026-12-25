@@ -7,6 +7,7 @@ import logging
 import os
 import shutil
 import sqlite3
+import threading
 from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
@@ -14,18 +15,20 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
+from sqlalchemy.exc import OperationalError
 
 from backup_files import (
     JPEG,
     PNG,
     backup_members,
     execute,
+    full_drive_error,
     manifest,
     rows,
     zipped,
 )
 from ultrastar_wingman.backup import database, folders, restore, service
-from ultrastar_wingman.backup.archive import BackupError
+from ultrastar_wingman.backup.archive import BackupError, NotEnoughSpaceError
 from ultrastar_wingman.config import BootstrapSettings, sqlite_url
 from ultrastar_wingman.db import known_revisions, migrations_dir, run_migrations
 
@@ -736,3 +739,280 @@ async def test_a_database_with_other_columns_is_not_restored(
     await service.stage_restore(home, zipped(backup_members(source.database_path, HEAD)))
 
     await assert_failed(home, before, "the table 'settings' in its database", caplog)
+
+
+# --- A full drive, and somebody who gives up --------------------------------------------------
+
+
+def raising(error: BaseException) -> Callable[..., None]:
+    def fail(*_: object, **__: object) -> None:
+        raise error
+
+    return fail
+
+
+async def test_a_drive_sqlite_finds_full_is_said(
+    source: BootstrapSettings,
+    home: BootstrapSettings,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with monkeypatch.context() as patched:
+        patched.setattr(database, "snapshot", raising(full_drive_error()))
+        with pytest.raises(NotEnoughSpaceError):
+            await service.make_backup(source)
+    with monkeypatch.context() as patched:
+        patched.setattr(database, "check", raising(full_drive_error()))
+        with pytest.raises(NotEnoughSpaceError):
+            await move_over(source, home)
+
+    before = snapshot_of(home)
+    await move_over(source, home)
+    wrapped = OperationalError("INSERT", None, full_drive_error())
+    monkeypatch.setattr(restore, "upgrade_to_head", raising(wrapped))
+    await assert_failed(home, before, "too full", caplog)
+
+
+async def test_giving_up_on_a_backup_ends_it_before_the_next_begins(
+    source: BootstrapSettings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before = names(source)
+    begun, go_on = threading.Event(), threading.Event()
+    write_archive = service.write_archive
+
+    def slowly(*args: object) -> None:
+        begun.set()
+        assert go_on.wait(10)
+        write_archive(*args)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(service, "write_archive", slowly)
+    making = asyncio.create_task(service.make_backup(source))
+    assert await asyncio.to_thread(begun.wait, 10)
+
+    # Twice: the second one arrives while the first is being waited out.
+    for _ in range(2):
+        making.cancel()
+        await asyncio.sleep(0.05)
+    assert not making.done()
+    assert service._lock.locked()
+
+    go_on.set()
+    with pytest.raises(asyncio.CancelledError):
+        await making
+    assert not service._lock.locked()
+    assert names(source) == before
+
+
+# --- What cannot be moved or written at a start -----------------------------------------------
+
+
+@pytest.fixture
+def impatient(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(folders, "MOVE_PAUSE_SECONDS", 0)
+
+
+@pytest.mark.usefixtures("impatient")
+async def test_an_outcome_that_cannot_be_written_stops_no_restore(
+    source: BootstrapSettings, home: BootstrapSettings, caplog: pytest.LogCaptureFixture
+) -> None:
+    (home.data_dir / folders.OUTCOME_FILE).mkdir()
+    await move_over(source, home)
+    await restore.apply_staged(home)
+
+    assert players(home) == ["anna"]
+    assert "Could not write" in caplog.text
+    assert not (home.data_dir / f"{folders.OUTCOME_FILE}.tmp").exists()
+    # The page of this Wingman still says how it went.
+    status = await service.status(home)
+    assert status.last_restore is not None
+    assert status.last_restore.outcome == "applied"
+
+
+@pytest.mark.usefixtures("impatient")
+async def test_a_failure_that_cannot_be_written_down_stops_no_start(
+    source: BootstrapSettings, home: BootstrapSettings
+) -> None:
+    before = snapshot_of(home)
+    (home.data_dir / folders.OUTCOME_FILE).mkdir()
+    await move_over(source, home)
+    (home.data_dir / folders.PENDING / "wingman.db").write_bytes(b"rubbish")
+    await restore.apply_staged(home)
+
+    assert snapshot_of(home) == before
+    status = await service.status(home)
+    assert status.last_restore is not None
+    assert status.last_restore.outcome == "failed"
+
+
+async def test_a_read_only_outcome_is_replaced(
+    source: BootstrapSettings, home: BootstrapSettings
+) -> None:
+    outcome = home.data_dir / folders.OUTCOME_FILE
+    outcome.write_text("{}")
+    outcome.chmod(0o444)
+    await move_over(source, home)
+    await restore.apply_staged(home)
+
+    assert '"applied"' in outcome.read_text()
+
+
+async def test_a_file_that_is_looked_at_for_a_moment_is_replaced(
+    source: BootstrapSettings, home: BootstrapSettings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`os.replace` meets a virus scanner as `os.rename` does."""
+    calls = 0
+    really = os.replace
+
+    def busy_at_first(source: Path, target: Path) -> None:
+        nonlocal calls
+        calls += 1
+        if calls % 3:
+            raise PermissionError
+        really(source, target)
+
+    monkeypatch.setattr(os, "replace", busy_at_first)
+    monkeypatch.setattr(folders, "MOVE_PAUSE_SECONDS", 0)
+    await move_over(source, home)
+    await restore.apply_staged(home)
+
+    assert players(home) == ["anna"]
+    # What waited, the prepared database, and the outcome.
+    assert calls == 9
+
+
+async def test_a_failed_backup_that_cannot_be_moved_is_not_tried_again(
+    source: BootstrapSettings, home: BootstrapSettings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before = snapshot_of(home)
+    await move_over(source, home)
+    with monkeypatch.context() as patched:
+        # A file in it is open, which keeps Windows from renaming the folder.
+        patched.setattr(folders, "move", raising(PermissionError()))
+        await restore.apply_staged(home)
+        assert (await service.status(home)).staged is None
+        await restore.apply_staged(home)
+    assert snapshot_of(home) == before
+
+    # Let go of. It would restore now, and the host was told that it did not.
+    await restore.apply_staged(home)
+    assert snapshot_of(home) == before
+    assert (home.data_dir / folders.FAILED / "wingman.db").exists()
+    status = await service.status(home)
+    assert status.last_restore is not None
+    assert status.last_restore.outcome == "failed"
+
+    await move_over(source, home)
+    await restore.apply_staged(home)
+    assert players(home) == ["anna"]
+
+
+# --- Cut off while the backup is being prepared -----------------------------------------------
+
+
+@pytest.mark.parametrize("step", ["copy", "upgrade", "move_in", "settle", "replace", "after"])
+async def test_a_cut_while_preparing_starts_over_from_the_upload(
+    home: BootstrapSettings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, step: str
+) -> None:
+    old = tmp_path / "old.db"
+    await asyncio.to_thread(upgrade, old, "0035")
+    execute(
+        old,
+        "INSERT INTO players (id, name, registered, avatar_file, created_at)"
+        rf" VALUES ('anna', 'Anna', 0, 'C:\old\avatars\anna.png', '{NOW}')",
+    )
+    archive = zipped(backup_members(old, "0035") | {"avatars/anna.png": PNG})
+    await service.stage_restore(home, archive)
+    before = snapshot_of(home)
+    uploaded = home.data_dir / folders.PENDING / "wingman.db"
+
+    def half_a_copy(_: Path, target: Path) -> None:
+        target.write_bytes(old.read_bytes()[:5000])
+        raise PowerCut
+
+    def half_an_upgrade(url: str) -> None:
+        path = next(home.data_dir.glob("backup-tmp-*")) / "wingman.db"
+        assert url == sqlite_url(path)
+        upgrade(path, "0038")
+        # What a batch migration has on its way, which the next run of it trips over.
+        execute(path, "CREATE TABLE _alembic_tmp_players (id)", "DROP TABLE scores")
+        raise PowerCut
+
+    with monkeypatch.context() as patched:
+        # Nothing is cleared up by a process that is gone.
+        patched.setattr(folders, "remove", lambda _: True)
+        match step:
+            case "copy":
+                patched.setattr(database, "copy", half_a_copy)
+            case "upgrade":
+                patched.setattr(restore, "upgrade_to_head", half_an_upgrade)
+            case "move_in":
+                patched.setattr(database, "move_in", raising(PowerCut()))
+            case "settle":
+                patched.setattr(database, "copy", shutil.copyfile)
+                patched.setattr(database, "settle", raising(PowerCut()))
+            case "replace":
+                patched.setattr(folders, "replace", raising(PowerCut()))
+            case "after":
+                patched.setattr(folders, "swap_in", raising(PowerCut()))
+        with pytest.raises(PowerCut):
+            await restore.apply_staged(home)
+    if step != "after":
+        assert uploaded.read_bytes() == old.read_bytes()
+    assert snapshot_of(home) == before
+
+    await restore.apply_staged(home)
+
+    assert rows(home.database_path, "SELECT id, avatar_file FROM players") == [
+        ("anna", str(home.avatars_dir / "anna.png"))
+    ]
+    assert rows(home.database_path, "SELECT version_num FROM alembic_version") == [(HEAD,)]
+    assert list(home.data_dir.glob("backup-tmp-*")) == []
+
+
+# --- Where the replaced data really is --------------------------------------------------------
+
+
+async def test_the_replaced_data_is_named_where_it_is(
+    source: BootstrapSettings,
+    home: BootstrapSettings,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    assert (await service.status(home)).previous_data is None
+    await move_over(source, home)
+    await restore.apply_staged(home)
+    assert (await service.status(home)).previous_data == "before-restore"
+
+    add_player(home.database_path, "bert")
+    await move_over(source, home)
+    first = home.data_dir / folders.KEPT
+    kept = (first / "wingman.db").read_bytes()
+
+    def held(source: Path, target: Path) -> None:
+        if source == first:
+            raise PermissionError
+        os.rename(source, target)
+
+    caplog.clear()
+    with monkeypatch.context() as patched, caplog.at_level(logging.INFO):
+        patched.setattr(folders, "move", held)
+        await restore.apply_staged(home)
+
+    # The older copy is whole, and the newer one is where the line and the page say.
+    newer = home.data_dir / folders.KEEPING
+    assert (first / "wingman.db").read_bytes() == kept
+    assert rows(newer / "wingman.db", "SELECT id FROM players ORDER BY id") == [
+        ("anna",),
+        ("bert",),
+    ]
+    assert f"What was here before is in {newer}" in caplog.text
+    assert (await service.status(home)).previous_data == "before-restore-new"
+
+    await restore.apply_staged(home)
+    assert not newer.exists()
+    assert (await service.status(home)).previous_data == "before-restore"
+
+    # Taken back by hand, as the documentation says: the folder is there and empty.
+    for path in first.iterdir():
+        path.rename(home.data_dir / f"taken-{path.name}")
+    assert (await service.status(home)).previous_data is None

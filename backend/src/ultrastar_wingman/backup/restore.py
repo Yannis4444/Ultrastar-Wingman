@@ -23,7 +23,7 @@ from ..db import known_revisions, upgrade_to_head
 from . import database, folders
 from .archive import BackupError, damaged, newer_wingman
 from .schema import RestoreOutcome, StagedRestore
-from .service import day_of, full_drive_said
+from .service import day_of, shortage_said
 
 logger = logging.getLogger(__name__)
 
@@ -44,11 +44,14 @@ def _apply_staged(settings: BootstrapSettings) -> None:
     folders.tidy(data_dir)
     if not (data_dir / folders.PENDING).exists():
         return
+    if folders.has_failed(data_dir):
+        folders.set_aside(data_dir)
+        return
     staged = folders.read_staged(data_dir)
     try:
         if staged is None:
             raise damaged("part of it is missing")
-        with full_drive_said():
+        with shortage_said():
             _prepare(settings, data_dir / folders.PENDING, staged)
         folders.swap_in(data_dir, _outcome(staged, None))
     except Exception as error:
@@ -64,37 +67,51 @@ def _apply_staged(settings: BootstrapSettings) -> None:
             exc_info=reason == UNEXPECTED,
         )
         folders.set_aside(data_dir)
-        folders.write_json(data_dir / folders.OUTCOME_FILE, _outcome(staged, reason))
+        folders.write_outcome(data_dir, _outcome(staged, reason))
         return
     folders.tidy(data_dir)
     folders.remove(data_dir / folders.FAILED)
+    # Asked, not assumed: the folder may still have the name it had during the swap.
+    previous = folders.previous_data(data_dir)
     logger.info(
-        "Restored the backup of %s (Wingman %s). What was here before is in %s",
+        "Restored the backup of %s (Wingman %s).%s",
         day_of(staged.created_at),
         staged.app_version,
-        data_dir / folders.KEPT,
+        "" if previous is None else f" What was here before is in {previous}",
     )
 
 
 def _prepare(settings: BootstrapSettings, pending: Path, staged: StagedRestore) -> None:
-    """Make the waiting backup ready to be opened by this Wingman from this data folder. May be
-    run again after an interruption."""
-    path = pending / DATABASE_FILE
-    if database.revision(path) not in known_revisions():
+    """Make the waiting backup ready to be opened by this Wingman from this data folder.
+
+    On a copy of its database, which takes the place of the uploaded one only once it is
+    complete: a migration cut off in the middle can leave a database no later one gets through.
+    So an interruption anywhere leaves a sound database waiting, and the next start does all of
+    this again, also over one that was already prepared."""
+    uploaded = pending / DATABASE_FILE
+    if database.revision(uploaded) not in known_revisions():
         # Checked at the upload as well: this Wingman is an older one than took it in.
         raise newer_wingman(staged.app_version)
-    upgrade_to_head(sqlite_url(path))
     avatars, icons = pending / AVATARS_FOLDER, pending / ACHIEVEMENT_ICONS_FOLDER
     for folder in (avatars, icons):
         # `roll_back` goes by them, so they are there even when empty.
         folder.mkdir(exist_ok=True)
-    database.move_in(
-        path,
-        avatars,
-        icons,
-        avatars_home=settings.avatars_dir,
-        icons_home=settings.achievement_icons_dir,
-    )
+    work = folders.temporary(settings.data_dir)
+    try:
+        prepared = work / DATABASE_FILE
+        database.copy(uploaded, prepared)
+        upgrade_to_head(sqlite_url(prepared))
+        database.move_in(
+            prepared,
+            avatars,
+            icons,
+            avatars_home=settings.avatars_dir,
+            icons_home=settings.achievement_icons_dir,
+        )
+        database.settle(prepared)
+        folders.replace(prepared, uploaded)
+    finally:
+        folders.remove(work)
 
 
 def _outcome(staged: StagedRestore | None, error: str | None) -> RestoreOutcome:

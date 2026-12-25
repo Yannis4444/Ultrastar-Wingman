@@ -99,12 +99,14 @@ function DownloadSection() {
 
 interface WaitingProps {
   staged: StagedRestore;
+  /** Whether this browser is the host, which gets its rights back by itself. */
+  isHost: boolean;
   busy: boolean;
   onCancel: () => void;
 }
 
 /** The backup the next start restores, and what the host has to do for it. */
-function Waiting({ staged, busy, onCancel }: WaitingProps) {
+function Waiting({ staged, isHost, busy, onCancel }: WaitingProps) {
   // The button goes away with its own press.
   const button = useFocusHeir<HTMLButtonElement>((leaving) => [
     headingBefore(leaving),
@@ -116,8 +118,10 @@ function Waiting({ staged, busy, onCancel }: WaitingProps) {
         <li>Close Wingman's window on the karaoke PC.</li>
         <li>Start Wingman again.</li>
         <li>
-          Everybody is logged out then. To make this browser the host again,
-          open the new host link from Wingman's window.
+          Everybody is logged out then.{" "}
+          {isHost
+            ? "The host screen opens by itself in the karaoke PC's browser."
+            : "Log in here with an account from the backup."}
         </li>
       </ol>
       <p>
@@ -140,7 +144,14 @@ function Waiting({ staged, busy, onCancel }: WaitingProps) {
 }
 
 /** How the last one went, once Wingman has started again. */
-function LastRestore({ last }: { last: RestoreOutcome }) {
+function LastRestore({
+  last,
+  previousData,
+}: {
+  last: RestoreOutcome;
+  /** The folder with the replaced data, `null` once that was taken out. */
+  previousData: string | null;
+}) {
   if (last.outcome === "failed")
     return (
       <p className="error-notice backup-notice">
@@ -154,18 +165,26 @@ function LastRestore({ last }: { last: RestoreOutcome }) {
         The {backupLabel(last)} was restored on {cardDate(last.finished_at)},{" "}
         {shortTime(last.finished_at)}.
       </p>
-      <p>
-        What was here before is in the before-restore folder of Wingman's data
-        folder.{" "}
-        <ExternalLink href={docsUrl(DOCS_LINKS.takeBackRestore)}>
-          How to take back a restore
-        </ExternalLink>
-      </p>
+      {previousData !== null && (
+        <p>
+          What was here before is in the {previousData} folder of Wingman's data
+          folder.{" "}
+          <ExternalLink href={docsUrl(DOCS_LINKS.takeBackRestore)}>
+            How to take back a restore
+          </ExternalLink>
+        </p>
+      )}
     </div>
   );
 }
 
-function RestoreSection({ status }: { status: BackupStatus }) {
+function Restore({
+  status,
+  isHost,
+}: {
+  status: BackupStatus;
+  isHost: boolean;
+}) {
   const queryClient = useQueryClient();
   // Picked, and not sent before the reader has said yes to what it does.
   const [picked, setPicked] = useState<File | null>(null);
@@ -208,8 +227,7 @@ function RestoreSection({ status }: { status: BackupStatus }) {
   };
 
   return (
-    <section className="backup-section">
-      <h2>Restore a backup</h2>
+    <>
       <p className="section-note">
         A backup replaces everything in Wingman when Wingman next starts, so
         nothing changes in the middle of a party.
@@ -218,6 +236,7 @@ function RestoreSection({ status }: { status: BackupStatus }) {
       {status.staged !== null ? (
         <Waiting
           staged={status.staged}
+          isHost={isHost}
           busy={cancel.isPending}
           onCancel={() => {
             setError(null);
@@ -226,7 +245,10 @@ function RestoreSection({ status }: { status: BackupStatus }) {
         />
       ) : (
         status.last_restore !== null && (
-          <LastRestore last={status.last_restore} />
+          <LastRestore
+            last={status.last_restore}
+            previousData={status.previous_data}
+          />
         )
       )}
 
@@ -244,7 +266,6 @@ function RestoreSection({ status }: { status: BackupStatus }) {
             type="file"
             className="visually-hidden"
             accept=".zip,application/zip"
-            aria-label="Choose a backup"
             aria-busy={upload.isPending}
             onClick={(event) => {
               // Busy, never disabled: that would drop the keyboard's focus.
@@ -264,7 +285,7 @@ function RestoreSection({ status }: { status: BackupStatus }) {
       {picked !== null && (
         <ConfirmModal
           title="Restore this backup?"
-          message={`"${picked.name}" replaces everything in Wingman when it next starts: accounts, players, scores, wishes, and settings. Everybody has to log in again.`}
+          message={`"${picked.name}" replaces everything when Wingman next starts: accounts, players, scores, wishes, and settings. Everybody has to log in again.`}
           confirmLabel="Restore"
           danger
           onConfirm={() => {
@@ -274,7 +295,7 @@ function RestoreSection({ status }: { status: BackupStatus }) {
           onCancel={() => setPicked(null)}
         />
       )}
-    </section>
+    </>
   );
 }
 
@@ -295,18 +316,22 @@ export default function Backup() {
       {allowed && (
         <>
           <DownloadSection />
-          {status.data !== undefined ? (
-            <RestoreSection status={status.data} />
-          ) : status.isError ? (
-            <LoadError
-              className="backup-notice"
-              message="Could not load whether a backup is waiting."
-              error={status.error}
-              onRetry={() => void status.refetch()}
-            />
-          ) : (
-            <Loading />
-          )}
+          <section className="backup-section">
+            {/* In every state: it is what *Try again* hands the focus to. */}
+            <h2>Restore a backup</h2>
+            {status.data !== undefined ? (
+              <Restore status={status.data} isHost={auth.isHost} />
+            ) : status.isError ? (
+              <LoadError
+                className="backup-notice"
+                message="Could not load whether a backup is waiting."
+                error={status.error}
+                onRetry={() => void status.refetch()}
+              />
+            ) : (
+              <Loading />
+            )}
+          </section>
         </>
       )}
     </div>

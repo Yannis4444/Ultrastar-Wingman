@@ -13,7 +13,13 @@ from starlette.types import Message, Receive, Scope, Send
 from ..auth.deps import require
 from ..config import BootstrapSettings
 from . import folders, service
-from .archive import MAX_BACKUP_BYTES, BackupError, BackupTooLargeError, NotEnoughSpaceError
+from .archive import (
+    MAX_BACKUP_BYTES,
+    BackupError,
+    BackupTooLargeError,
+    FileInUseError,
+    NotEnoughSpaceError,
+)
 from .schema import BackupStatus
 
 router = APIRouter(tags=["backup"], dependencies=[Depends(require("backup.manage"))])
@@ -50,6 +56,8 @@ def _refusal(error: BackupError) -> HTTPException:
         status = 413
     elif isinstance(error, NotEnoughSpaceError):
         status = 507
+    elif isinstance(error, FileInUseError):
+        status = 409
     return HTTPException(status_code=status, detail=str(error))
 
 
@@ -104,7 +112,7 @@ async def _uploaded_file(request: Request) -> UploadFile:
             raise BackupTooLargeError(TOO_LARGE)
         return message
 
-    with service.full_drive_said():
+    with service.shortage_said():
         form = await Request(request.scope, receive).form(max_files=1, max_fields=1)
     file = form.get("file")
     if not isinstance(file, UploadFile):
@@ -115,10 +123,16 @@ async def _uploaded_file(request: Request) -> UploadFile:
     return file
 
 
+IN_USE: dict[int | str, dict[str, object]] = {
+    409: {"description": "Another program has a file of the waiting backup open."}
+}
+
+
 @router.post(
     "/backup/restore",
     response_model=BackupStatus,
     responses={
+        **IN_USE,
         413: {"description": "The file, or what it unpacks to, is past its cap."},
         422: {"description": "Not a backup this Wingman can restore. `detail` is a sentence."},
         507: {"description": "The drive is too full to unpack it."},
@@ -157,7 +171,10 @@ async def restore_backup(request: Request, settings: SettingsDep) -> BackupStatu
     return await service.status(settings)
 
 
-@router.delete("/backup/restore", status_code=204)
+@router.delete("/backup/restore", status_code=204, responses=IN_USE)
 async def discard_restore(settings: SettingsDep) -> None:
     """Forget the backup that waits, and keep the data. Fine where none does."""
-    await service.discard_restore(settings)
+    try:
+        await service.discard_restore(settings)
+    except BackupError as error:
+        raise _refusal(error) from error

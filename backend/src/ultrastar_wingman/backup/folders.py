@@ -4,9 +4,10 @@
 |---|---|
 | `restore-pending/` | the uploaded backup, unpacked and checked, waiting for the next start |
 | `restore-applying/` | the same while its files are being swapped in |
-| `before-restore-new/` | what those files replace, while they are being swapped in |
+| `before-restore-new/` | what those files replace, until it can take the next name |
 | `before-restore/` | the safety copy: the data as it was before the last restore |
 | `restore-failed/` | a backup that could not be restored, never tried again |
+| `restore-pending/failed` | marks one that could not be renamed to that either |
 | `last-restore.json` | how the last restore went |
 | `backup-tmp-<random>/` | an export or an upload under way |
 
@@ -47,6 +48,7 @@ TEMPORARY_PREFIX = "backup-tmp-"
 
 # Written into the folder last. Without it `restore-pending/` is no backup to restore.
 STAGED_FILE = "restore.json"
+FAILED_MARK = "failed"
 
 # What a restore replaces.
 ITEMS = (DATABASE_FILE, AVATARS_FOLDER, ACHIEVEMENT_ICONS_FOLDER)
@@ -62,9 +64,21 @@ MOVE_PAUSE_SECONDS = 0.1
 
 def move(source: Path, target: Path) -> None:
     """Rename within the data folder. Raises `PermissionError` when it stays impossible."""
+    _patiently(os.rename, source, target)
+
+
+def replace(source: Path, target: Path) -> None:
+    """Put one finished file in the place of another, or of none."""
+    with contextlib.suppress(OSError):
+        # Windows replaces no read-only file.
+        os.chmod(target, stat.S_IWRITE | stat.S_IREAD)
+    _patiently(os.replace, source, target)
+
+
+def _patiently(rename: Callable[[Path, Path], None], source: Path, target: Path) -> None:
     for tries_left in reversed(range(MOVE_TRIES)):
         try:
-            os.rename(source, target)
+            rename(source, target)
             return
         except PermissionError:
             if tries_left == 0:
@@ -118,8 +132,13 @@ def _temporary_name(data_dir: Path) -> Path:
 def write_json(path: Path, model: BaseModel) -> None:
     """Whole or not at all."""
     draft = path.with_name(f"{path.name}.tmp")
-    draft.write_text(model.model_dump_json(indent=2) + "\n", encoding="utf-8")
-    os.replace(draft, path)
+    try:
+        draft.write_text(model.model_dump_json(indent=2) + "\n", encoding="utf-8")
+        replace(draft, path)
+    except OSError:
+        with contextlib.suppress(OSError):
+            draft.unlink()
+        raise
 
 
 def _read_json[Model: BaseModel](path: Path, model: type[Model]) -> Model | None:
@@ -133,11 +152,38 @@ def _read_json[Model: BaseModel](path: Path, model: type[Model]) -> Model | None
 
 
 def read_staged(data_dir: Path) -> StagedRestore | None:
+    if has_failed(data_dir):
+        return None
     return _read_json(data_dir / PENDING / STAGED_FILE, StagedRestore)
 
 
+# What `write_outcome` could not write, so the page can still say it while this Wingman runs.
+_unwritten: dict[Path, RestoreOutcome] = {}
+
+
+def write_outcome(data_dir: Path, outcome: RestoreOutcome) -> None:
+    """Best effort: it only tells how a restore went, and no restore may fail over it, nor a
+    start."""
+    try:
+        write_json(data_dir / OUTCOME_FILE, outcome)
+        _unwritten.pop(data_dir, None)
+    except OSError as error:
+        logger.warning("Could not write %s (%s)", data_dir / OUTCOME_FILE, error)
+        _unwritten[data_dir] = outcome
+
+
 def read_outcome(data_dir: Path) -> RestoreOutcome | None:
-    return _read_json(data_dir / OUTCOME_FILE, RestoreOutcome)
+    return _unwritten.get(data_dir) or _read_json(data_dir / OUTCOME_FILE, RestoreOutcome)
+
+
+def previous_data(data_dir: Path) -> Path | None:
+    """Where the data a restore replaced lies now, `None` once somebody has taken it out. Only
+    asked while no swap is under way: `KEEPING` then is a safety copy that could not be renamed."""
+    for name in (KEEPING, KEPT):
+        with contextlib.suppress(OSError):
+            if any((data_dir / name).iterdir()):
+                return data_dir / name
+    return None
 
 
 def stage(data_dir: Path, unpacked: Path) -> None:
@@ -168,15 +214,25 @@ def discard(data_dir: Path) -> bool:
 
 
 def set_aside(data_dir: Path) -> None:
-    """Take a backup that could not be restored out of the next start's way."""
+    """Take a backup that could not be restored out of the next start's way. Never raises: the
+    data is in its place, and Wingman has to start."""
     pending = data_dir / PENDING
     remove(data_dir / FAILED)
     try:
         move(pending, data_dir / FAILED)
     except OSError as error:
         logger.warning("Could not rename %s (%s)", pending, error)
-        # Where it is, then, but as no backup to restore any more.
-        (pending / STAGED_FILE).unlink(missing_ok=True)
+        # It stays, then, but marked: restoring it at some later start, once the file in the way
+        # is free, would replace what has happened since the host was told that it failed.
+        try:
+            (pending / FAILED_MARK).touch()
+        except OSError as second:
+            logger.warning("Could not mark %s as failed (%s)", pending, second)
+
+
+def has_failed(data_dir: Path) -> bool:
+    """Whether what lies in `restore-pending/` was tried already and could not be put aside."""
+    return (data_dir / PENDING / FAILED_MARK).exists()
 
 
 def swap_in(data_dir: Path, outcome: RestoreOutcome) -> None:
@@ -197,7 +253,7 @@ def swap_in(data_dir: Path, outcome: RestoreOutcome) -> None:
                 move(data_dir / name, keeping / name)
         for name in ITEMS:
             move(applying / name, data_dir / name)
-        write_json(data_dir / OUTCOME_FILE, outcome)
+        write_outcome(data_dir, outcome)
         # The step that counts: from here on a start finds the restore done. What is left of
         # the folder, and the safety copy's name, is `tidy`'s.
         move(applying, _temporary_name(data_dir))
@@ -235,6 +291,18 @@ def _move_back(data_dir: Path) -> None:
     move(applying, data_dir / PENDING)
 
 
+def _promote(data_dir: Path) -> None:
+    """Make what the last swap replaced the safety copy. The older one is renamed before it is
+    deleted: where a file of it is open it stays whole, and the newer one waits beside it."""
+    kept, keeping = data_dir / KEPT, data_dir / KEEPING
+    try:
+        if kept.exists():
+            move(kept, _temporary_name(data_dir))
+        move(keeping, kept)
+    except OSError as error:
+        logger.warning("Could not rename %s (%s)", keeping, error)
+
+
 def tidy(data_dir: Path) -> None:
     """Finish or undo what an interrupted run left. The first thing of every start.
 
@@ -247,10 +315,7 @@ def tidy(data_dir: Path) -> None:
     if keeping.exists():
         if not any(keeping.iterdir()):
             remove(keeping)
-        elif remove(data_dir / KEPT):
-            try:
-                move(keeping, data_dir / KEPT)
-            except OSError as error:
-                logger.warning("Could not rename %s (%s)", keeping, error)
+        else:
+            _promote(data_dir)
     for leftover in data_dir.glob(f"{TEMPORARY_PREFIX}*"):
         remove(leftover)

@@ -44,12 +44,6 @@
   justify-content: center;
 }
 
-/* The file input inside it is out of sight, so the label wears its ring. */
-.backup-button:has(:focus-visible) {
-  outline: 2px solid var(--highlight-blue-light);
-  outline-offset: 2px;
-}
-
 /* The backup that waits, and how the last one went: words on the page's own
    ground, set in from it by a rule. */
 .backup-state {

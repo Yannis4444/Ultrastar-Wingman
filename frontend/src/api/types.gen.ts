@@ -291,6 +291,10 @@ export type BackupStatus = {
     staged: StagedRestore | null;
     last_restore: RestoreOutcome | null;
     /**
+     * Previous Data
+     */
+    previous_data: string | null;
+    /**
      * Max Bytes
      */
     max_bytes: number;
@@ -7688,6 +7692,13 @@ export type DiscardRestoreData = {
     url: '/api/v1/backup/restore';
 };
 
+export type DiscardRestoreErrors = {
+    /**
+     * Another program has a file of the waiting backup open.
+     */
+    409: unknown;
+};
+
 export type DiscardRestoreResponses = {
     /**
      * Successful Response
@@ -7713,6 +7724,10 @@ export type RestoreBackupData = {
 };
 
 export type RestoreBackupErrors = {
+    /**
+     * Another program has a file of the waiting backup open.
+     */
+    409: unknown;
     /**
      * The file, or what it unpacks to, is past its cap.
      */
