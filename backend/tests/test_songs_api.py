@@ -5,7 +5,7 @@ import sys
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import pytest
 from httpx import AsyncClient
@@ -725,20 +725,79 @@ async def test_another_song_playing_does_not_block_a_delete(
 async def test_a_folder_that_will_not_go_leaves_the_row_alone(
     client: AsyncClient, deletable: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Windows refuses to remove a file another program has open. The song stays whole
-    rather than becoming a row without files, or files without a row."""
+    """Windows refuses to remove a file another program has open. The song stays listed, with
+    the txt that makes the delete repeatable, rather than becoming files without a row."""
+    unlink = os.unlink
 
-    def locked(path: object, *args: object, **kwargs: object) -> None:
-        raise OSError(32, "The process cannot access the file because it is being used")
+    def locked(path: Any) -> None:
+        if Path(path).name == "cover.jpg":
+            raise OSError(32, "The process cannot access the file because it is being used")
+        unlink(path)
 
-    monkeypatch.setattr(service.shutil, "rmtree", locked)
+    monkeypatch.setattr(service.os, "unlink", locked)
 
     response = await client.delete("/api/v1/songs/usdb:9")
 
     assert response.status_code == 409
     assert response.json() == {"detail": "song_files_in_use"}
-    assert on_disk(deletable)
+    assert file_on_disk(deletable / "song.txt")
     assert (await client.get("/api/v1/songs/usdb:9")).status_code == 200
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows holds an open file")
+@pytest.mark.parametrize("where", ["video.mp4", "extras/making of.mp4"])
+async def test_a_delete_an_open_file_stopped_can_be_repeated(
+    client: AsyncClient, deletable: Path, session: AsyncSession, where: str
+) -> None:
+    add_files(deletable, {where: "x", "a.mp3": "x"})
+    session.add(Wish(song_id="usdb:9", guest_id="g-1"))
+    await session.commit()
+
+    with (deletable / where).open("rb"):
+        response = await client.delete("/api/v1/songs/usdb:9")
+        assert response.status_code == 409
+        assert response.json() == {"detail": "song_files_in_use"}
+        assert file_on_disk(deletable / "song.txt")
+        assert await _count(session, Song) == 1
+    assert (await client.delete("/api/v1/songs/usdb:9")).status_code == 204
+
+    assert not on_disk(deletable)
+    assert (await _count(session, RemovedSong), await _count(session, Wish)) == (0, 0)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows alone keeps a read-only file")
+async def test_a_read_only_file_refuses_the_delete_and_keeps_the_song(
+    client: AsyncClient, deletable: Path
+) -> None:
+    (deletable / "cover.jpg").chmod(0o444)
+
+    assert (await client.delete("/api/v1/songs/usdb:9")).status_code == 409
+    assert file_on_disk(deletable / "song.txt")
+
+    (deletable / "cover.jpg").chmod(0o666)
+    assert (await client.delete("/api/v1/songs/usdb:9")).status_code == 204
+    assert not on_disk(deletable)
+
+
+async def test_a_folder_that_stays_when_its_files_are_gone_can_be_deleted_again(
+    client: AsyncClient, deletable: Path, session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Another program is in the folder itself: the txt is put back, being what the second try
+    knows the folder by."""
+    txt = deletable / "song.txt"
+    content = txt_bytes(txt)
+
+    def locked(path: Path) -> None:
+        raise OSError(32, "The process cannot access the file because it is being used")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(Path, "rmdir", locked)
+        assert (await client.delete("/api/v1/songs/usdb:9")).status_code == 409
+    assert txt_bytes(txt) == content
+
+    assert (await client.delete("/api/v1/songs/usdb:9")).status_code == 204
+    assert not on_disk(deletable)
+    assert await _count(session, RemovedSong) == 0
 
 
 async def test_a_song_claiming_a_library_root_is_refused(
@@ -1206,7 +1265,8 @@ async def test_a_song_left_over_from_a_wrong_folder_takes_none_of_its_files_alon
     dropped = {"event": "wishlist.updated", "song_id": stray, "count": 0, "latest": None}
     assert dropped in broadcast_events
     assert {"event": "songs.deleted", "song_id": stray} in broadcast_events
-    assert "Stray" in caplog.text and "No file in" in caplog.text
+    (line,) = [r.getMessage() for r in caplog.records if "Took" in r.getMessage()]
+    assert "Stray" in line and "None of its files" in line and str(tmp_path) not in line
 
 
 @pytest.mark.parametrize("now", ["good", None])
@@ -1315,9 +1375,8 @@ async def test_a_leftover_whose_txt_was_moved_out_takes_no_folder_along(
     assert list(await directories_in_library(session)) == [str(sorted_out)]
 
 
-@pytest.mark.parametrize("how", ["junction", "case"])
 async def test_a_leftover_leading_to_another_songs_folder_leaves_it(
-    client: AsyncClient, session: AsyncSession, tmp_path: Path, how: str
+    client: AsyncClient, session: AsyncSession, tmp_path: Path
 ) -> None:
     """Moved with a junction left at the old place, and retitled, so it is no move that could
     be recognised: the old row stays, and its path still opens the folder the new one stands
@@ -1339,8 +1398,9 @@ async def test_a_leftover_leading_to_another_songs_folder_leaves_it(
     assert file_on_disk(live / "song.txt")
 
 
+@pytest.mark.parametrize("how", ["junction", "case"])
 async def test_a_song_is_deleted_from_disk_however_the_setting_spells_its_folder(
-    client: AsyncClient, session: AsyncSession, tmp_path: Path
+    client: AsyncClient, session: AsyncSession, tmp_path: Path, how: str
 ) -> None:
     """The scan records the folder's own path, so a current row is never taken for a stale
     one: not with a junction as the songs folder, nor with the setting in another case."""
@@ -1639,7 +1699,7 @@ async def test_a_song_deleted_while_its_drive_was_away_comes_back_with_it(
 
     with caplog.at_level("INFO"):
         assert (await client.delete(f"/api/v1/songs/{own}")).status_code == 204
-    assert "Its folder" in caplog.text and "is not there" in caplog.text
+    assert "Its folder is not there" in caplog.text
     (tmp_path / "unplugged").rename(library)
     await rescan(client)
 

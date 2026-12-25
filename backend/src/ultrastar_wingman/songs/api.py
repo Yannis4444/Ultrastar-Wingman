@@ -120,7 +120,8 @@ async def delete_song(song_id: str, session: SessionDep, hidden: HiddenSongsDep)
     409 while that very song is playing, 409 `song_folder_holds_other_songs` when the folder
     also holds another song file or a song folder below it, and 409 when the folder cannot be
     removed — a file still open in another program, which is what Windows says to a running
-    USDX. Nothing is deleted in any of these cases.
+    USDX. Nothing is deleted in the first two cases; in the last one some of the song's files
+    may already be gone, and the delete can be repeated once the file is closed.
     """
     song = await song_or_404(song_id, session, hidden)
     try:
