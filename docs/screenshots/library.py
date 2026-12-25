@@ -16,8 +16,8 @@ What the scanner needs, and why each file is here:
   of flat gray squares would look like a bug;
 * ``#VIDEO`` naming a file that exists. The scanner only checks that it is a file, so a
   placeholder is enough to make the *Video* facet say yes;
-* ``#DUETSINGERP1`` / ``#DUETSINGERP2``, which is what makes the parser call a song a
-  duet without a single note line;
+* ``P1`` / ``P2`` lines in the body, which is what makes the parser call a song a duet
+  without a single note line;
 * ``wingman.json`` with a ``usdb_id``. Without it every song gets a random
   ``local:<uuid>`` id and no two seed runs agree on what to put in a documentation link.
 
@@ -120,8 +120,8 @@ def write_song(song: FixtureSong, directory: Path) -> Path:
 
 
 def song_txt(song: FixtureSong) -> str:
-    """Headers and an ``E``, and nothing between them. A USDX file is headers plus note
-    lines; note lines are lyrics, so this library has none."""
+    """Headers and an ``E``, and between them a duet's two singer lines at most. A USDX
+    file is headers plus note lines; note lines are lyrics, so this library has none."""
     lines = [f"#TITLE:{song.title}", f"#ARTIST:{song.artist}", "#MP3:song.mp3", "#COVER:cover.png"]
     if song.video:
         lines.append("#VIDEO:video.mp4")
@@ -139,8 +139,7 @@ def song_txt(song: FixtureSong) -> str:
     # Milliseconds in the file, seconds in the app: `scanner.played_seconds` divides.
     lines.append(f"#END:{song.duration * 1000}")
     if song.duet:
-        lines.append("#DUETSINGERP1:Singer 1")
-        lines.append("#DUETSINGERP2:Singer 2")
+        lines += ["P1", "P2"]
     lines.append("E")
     return "\n".join(lines) + "\n"
 

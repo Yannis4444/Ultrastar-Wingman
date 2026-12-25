@@ -153,18 +153,16 @@ def test_a_duet_is_recognized_by_its_body() -> None:
     assert read_song_txt(SONGS / "duet_body.txt").is_duet is True
 
 
-def test_a_duet_is_recognized_by_its_headers_alone() -> None:
-    # No "P1" line in the body of this one; the two singer headers are the whole mark.
-    assert read_song_txt(SONGS / "duet_headers.txt").is_duet is True
+def test_the_singer_headers_alone_make_no_duet() -> None:
+    # No "P1" line in the body of this one: Ultrastar Deluxe plays it as a solo.
+    txt = read_song_txt(SONGS / "duet_headers.txt")
+    assert (txt.is_duet, txt.duet_singer_1, txt.duet_singer_2) == (False, None, None)
+    assert parse_song_txt("#TITLE:T\n#ARTIST:A\n#P1:Her\n#P2:Him\n: 0 4 0 la\nE\n").is_duet is False
 
 
 def test_a_solo_is_not_a_duet() -> None:
     assert read_song_txt(SONGS / "minimal.txt").is_duet is False
     assert read_song_txt(SONGS / "utf8.txt").is_duet is False
-
-
-def test_the_older_duet_singer_headers_count_too() -> None:
-    assert parse_song_txt("#TITLE:T\n#ARTIST:A\n#P1:Her\n#P2:Him\n: 0 4 0 la\nE\n").is_duet is True
 
 
 @pytest.mark.parametrize("line", ["P 2", "p2", "P02"])
@@ -178,20 +176,16 @@ def test_one_singer_marker_alone_is_not_a_duet() -> None:
     assert parse_song_txt("#TITLE:T\n#ARTIST:A\nP1\n: 0 4 0 la\nE\n").is_duet is False
 
 
-def test_one_duet_singer_header_alone_is_not_a_duet() -> None:
-    assert (
-        parse_song_txt("#TITLE:T\n#ARTIST:A\n#DUETSINGERP1:Her\n: 0 4 0 la\nE\n").is_duet is False
-    )
-
-
-def duet_singers(text: str) -> tuple[str | None, str | None]:
-    txt = parse_song_txt(f"#TITLE:T\n#ARTIST:A\n{text}")
+def duet_singers(headers: str) -> tuple[str | None, str | None]:
+    """The names the headers give the two parts of a song whose body makes it a duet."""
+    body = "P1\n: 0 4 0 la\nP2\n: 8 4 0 la\nE\n"
+    txt = parse_song_txt(f"#TITLE:T\n#ARTIST:A\n{headers}{body}")
     return txt.duet_singer_1, txt.duet_singer_2
 
 
 def test_the_singer_headers_name_the_parts() -> None:
-    txt = read_song_txt(SONGS / "duet_headers.txt")
-    assert (txt.duet_singer_1, txt.duet_singer_2) == ("Barbie", "Ken")
+    txt = read_song_txt(SONGS / "duet_named.txt")
+    assert (txt.is_duet, txt.duet_singer_1, txt.duet_singer_2) == (True, "Dolly", "Kenny")
     # The older spelling, and the current one first where a file has both.
     assert duet_singers("#P1:Her\n#P2:Him\n") == ("Her", "Him")
     assert duet_singers("#P1:Old\n#P2:Him\n#DUETSINGERP1:New\n") == ("New", "Him")
@@ -203,14 +197,9 @@ def test_a_duet_marked_in_its_body_alone_names_nobody() -> None:
 
 
 def test_a_duet_may_name_one_singer_only() -> None:
-    body = "P1\n: 0 4 0 la\nP2\n: 8 4 0 la\nE\n"
-    assert duet_singers(f"#DUETSINGERP2:Ken\n{body}") == (None, "Ken")
+    assert duet_singers("#DUETSINGERP2:Ken\n") == (None, "Ken")
     # The word some writers leave for "nothing", as in the genre.
-    assert duet_singers(f"#DUETSINGERP1:None\n#DUETSINGERP2:Ken\n{body}") == (None, "Ken")
-
-
-def test_a_song_that_is_no_duet_has_no_named_parts() -> None:
-    assert duet_singers("#DUETSINGERP1:Her\n: 0 4 0 la\nE\n") == (None, None)
+    assert duet_singers("#DUETSINGERP1:None\n#DUETSINGERP2:Ken\n") == (None, "Ken")
 
 
 def test_a_song_without_artist_is_refused() -> None:

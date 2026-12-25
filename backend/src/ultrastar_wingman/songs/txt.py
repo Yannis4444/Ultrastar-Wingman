@@ -38,8 +38,8 @@ _NOTE_LINE = re.compile(r"[:*FRG]\s+(-?\d+)\s+\d+\s+-?\d+")
 LYRICS_LEAD_IN_SECONDS = 2.0
 
 # The header pairs that name a duet's two singers — the current spelling and the one
-# older files use. Either pair, complete, marks a duet even when the body has no switch.
-# Their values are the names `_duet_singers` reads.
+# older files use. Their values are the names `_duet_singers` reads; they do not make a song
+# a duet (`_is_duet`).
 _DUET_HEADER_PAIRS: tuple[tuple[str, str], ...] = (
     ("DUETSINGERP1", "DUETSINGERP2"),
     ("P1", "P2"),
@@ -118,8 +118,8 @@ class SongTxt(BaseModel):
     year: int | None = None
     edition: str | None = None
     creator: str | None = None
-    # Two people share this song: the body hands it over at least once, or both duet
-    # singer headers name somebody. A fact about the file, not a tag anybody set.
+    # Two people share this song: the body hands it over at least once. A fact about the
+    # file, not a tag anybody set.
     is_duet: bool = False
     # Who sings part 1 and part 2 of a duet ("Barbie", "Ken"), each None where the file does
     # not say. A duet known by its body alone names nobody, and a song that is no duet has no
@@ -143,7 +143,7 @@ def parse_song_txt(text: str) -> SongTxt:
     title, artist = tags.get("TITLE"), tags.get("ARTIST")
     if not title or not artist:
         raise SongTxtError("song txt without a TITLE and ARTIST tag")
-    is_duet = _is_duet(text, tags)
+    is_duet = _is_duet(text)
     duet_singer_1, duet_singer_2 = _duet_singers(tags) if is_duet else (None, None)
     return SongTxt(
         title=title,
@@ -347,16 +347,15 @@ def _tags(text: str) -> dict[str, str]:
     return tags
 
 
-def _is_duet(text: str, tags: dict[str, str]) -> bool:
+def _is_duet(text: str) -> bool:
     """Whether two singers share the song.
 
-    Two independent marks, either of which is enough: both duet singer headers, or a body
-    that switches singer. *Two* different singer numbers are needed in the body — a file
-    that opens with "P1" and never hands over is one person singing under a marker, which
-    is what a converted solo song looks like.
+    The body alone says so, as it does for Ultrastar Deluxe (`USong.pas` sets `isDuet` on a
+    "P" line among the notes): the singer headers name the parts of a duet and make none, so
+    a file that has them over an undivided body is sung as a solo. *Two* different singer
+    numbers are needed — a file that opens with "P1" and never hands over is one person
+    singing under a marker, which is what a converted solo song looks like.
     """
-    if any(first in tags and second in tags for first, second in _DUET_HEADER_PAIRS):
-        return True
     singers: set[int] = set()
     for line in text.splitlines():
         stripped = line.strip().lstrip(_BOM_CHARACTER)

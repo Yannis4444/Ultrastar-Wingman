@@ -162,13 +162,17 @@ async def test_a_rescan_keeps_the_replay_gain_of_the_same_audio_file(
     assert (second.replay_gain_db, second.replay_gain_peak) == (None, None)
 
 
+# Headers that name the parts, and the body lines that make them parts of a duet.
+NAMED_DUET = "#DUETSINGERP1:Her\n#DUETSINGERP2:Him\nP1\n: 0 4 0 la\nP2\n"
+
+
 async def test_the_duet_flag_comes_off_the_txt(
     session: AsyncSession,
     session_factory: async_sessionmaker[AsyncSession],
     tmp_path: Path,
 ) -> None:
     library = tmp_path / "songs"
-    make_song_dir(library, "duet", tags="#DUETSINGERP1:Her\n#DUETSINGERP2:Him\n")
+    make_song_dir(library, "duet", tags=NAMED_DUET)
     make_song_dir(library, "solo")
     await configure(session, library)
 
@@ -188,7 +192,7 @@ async def test_a_rescan_fills_the_singer_names_and_follows_an_edit(
 ) -> None:
     """0042 adds the two columns empty, and the next scan fills them from the same txt."""
     library = tmp_path / "songs"
-    make_song_dir(library, "duet", tags="#DUETSINGERP1:Her\n#DUETSINGERP2:Him\n")
+    make_song_dir(library, "duet", tags=NAMED_DUET)
     await configure(session, library)
     await scan_library(session_factory)
     async with session_factory() as other:
@@ -225,7 +229,7 @@ async def test_a_rescan_fills_the_duet_flag_the_migration_only_placeheld(
     next scan reads the real value out of the file again.
     """
     library = tmp_path / "songs"
-    make_song_dir(library, "duet", tags="#DUETSINGERP1:Her\n#DUETSINGERP2:Him\n")
+    make_song_dir(library, "duet", tags=NAMED_DUET)
     make_song_dir(library, "solo")
     await configure(session, library)
     await scan_library(session_factory)
