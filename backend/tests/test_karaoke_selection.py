@@ -7,7 +7,7 @@ fake USDX of `test_karaoke_api`, so a selection that starts a song really starts
 """
 
 import asyncio
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -1940,6 +1940,17 @@ async def test_every_slot_of_a_duet_says_its_part_and_the_start_keeps_it(
     assert [names["P1"], names["P2"], names["P3"]] == ["-", "Alice", "Bob"]
 
 
+def lying(
+    **cards: selection.CardOnSlot,
+) -> Callable[[], Awaitable[dict[str, selection.CardOnSlot]]]:
+    """The cards on the slot readers, by color, as `devices.cards_on_slots` answers them."""
+
+    async def read() -> dict[str, selection.CardOnSlot]:
+        return cards
+
+    return read
+
+
 async def set_colors(client: AsyncClient, colors: str | None) -> None:
     response = await client.patch("/api/v1/settings/karaoke.player_colors", json={"value": colors})
     assert response.status_code == 200, response.text
@@ -2015,12 +2026,13 @@ async def test_new_slot_colors_keep_the_cards_and_find_the_ones_already_lying_th
 
     await selection.reconfigure_slots(
         session,
-        {
-            "red": selection.CardOnSlot(uid="A1", player_id=alice),
-            "yellow": selection.CardOnSlot(uid="B2", player_id=bob),
+        ["blue", "red"],
+        lying(
+            red=selection.CardOnSlot(uid="A1", player_id=alice),
+            yellow=selection.CardOnSlot(uid="B2", player_id=bob),
             # A reader wired to a color nobody sings with.
-            "blue": selection.CardOnSlot(uid="C3", player_id=None),
-        },
+            blue=selection.CardOnSlot(uid="C3", player_id=None),
+        ),
     )
 
     slots = await current_slots()
@@ -2044,12 +2056,12 @@ async def test_a_slot_added_under_a_countdown_stops_it(
 
     # The same two the other way round: the room is as full as it was, and counts on.
     await SettingsService(session).set("karaoke.player_colors", "red,blue")
-    await selection.reconfigure_slots(session)
+    await selection.reconfigure_slots(session, ["blue", "red"], lying())
     counting = await selection.current_selection()
     assert counting is not None and counting.auto_start_at is not None
 
     await SettingsService(session).set("karaoke.player_colors", "red,blue,green")
-    await selection.reconfigure_slots(session)
+    await selection.reconfigure_slots(session, ["red", "blue"], lying())
     stopped = await selection.current_selection()
     assert stopped is not None and stopped.auto_start_at is None
     await asyncio.wait_for(selection.wait_for_auto_start(), timeout=5)

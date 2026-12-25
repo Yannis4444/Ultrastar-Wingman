@@ -26,7 +26,7 @@ import asyncio
 import contextlib
 import logging
 import secrets
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Literal
@@ -486,15 +486,25 @@ async def set_slots(
 
 
 async def reconfigure_slots(
-    session: AsyncSession, device_slots: Mapping[str, CardOnSlot] | None = None
+    session: AsyncSession,
+    previous: Sequence[str],
+    read_cards: Callable[[], Awaitable[Mapping[str, CardOnSlot]]],
 ) -> None:
-    """The host changed the slot colors (`karaoke.player_colors`) while a selection may be
-    open: give it the slots a song started now would have, in the new order.
+    """The host changed the slot colors (`karaoke.player_colors`) from `previous` while a
+    selection may be open: give it the slots a song started now would have, in the new order.
 
     A color that is still there keeps whoever stands on it and the card on its reader; one
-    that is gone takes its singer with it, because no microphone is left for them. A new color
-    is empty, unless a card already lies on the reader wired to it (`device_slots`, as when a
-    selection opens): that card has not moved, so no report would ever put it there.
+    that is gone takes its singer with it, because no microphone is left for them. A color the
+    host just added takes the card already lying on the reader wired to it: that card has not
+    moved, so no report would ever put it there. A tap on a phone may have rebuilt the slots
+    for the new colors before this runs, which is why the added ones are told by `previous`
+    too and not by the selection alone.
+
+    `read_cards` answers what lies on the slot readers, and is asked with the lock held. A
+    device says a card moved right after it has recorded it, and that waits for this lock: so
+    whatever moves while the slots are rebuilt is applied on top of them. Read any earlier, a
+    card lifted in between would be put on a slot that no later report empties. The devices
+    module never waits for this lock while it holds its own.
 
     Like the phone's own changes this starts no countdown and ends one the room is no longer
     full for.
@@ -504,18 +514,20 @@ async def reconfigure_slots(
         if _selection is None:
             return
         configured = await service.slot_colors(session)
-        if configured == [slot.color for slot in _selection.slots]:
-            return
+        stood = _standing(_selection.slots)
         before = {slot.color: slot for slot in _selection.slots}
         slots = [
             before.get(color) or _Slot(color=color, player=None, card_uid=None)
             for color in configured
         ]
-        for color, card in (device_slots or {}).items():
+        added = {color for color in configured if color not in before or color not in previous}
+        for color, card in (await read_cards()).items() if added else ():
             slot = _slot_of_states(slots, color)
-            if slot is not None and color not in before:
+            if slot is not None and color in added and slot.card_uid != card.uid:
                 _put_on_slot(slots, slot, await _player_row(session, card.player_id), card.uid)
         _selection.slots = slots
+        if _standing(slots) == stood:
+            return
         # Also what the clients tell the newer of two selections by.
         _touch(_selection)
         _refresh_auto_start(_selection, None, None)
@@ -1310,6 +1322,15 @@ async def _player_row(session: AsyncSession, player_id: str | None) -> PlayerRea
         return None
     player = await session.get(Player, player_id)
     return None if player is None else read_player(player)
+
+
+def _standing(slots: list[_Slot]) -> list[tuple[str, str | None, str | None]]:
+    """The slots as something to compare: each color, who stands on it and which card lies
+    there."""
+    return [
+        (slot.color, None if slot.player is None else slot.player.id, slot.card_uid)
+        for slot in slots
+    ]
 
 
 def _put_on_slot(
