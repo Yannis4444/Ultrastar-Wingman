@@ -24,7 +24,7 @@ from .db import Base
 from .downloads.video_quality import DEFAULT_VIDEO_FORMAT, validate_video_format
 from .downloads.ytdlp_arguments import COOKIE_BROWSERS, validate_ytdlp_args
 from .join_url import validate_base_url, validate_join_url, validate_web_address
-from .karaoke.slots import DEFAULT_SLOT_COLORS_SETTING, validate_slot_colors
+from .karaoke.slots import DEFAULT_SLOT_COLORS_SETTING, SLOT_COLORS_SETTING, validate_slot_colors
 from .karaoke.weighting import FAIR_WISHES, REST_SKIPPED
 from .sound import (
     EFFECTS_VOLUME,
@@ -451,7 +451,7 @@ register(
 
 register(
     SettingDefinition(
-        key="karaoke.player_colors",
+        key=SLOT_COLORS_SETTING,
         value_type=str,
         default=DEFAULT_SLOT_COLORS_SETTING,
         group="Karaoke",

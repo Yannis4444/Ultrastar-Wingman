@@ -485,6 +485,43 @@ async def set_slots(
         return _read(selection)
 
 
+async def reconfigure_slots(
+    session: AsyncSession, device_slots: Mapping[str, CardOnSlot] | None = None
+) -> None:
+    """The host changed the slot colors (`karaoke.player_colors`) while a selection may be
+    open: give it the slots a song started now would have, in the new order.
+
+    A color that is still there keeps whoever stands on it and the card on its reader; one
+    that is gone takes its singer with it, because no microphone is left for them. A new color
+    is empty, unless a card already lies on the reader wired to it (`device_slots`, as when a
+    selection opens): that card has not moved, so no report would ever put it there.
+
+    Like the phone's own changes this starts no countdown and ends one the room is no longer
+    full for.
+    """
+    async with _lock:
+        await _expire_locked()
+        if _selection is None:
+            return
+        configured = await service.slot_colors(session)
+        if configured == [slot.color for slot in _selection.slots]:
+            return
+        before = {slot.color: slot for slot in _selection.slots}
+        slots = [
+            before.get(color) or _Slot(color=color, player=None, card_uid=None)
+            for color in configured
+        ]
+        for color, card in (device_slots or {}).items():
+            slot = _slot_of_states(slots, color)
+            if slot is not None and color not in before:
+                _put_on_slot(slots, slot, await _player_row(session, card.player_id), card.uid)
+        _selection.slots = slots
+        # Also what the clients tell the newer of two selections by.
+        _touch(_selection)
+        _refresh_auto_start(_selection, None, None)
+        await _broadcast_locked()
+
+
 async def start_selection(
     session: AsyncSession,
     session_factory: async_sessionmaker[AsyncSession],

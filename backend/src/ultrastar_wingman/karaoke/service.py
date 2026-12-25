@@ -32,7 +32,7 @@ from .colors import color_index
 from .launcher import KaraokeLauncher, LaunchSlot
 from .model import SESSION_GAP, KaraokeSession, Score, Sing, placements
 from .schema import CurrentSing, ScoreRead, SlotRead, read_score
-from .slots import duet_part, parse_slot_colors
+from .slots import SLOT_COLORS_SETTING, duet_part, parse_slot_colors
 from .usdx import EMPTY_SLOT_NAME, UsdxLauncher
 from .usdx_paths import UsdxStartError, resolve_usdx_paths
 
@@ -129,7 +129,7 @@ async def slot_colors(session: AsyncSession) -> list[str]:
     """The configured singing slots, in order — the source of truth for how many people
     sing at once and in which colors. Stored as one setting, validated on the way in, so
     this can only ever be a list USDX understands."""
-    return parse_slot_colors(str(await SettingsService(session).get("karaoke.player_colors")))
+    return parse_slot_colors(str(await SettingsService(session).get(SLOT_COLORS_SETTING)))
 
 
 async def resolve_slots(

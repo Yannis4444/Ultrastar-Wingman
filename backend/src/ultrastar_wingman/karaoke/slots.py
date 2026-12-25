@@ -24,6 +24,9 @@ DEFAULT_SLOT_COLORS: tuple[str, ...] = COLOR_NAMES[:4]
 
 SEPARATOR = ","
 
+# The setting that holds the list.
+SLOT_COLORS_SETTING = "karaoke.player_colors"
+
 
 class InvalidSlotColorsError(ValueError):
     """The configured color list is not something USDX could be pointed at."""

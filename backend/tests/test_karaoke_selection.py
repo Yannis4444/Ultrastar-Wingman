@@ -1940,6 +1940,121 @@ async def test_every_slot_of_a_duet_says_its_part_and_the_start_keeps_it(
     assert [names["P1"], names["P2"], names["P3"]] == ["-", "Alice", "Bob"]
 
 
+async def set_colors(client: AsyncClient, colors: str | None) -> None:
+    response = await client.patch("/api/v1/settings/karaoke.player_colors", json={"value": colors})
+    assert response.status_code == 200, response.text
+
+
+async def test_new_slot_colors_reach_the_open_selection(
+    client: AsyncClient,
+    session: AsyncSession,
+    configured: FakeUsdx,
+    song: str,
+    broadcast_events: list[dict[str, object]],
+) -> None:
+    """Red was the second slot, part 2 of the duet, and is the first one now: what the room
+    reads before Play has to be what USDX is given."""
+    await make_duet(session, song)
+    alice = await add_player(client, "Alice")
+    bob = await add_player(client, "Bob")
+    opened = await open_selection(
+        client,
+        song,
+        [{"color": "blue", "player_id": bob["id"]}, {"color": "red", "player_id": alice["id"]}],
+    )
+    before = opened["selection"]
+
+    await set_colors(client, "red,green")
+
+    now = selection_events(broadcast_events)[-1]["selection"]
+    assert [slot["color"] for slot in now["slots"]] == ["red", "green"]
+    # Bob's microphone is gone, and he with it.
+    assert (player_names(now["slots"]), parts(now["slots"])) == (["Alice", None], [1, 2])
+    # The same selection, and a newer state of it: that is how a phone orders the two.
+    assert now["opened_at"] == before["opened_at"]
+    assert now["updated_at"] > before["updated_at"]
+
+    started = await client.post(
+        "/api/v1/karaoke/selection/start", json={"token": opened["token"], "force": False}
+    )
+    assert started.status_code == 202, started.text
+    await service.wait_for_sing_end()
+    assert configured.config()["Name"]["P1"] == "Alice"
+    assert started.json()["slots"][0]["part"] == 1
+
+
+async def test_the_same_slot_colors_again_leave_the_selection_alone(
+    client: AsyncClient, song: str, broadcast_events: list[dict[str, object]]
+) -> None:
+    await set_colors(client, TWO_SLOTS)
+    opened = await open_selection(client, song)
+    told = len(selection_events(broadcast_events))
+
+    await set_colors(client, TWO_SLOTS)
+
+    assert len(selection_events(broadcast_events)) == told
+    assert await selection.current_selection() is not None
+    await close_selection(client, opened["token"])
+    # Nobody is picking: there is nothing to change and nothing to say.
+    told = len(selection_events(broadcast_events))
+    await set_colors(client, None)
+    assert len(selection_events(broadcast_events)) == told
+
+
+async def test_new_slot_colors_keep_the_cards_and_find_the_ones_already_lying_there(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    configured: FakeUsdx,
+    song: str,
+) -> None:
+    alice = await add_player_row(session, "Alice")
+    bob = await add_player_row(session, "Bob")
+    await two_slot_selection(session, song)
+    await selection.card_placed_on_slot(session_factory, "red", "A1", alice)
+    await SettingsService(session).set("karaoke.player_colors", "green,red,yellow")
+
+    await selection.reconfigure_slots(
+        session,
+        {
+            "red": selection.CardOnSlot(uid="A1", player_id=alice),
+            "yellow": selection.CardOnSlot(uid="B2", player_id=bob),
+            # A reader wired to a color nobody sings with.
+            "blue": selection.CardOnSlot(uid="C3", player_id=None),
+        },
+    )
+
+    slots = await current_slots()
+    assert [slot["color"] for slot in slots] == ["green", "red", "yellow"]
+    assert player_names(slots) == [None, "Alice", "Bob"]
+    assert card_uids() == [None, "A1", "B2"]
+
+
+async def test_a_slot_added_under_a_countdown_stops_it(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    configured: FakeUsdx,
+    song: str,
+) -> None:
+    alice = await add_player_row(session, "Alice")
+    bob = await add_player_row(session, "Bob")
+    await two_slot_selection(session, song)
+    later = selection.AutoStart(delay_s=30)
+    await selection.card_placed_on_slot(session_factory, "blue", "A1", alice, auto_start=later)
+    await selection.card_placed_on_slot(session_factory, "red", "B2", bob, auto_start=later)
+
+    # The same two the other way round: the room is as full as it was, and counts on.
+    await SettingsService(session).set("karaoke.player_colors", "red,blue")
+    await selection.reconfigure_slots(session)
+    counting = await selection.current_selection()
+    assert counting is not None and counting.auto_start_at is not None
+
+    await SettingsService(session).set("karaoke.player_colors", "red,blue,green")
+    await selection.reconfigure_slots(session)
+    stopped = await selection.current_selection()
+    assert stopped is not None and stopped.auto_start_at is None
+    await asyncio.wait_for(selection.wait_for_auto_start(), timeout=5)
+
+
 async def test_the_parts_come_and_go_with_the_song_a_respin_lands_on(
     client: AsyncClient,
     session: AsyncSession,
