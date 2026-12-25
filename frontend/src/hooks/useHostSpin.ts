@@ -2,7 +2,6 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { SelectionRead, SongRead, SpinRequest } from "../api";
 import {
-  listKaraokeSlotsOptions,
   listPlayersOptions,
   openPlayerSelectionMutation,
   pickPlayerSelectionMutation,
@@ -14,6 +13,7 @@ import { parseServerTime } from "../duration";
 import { errorDetail } from "../errors";
 import { rememberedAssignment, slotBody } from "../playerSlots";
 import { lostReason, selectionMessage } from "../selectionErrors";
+import { useKaraokeSlots } from "./useKaraokeSlots";
 import { useOtherSelection } from "./useOtherSelection";
 import {
   latest,
@@ -159,7 +159,7 @@ export function useHostSpin({ active }: { active: boolean }): HostSpin {
   const auth = useAuth();
   // The remembered group seeds the selection the way the player selection's
   // own open does, so Play lands on the board the room had last time.
-  const slots = useQuery({ ...listKaraokeSlotsOptions(), enabled: active });
+  const slots = useKaraokeSlots(active);
   const players = useQuery({ ...listPlayersOptions(), enabled: active });
 
   const [phase, setPhase] = useState<HostSpinPhase>("idle");
@@ -217,10 +217,11 @@ export function useHostSpin({ active }: { active: boolean }): HostSpin {
   const playerRows = players.data?.players;
   const slotColors = slots.data?.slots;
   // A list that failed is no reason to keep SPIN off: the room opens with
-  // nobody remembered instead.
+  // nobody remembered instead. Slots the host has just changed are one: a
+  // remembered singer on a color that is gone would refuse the spin.
   const ready =
     (playerRows !== undefined || players.isError) &&
-    (slotColors !== undefined || slots.isError);
+    (slots.current || slots.isError);
 
   /**
    * Take the room's lock with a spin over `request`, the remembered group

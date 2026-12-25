@@ -7,6 +7,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { listKaraokeSlotsQueryKey } from "./api/@tanstack/react-query.gen";
 import App from "./App";
 import { meResponse, userRead } from "./test/auth";
 import { FakeSocket } from "./test/fakeSocket";
@@ -165,6 +166,28 @@ test("a groups change makes every open page read who it is again", async () => {
   await waitFor(() =>
     expect(vi.mocked(getMe).mock.calls.length).toBeGreaterThan(before),
   );
+});
+
+test("new slot colors mark the slots out of date wherever they were read", async () => {
+  const client = new QueryClient();
+  const key = listKaraokeSlotsQueryKey();
+  // Read by a picker that has been closed since.
+  client.setQueryData(key, { slots: [], player_counts: [] });
+  renderApp("/", client);
+  const outdated = () => client.getQueryState(key)?.isInvalidated;
+
+  act(() =>
+    FakeSocket.deliver({ event: "setting.changed", key: "sound.effects" }),
+  );
+  expect(outdated()).toBe(false);
+
+  act(() =>
+    FakeSocket.deliver({
+      event: "setting.changed",
+      key: "karaoke.player_colors",
+    }),
+  );
+  expect(outdated()).toBe(true);
 });
 
 test("without an answer to who is reading, every page says so and asks again", async () => {

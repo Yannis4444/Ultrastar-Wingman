@@ -2,8 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { PlayerRead, SelectionRead, SongRead } from "../api";
 import {
-  listKaraokeSlotsOptions,
-  listKaraokeSlotsQueryKey,
   listPlayersOptions,
   listPlayersQueryKey,
   openPlayerSelectionMutation,
@@ -14,6 +12,7 @@ import { useAuth } from "../auth";
 import { partLabel, samePartHint } from "../duet";
 import { parseServerTime } from "../duration";
 import { errorDetail, usdxProblems } from "../errors";
+import { useKaraokeSlots } from "../hooks/useKaraokeSlots";
 import { useOtherSelection } from "../hooks/useOtherSelection";
 import {
   latest,
@@ -22,7 +21,7 @@ import {
   type SelectionLostReason,
 } from "../hooks/useSelectionLock";
 import { useSelectorStatus } from "../hooks/useSelectorStatus";
-import { useWingmanEvent, type WingmanEvent } from "../hooks/useWingmanEvents";
+import { useWingmanEvent } from "../hooks/useWingmanEvents";
 import {
   rememberedAssignment,
   slotBody,
@@ -44,10 +43,6 @@ import Modal from "./Modal";
 import PlayerAvatar from "./PlayerAvatar";
 import UsdxSetupGuide from "./UsdxSetupGuide";
 import "./PlayerSelection.css";
-
-interface SettingChanged extends WingmanEvent {
-  key: string;
-}
 
 /** The hint a tap on a slot a card holds is answered with. */
 const HELD_HINT = "That slot is held by a card on the player selector.";
@@ -121,22 +116,15 @@ export default function PlayerSelection({
   const selector = useSelectorStatus();
   // The host's setting decides how many people sing and in which colors. The
   // open selection carries the same colors; this is what has their hex, and
-  // what seeds the very first request.
-  const slots = useQuery(listKaraokeSlotsOptions());
+  // what seeds the very first request. The host can change them under the open
+  // picker: the selection brings the new ones along, and the app's one listener
+  // has these read again.
+  const slots = useKaraokeSlots();
   const players = useQuery(listPlayersOptions());
   // The line under the list sends whoever is missing to the host: once the host
   // has added them, they are here without the picker being opened again.
   useWingmanEvent("players.changed", () => {
     void queryClient.invalidateQueries({ queryKey: listPlayersQueryKey() });
-  });
-
-  // The host can change the slots under the open picker. The selection brings the
-  // new ones along by itself; the color of one that was not there before is here.
-  useWingmanEvent<SettingChanged>("setting.changed", ({ key }) => {
-    if (key === "karaoke.player_colors")
-      void queryClient.invalidateQueries({
-        queryKey: listKaraokeSlotsQueryKey(),
-      });
   });
 
   // An adopted selection is already open: straight to picking on it.
@@ -397,14 +385,17 @@ export default function PlayerSelection({
   const { mutate: openSelection } = open;
   const playerRows = players.data?.players;
   const slotColors = slots.data?.slots;
+  const slotsCurrent = slots.current;
 
-  // Opened once both lists are in: the remembered assignment is filtered
+  // Opened once both lists are in and the slots are not known to be out of
+  // date: the remembered assignment is filtered
   // against them first, so a player who left the party since cannot 404 the
   // request that opens the evening's next song. Not in adopt mode: the
   // selection is open, and `openedRef` says so from the start.
   useEffect(() => {
     if (openedRef.current) return;
     if (playerRows === undefined || slotColors === undefined) return;
+    if (!slotsCurrent) return;
     openedRef.current = true;
     const colors = slotColors.map((color) => color.name);
     openSelection({
@@ -413,7 +404,7 @@ export default function PlayerSelection({
         slots: slotBody(colors, rememberedAssignment(playerRows, colors)),
       },
     });
-  }, [openSelection, playerRows, slotColors, song.id]);
+  }, [openSelection, playerRows, slotColors, slotsCurrent, song.id]);
 
   /**
    * What the next tap builds on: what this phone last asked for, with every
@@ -509,12 +500,13 @@ export default function PlayerSelection({
 
   /**
    * Take the room's lock, either from somebody else or after losing it. With a
-   * selection on the screen its own slots are what comes back; without one —
-   * nothing was ever drawn here — the stored configuration is.
+   * selection on the screen whoever stood on it comes back; without one —
+   * nothing was ever drawn here — the remembered group does. The slots are the
+   * host's, who may have changed them since that selection went: its own are
+   * only used while the list has not answered.
    */
   const reopen = (force: boolean): void => {
-    const configured = slotColors?.map((color) => color.name) ?? [];
-    const colors = colorNames.length > 0 ? colorNames : configured;
+    const colors = slotColors?.map((color) => color.name) ?? colorNames;
     const next =
       desiredRef.current ??
       (selection !== null

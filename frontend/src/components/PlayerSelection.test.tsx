@@ -17,6 +17,7 @@ import type {
 } from "../api";
 import { AS, meResponse, userRead } from "../test/auth";
 import { FakeSocket } from "../test/fakeSocket";
+import { useSlotsChanged } from "../hooks/useKaraokeSlots";
 import PlayerSelection from "./PlayerSelection";
 import SongDetails from "./SongDetails";
 
@@ -181,14 +182,22 @@ function selectionWith(
   };
 }
 
-function renderSelection(onClose = vi.fn()) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+/** The app's one listener for the host's slot colors, which `App.tsx` mounts. */
+function SlotsListener() {
+  useSlotsChanged();
+  return null;
+}
+
+function newClient(): QueryClient {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
+
+function renderSelection(onClose = vi.fn(), client = newClient()) {
   // The setup guide links to /settings, so the selection needs a router around
   // it — the real app always has one.
   return render(
     <QueryClientProvider client={client}>
+      <SlotsListener />
       <MemoryRouter>
         <PlayerSelection song={SONG} onClose={onClose} />
       </MemoryRouter>
@@ -2134,13 +2143,13 @@ test("a tap that puts the second singer on the first one's part brings the hint"
   expect(await screen.findByText(SAME_PART)).toBeInTheDocument();
 });
 
-test("a slot the host takes away while it is picked is not filled", async () => {
-  renderSelection();
-  await screen.findByRole("button", { name: "Slot red: empty" });
-  fireEvent.click(slot("red"));
+const YELLOW = { name: "yellow", hex: "#E7E700" };
 
-  // The host leaves two slots, in another order.
-  const reads = listKaraokeSlots.mock.calls.length;
+/** The host stores other slot colors, and every phone hears of it. */
+function hostSets(...slots: typeof SLOTS): void {
+  listKaraokeSlots.mockResolvedValue({
+    data: { slots, player_counts: [1, 2, 3, 4, 6] },
+  });
   act(() =>
     FakeSocket.deliver({
       event: "setting.changed",
@@ -2148,12 +2157,33 @@ test("a slot the host takes away while it is picked is not filled", async () => 
       value: null,
     }),
   );
-  await waitFor(() =>
-    expect(listKaraokeSlots.mock.calls.length).toBeGreaterThan(reads),
-  );
+}
+
+/** The element that carries a slot's color bar. */
+function slotRow(color: string): HTMLElement {
+  const row = slot(color).closest<HTMLElement>("[style]");
+  if (row === null) throw new Error(`no color bar on ${color}`);
+  return row;
+}
+
+/** The bar of that color, spelled the way jsdom reads a style back. */
+function barOf(hex: string): string {
+  const probe = document.createElement("div");
+  probe.style.boxShadow = `inset 4px 0 0 ${hex}`;
+  return probe.style.boxShadow;
+}
+
+test("a slot the host takes away while it is picked is not filled", async () => {
+  renderSelection();
+  await screen.findByRole("button", { name: "Slot red: empty" });
+  fireEvent.click(slot("red"));
+
+  // The host leaves two slots, one of them new.
+  const reads = listKaraokeSlots.mock.calls.length;
+  hostSets(YELLOW, SLOTS[0]);
   broadcast(
     selectionWith(
-      ["green", "blue"].map((color) => ({
+      ["yellow", "blue"].map((color) => ({
         color,
         player: null,
         has_card: false,
@@ -2165,8 +2195,80 @@ test("a slot the host takes away while it is picked is not filled", async () => 
       screen.queryByRole("button", { name: /^Slot red/ }),
     ).not.toBeInTheDocument(),
   );
+  // The new slot has its color bar, for one read of the slots: the selection's
+  // own changes cost none.
+  await waitFor(() =>
+    expect(slotRow("yellow").style.boxShadow).toBe(barOf(YELLOW.hex)),
+  );
+  expect(listKaraokeSlots).toHaveBeenCalledTimes(reads + 1);
 
   fireEvent.click(within(grid()).getByRole("button", { name: "Alice" }));
   await waitFor(() => expect(setPlayerSelectionSlots).toHaveBeenCalled());
-  expect(putBody(0)).toEqual([{ color: "green", player_id: "aaa" }]);
+  expect(putBody(0)).toEqual([{ color: "yellow", player_id: "aaa" }]);
+});
+
+test("Pick again offers no slot the host has taken away since", async () => {
+  window.localStorage.setItem(
+    "wingman.playerSlots",
+    JSON.stringify({ blue: "bbb", red: "aaa" }),
+  );
+  renderSelection();
+  await screen.findByRole("button", { name: "Slot red: Alice" });
+
+  // The selection is over before the host changes the slots, so nothing brings
+  // the new ones to the board that is still drawn.
+  broadcast(null);
+  const reads = listKaraokeSlots.mock.calls.length;
+  hostSets(SLOTS[0], YELLOW);
+  await waitFor(() =>
+    expect(listKaraokeSlots).toHaveBeenCalledTimes(reads + 1),
+  );
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Pick again" }));
+
+  await waitFor(() => expect(openPlayerSelection).toHaveBeenCalledTimes(2));
+  expect(openPlayerSelection.mock.calls[1][0].body.slots).toEqual([
+    { color: "blue", player_id: "bbb" },
+  ]);
+});
+
+test("a picker opened after the slots changed waits for the new ones", async () => {
+  window.localStorage.setItem(
+    "wingman.playerSlots",
+    JSON.stringify({ blue: "bbb", red: "aaa" }),
+  );
+  const client = newClient();
+  const first = renderSelection(vi.fn(), client);
+  await screen.findByRole("button", { name: "Slot red: Alice" });
+  first.rerender(
+    <QueryClientProvider client={client}>
+      <SlotsListener />
+    </QueryClientProvider>,
+  );
+
+  // Nobody reads the slots now, so the change costs no request yet.
+  const reads = listKaraokeSlots.mock.calls.length;
+  hostSets(SLOTS[0], YELLOW);
+  expect(listKaraokeSlots).toHaveBeenCalledTimes(reads);
+
+  let answer: () => void = () => {};
+  listKaraokeSlots.mockImplementation(async () => {
+    await new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    return { data: { slots: [SLOTS[0], YELLOW], player_counts: [1, 2] } };
+  });
+  renderSelection(vi.fn(), client);
+  await waitFor(() =>
+    expect(listKaraokeSlots).toHaveBeenCalledTimes(reads + 1),
+  );
+  await act(async () => {});
+  // The old list is still in the cache, and known to be out of date.
+  expect(openPlayerSelection).toHaveBeenCalledTimes(1);
+
+  await act(async () => answer());
+  await waitFor(() => expect(openPlayerSelection).toHaveBeenCalledTimes(2));
+  expect(openPlayerSelection.mock.calls[1][0].body.slots).toEqual([
+    { color: "blue", player_id: "bbb" },
+  ]);
 });
