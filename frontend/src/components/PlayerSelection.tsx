@@ -168,6 +168,8 @@ export default function PlayerSelection({
   const pendingRef = useRef(false);
   const queuedRef = useRef<Assignment | null>(null);
   const desiredRef = useRef<Assignment | null>(null);
+  // What the last refused write said, until one succeeds.
+  const refusedWriteRef = useRef<string | null>(null);
 
   // What somebody else is picking, so the blocked head can name their song and
   // move on once they are done.
@@ -255,12 +257,15 @@ export default function PlayerSelection({
     setPhase("lost");
   };
 
-  /** What a refused request says, with whatever it proved stale read again. */
-  const refuse = (error: unknown, fallback: string): void => {
-    setNotice(selectionMessage(error, fallback, auth.user));
+  /** Says why a request was refused, and has whatever it proved stale read
+   *  again. Returns the sentence. */
+  const refuse = (error: unknown, fallback: string): string => {
+    const message = selectionMessage(error, fallback, auth.user);
+    setNotice(message);
     if (playerIsGone(error))
       void queryClient.invalidateQueries({ queryKey: listPlayersQueryKey() });
     if (songIsGone(error)) setPhase("gone");
+    return message;
   };
 
   const open = useMutation({
@@ -284,7 +289,15 @@ export default function PlayerSelection({
 
   const write = useMutation({
     ...setPlayerSelectionSlotsMutation(),
-    onSuccess: apply,
+    onSuccess: (next) => {
+      apply(next);
+      // The singers have moved, so the line that they could not is over. Only
+      // that one: a tap says nothing about why Play was refused.
+      const refused = refusedWriteRef.current;
+      refusedWriteRef.current = null;
+      if (refused !== null)
+        setNotice((shown) => (shown === refused ? null : shown));
+    },
     onError: (error, { body }) => {
       // The selection this write was for is not this phone's any more, and the
       // head already says why, or a fresh one has been opened since.
@@ -300,7 +313,7 @@ export default function PlayerSelection({
         lose(reason);
         return;
       }
-      refuse(error, "Could not move the singers.");
+      refusedWriteRef.current = refuse(error, "Could not move the singers.");
     },
     onSettled: (_data, _error, { body }) => {
       // The queue is the fresh selection's by now: `lose` emptied the old one.

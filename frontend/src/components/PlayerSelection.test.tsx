@@ -2272,3 +2272,37 @@ test("a picker opened after the slots changed waits for the new ones", async () 
     { color: "blue", player_id: "bbb" },
   ]);
 });
+
+test("a tap that lands takes the last one's failure off the screen", async () => {
+  setPlayerSelectionSlots.mockRejectedValueOnce(new TypeError("no network"));
+  renderSelection();
+  await screen.findByRole("button", { name: "Slot blue: empty" });
+  fireEvent.click(within(grid()).getByRole("button", { name: "Alice" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not move the singers.",
+  );
+
+  fireEvent.click(within(grid()).getByRole("button", { name: "Alice" }));
+
+  await screen.findByRole("button", { name: "Slot blue: Alice" });
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+test("a tap leaves the reason Play was refused on the screen", async () => {
+  startPlayerSelection.mockRejectedValueOnce(new TypeError("no network"));
+  renderSelection();
+  await screen.findByRole("button", { name: "Slot blue: empty" });
+  fireEvent.click(within(grid()).getByRole("button", { name: "Alice" }));
+  await screen.findByRole("button", { name: "Slot blue: Alice" });
+  fireEvent.click(screen.getByRole("button", { name: "Play" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Could not start the song.",
+  );
+
+  fireEvent.click(within(grid()).getByRole("button", { name: "Bob" }));
+
+  await screen.findByRole("button", { name: "Slot red: Bob" });
+  expect(screen.getByRole("alert")).toHaveTextContent(
+    "Could not start the song.",
+  );
+});
