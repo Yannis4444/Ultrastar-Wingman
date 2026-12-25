@@ -363,7 +363,9 @@ test.each<[string, Partial<BackupStatus>]>([
   });
   renderPage();
 
-  await screen.findByText(/is in the before-restore-new folder/);
+  await screen.findByText(
+    /^The data a restore replaced is in the before-restore-new folder/,
+  );
   expect(
     screen.getAllByRole("link", { name: /How to take back a restore/ }),
   ).toHaveLength(1);
@@ -376,7 +378,7 @@ test("replaced data that is gone is not mentioned", async () => {
   renderPage();
 
   await screen.findByText(/was restored on/);
-  expect(screen.queryByText(/What the last restore replaced/)).toBeNull();
+  expect(screen.queryByText(/The data a restore replaced/)).toBeNull();
 });
 
 test("the same file can be chosen again", async () => {

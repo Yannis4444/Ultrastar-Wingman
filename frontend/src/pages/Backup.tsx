@@ -234,11 +234,12 @@ function Restore({
       )}
 
       {/* Whatever happened since: the documentation sends the host here for
-          the name of the folder. */}
+          the name of the folder. "A restore", because it need not be the last
+          one, which may have failed or been taken back. */}
       {status.previous_data !== null && (
         <p className="section-note backup-previous">
-          What the last restore replaced is in the {status.previous_data} folder
-          of Wingman's data folder.{" "}
+          The data a restore replaced is in the {status.previous_data} folder of
+          Wingman's data folder.{" "}
           <ExternalLink href={docsUrl(DOCS_LINKS.takeBackRestore)}>
             How to take back a restore
           </ExternalLink>
