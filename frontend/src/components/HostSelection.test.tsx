@@ -829,3 +829,25 @@ test("the parts wait for the reel, which they would give away", async () => {
     ]),
   );
 });
+
+test("the parts come up when the reel lands on its own clock", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  getPlayerSelection.mockResolvedValue({
+    data: {
+      selection: spun(1, Date.now(), { song: DUET, slots: DUET_SLOTS }),
+    },
+  });
+  renderStage();
+  await reelRuns();
+  expect(parts()).toEqual([null, null, null]);
+
+  act(() => vi.advanceTimersByTime(REVEAL_MS));
+
+  await waitFor(() =>
+    expect(parts()).toEqual([
+      "Part 1 · Barbie",
+      "Part 2 · Ken",
+      "Part 1 · Barbie",
+    ]),
+  );
+});
