@@ -968,7 +968,7 @@ saved) where a jump to the top would throw away the place they were working in.
   the file and what is not, the one full-strength line under a gold `alert` saying that it holds
   passwords, and the page's one primary. *Restore a backup*: what a restore does, then its state
   as words behind a 2px `--highlight-blue-light` rule (`.backup-state`: the backup that waits
-  with the three steps, the last of which is the host's or an account's, and **Cancel restore**, or how the last one went and which folder holds what it replaced; a failed one is an
+  with the three steps, the last of which is the host's or an account's, and **Cancel restore**, or how the last one went; a failed one is an
   `.error-notice`), then the file `.button`, which asks through a danger `ConfirmModal` before it
   sends anything. A refusal is the backend's own sentence.
 - **Settings** is a status list: seven groups, each a `<details class="settings-group">`

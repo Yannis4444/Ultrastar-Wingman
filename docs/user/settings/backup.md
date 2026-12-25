@@ -44,8 +44,9 @@ own program paths and yt-dlp options.
 4. Close the Wingman window on the karaoke PC.
 5. Start Wingman again.
 
-The host screen opens in the PC's browser with its rights, as on every start. On
-any other browser, log in to an account from the backup.
+The host screen opens on the PC with its rights. If it does not, open the host
+link from the Wingman window. On any other browser, log in to an account from the
+backup.
 
 Nothing changes before Wingman starts again. Until then, **Cancel restore** keeps
 everything as it is. Afterward the page says what was restored.
@@ -55,16 +56,24 @@ If a restore fails, Wingman starts with the data it had, and the page says why.
 ## Take back a restore
 
 Wingman keeps what a restore replaced in its
-[data folder](../integrate/files.md#the-data-folder). The **Backup** page names
-the folder, usually `before-restore`. The next restore replaces that copy.
+[data folder](../integrate/files.md#the-data-folder). The next restore replaces
+that copy.
 
 Taking it back loses everything done since the restore.
 
-1. Close Wingman.
-2. In the data folder, delete `avatars`, `achievement_icons`,
+1. Open **User** > **Backup** and note the folder it names under **Restore a
+   backup**. It is `before-restore` or `before-restore-new`.
+2. Close Wingman.
+3. In the data folder, delete `avatars`, `achievement_icons`,
    `last-restore.json`, and every file whose name starts with `wingman.db`.
-3. Move everything from `before-restore` into the data folder.
-4. Start Wingman.
+4. Move everything from the folder you noted into the data folder.
+5. Start Wingman.
+
+## Go back to an older Wingman
+
+1. Close Wingman and move everything out of its data folder.
+2. Install the older version and start it.
+3. Restore a backup that version made.
 
 ## Move to another karaoke PC
 
@@ -81,8 +90,6 @@ their folders.
 ??? note "Less common cases"
     - **The backup is older than Wingman.** That works.
     - **The backup was made by a newer Wingman.** Update Wingman first.
-    - **You want the older Wingman back.** Empty its data folder, start it, and
-      restore a backup it made itself.
     - **Downloads that were waiting** when you made the backup show up as failed.
       Retry the ones you still want.
     - **Player selectors** keep working on the same PC. On a PC with another

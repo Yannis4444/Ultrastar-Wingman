@@ -6,8 +6,6 @@ description: Where Ultrastar Wingman keeps its data, what a backup holds, which 
 # Data folder, backup and environment variables
 
 Ultrastar Wingman keeps everything it remembers in one folder on the karaoke PC.
-Environment variables change that folder, the port, and the rest of what Wingman
-needs at startup.
 
 ## Environment variables
 
@@ -47,6 +45,7 @@ The console window names the folder at startup: `Data folder: ...`.
 | `bin\` | The yt-dlp and ffmpeg builds Wingman fetched |
 | `restore-pending\` | A backup the next start restores |
 | `before-restore\`, or `before-restore-new\` | What the last restore replaced |
+| `restore-applying\` | A restore was cut off, and `before-restore-new\` may hold your data. Delete nothing. Starting Wingman puts it back |
 | `restore-failed\` | A backup that failed to restore |
 | `last-restore.json` | How the last restore went |
 
@@ -70,15 +69,16 @@ curl --fail -X POST -b wingman.jar -o wingman-backup.zip \
 | `wingman.db` | The database without open logins |
 | `avatars/`, `achievement_icons/` | The pictures |
 
-To copy the data folder by hand, stop Wingman first.
+To copy the data folder by hand, or put a copy back in the same place, stop
+Wingman first.
 
 !!! warning
     Both hold passwords from the settings in plain text.
 
 ## Read the database
 
-`wingman.db` is SQLite. Open it read only. Its tables change with the app, so use
-the [REST API](rest-api.md) where you can.
+`wingman.db` is SQLite. Open it read only. Its tables change, so prefer the
+[REST API](rest-api.md).
 
 !!! example "List five songs with the sqlite3 command"
     The path needs forward slashes.
@@ -126,7 +126,7 @@ settings of the **Songs** group.
 | `#GAP`, `#BPM` | Without `#PREVIEWSTART`, they place the preview two seconds before the first note |
 | `#P1` and `#P2`, or `#DUETSINGERP1` and `#DUETSINGERP2` in older files | The names of a duet's two parts, `duet_singer_1` and `duet_singer_2` in the API. The headers alone make no duet: lines for two singers (`P1` and `P2`) among the notes do |
 
-A file header names a file inside the same folder. Anything else is ignored.
+A file header names a file inside the same folder.
 
 ## What Wingman writes to song folders
 
