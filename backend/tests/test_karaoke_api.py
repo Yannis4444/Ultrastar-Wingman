@@ -318,8 +318,8 @@ async def test_a_finished_song_records_scores_for_the_players_who_sang(
 
     assert started["song"]["id"] == song
     assert started["slots"] == [
-        {"color": "blue", "player": yannis},
-        {"color": "red", "player": alex},
+        {"color": "blue", "player": yannis, "part": None},
+        {"color": "red", "player": alex, "part": None},
     ]
 
     scores = list(await session.scalars(select(Score).order_by(Score.id)))
@@ -941,7 +941,50 @@ async def test_a_singer_on_a_slot_the_host_removed_is_refused(
     )
     await service.wait_for_sing_end()
     assert configured.config()["Game"]["Players"] == "1"
-    assert started["slots"] == [{"color": "blue", "player": player}]
+    assert started["slots"] == [{"color": "blue", "player": player, "part": None}]
+
+
+async def test_the_parts_of_a_duet_follow_the_player_numbers_usdx_gets(
+    client: AsyncClient,
+    session: AsyncSession,
+    configured: FakeUsdx,
+    song: str,
+    broadcast_events: list[dict[str, object]],
+) -> None:
+    """The order of the request is the order of the players, whatever the order of the colors:
+    a gap keeps its number, and an empty slot of a color the host does not use takes none."""
+    await SettingsService(session).set("karaoke.player_colors", "blue,red,green")
+    row = await session.get(Song, song)
+    assert row is not None
+    row.is_duet = True
+    await session.commit()
+    alice = await add_player(client, "Alice")
+    bob = await add_player(client, "Bob")
+
+    started = await sing(
+        client,
+        song,
+        [
+            {"color": "yellow", "player_id": None},
+            {"color": "green", "player_id": alice["id"]},
+            {"color": "blue", "player_id": None},
+            {"color": "red", "player_id": bob["id"]},
+        ],
+    )
+    current = (await client.get("/api/v1/karaoke/current")).json()["sing"]
+    await service.wait_for_sing_end()
+
+    names = configured.config()["Name"]
+    assert [names["P1"], names["P2"], names["P3"]] == ["Alice", "-", "Bob"]
+    assert started["slots"] == [
+        {"color": "green", "player": alice, "part": 1},
+        {"color": "blue", "player": None, "part": 2},
+        {"color": "red", "player": bob, "part": 1},
+    ]
+    told: Any = next(event for event in broadcast_events if event["event"] == "karaoke.started")
+    assert told["sing"]["slots"] == started["slots"]
+    # Read while the song ran, or right after it: the fake may be done already.
+    assert current is None or current["slots"] == started["slots"]
 
 
 async def test_the_same_slot_twice_is_refused(

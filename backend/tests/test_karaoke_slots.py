@@ -14,6 +14,7 @@ from ultrastar_wingman.karaoke.slots import (
     DEFAULT_SLOT_COLORS,
     PLAYER_COUNTS,
     InvalidSlotColorsError,
+    duet_part,
     format_slot_colors,
     parse_slot_colors,
 )
@@ -32,6 +33,15 @@ def test_the_defaults_are_usdx_own_first_four_colors() -> None:
 def test_every_count_usdx_accepts_parses(count: int) -> None:
     raw = format_slot_colors(COLOR_NAMES[:count])
     assert parse_slot_colors(raw) == list(COLOR_NAMES[:count])
+
+
+def test_the_parts_of_a_duet_alternate_by_player_number() -> None:
+    """USDX: `Track := PlayerIndex mod 2`, the index counted from 0."""
+    assert [duet_part(True, position) for position in range(1, 7)] == [1, 2, 1, 2, 1, 2]
+
+
+def test_a_song_that_is_no_duet_has_no_parts() -> None:
+    assert [duet_part(False, position) for position in range(1, 7)] == [None] * 6
 
 
 def test_surrounding_whitespace_and_empty_entries_are_tolerated() -> None:

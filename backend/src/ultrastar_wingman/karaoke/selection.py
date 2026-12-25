@@ -43,6 +43,7 @@ from ..songs.schema import SongRead, read_song, song_label
 from ..tags import service as tags
 from . import reel, service
 from .schema import CurrentSing, Scope, SelectionRead, SelectionSlotRead, SpinOrigin, SpinRead
+from .slots import duet_part
 
 logger = logging.getLogger(__name__)
 
@@ -794,9 +795,15 @@ def _read(selection: _Selection) -> SelectionRead:
         song=selection.song,
         slots=[
             SelectionSlotRead(
-                color=slot.color, player=slot.player, has_card=slot.card_uid is not None
+                color=slot.color,
+                player=slot.player,
+                has_card=slot.card_uid is not None,
+                part=duet_part(selection.song.is_duet, position),
             )
-            for slot in selection.slots
+            # Every configured slot goes to the sing flow in this order (`_slot_requests`), so
+            # a place here is the player number in USDX. Worked out on every read, because a
+            # respin puts another song on the same slots.
+            for position, slot in enumerate(selection.slots, start=1)
         ],
         opened_at=selection.opened_at,
         updated_at=selection.updated_at,

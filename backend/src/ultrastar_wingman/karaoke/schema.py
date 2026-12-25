@@ -27,6 +27,9 @@ class SlotRead(BaseModel):
 
     color: str
     player: PlayerRead | None
+    # The part of a duet this slot sings, 1 or 2 (`slots.duet_part`); None for any other song.
+    # Defaulted so the generated client keeps the field optional, like `SelectionRead.spin`.
+    part: int | None = None
 
 
 class CurrentSing(BaseModel):
@@ -53,6 +56,10 @@ class SelectionSlotRead(BaseModel):
     color: str
     player: PlayerRead | None
     has_card: bool
+    # The part of a duet this slot sings, 1 or 2 (`slots.duet_part`), on an empty slot too, so
+    # that somebody sees where to stand for it. None while the song is no duet, which a respin
+    # can change either way. Defaulted like `SlotRead.part`.
+    part: int | None = None
 
 
 class SpinRead(BaseModel):

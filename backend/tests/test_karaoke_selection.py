@@ -1886,6 +1886,84 @@ async def test_spinning_again_keeps_the_slots_and_bumps_the_id(
     assert again["opened_at"] == opened["selection"]["opened_at"]
 
 
+async def make_duet(session: AsyncSession, song_id: str) -> None:
+    row = await session.get(Song, song_id)
+    assert row is not None
+    row.is_duet = True
+    await session.commit()
+
+
+def parts(slots: list[dict[str, Any]]) -> list[int | None]:
+    return [slot["part"] for slot in slots]
+
+
+async def test_every_slot_of_a_duet_says_its_part_and_the_start_keeps_it(
+    client: AsyncClient,
+    session: AsyncSession,
+    configured: FakeUsdx,
+    song: str,
+    broadcast_events: list[dict[str, object]],
+) -> None:
+    """The empty slots too, so that somebody sees where to stand. A gap keeps its place on the
+    way into USDX's config, so what the selection said is what is sung."""
+    await make_duet(session, song)
+    alice = await add_player(client, "Alice")
+    bob = await add_player(client, "Bob")
+    opened = await open_selection(client, song)
+    assert parts(opened["selection"]["slots"]) == [1, 2, 1, 2]
+
+    response = await client.put(
+        "/api/v1/karaoke/selection/slots",
+        json={
+            "token": opened["token"],
+            "slots": [
+                {"color": "red", "player_id": alice["id"]},
+                {"color": "green", "player_id": bob["id"]},
+            ],
+        },
+    )
+    assert response.status_code == 200, response.text
+    moved = response.json()["slots"]
+    assert player_names(moved) == [None, "Alice", "Bob", None]
+    # The part belongs to the slot and not to who stands on it.
+    assert parts(moved) == [1, 2, 1, 2]
+    assert selection_events(broadcast_events)[-1]["selection"]["slots"] == moved
+
+    started = await client.post(
+        "/api/v1/karaoke/selection/start", json={"token": opened["token"], "force": False}
+    )
+    assert started.status_code == 202, started.text
+    await service.wait_for_sing_end()
+    sung = started.json()["slots"]
+    assert (player_names(sung), parts(sung)) == ([None, "Alice", "Bob", None], [1, 2, 1, 2])
+    names = configured.config()["Name"]
+    assert [names["P1"], names["P2"], names["P3"]] == ["-", "Alice", "Bob"]
+
+
+async def test_the_parts_come_and_go_with_the_song_a_respin_lands_on(
+    client: AsyncClient,
+    session: AsyncSession,
+    configured: FakeUsdx,
+    song: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    other = await add_second_song(session, configured)
+    await make_duet(session, other)
+    landings = iter([song, other, song])
+    record_draws(monkeypatch, land=lambda ids: next(landings))
+    clock = frozen_clock(monkeypatch)
+
+    opened = await open_spin(client, "all")
+    seen = [parts(opened["selection"]["slots"])]
+    for _ in range(2):
+        clock[0] += LANDED
+        response = await respin(client, opened["token"])
+        assert response.status_code == 200, response.text
+        seen.append(parts(response.json()["slots"]))
+
+    assert seen == [[None] * 4, [1, 2, 1, 2], [None] * 4]
+
+
 async def test_spinning_again_takes_the_openers_token_and_a_spun_selection(
     client: AsyncClient, song: str
 ) -> None:

@@ -32,7 +32,7 @@ from .colors import color_index
 from .launcher import KaraokeLauncher, LaunchSlot
 from .model import SESSION_GAP, KaraokeSession, Score, Sing, placements
 from .schema import CurrentSing, ScoreRead, SlotRead, read_score
-from .slots import parse_slot_colors
+from .slots import duet_part, parse_slot_colors
 from .usdx import EMPTY_SLOT_NAME, UsdxLauncher
 from .usdx_paths import UsdxStartError, resolve_usdx_paths
 
@@ -208,9 +208,12 @@ async def start_sing(
                 started_at=sing.started_at,
                 slots=[
                     SlotRead(
-                        color=slot.color, player=None if player is None else read_player(player)
+                        color=slot.color,
+                        player=None if player is None else read_player(player),
+                        part=duet_part(song.is_duet, position),
                     )
-                    for slot, player in resolved
+                    # The very list the launcher gets below, so a place here is a P number.
+                    for position, (slot, player) in enumerate(resolved, start=1)
                 ],
             ),
             launcher=launcher,
