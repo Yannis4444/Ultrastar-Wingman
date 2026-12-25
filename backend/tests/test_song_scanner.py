@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import wave
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from itertools import permutations
 from pathlib import Path
@@ -1268,15 +1269,34 @@ def test_the_pairs_do_not_depend_on_the_order_things_come_in(tmp_path: Path) -> 
         assert paired(rows[::-1], removed[::-1], list(order)) == expected
 
 
-def test_a_second_copy_that_stayed_where_it_was_did_not_move(tmp_path: Path) -> None:
+def test_a_second_copy_that_stayed_where_it_was_comes_after_the_one_that_is_gone(
+    tmp_path: Path,
+) -> None:
+    """However well its path fits; but a library that was copied, with every old copy still
+    there, is followed too."""
     a, b, c = (tmp_path / name / "Artist - Song" for name in "abc")
     rows = [listed("local:a", a), listed("local:b", b)]
     there = [row.txt_file for row in rows]
 
     assert paired(rows, [], [found(c)], frozenset(there[:1])) == {str(c): "local:b"}
-    assert paired(rows, [], [found(c)], frozenset(there)) == {}
-    # One alone is not asked: a library copied to another drive.
+    assert paired(rows, [], [found(c)], frozenset(there)) == {str(c): "local:a"}
     assert paired(rows[:1], [], [found(c)], frozenset(there)) == {str(c): "local:a"}
+
+    fits = tmp_path / "x" / "a" / "Artist - Song"
+    assert paired(rows, [], [found(fits)], frozenset(there[:1])) == {str(fits): "local:b"}
+    # And before every removed one.
+    old = was("local:old", tmp_path / "y" / "a" / "Artist - Song")
+    assert paired(rows[1:], [old], [found(fits)], frozenset(there)) == {str(fits): "local:b"}
+
+
+@pytest.mark.parametrize("backup", ["backup", "zbackup"])
+def test_of_two_equal_endings_the_one_as_deep_as_before_fits(tmp_path: Path, backup: str) -> None:
+    old = tmp_path / "D" / "songs" / "Artist - Song"
+    library = tmp_path / "E" / "songs" / "Artist - Song"
+    mirror = tmp_path / "E" / backup / "songs" / "Artist - Song"
+
+    for rows, removed in (([], [was("local:a", old)]), ([listed("local:a", old)], [])):
+        assert paired(rows, removed, [found(mirror), found(library)]) == {str(library): "local:a"}
 
 
 async def test_a_library_moved_while_it_was_not_listed_keeps_its_ids(
@@ -1697,3 +1717,133 @@ async def test_an_id_given_back_is_not_handed_to_another_folder_of_the_same_scan
     ids = await ids_by_directory(session)
     assert ids[str(song)] == "usdb:77"
     assert ids[str(another)].startswith("local:")
+
+
+@pytest.mark.parametrize("rescan_alone", [False, True])
+@pytest.mark.parametrize("connected", [True, False])
+@pytest.mark.parametrize("folders_of_it", [("Pop",), ("Pop", "Party")])
+async def test_a_library_copied_to_a_new_drive_takes_its_history_along(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+    folders_of_it: tuple[str, ...],
+    connected: bool,
+    rescan_alone: bool,
+) -> None:
+    """The songs folder is set to the copy, with the old drive still there or not, and a song in
+    one or in two folders of the library: each copy follows its own."""
+    old, new = tmp_path / "D" / "songs", tmp_path / "E" / "songs"
+    for folder in folders_of_it:
+        make_song_dir(old / folder, "Artist - Song")
+    await configure(session, old)
+    await scan_library(session_factory)
+    before = await ids_by_directory(session)
+
+    shutil.copytree(old, new)
+    if not connected:
+        move(old.parent, tmp_path / "away")
+    await configure(session, new)
+    if not rescan_alone:
+        await scanner._scan(session_factory, remove=False)
+    await scan_library(session_factory)
+
+    assert await ids_by_directory(session) == {
+        str(new / folder / "Artist - Song"): before[str(old / folder / "Artist - Song")]
+        for folder in folders_of_it
+    }
+
+
+@pytest.mark.parametrize("rescan_alone", [False, True])
+async def test_a_library_copied_away_from_its_listed_backup_keeps_its_history(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+    rescan_alone: bool,
+) -> None:
+    """The whole old drive was the songs folder, and it stays connected; unplugged later, it
+    takes nothing away."""
+    drive, new = tmp_path / "D", tmp_path / "E" / "songs"
+    make_song_dir(drive / "songs", "Artist - Song")
+    make_song_dir(drive / "backup", "Artist - Song")
+    await configure(session, drive)
+    await scan_library(session_factory)
+    own = (await ids_by_directory(session))[str(drive / "songs" / "Artist - Song")]
+
+    shutil.copytree(drive / "songs", new)
+    await configure(session, new)
+    if not rescan_alone:
+        await scanner._scan(session_factory, remove=False)
+    await scan_library(session_factory)
+    assert await ids_by_directory(session) == {str(new / "Artist - Song"): own}
+
+    move(drive, tmp_path / "away")
+    await scan_library(session_factory)
+    assert await ids_by_directory(session) == {str(new / "Artist - Song"): own}
+
+
+async def test_a_listed_song_moved_to_a_place_with_a_history_gets_that_one(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+) -> None:
+    """Pinned as it is. The disk looks the same as with two drives used in turn, where the place
+    is right. The song's own history is remembered, and is back at its last place."""
+    pop, party = (tmp_path / "songs" / name / "Artist - Song" for name in ("Pop", "Party"))
+    make_song_dir(pop.parent, pop.name)
+    make_song_dir(party.parent, party.name)
+    await configure(session, tmp_path / "songs")
+    await scan_library(session_factory)
+    before = await ids_by_directory(session)
+    shutil.rmtree(party)
+    await scan_library(session_factory)
+
+    move(pop, party)
+    await scan_library(session_factory)
+    assert await ids_by_directory(session) == {str(party): before[str(party)]}
+    assert await remembered(session) == [before[str(pop)]]
+
+    move(party, pop)
+    await scan_library(session_factory)
+    assert await ids_by_directory(session) == {str(pop): before[str(pop)]}
+
+
+@pytest.mark.parametrize("removed", [False, True])
+async def test_a_renamed_folder_keeps_the_id_written_in_it(
+    session: AsyncSession,
+    session_factory: async_sessionmaker[AsyncSession],
+    tmp_path: Path,
+    removed: bool,
+) -> None:
+    """The old app's `wingman.json` still says which song it is, whether the song was listed
+    until now or had left the library."""
+    library = tmp_path / "songs"
+    song = make_song_dir(library, "Artist - Song", wingman_json={"usdb_id": 5})
+    await configure(session, library)
+    await scan_library(session_factory)
+    first_found = datetime(2024, 5, 1, tzinfo=UTC)
+    (row,) = await songs_in_db(session)
+    assert row.id == "usdb:5"
+    row.created_at = first_found
+    await session.commit()
+    if removed:
+        move(song, tmp_path / "away")
+        await scan_library(session_factory)
+        move(tmp_path / "away", song)
+
+    renamed = library / "Artist - Song (new)"
+    song.rename(renamed)
+    await scan_library(session_factory)
+
+    assert await ids_by_directory(session) == {str(renamed): "usdb:5"}
+    (row,) = await songs_in_db(session)
+    assert row.created_at.replace(tzinfo=UTC) == first_found
+    assert await remembered(session) == []
+
+
+def test_an_id_written_in_two_folders_goes_to_one_of_them(tmp_path: Path) -> None:
+    rows = [listed("usdb:5", tmp_path / "old")]
+    new = [replace(found(tmp_path / name), usdb_id=5) for name in "ba"]
+
+    known = scanner._by_written_id(rows, [was("usdb:6", tmp_path / "older")], new)
+
+    assert {place: song.id for place, song in known.items()} == {str(tmp_path / "a"): "usdb:5"}
