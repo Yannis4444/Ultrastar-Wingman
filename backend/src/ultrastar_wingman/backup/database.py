@@ -9,7 +9,9 @@ of an uploaded file. `transplant` moves its rows into a database of Wingman's ow
 one that is laid ready, migrated and restored."""
 
 import json
+import mmap
 import os
+import re
 import shutil
 import sqlite3
 import time
@@ -36,8 +38,19 @@ READING_SECONDS = 120.0
 # The longest value in it. The longest Wingman writes are the conditions of an achievement
 # (`achievements/archive.py` takes 256 KB) and what yt-dlp said about a failed download.
 MAX_VALUE_BYTES = 4 * 1024 * 1024
-# The same while SQLite takes in the schema, where one entry is a few kilobytes at most.
-MAX_SCHEMA_VALUE_BYTES = 64 * 1024
+# The same while SQLite takes in the schema. The longest statement Wingman ever had in one is 661
+# bytes, and an entry this short lies whole in one page, which `_hide_statistics` counts on.
+MAX_SCHEMA_VALUE_BYTES = 4000
+
+# How every SQLite database begins, and Wingman's all have the page size and the encoding SQLite
+# gives a new one: 4096 bytes with none set aside, and UTF-8 (no encoding yet in an empty one).
+SQLITE_MAGIC = b"SQLite format 3\0"
+PAGE_SIZE = (4096).to_bytes(2, "big")
+ENCODINGS = (0, 1)
+
+STATISTICS = re.compile(rb"sqlite_stat", re.IGNORECASE)
+HIDDEN = "\x1f"
+HIDDEN_STATISTICS = re.compile(rf"(sqlite){HIDDEN}(stat)", re.IGNORECASE)
 
 
 def _read_only(path: Path) -> str:
@@ -46,19 +59,56 @@ def _read_only(path: Path) -> str:
     return f"{path.absolute().as_uri()}?mode=ro"
 
 
+def _hide_statistics(path: Path) -> None:
+    """Keep SQLite from finding `sqlite_stat1` and its kind in an uploaded file.
+
+    It reads those tables by itself while it takes in the schema, before anything can be asked of
+    the file, and a computed column in one runs then: a dozen short ones, each naming the one
+    before twice, last for days, and neither the deadline nor any limit of SQLite's ends that.
+    There is no switch for it, so the name goes. Wherever it stands one byte of it is swapped for
+    a control character, which makes a statement of the schema unreadable and the file a refused
+    one. Wingman's own backups have no such table (`snapshot`). In a comment on a song the
+    name may stand all the same, so `_Reader` puts it right again.
+
+    The name lies in one piece wherever it counts: the header is held to what Wingman's files
+    have, and a longer entry of the schema than fits one page is over the limit."""
+    # Unbuffered: on Windows, mapping the file moves its position behind a buffer's back.
+    with path.open("r+b", buffering=0) as file:
+        header = file.read(100)
+        if (
+            len(header) < 100
+            or not header.startswith(SQLITE_MAGIC)
+            or header[16:18] != PAGE_SIZE
+            or header[20] != 0
+            or int.from_bytes(header[56:60], "big") not in ENCODINGS
+        ):
+            raise damaged("its database cannot be read")
+        with mmap.mmap(file.fileno(), 0) as data:
+            for found in STATISTICS.finditer(data):
+                data[found.start() + len("sqlite")] = ord(HIDDEN)
+
+
 @contextmanager
 def _stranger(path: Path) -> Iterator[sqlite3.Connection]:
     """A file somebody uploaded, open for reading. Everything that is wrong with it, now or in
-    what the caller asks of it, is a `BackupError`."""
+    what the caller asks of it, is a `BackupError`.
+
+    What bounds the time: SQLite only parses the schema (`_hide_statistics`), and the callers read
+    rows without anything of the schema being evaluated. So one row costs no more than copying
+    its values, which are bounded, and between two rows there is the deadline."""
+    _hide_statistics(path)
     deadline = time.monotonic() + READING_SECONDS
     try:
         # `immutable`: nobody else has it, so SQLite needs no lock and leaves no file beside it,
         # which it otherwise does for a database in WAL mode.
         with closing(sqlite3.connect(f"{_read_only(path)}&immutable=1", uri=True)) as connection:
-            # Asked every so many steps of a statement; `True` ends it. One step is not
-            # interrupted, which is why no value may be long enough to make one last.
+            # Asked every so many steps of a statement; `True` ends it. Never within a step, nor
+            # within one row's expressions, so it is no bound for those.
             connection.set_progress_handler(lambda: time.monotonic() > deadline, 10_000)
             connection.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, MAX_SCHEMA_VALUE_BYTES)
+            # Nothing should evaluate one of the file's patterns. If something did, a long one
+            # takes the square of its length.
+            connection.setlimit(sqlite3.SQLITE_LIMIT_LIKE_PATTERN_LENGTH, 50)
             # No function with side effects out of a schema. Extensions are off by default.
             connection.execute("PRAGMA trusted_schema = OFF")
             # The first query, which has SQLite take in the schema. A view in the place of a table
@@ -105,6 +155,12 @@ def snapshot(database: Path, target: Path) -> None:
     ):
         live.backup(copy)
         copy.execute("DELETE FROM sessions")
+        # Only there where somebody ran `ANALYZE` by hand, and a restore refuses them.
+        for (name,) in copy.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'sqlite~_stat%'"
+            " ESCAPE '~'"
+        ).fetchall():
+            copy.execute(f'DROP TABLE "{name}"')
         # A deleted row stays readable in the file until its page is used again.
         copy.execute("VACUUM")
 
@@ -206,7 +262,13 @@ class _Reader:
         self.left = left
 
     def checked(self, rows: Iterable[tuple[object, ...]]) -> Iterator[tuple[object, ...]]:
-        for row in rows:
+        for found in rows:
+            row = tuple(
+                HIDDEN_STATISTICS.sub(r"\1_\2", value)
+                if isinstance(value, str) and HIDDEN in value
+                else value
+                for value in found
+            )
             for value, fits in zip(row, self._fits, strict=True):
                 # `None` is for the column's own NOT NULL to refuse.
                 if value is not None and not fits(value):

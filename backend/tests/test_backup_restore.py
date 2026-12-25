@@ -5,12 +5,10 @@ import asyncio
 import io
 import logging
 import os
-import random
-import re
 import shutil
 import sqlite3
 import threading
-import uuid
+import time
 import zipfile
 from collections.abc import Callable
 from contextlib import closing
@@ -369,7 +367,7 @@ async def test_a_database_that_is_not_the_manifests_is_refused(
 
     empty = tmp_path / "empty.db"
     empty.write_bytes(b"")
-    await refused(home, zipped(backup_members(empty, HEAD)), "the table 'alembic_version'")
+    await refused(home, zipped(backup_members(empty, HEAD)), "its database cannot be read")
 
     text = tmp_path / "text.db"
     text.write_bytes(b"not a database, but long enough to look at" * 100)
@@ -791,20 +789,84 @@ async def test_nothing_of_an_uploaded_schema_is_kept_or_run(
     execute(home.database_path, "INSERT INTO settings VALUES ('new', '1')")
 
 
+def globs(count: int) -> str:
+    # Under the cap on a value, and the square of its length for each.
+    return "stat AS (" + "+".join(["((tbl||tbl) GLOB idx)"] * count) + ")"
+
+
+def doubling(columns: int) -> str:
+    chain = ["c0 AS (tbl)", *(f"c{n} AS (c{n - 1}||c{n - 1})" for n in range(1, columns))]
+    return ", ".join([*chain, f"stat AS (c{columns - 1})"])
+
+
+@pytest.mark.parametrize(
+    "computed",
+    [
+        globs(100),
+        "stat AS (" + "+".join(["instr(tbl||tbl, idx)"] * 150) + ")",
+        f"stat AS ({SLOW})",
+        # Not a long value, a long pattern or a deep expression in it: SQLite writes every one of
+        # them out twice as long as the one before, and this would be 2 to the power of 60.
+        doubling(60),
+    ],
+    ids=["glob", "instr", "one step", "doubling"],
+)
+@pytest.mark.parametrize("name", ["sqlite_stat1", "sqlite_stat4", "SQLite_Stat1"])
 async def test_computed_statistics_do_not_hold_up_the_upload(
-    source: BootstrapSettings, home: BootstrapSettings
+    source: BootstrapSettings, home: BootstrapSettings, computed: str, name: str
 ) -> None:
     """SQLite reads this table by itself, before anything is asked of the file."""
-    execute(source.database_path, "ANALYZE")
+    path = source.database_path
+    execute(path, "ANALYZE")
+    execute(path, "DELETE FROM sqlite_stat1")
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute(
+            "INSERT INTO sqlite_stat1 VALUES (?, ?, '1')", ("a" * 1900, "*" + "a" * 1900 + "b")
+        )
     rewrite(
-        source.database_path,
+        path,
         "CREATE TABLE sqlite_stat1(tbl,idx,stat)",
-        f"CREATE TABLE sqlite_stat1(tbl,idx,stat AS ({SLOW}))",
+        f"CREATE TABLE {name}(tbl,idx,{computed})",
     )
-    archive = zipped(backup_members(source.database_path, HEAD))
+    archive = zipped(backup_members(path, HEAD))
 
-    async with asyncio.timeout(30):
-        await service.stage_restore(home, archive)
+    began = time.monotonic()
+    await refused(home, archive, "This backup is damaged")
+    assert time.monotonic() - began < 5
+
+
+async def test_a_statistics_table_split_over_two_pages_is_not_read(
+    source: BootstrapSettings, home: BootstrapSettings
+) -> None:
+    """Its name cannot be found in the file then, and the entry is too long to be read."""
+    path = source.database_path
+    execute(path, "ANALYZE")
+    start = "CREATE TABLE sqlite_stat1("
+    for length in range(3950, 4100, 5):
+        copy = path.with_name("split.db")
+        shutil.copyfile(path, copy)
+        rewrite(copy, start, f"CREATE TABLE /*{'x' * length}*/ sqlite_stat1(")
+        await refused(home, zipped(backup_members(copy, HEAD)), "This backup is damaged")
+
+
+@pytest.mark.parametrize("pragma", ["page_size = 512", "encoding = 'UTF-16le'"])
+async def test_a_file_laid_out_as_wingman_lays_none_out_is_refused(
+    home: BootstrapSettings, tmp_path: Path, pragma: str
+) -> None:
+    other = tmp_path / "other.db"
+    execute(other, f"PRAGMA {pragma}", "CREATE TABLE a (b)")
+
+    await refused(home, zipped(backup_members(other, HEAD)), "its database cannot be read")
+
+
+async def test_statistics_a_host_made_and_their_name_in_a_text_are_no_trouble(
+    source: BootstrapSettings, home: BootstrapSettings
+) -> None:
+    execute(source.database_path, "ANALYZE", "UPDATE players SET name = 'My SQLite_stat1 song'")
+    await move_over(source, home)
+    await restore.apply_staged(home)
+
+    assert rows(home.database_path, "SELECT name FROM players") == [("My SQLite_stat1 song",)]
 
 
 @pytest.mark.parametrize(
@@ -914,47 +976,35 @@ def fill(path: Path) -> None:
                 connection.execute(f'INSERT INTO "{name}" VALUES ({marks})', row)
 
 
-def without_the_clock(path: Path) -> dict[str, list[tuple[object, ...]]]:
-    """The same, with one word for every moment a migration read off the clock."""
-    moment = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d")
-    return {
-        name: [
-            tuple(
-                "now"
-                if isinstance(value, str) and moment.match(value) and "20:00:00.000000" not in value
-                else value
-                for value in row
-            )
-            for row in lines
-        ]
-        for name, lines in contents(path).items()
-    }
-
-
-def test_a_backup_of_every_version_there_was_is_taken_in(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Row for row what was in it, and after the update what the same file updates to."""
-    source = tmp_path / "source.db"
+@pytest.fixture(scope="module")
+def every_version(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """`<revision>.db` for each, with rows in every table: one file, updated step by step."""
+    directory = tmp_path_factory.mktemp("versions")
+    growing = directory / "growing.db"
     for revision in sorted(known_revisions()):
-        upgrade(source, revision)
-        fill(source)
-        taken = tmp_path / "taken.db"
-        taken.unlink(missing_ok=True)
+        try:
+            upgrade(growing, revision)
+            fill(growing)
+        except Exception as error:
+            error.add_note(f"while making the database of revision {revision}")
+            raise
+        shutil.copyfile(growing, directory / f"{revision}.db")
+    return directory
 
-        database.transplant(source, taken, revision)
 
-        assert contents(taken) == contents(source), revision
-        updated = tmp_path / "updated.db"
-        shutil.copyfile(source, updated)
-        for path in (updated, taken):
-            # A migration makes ids too: the same ones for both.
-            dice = random.Random(revision)
-            monkeypatch.setattr(
-                uuid, "uuid4", lambda dice=dice: uuid.UUID(int=dice.getrandbits(128))
-            )
-            upgrade(path, "head")
-        assert without_the_clock(taken) == without_the_clock(updated), revision
+@pytest.mark.parametrize("revision", sorted(known_revisions()))
+def test_a_backup_of_every_version_there_was_is_taken_in(
+    every_version: Path, tmp_path: Path, revision: str
+) -> None:
+    """Row for row what was in it, in the tables that version had. So it updates as the file
+    itself would, which `test_an_older_backup_is_brought_up_to_date` does once."""
+    made = every_version / f"{revision}.db"
+    uploaded, taken = tmp_path / "uploaded.db", tmp_path / "taken.db"
+    shutil.copyfile(made, uploaded)
+
+    database.transplant(uploaded, taken, revision)
+
+    assert contents(taken) == contents(made)
 
 
 async def test_a_restored_wingman_makes_the_same_backup_again(
