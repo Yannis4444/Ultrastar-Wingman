@@ -248,7 +248,8 @@ export const rescanSongs = <ThrowOnError extends boolean = false>(options?: Opti
  * 409 while that very song is playing, 409 `song_folder_holds_other_songs` when the folder
  * also holds another song file or a song folder below it, and 409 when the folder cannot be
  * removed — a file still open in another program, which is what Windows says to a running
- * USDX. Nothing is deleted in any of these cases.
+ * USDX. Nothing is deleted in the first two cases; in the last one some of the song's files
+ * may already be gone, and the delete can be repeated once the file is closed.
  */
 export const deleteSong = <ThrowOnError extends boolean = false>(options: Options<DeleteSongData, ThrowOnError>): RequestResult<DeleteSongResponses, DeleteSongErrors, ThrowOnError> => (options.client ?? client).delete<DeleteSongResponses, DeleteSongErrors, ThrowOnError>({ url: '/api/v1/songs/{song_id}', ...options });
 
