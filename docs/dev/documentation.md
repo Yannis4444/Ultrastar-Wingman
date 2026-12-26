@@ -138,6 +138,7 @@ is small.
 | Host | `selector/` | `setup.md` | Set up the box | Administrator | The wizard, a step that fails, updating the firmware | How-to |
 | Host | `selector/` | `cards.md` | Cards and settings | Administrator | Assigning and claiming cards, unknown cards, the selector's settings | How-to |
 | Host | `settings/` | `index.md` | Settings | Host | Every setting with its default, one table per group | Reference |
+| Host | `settings/` | `backup.md` | Back up and restore | Administrator | Downloading a backup, restoring one, taking a restore back, moving to another PC | How-to |
 | Help | `help/` | `index.md` | Fix a problem | Everyone | Symptom, cause, fix, and the way to the other help pages | Index |
 | Help | `help/` | `ultrastar-deluxe.md` | Ultrastar Deluxe problems | Host | The setup and launch failures, missing scores, `config.ini` | How-to |
 | Help | `help/` | `downloads.md` | Download problems | Host | A failed download's reason, a YouTube login for yt-dlp, the USDB login, yt-dlp options | How-to |
@@ -181,6 +182,7 @@ list before you claim a section is done:
 | `/user/devices` | `selector/cards.md` for the cards and the selector's settings, and `selector/setup.md` for the devices |
 | `/user/devices/new` | `selector/setup.md` |
 | `/user/devices/:id` | `selector/setup.md` |
+| `/user/backup` | `settings/backup.md` |
 | `/settings` | `settings/index.md` |
 | `/host` | `host-screen/index.md`, and `selector/index.md` for the stage while the cards pick |
 | `/host/manage` | `host-screen/index.md`, under "Manage from the TV" |
@@ -213,12 +215,14 @@ search the other pages for it.
 | The Ultrastar Deluxe version Wingman needs, paths that are not plain ASCII, `config.ini`, the setup banner | `help/ultrastar-deluxe.md` |
 | Wi-Fi, port, firewall, the host link | `help/index.md` |
 | Cards and the selector's settings | `selector/cards.md` |
-| Environment variables, the data folder, backup, how song folders are read | `integrate/files.md` |
+| Backing up and restoring, what is in a backup and what is not | `settings/backup.md` |
+| Environment variables, the data folder, the backup file's format, how song folders are read | `integrate/files.md` |
 
 The app links to `help/downloads.md` from the **Browser cookies** and **Extra yt-dlp
 options** settings and from a failed download, to `start/join.md` from the **Address for
 phones** setting, to `people/single-sign-on.md` from the **Offer single sign-on**
-setting, and to `selector/build.md` from the **Build** step of the player selector's setup
+setting, to `selector/build.md` from the **Build** step of the player selector's setup, and
+to `settings/backup.md` from the **Backup** page while it names the folder of replaced data
 (`DOCS_LINKS` in `frontend/src/links.ts`). Keep those pages and the headings the
 links name, or change `DOCS_LINKS` in the same commit: `links.test.ts` fails otherwise.
 

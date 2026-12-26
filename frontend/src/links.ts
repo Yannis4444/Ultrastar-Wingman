@@ -58,6 +58,11 @@ export const DOCS_LINKS = {
   selectorBuild: { page: "selector/build.md" },
   /** The whole single sign-on setup, at the provider and in the settings. */
   singleSignOn: { page: "people/single-sign-on.md" },
+  /** How to get back what a restore has replaced. */
+  takeBackRestore: {
+    page: "settings/backup.md",
+    anchor: "take-back-a-restore",
+  },
 } as const satisfies Record<string, DocsLink>;
 
 /**

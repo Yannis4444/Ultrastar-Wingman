@@ -57,6 +57,10 @@ CAPABILITIES: tuple[str, ...] = (
     "users.view",
     "users.manage",
     "permissions.manage",
+    # Admin's alone, and not part of `settings.manage`: a backup holds every password hash and
+    # the stored secrets, and restoring one replaces every account and group. No group is
+    # given it, so there is nothing to seed.
+    "backup.manage",
 )
 
 ALL_CAPABILITIES = frozenset(CAPABILITIES)

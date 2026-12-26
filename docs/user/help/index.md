@@ -47,7 +47,7 @@ The console window stays open and says why.
 | The console says | What to do |
 |---|---|
 | *Wingman is already running, or port 8080 is taken* | Use the Wingman window on the taskbar. If there is none, another program has the port. Set a different `WINGMAN_PORT`, see [Environment variables](../integrate/files.md#environment-variables) |
-| *Can't locate revision* | An older Wingman met the database of a newer one. Install the newer version again, or put back your copy of the data folder |
+| *Can't locate revision* | An older Wingman met the database of a newer one. Install the newer version again, or put back a [copy of the data folder](../integrate/files.md#back-up-wingman) from before the update. With only a backup file, [start with an empty data folder](../settings/backup.md#go-back-to-an-older-wingman) |
 
 ## The host link does not work
 

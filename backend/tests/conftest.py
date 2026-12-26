@@ -24,6 +24,7 @@ from ultrastar_wingman.auth import oidc, permissions
 from ultrastar_wingman.auth.deps import COOKIE_NAME
 from ultrastar_wingman.auth.model import User, UserGroup, UserSession, utcnow
 from ultrastar_wingman.auth.service import SESSION_TTL, token_hash
+from ultrastar_wingman.backup import service as backup
 from ultrastar_wingman.config import BootstrapSettings
 from ultrastar_wingman.db import run_migrations
 from ultrastar_wingman.devices import service as devices
@@ -292,6 +293,12 @@ def fresh_scan_lock() -> None:
     later test that contends for it."""
     scanner._scan_lock = asyncio.Lock()
     scanner._scan_again = False
+
+
+@pytest.fixture(autouse=True)
+def fresh_backup_lock() -> None:
+    """Same reasoning as the scan lock above."""
+    backup._lock = asyncio.Lock()
 
 
 @pytest.fixture(autouse=True)

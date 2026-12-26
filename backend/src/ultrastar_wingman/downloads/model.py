@@ -26,6 +26,9 @@ COMPLETED: tuple[str, ...] = (FINISHED, FAILED)
 
 # What a row that was running when the process died gets as its error.
 INTERRUPTED_ERROR = "interrupted by restart"
+# What a row still on its way when a backup was made gets as the backup is restored: nobody
+# asked for that download today, so it waits for a Retry instead of starting by itself.
+RESTORED_ERROR = "interrupted by a restore"
 
 
 def _now() -> datetime:

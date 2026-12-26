@@ -285,6 +285,22 @@ export type AvailableRelease = {
 };
 
 /**
+ * BackupStatus
+ */
+export type BackupStatus = {
+    staged: StagedRestore | null;
+    last_restore: RestoreOutcome | null;
+    /**
+     * Previous Data
+     */
+    previous_data: string | null;
+    /**
+     * Max Bytes
+     */
+    max_bytes: number;
+};
+
+/**
  * Body_import_achievements
  */
 export type BodyImportAchievements = {
@@ -2080,6 +2096,34 @@ export type ReportEnvelope = {
 };
 
 /**
+ * RestoreOutcome
+ *
+ * How the last restore went, `failed` meaning that Wingman kept the data it had.
+ */
+export type RestoreOutcome = {
+    /**
+     * Outcome
+     */
+    outcome: 'applied' | 'failed';
+    /**
+     * Finished At
+     */
+    finished_at: string;
+    /**
+     * Created At
+     */
+    created_at: string | null;
+    /**
+     * App Version
+     */
+    app_version: string | null;
+    /**
+     * Error
+     */
+    error: string | null;
+};
+
+/**
  * ScanStatus
  */
 export type ScanStatus = {
@@ -2866,6 +2910,26 @@ export type SpinRequest = {
      * Playlist Id
      */
     playlist_id?: string | null;
+};
+
+/**
+ * StagedRestore
+ *
+ * The backup that takes the place of everything in Wingman at the next start.
+ */
+export type StagedRestore = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * App Version
+     */
+    app_version: string;
+    /**
+     * Staged At
+     */
+    staged_at: string;
 };
 
 /**
@@ -7577,6 +7641,115 @@ export type GetUpdateStatusResponses = {
 };
 
 export type GetUpdateStatusResponse = GetUpdateStatusResponses[keyof GetUpdateStatusResponses];
+
+export type GetBackupStatusData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/backup';
+};
+
+export type GetBackupStatusResponses = {
+    /**
+     * Successful Response
+     */
+    200: BackupStatus;
+};
+
+export type GetBackupStatusResponse = GetBackupStatusResponses[keyof GetBackupStatusResponses];
+
+export type ExportBackupData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/backup/export';
+};
+
+export type ExportBackupErrors = {
+    /**
+     * There is more data than one backup may hold.
+     */
+    413: unknown;
+    /**
+     * The drive is too full to make one.
+     */
+    507: unknown;
+};
+
+export type ExportBackupResponses = {
+    /**
+     * The backup.
+     */
+    200: Blob | File;
+};
+
+export type ExportBackupResponse = ExportBackupResponses[keyof ExportBackupResponses];
+
+export type DiscardRestoreData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/backup/restore';
+};
+
+export type DiscardRestoreErrors = {
+    /**
+     * Another program has a file of the waiting backup open.
+     */
+    409: unknown;
+};
+
+export type DiscardRestoreResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DiscardRestoreResponse = DiscardRestoreResponses[keyof DiscardRestoreResponses];
+
+export type RestoreBackupData = {
+    /**
+     * Body_restore_backup
+     */
+    body: {
+        /**
+         * File
+         */
+        file: Blob | File;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/backup/restore';
+};
+
+export type RestoreBackupErrors = {
+    /**
+     * Another program has a file of the waiting backup open.
+     */
+    409: unknown;
+    /**
+     * The file, or what it unpacks to, is past its cap.
+     */
+    413: unknown;
+    /**
+     * Not a backup this Wingman can restore. `detail` is a sentence.
+     */
+    422: unknown;
+    /**
+     * The drive is too full to unpack it.
+     */
+    507: unknown;
+};
+
+export type RestoreBackupResponses = {
+    /**
+     * Successful Response
+     */
+    200: BackupStatus;
+};
+
+export type RestoreBackupResponse = RestoreBackupResponses[keyof RestoreBackupResponses];
 
 export type HealthData = {
     body?: never;

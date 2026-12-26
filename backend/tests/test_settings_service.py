@@ -3,7 +3,7 @@ import json
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from ultrastar_wingman.downloads.media import COOKIES_SETTING
@@ -438,3 +438,27 @@ def test_the_reel_s_switches_follow_the_player_colors() -> None:
     keys = list(DEFINITIONS)
     start = keys.index("karaoke.player_colors")
     assert keys[start + 1 : start + 3] == [FAIR_WISHES, REST_SKIPPED]
+
+
+@pytest.mark.parametrize(
+    "stored",
+    [
+        "[" * 200_000,
+        "1" * 5000,
+        '"\\ud800"',
+        "",
+        b"\xff\xfe\xfd",
+    ],
+)
+async def test_a_value_nothing_can_read_is_the_default(
+    session: AsyncSession, stored: str | bytes, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The start reads settings, and must not end over one."""
+    await session.execute(
+        text("INSERT INTO settings (key, value) VALUES ('test.text', :value)"), {"value": stored}
+    )
+    service = SettingsService(session, TEST_DEFINITIONS)
+
+    assert await service.get("test.text") == "hello"
+    assert (await service.all())["test.text"] == "hello"
+    assert "does not match its definition" in caplog.text

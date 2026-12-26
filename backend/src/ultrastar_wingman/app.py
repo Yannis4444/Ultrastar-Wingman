@@ -15,6 +15,7 @@ from .achievements import service as achievements
 from .api import join_url, router
 from .auth import permissions
 from .auth import service as auth
+from .backup import restore
 from .config import BootstrapSettings, get_bootstrap_settings
 from .db import run_migrations
 from .devices import service as devices
@@ -38,6 +39,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: BootstrapSettings = app.state.bootstrap_settings
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     logger.info("Data folder: %s", settings.data_dir)
+    # Before anything opens the database: a backup uploaded while Wingman last ran takes the
+    # place of the data here, or the data stays as it is.
+    await restore.apply_staged(settings)
     await run_migrations(settings.database_url)
     engine = create_async_engine(settings.database_url)
     app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)

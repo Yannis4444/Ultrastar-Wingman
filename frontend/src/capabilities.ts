@@ -167,4 +167,9 @@ export const CAPABILITY_WORDS: Record<
     description:
       "Make groups, rename them, say what each one may do, and delete them.",
   },
+  "backup.manage": {
+    may: "make or restore backups",
+    description:
+      "Download everything Wingman knows, passwords included, and replace all of it with a backup, accounts and groups included.",
+  },
 };

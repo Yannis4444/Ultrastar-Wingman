@@ -62,6 +62,12 @@ export const MANAGE_ENTRIES: ManageEntry[] = [
     to: "/user/groups",
     icon: "shield",
   },
+  {
+    capabilities: ["backup.manage"],
+    label: "Backup",
+    to: "/user/backup",
+    icon: "archive",
+  },
 ];
 
 /**

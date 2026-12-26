@@ -20,6 +20,7 @@ import LoadError from "./components/LoadError";
 import MusicSink from "./components/MusicSink";
 import AchievementEditor from "./pages/AchievementEditor";
 import Achievements from "./pages/Achievements";
+import Backup from "./pages/Backup";
 import Device from "./pages/Device";
 import Devices from "./pages/Devices";
 import DeviceSetup from "./pages/DeviceSetup";
@@ -182,6 +183,7 @@ export default function App() {
             {/* Before the id route, so `new` is the wizard and not a device. */}
             <Route path="/user/devices/new" element={<DeviceSetup />} />
             <Route path="/user/devices/:deviceId" element={<Device />} />
+            <Route path="/user/backup" element={<Backup />} />
             <Route path="/user/tags" element={<Tags />} />
             <Route path="/user/tags/new" element={<TagEditor />} />
             <Route path="/user/tags/:tagId" element={<TagEditor />} />

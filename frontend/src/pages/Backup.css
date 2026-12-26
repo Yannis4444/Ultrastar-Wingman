@@ -1,0 +1,80 @@
+/* Backup admin: a flat sub-page (§7) like the other manage surfaces, in their
+   reading column. */
+.backup-page {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+/* The two errands, told apart by air and the hairline (§1.1). */
+.backup-section + .backup-section {
+  margin-top: 24px;
+  border-top: 1px solid var(--input-border-color);
+}
+
+.backup-page .section-note + .section-note {
+  margin-top: 8px;
+}
+
+/* What the reader has to know before the file leaves the browser: said in full
+   strength beside the glyph, not as one more quiet line. */
+.backup-warning {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 12px 16px 0 16px;
+  font-size: 0.85em;
+}
+
+.backup-warning .icon {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  font-size: 1.25em;
+  color: var(--highlight-gold-light);
+}
+
+/* A line under its caption: the button, and what came of the press. */
+.backup-action {
+  margin: 16px 16px 0 16px;
+}
+
+.backup-button {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The backup that waits, and how the last one went: words on the page's own
+   ground, set in from it by a rule. */
+.backup-state {
+  margin: 16px 16px 0 16px;
+  padding-left: 12px;
+  border-left: 2px solid var(--highlight-blue-light);
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}
+
+.backup-state p {
+  margin: 0;
+}
+
+.backup-state p + p,
+.backup-state ol + p,
+.backup-state ol,
+.backup-state .button {
+  margin-top: 8px;
+}
+
+.backup-state ol {
+  margin-bottom: 0;
+  padding-left: 20px;
+}
+
+.backup-page .backup-previous {
+  margin-top: 16px;
+}
+
+.backup-notice {
+  margin: 16px 16px 0 16px;
+  overflow-wrap: anywhere;
+}

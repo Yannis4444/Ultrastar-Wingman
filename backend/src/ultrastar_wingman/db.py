@@ -10,6 +10,7 @@ from typing import Annotated
 from alembic import command
 from alembic.config import Config
 from alembic.runtime.migration import MigrationInfo
+from alembic.script import ScriptDirectory
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase
@@ -60,7 +61,7 @@ async def run_migrations(database_url: str) -> None:
 
     One line when anything was applied, none when the database was already current: alembic's
     own line per revision stays out of the console (`console.configure`)."""
-    applied = await asyncio.to_thread(_upgrade_to_head, database_url)
+    applied = await asyncio.to_thread(upgrade_to_head, database_url)
     if not applied:
         return
     if not applied[0].down_revision_ids:
@@ -73,8 +74,20 @@ async def run_migrations(database_url: str) -> None:
         )
 
 
-def _upgrade_to_head(database_url: str) -> list[MigrationInfo]:
-    """The revisions this upgrade applied, oldest first."""
+def known_revisions() -> frozenset[str]:
+    """Every database version this Wingman can bring up to date. One that is not among them
+    comes from a newer Wingman, and alembic would refuse to start on it."""
+    scripts = ScriptDirectory(str(migrations_dir()))
+    return frozenset(script.revision for script in scripts.walk_revisions())
+
+
+def upgrade_to_head(database_url: str) -> list[MigrationInfo]:
+    return upgrade_to(database_url, "head")
+
+
+def upgrade_to(database_url: str, revision: str) -> list[MigrationInfo]:
+    """The revisions this upgrade applied, oldest first. Sync, and never to be called from an
+    event loop's thread: `migrations/env.py` runs a loop of its own."""
     applied: list[MigrationInfo] = []
     config = Config()
     config.set_main_option("script_location", str(migrations_dir()))
@@ -82,5 +95,5 @@ def _upgrade_to_head(database_url: str) -> list[MigrationInfo]:
     config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
     # `migrations/env.py` hands this to `context.configure`; alembic calls it per revision.
     config.attributes["on_version_apply"] = lambda *, step, **_: applied.append(step)
-    command.upgrade(config, "head")
+    command.upgrade(config, revision)
     return applied

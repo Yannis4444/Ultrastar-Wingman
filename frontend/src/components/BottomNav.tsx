@@ -33,6 +33,7 @@ const COVERS: Record<string, string[]> = {
     "/user/achievements",
     "/user/devices",
     "/user/groups",
+    "/user/backup",
   ],
 };
 

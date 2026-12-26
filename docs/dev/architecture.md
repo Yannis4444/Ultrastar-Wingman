@@ -16,6 +16,12 @@ the user first (see [implementation-plan.md](implementation-plan.md)).
    stats in USDX's DB — that was a mistake we're fixing). Wingman's own SQLite
    database is the single source of truth for players, scores, playlists,
    settings, and song metadata.
+   Nothing swaps that database under a running Wingman, whose background tasks and
+   open connections hold it: a backup to restore (`backup/`) is laid ready in the
+   data folder and takes the data's place at the next start, before the
+   migrations. A new kind of file in the data folder that could not be fetched
+   again belongs in the backup (`backup/archive.py`, `backup/folders.py`), and a
+   column holding a path into that folder is rewritten in `backup/database.py`.
 3. **One process, layered.** FastAPI app → service layer (business logic) →
    adapters (USDX, song sources, yt-dlp, DB). Handlers stay thin: parse,
    authorize, call a service, return. Services never import FastAPI.

@@ -32,7 +32,7 @@ read all of it. yt-dlp is the program that fetches the video.
 | *could not download yt-dlp* | Check the internet connection, then retry. If you set **yt-dlp program**, check that the file exists |
 | *could not download ffmpeg* | Check the internet connection, then retry, or type the path of your own copy into **ffmpeg program** |
 | *This song's folder already exists* | [Delete the song](../songs/fix-or-delete.md), or its folder if Wingman does not list it. Then retry |
-| *interrupted by restart* | Wingman was closed during the download. Retry |
+| *interrupted by restart*, or *interrupted by a restore* | Retry |
 | It ends in *check them too* | [Check your own options for a typo](#pass-your-own-options-to-yt-dlp) |
 
 Both program settings are in the **Downloads** group, behind **Advanced**.

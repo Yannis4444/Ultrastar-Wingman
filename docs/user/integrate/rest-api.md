@@ -64,6 +64,7 @@ The schema is the contract, and it moves with the app.
 | `/auth` | Registering, logging in, and who you are | None |
 | `/users` | Accounts and the groups they are in | `users.view`, `users.manage` |
 | `/groups` | Groups and the capabilities they hold | `permissions.manage`. `users.view`, `users.manage`, or `tags.manage` is enough to read |
+| `/backup` | Making a backup, and restoring one at the next start | `backup.manage` |
 | `/updates` | The running version, and a newer one if there is one | `settings.manage` |
 | `/join`, `/health` | The address in the QR code, and the app's name and version | None |
 

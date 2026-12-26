@@ -1499,7 +1499,7 @@ def _decode_positions(stored: str) -> set[int]:
     nothing else, and a hand-edited row must not take the admin page down."""
     try:
         loaded = json.loads(stored)
-    except ValueError:
+    except (ValueError, RecursionError):
         return set()
     if not isinstance(loaded, list):
         return set()
@@ -1515,7 +1515,7 @@ def _decode(stored: str) -> dict[str, str]:
     empty: nothing in the app writes one, and a hand-edited row must not be a 500."""
     try:
         loaded = json.loads(stored)
-    except ValueError:
+    except (ValueError, RecursionError):
         return {}
     if not isinstance(loaded, dict):
         return {}

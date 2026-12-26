@@ -22,9 +22,20 @@ from .updates.releases import GITHUB_RELEASES_URL
 BUNDLED_USDX_FOLDER = "usdx"
 USDX_EXECUTABLE = "ultrastardx.exe"
 
+# What Wingman keeps in the data folder and could not fetch again, by the names it has there.
+# A backup (`backup.archive`) holds exactly these, under the same names.
+DATABASE_FILE = "wingman.db"
+AVATARS_FOLDER = "avatars"
+ACHIEVEMENT_ICONS_FOLDER = "achievement_icons"
+
 
 def default_data_dir() -> Path:
     return user_data_path(APP_NAME, appauthor=False)
+
+
+def sqlite_url(database: Path) -> str:
+    # as_posix(): a Windows path with backslashes is not a valid URL.
+    return f"sqlite+aiosqlite:///{database.as_posix()}"
 
 
 def bundled_usdx_dir() -> Path | None:
@@ -97,12 +108,21 @@ class BootstrapSettings(BaseSettings):
 
     @property
     def database_path(self) -> Path:
-        return self.data_dir / "wingman.db"
+        return self.data_dir / DATABASE_FILE
 
     @property
     def database_url(self) -> str:
-        # as_posix(): a Windows path with backslashes is not a valid URL.
-        return f"sqlite+aiosqlite:///{self.database_path.as_posix()}"
+        return sqlite_url(self.database_path)
+
+    @property
+    def avatars_dir(self) -> Path:
+        """The players' pictures, one file per player."""
+        return self.data_dir / AVATARS_FOLDER
+
+    @property
+    def achievement_icons_dir(self) -> Path:
+        """The uploaded pictures of achievements, one file per achievement."""
+        return self.data_dir / ACHIEVEMENT_ICONS_FOLDER
 
 
 @lru_cache

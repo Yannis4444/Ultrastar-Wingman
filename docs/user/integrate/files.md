@@ -1,13 +1,11 @@
 ---
 title: Data folder, backup and environment variables
-description: Where Ultrastar Wingman keeps its data, how to back it up, which environment variables it reads, and which song txt headers it understands.
+description: Where Ultrastar Wingman keeps its data, what a backup holds, which environment variables it reads, and which song txt headers it understands.
 ---
 
 # Data folder, backup and environment variables
 
 Ultrastar Wingman keeps everything it remembers in one folder on the karaoke PC.
-Songs live in a folder of their own, and environment variables change the port,
-the data folder, and the rest of what Wingman needs at startup.
 
 ## Environment variables
 
@@ -33,8 +31,7 @@ WINGMAN_PORT=9000
 WINGMAN_OPEN_BROWSER=false
 ```
 
-`warning` and `error` also hide the startup lines, the one with the host link
-included.
+`warning` and `error` also hide the startup lines, host link included.
 
 ## The data folder
 
@@ -43,30 +40,45 @@ The console window names the folder at startup: `Data folder: ...`.
 | Name | What it holds |
 |---|---|
 | `wingman.db` | Players, scores, wishes, playlists, settings: everything Wingman remembers |
-| `avatars\` | One picture per player |
+| `avatars\` | Player pictures |
 | `achievement_icons\` | Uploaded achievement pictures |
 | `bin\` | The yt-dlp and ffmpeg builds Wingman fetched |
+| `restore-pending\` | A backup the next start restores |
+| `before-restore\`, or `before-restore-new\` | What a restore replaced |
+| `restore-applying\` | A restore was cut off, and `before-restore-new\` may hold your data. Delete nothing. Starting Wingman puts it back |
+| `restore-failed\` | A backup that failed to restore |
+| `last-restore.json` | How the last restore went |
 
-The three folders appear when something first needs them. Songs are never in
-here.
+`backup-tmp-…` is work under way.
 
 ## Back up Wingman
 
-1. Stop Wingman.
-2. Copy the whole data folder to another place.
-3. Copy your song folder too. It is not part of the data folder.
+A script downloads the [**Backup** page](../settings/backup.md)'s file with:
 
-To restore, stop Wingman and put the copy back in the same place.
+```bash
+curl --fail -X POST -b wingman.jar -o wingman-backup.zip \
+  http://localhost:8080/api/v1/backup/export
+```
+
+[Authenticate a script](authentication.md) makes `wingman.jar`. The account needs
+`backup.manage`.
+
+| In the `.zip` | What it is |
+|---|---|
+| `manifest.json` | `format` (`1`), `app_version`, `schema_revision`, and `created_at` in UTC |
+| `wingman.db` | The database without open logins |
+| `avatars/`, `achievement_icons/` | The pictures |
+
+To copy the data folder by hand, or put a copy back in the same place, stop
+Wingman first.
 
 !!! warning
-    Losing `wingman.db` loses every player, score, and playlist. Copy it before
-    you try anything on it.
+    Both hold passwords from the settings in plain text.
 
 ## Read the database
 
-`wingman.db` is SQLite. Open it read only, and never write to it from outside.
-Its tables change with the app, so use the [REST API](rest-api.md) where it
-answers your question.
+`wingman.db` is SQLite. Open it read only. Its tables change, so prefer the
+[REST API](rest-api.md).
 
 !!! example "List five songs with the sqlite3 command"
     The path needs forward slashes.
@@ -114,7 +126,7 @@ settings of the **Songs** group.
 | `#GAP`, `#BPM` | Without `#PREVIEWSTART`, they place the preview two seconds before the first note |
 | `#P1` and `#P2`, or `#DUETSINGERP1` and `#DUETSINGERP2` in older files | The names of a duet's two parts, `duet_singer_1` and `duet_singer_2` in the API. The headers alone make no duet: lines for two singers (`P1` and `P2`) among the notes do |
 
-A file header names a file inside the same folder. Anything else is ignored.
+A file header names a file inside the same folder.
 
 ## What Wingman writes to song folders
 

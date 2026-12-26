@@ -501,7 +501,7 @@ async def _take_picture(request: Request, session: AsyncSession, user: User, url
     try:
         async with http_client() as client:
             await oidc_picture.take_provider_picture(
-                session, client, user, url, settings.data_dir / "avatars"
+                session, client, user, url, settings.avatars_dir
             )
     except Exception as error:
         # `take_provider_picture` turns everything a download or a picture can do wrong into
