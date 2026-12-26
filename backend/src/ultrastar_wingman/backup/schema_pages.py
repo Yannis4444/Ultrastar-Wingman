@@ -34,8 +34,9 @@ PAGE_SIZES = tuple(1024 << step for step in range(7))
 # The page that holds this byte is SQLite's for locking the file, and never used.
 LOCK_BYTE = 0x40000000
 
-# Wingman's schema has been 12 KB at most, over all versions. Tens of thousands of tables, which
-# would keep SQLite busy for minutes, take megabytes.
+# Wingman's schema has been 12 KB at most, over all versions. This bounds the pages SQLite reads
+# for the schema, not the entries it parses: cells may overlap, so a crafted file fits tens of
+# thousands of entries in here, and what ends SQLite's parsing of those is the reading deadline.
 MAX_SCHEMA_BYTES = 256 * 1024
 
 STATISTICS = re.compile(rb"sqlite_stat", re.IGNORECASE)
