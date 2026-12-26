@@ -9,9 +9,7 @@ of an uploaded file. `transplant` moves its rows into a database of Wingman's ow
 one that is laid ready, migrated and restored."""
 
 import json
-import mmap
 import os
-import re
 import shutil
 import sqlite3
 import time
@@ -28,7 +26,8 @@ from ..config import sqlite_url
 from ..db import upgrade_to
 from ..downloads.model import FAILED, RESTORED_ERROR, UNFINISHED, Download
 from ..players.model import AVATAR_MANUAL, Player
-from .archive import damaged
+from . import schema_pages
+from .archive import BackupError, damaged
 
 # How long reading an uploaded database may take, all of it together. A few megabytes are read in
 # well under a second; this only ends what would never end by itself, while no other backup can
@@ -39,18 +38,8 @@ READING_SECONDS = 120.0
 # (`achievements/archive.py` takes 256 KB) and what yt-dlp said about a failed download.
 MAX_VALUE_BYTES = 4 * 1024 * 1024
 # The same while SQLite takes in the schema. The longest statement Wingman ever had in one is 661
-# bytes, and an entry this short lies whole in one page, which `_hide_statistics` counts on.
+# bytes.
 MAX_SCHEMA_VALUE_BYTES = 4000
-
-# How every SQLite database begins, and Wingman's all have the page size and the encoding SQLite
-# gives a new one: 4096 bytes with none set aside, and UTF-8 (no encoding yet in an empty one).
-SQLITE_MAGIC = b"SQLite format 3\0"
-PAGE_SIZE = (4096).to_bytes(2, "big")
-ENCODINGS = (0, 1)
-
-STATISTICS = re.compile(rb"sqlite_stat", re.IGNORECASE)
-HIDDEN = "\x1f"
-HIDDEN_STATISTICS = re.compile(rf"(sqlite){HIDDEN}(stat)", re.IGNORECASE)
 
 
 def _read_only(path: Path) -> str:
@@ -59,45 +48,16 @@ def _read_only(path: Path) -> str:
     return f"{path.absolute().as_uri()}?mode=ro"
 
 
-def _hide_statistics(path: Path) -> None:
-    """Keep SQLite from finding `sqlite_stat1` and its kind in an uploaded file.
-
-    It reads those tables by itself while it takes in the schema, before anything can be asked of
-    the file, and a computed column in one runs then: a dozen short ones, each naming the one
-    before twice, last for days, and neither the deadline nor any limit of SQLite's ends that.
-    There is no switch for it, so the name goes. Wherever it stands one byte of it is swapped for
-    a control character, which makes a statement of the schema unreadable and the file a refused
-    one. Wingman's own backups have no such table (`snapshot`). In a comment on a song the
-    name may stand all the same, so `_Reader` puts it right again.
-
-    The name lies in one piece wherever it counts: the header is held to what Wingman's files
-    have, and a longer entry of the schema than fits one page is over the limit."""
-    # Unbuffered: on Windows, mapping the file moves its position behind a buffer's back.
-    with path.open("r+b", buffering=0) as file:
-        header = file.read(100)
-        if (
-            len(header) < 100
-            or not header.startswith(SQLITE_MAGIC)
-            or header[16:18] != PAGE_SIZE
-            or header[20] != 0
-            or int.from_bytes(header[56:60], "big") not in ENCODINGS
-        ):
-            raise damaged("its database cannot be read")
-        with mmap.mmap(file.fileno(), 0) as data:
-            for found in STATISTICS.finditer(data):
-                data[found.start() + len("sqlite")] = ord(HIDDEN)
-
-
 @contextmanager
 def _stranger(path: Path) -> Iterator[sqlite3.Connection]:
     """A file somebody uploaded, open for reading. Everything that is wrong with it, now or in
     what the caller asks of it, is a `BackupError`.
 
-    What bounds the time: SQLite only parses the schema (`_hide_statistics`), and the callers read
+    What bounds the time: SQLite only parses the schema (`schema_pages`), and the callers read
     rows without anything of the schema being evaluated. So one row costs no more than copying
     its values, which are bounded, and between two rows there is the deadline."""
-    _hide_statistics(path)
     deadline = time.monotonic() + READING_SECONDS
+    schema_pages.check(path)
     try:
         # `immutable`: nobody else has it, so SQLite needs no lock and leaves no file beside it,
         # which it otherwise does for a database in WAL mode.
@@ -125,6 +85,9 @@ def _stranger(path: Path) -> Iterator[sqlite3.Connection]:
                 raise damaged("its database holds something Wingman never puts in one")
             connection.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, MAX_VALUE_BYTES)
             yield connection
+    except UnicodeDecodeError as error:
+        # What went wrong, in words that quote a broken name out of the file.
+        raise damaged("its database cannot be read") from error
     except sqlite3.Error as error:
         if is_full(error):
             raise
@@ -154,6 +117,12 @@ def snapshot(database: Path, target: Path) -> None:
         closing(sqlite3.connect(target, isolation_level=None)) as copy,
     ):
         live.backup(copy)
+        if copy.execute("PRAGMA encoding").fetchone() != ("UTF-8",):
+            # Only where somebody converted it by hand, and a restore refuses it.
+            raise BackupError(
+                "Wingman's database stores its text in a way a backup cannot hold. "
+                "Close Wingman and copy its data folder by hand instead."
+            )
         copy.execute("DELETE FROM sessions")
         # Only there where somebody ran `ANALYZE` by hand, and a restore refuses them.
         for (name,) in copy.execute(
@@ -161,6 +130,10 @@ def snapshot(database: Path, target: Path) -> None:
             " ESCAPE '~'"
         ).fetchall():
             copy.execute(f'DROP TABLE "{name}"')
+        # As SQLite lays out a new one, whatever the live one was converted to: a restore does not
+        # take every layout. The size changes with the `VACUUM`, and in WAL mode it cannot.
+        copy.execute("PRAGMA journal_mode = DELETE")
+        copy.execute("PRAGMA page_size = 4096")
         # A deleted row stays readable in the file until its page is used again.
         copy.execute("VACUUM")
 
@@ -262,13 +235,7 @@ class _Reader:
         self.left = left
 
     def checked(self, rows: Iterable[tuple[object, ...]]) -> Iterator[tuple[object, ...]]:
-        for found in rows:
-            row = tuple(
-                HIDDEN_STATISTICS.sub(r"\1_\2", value)
-                if isinstance(value, str) and HIDDEN in value
-                else value
-                for value in found
-            )
+        for row in rows:
             for value, fits in zip(row, self._fits, strict=True):
                 # `None` is for the column's own NOT NULL to refuse.
                 if value is not None and not fits(value):

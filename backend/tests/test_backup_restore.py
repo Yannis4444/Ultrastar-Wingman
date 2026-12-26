@@ -29,7 +29,7 @@ from backup_files import (
     rows,
     zipped,
 )
-from ultrastar_wingman.backup import database, folders, restore, service
+from ultrastar_wingman.backup import database, folders, restore, schema_pages, service
 from ultrastar_wingman.backup.archive import BackupError, NotEnoughSpaceError
 from ultrastar_wingman.config import BootstrapSettings, sqlite_url
 from ultrastar_wingman.db import known_revisions, migrations_dir, run_migrations
@@ -835,38 +835,86 @@ async def test_computed_statistics_do_not_hold_up_the_upload(
     assert time.monotonic() - began < 5
 
 
-async def test_a_statistics_table_split_over_two_pages_is_not_read(
-    source: BootstrapSettings, home: BootstrapSettings
-) -> None:
-    """Its name cannot be found in the file then, and the entry is too long to be read."""
-    path = source.database_path
-    execute(path, "ANALYZE")
-    start = "CREATE TABLE sqlite_stat1("
-    for length in range(3950, 4100, 5):
-        copy = path.with_name("split.db")
-        shutil.copyfile(path, copy)
-        rewrite(copy, start, f"CREATE TABLE /*{'x' * length}*/ sqlite_stat1(")
-        await refused(home, zipped(backup_members(copy, HEAD)), "This backup is damaged")
-
-
-@pytest.mark.parametrize("pragma", ["page_size = 512", "encoding = 'UTF-16le'"])
-async def test_a_file_laid_out_as_wingman_lays_none_out_is_refused(
-    home: BootstrapSettings, tmp_path: Path, pragma: str
-) -> None:
-    other = tmp_path / "other.db"
-    execute(other, f"PRAGMA {pragma}", "CREATE TABLE a (b)")
-
-    await refused(home, zipped(backup_members(other, HEAD)), "its database cannot be read")
+NAMES_IN_TEXT = [
+    "a comment on sqlite_stat1",
+    "SQLITE_STAT4",
+    "sqlite\x1fstat1",
+    "\u017fqlite_stat",
+    "sqlite_stat",
+    "sqlite\x1fstat",
+]
 
 
 async def test_statistics_a_host_made_and_their_name_in_a_text_are_no_trouble(
     source: BootstrapSettings, home: BootstrapSettings
 ) -> None:
-    execute(source.database_path, "ANALYZE", "UPDATE players SET name = 'My SQLite_stat1 song'")
+    path = source.database_path
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.executemany(
+            "INSERT INTO settings VALUES (?, ?)",
+            [
+                *((text, text) for text in NAMES_IN_TEXT),
+                # The name across two values that lie side by side.
+                ("sqlite", "_stat1 rest"),
+                ("rest sqlite_", "stat1"),
+            ],
+        )
+    execute(path, "ANALYZE")
+    before = rows(path, "SELECT * FROM settings NOT INDEXED")
     await move_over(source, home)
     await restore.apply_staged(home)
 
-    assert rows(home.database_path, "SELECT name FROM players") == [("My SQLite_stat1 song",)]
+    assert rows(home.database_path, "SELECT * FROM settings NOT INDEXED") == before
+
+
+@pytest.mark.parametrize("journal", ["DELETE", "WAL"])
+@pytest.mark.parametrize("size", [512, 1024, 8192, 65536])
+async def test_a_database_somebody_laid_out_anew_is_backed_up_and_restored(
+    source: BootstrapSettings, home: BootstrapSettings, size: int, journal: str
+) -> None:
+    with closing(sqlite3.connect(source.database_path, isolation_level=None)) as connection:
+        connection.execute(f"PRAGMA page_size = {size}")
+        connection.execute("PRAGMA auto_vacuum = FULL")
+        connection.execute("VACUUM")
+        connection.execute(f"PRAGMA journal_mode = {journal}")
+        assert connection.execute("PRAGMA page_size").fetchone() == (size,)
+    await move_over(source, home)
+    await restore.apply_staged(home)
+
+    assert players(home) == ["anna"]
+
+
+async def test_a_broken_name_in_the_schema_is_a_damaged_backup(
+    source: BootstrapSettings, home: BootstrapSettings
+) -> None:
+    """SQLite quotes it in what it says went wrong, which is then no text."""
+    data = source.database_path.read_bytes()
+    broken = data.replace(b"CREATE TABLE players", b"CREATE T\xffBLE players").replace(
+        b"tableplayersplayers", b"tablepl\xffyerspl\xffyers"
+    )
+    assert broken.count(b"\xff") >= data.count(b"\xff") + 3
+    source.database_path.write_bytes(broken)
+
+    archive = zipped(backup_members(source.database_path, HEAD))
+    await refused(home, archive, "its database cannot be read")
+
+
+async def test_a_database_in_utf_16_is_not_backed_up(
+    source: BootstrapSettings, tmp_path: Path
+) -> None:
+    converted = tmp_path / "converted.db"
+    with closing(sqlite3.connect(source.database_path)) as connection:
+        script = "\n".join(connection.iterdump())
+    with closing(sqlite3.connect(converted)) as connection:
+        connection.execute("PRAGMA encoding = 'UTF-16le'")
+        connection.executescript(script)
+    shutil.copyfile(converted, source.database_path)
+    before = names(source)
+
+    with pytest.raises(BackupError, match="copy its data folder by hand"):
+        await service.make_backup(source)
+
+    assert names(source) == before
 
 
 @pytest.mark.parametrize(
@@ -1005,6 +1053,13 @@ def test_a_backup_of_every_version_there_was_is_taken_in(
     database.transplant(uploaded, taken, revision)
 
     assert contents(taken) == contents(made)
+
+    for size in (1024, 4096, 8192, 65536):
+        with closing(sqlite3.connect(uploaded, isolation_level=None)) as connection:
+            connection.execute(f"PRAGMA page_size = {size}")
+            connection.execute("PRAGMA auto_vacuum = FULL")
+            connection.execute("VACUUM")
+        schema_pages.check(uploaded)
 
 
 async def test_a_restored_wingman_makes_the_same_backup_again(
