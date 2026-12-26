@@ -44,7 +44,7 @@ The console window names the folder at startup: `Data folder: ...`.
 | `achievement_icons\` | Uploaded achievement pictures |
 | `bin\` | The yt-dlp and ffmpeg builds Wingman fetched |
 | `restore-pending\` | A backup the next start restores |
-| `before-restore\`, or `before-restore-new\` | What the last restore replaced |
+| `before-restore\`, or `before-restore-new\` | What a restore replaced |
 | `restore-applying\` | A restore was cut off, and `before-restore-new\` may hold your data. Delete nothing. Starting Wingman puts it back |
 | `restore-failed\` | A backup that failed to restore |
 | `last-restore.json` | How the last restore went |

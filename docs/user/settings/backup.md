@@ -19,7 +19,7 @@ Who can do this: administrators, and the browser that shows the host screen.
 2. Tap :wingman-download: **Download backup**.
 
 The browser saves `wingman-backup-<date>.zip`. Make one before you update
-Wingman, and after a party worth remembering.
+Wingman, and after a good party.
 
 !!! warning
     The file holds passwords. The ones from the settings, such as the USDB
@@ -74,9 +74,10 @@ Taking it back loses everything done since the restore.
 An older Wingman cannot open a newer one's data.
 
 1. Close Wingman and move everything out of its data folder.
-2. Install the older version.
-3. Start it and restore a backup that version made. If it has no **Backup** page,
-   put your copy of the data folder back before you start it.
+2. If the older version has no **Backup** page, put your data folder copy
+   back.
+3. Install the older version and start it.
+4. If it has that page, restore a backup it made.
 
 ## Move to another karaoke PC
 
